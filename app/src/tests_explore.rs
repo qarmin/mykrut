@@ -13,6 +13,10 @@ thread_local! {
     static JAIL: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
+pub fn set_jail(path: Option<PathBuf>) {
+    JAIL.with(|j| *j.borrow_mut() = path);
+}
+
 pub fn outside_jail(path: &Path) -> bool {
     JAIL.with(|j| j.borrow().as_ref().is_some_and(|jail| !path.starts_with(jail)))
 }

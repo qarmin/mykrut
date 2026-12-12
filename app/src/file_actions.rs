@@ -57,6 +57,9 @@ impl FileManager {
             return Task::none();
         }
         Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("trash") {
+                return Msg::Finished(Err(e));
+            }
             let count = paths.len();
             match mykrut_core::move_to_trash(&paths) {
                 Ok(_) => Msg::Done {
@@ -99,12 +102,17 @@ impl FileManager {
         if let Dialog::Compress(paths) = dialog {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
             self.status_note = Some("Compressing...".to_owned());
-            return Task::run(move || match crate::archive::compress(&dir, &name, &paths) {
-                Ok(path) => Msg::Done {
-                    note: "Archive created".to_owned(),
-                    op: Some(UndoOp::Create { path }),
-                },
-                Err(e) => Msg::Finished(Err(e)),
+            return Task::run(move || {
+                if let Err(e) = crate::mock_chaos::gate("compress") {
+                    return Msg::Finished(Err(e));
+                }
+                match crate::archive::compress(&dir, &name, &paths) {
+                    Ok(path) => Msg::Done {
+                        note: "Archive created".to_owned(),
+                        op: Some(UndoOp::Create { path }),
+                    },
+                    Err(e) => Msg::Finished(Err(e)),
+                }
             });
         }
         if let Dialog::BulkRename(paths) = dialog {
@@ -119,6 +127,9 @@ impl FileManager {
         }
         if let Dialog::ConfirmDelete(paths) = dialog {
             return Task::run(move || {
+                if let Err(e) = crate::mock_chaos::gate("delete") {
+                    return Msg::Finished(Err(e));
+                }
                 let count = paths.len();
                 match block_on(mykrut_core::delete_permanently(paths)) {
                     Ok(_) => Msg::Finished(Ok(format!("{count} deleted"))),
@@ -133,6 +144,9 @@ impl FileManager {
         }
         let parent = self.tab().current.clone();
         Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("file operation") {
+                return Msg::Finished(Err(e));
+            }
             let result = match dialog {
                 Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
                     .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
@@ -164,6 +178,9 @@ impl FileManager {
         }
         self.status_note = Some("Extracting...".to_owned());
         Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("extract") {
+                return Msg::Finished(Err(e));
+            }
             let mut ops = Vec::new();
             for (i, archive) in archives.iter().enumerate() {
                 match crate::archive::extract(archive, password.as_deref()) {

@@ -114,6 +114,24 @@ Nadal otwarte (zostają obejścia):
 - Nagłówki kolumn listy (sortowanie ze strzałką, uchwyt zmiany szerokości) i zamykalne zakładki nadal są własnymi `Role::Button`/`Role::Tab`.
 - Wszystko z listy życzeń wyżej, czego ta sekcja nie wymienia jako poprawione: `on_visible`/`virtual_grid`, `Task::stream`, schowek plików i drag-and-drop na zewnątrz, Ctrl+kółko, rozmiar okna.
 
+## docs/BEST_PRACTICES.md: ocena przydatności (gałąź fxes)
+
+Bardzo przydatny jako lista kontrolna; zastosowane w mykrut: reguły dla agentów w `CLAUDE.md`, receptury `just run-mock` / `shot` / `shots` / `lint`, rejestr ekranów z `--screen ID` (`app/src/screens.rs`, 22 stany, test sprawdzający diagnostyki i nienazwane klikalne węzły, `Harness::explore` i `sweep_poses` po rejestrze), opcje mocka `--latency` i `--fail-rate`, logi na stderr.
+
+Czego brakuje lub co jest nieprecyzyjne:
+
+- **Wzorzec "mock za cechą (trait)" zakłada aplikację z usługami zwracającymi `Snapshot`.** Menedżer plików ma dysk jako usługę, ale mock "w pamięci" oznaczałby własny VFS; sensowniejsza jest tymczasowa piaskownica na prawdziwym systemie plików z przekierowanym HOME/XDG (zrobione). Warto dopisać ten wariant jako uczciwą alternatywę wraz z wymaganym zabezpieczeniem (odmowa nawigacji poza piaskownicę, test binarny sprawdzający, że prawdziwy HOME nie został ruszony).
+- **Opóźnienie "na zegarze aplikacji" (`Task::after`) nie pasuje do pracy w wątku roboczym**: listowanie katalogu to `Task::run` na wątku, więc opóźnienie to `thread::sleep` w mocku. Dokument mówi, że to dopuszczalne tylko dla mocka obsługiwanego oknu; dla aplikacji z wątkami roboczymi jest to jedyna droga, więc warto to powiedzieć wprost (i że testy harnessu nie powinny wtedy ustawiać opóźnienia globalnie).
+- **Stany nietrwałe (ładowanie, postęp kopiowania) trudno pokazać na ekranie bez wyścigu.** Rozwiązanie w mykrut: jawny `Msg::Preview(..)`, który ustawia stan bezpośrednio. Warto opisać ten wzorzec w BEST_PRACTICES (albo dać w `Harness` sposób na wstrzymanie `Task::run` do `release()`), bo bez niego każdy rejestr ekranów wymyśla własny.
+- **`sweep_poses` z pozą `Pressed` zmienia stan aplikacji** (po sweepie z domyślnymi pozami zniknął węzeł `breadcrumbs`, następne `rect` kończyło się `NoSuchNode`): poza wciśnięcia chyba kończy się zwolnieniem i `on_press` się wykonuje. Dokumentacja mówi "taking each pose back", ale nawigacja po naciśnięciu ścieżki nie jest cofana; w mykrut sweep robimy tylko dla `Hovered` i `Focused`.
+- Brak w dokumencie: jak zrobić `--screen` w oknie (`--gui`) zamiast bez okna; jak łączyć `cli::Common` z własnymi opcjami (my parsujemy własne przed `common.take`); że `just lint` z `-D warnings` nie obejmuje testów integracyjnych, jeśli nie ma `--all-targets`.
+- Mała nieścisłość: sekcja 2 wspomina `cargo upgrade --incompatible allow`, a przykład Cargo.toml zakłada `path = "../zelazo/..."`, co w aplikacji spoza repozytorium zelazo nie działa (u nas `git` + `branch = "fxes"`).
+
+Nowe obserwacje z tej iteracji:
+
+- `ICU4X data error: No segmentation model for complex script: Chinese/Japanese` jest drukowane na stdout/stderr przy każdym renderze nazwy pliku z japońskimi znakami (a znaki te i tak rysują się jako puste prostokąty, bo w środowisku bez czcionek CJK nie ma fallbacku); komunikat powinien iść przez `log`, nie `eprintln!`, i najwyżej raz na proces.
+- Znaczniki czasu `tracing` w logach są w UTC (to nasz subscriber bez strefy; zelazo nie dotyczy).
+
 ## Pozostałe zależności (krótko)
 
 Doświadczenie z nimi jest wąskie, więc to tylko to, co faktycznie bolało.

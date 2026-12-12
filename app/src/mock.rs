@@ -22,7 +22,7 @@ pub fn root() -> Option<&'static Path> {
 }
 
 pub fn requested() -> bool {
-    std::env::args().skip(1).any(|a| a == "--mock")
+    std::env::args().skip(1).any(|a| a == "--mock" || a == "--screen")
         || std::env::var("MYKRUT_MOCK").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
@@ -146,7 +146,7 @@ fn write_image(path: &Path, width: u32, height: u32, pattern: u32) -> std::io::R
     write(path, &bytes)
 }
 
-fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
+pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     for dir in [
         "Desktop",
         "Documents",

@@ -115,7 +115,10 @@ impl FileManager {
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }
-        pane.child(fill(rows))
+        match self.placeholder(ti) {
+            Some(note) => pane.child(note),
+            None => pane.child(fill(rows)),
+        }
     }
 
     fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, item: u32) -> Element<Msg> {

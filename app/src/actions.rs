@@ -92,6 +92,9 @@ impl FileManager {
             Msg::RestoreSelected => {
                 let paths = self.tab().selected_paths();
                 return Task::run(move || {
+                    if let Err(e) = crate::mock_chaos::gate("restore") {
+                        return Msg::Finished(Err(e));
+                    }
                     let failed: Vec<String> = paths
                         .iter()
                         .filter_map(|p| {

@@ -154,6 +154,7 @@ pub enum Msg {
         generation: u64,
         hits: Vec<FileEntry>,
     },
+    Preview(crate::screens::Preview),
     SearchDone {
         tab: u64,
         generation: u64,

@@ -114,12 +114,10 @@ impl Thumbs {
         }
     }
 
-    #[cfg(test)]
     pub fn used_bytes(&self) -> usize {
         self.used_bytes
     }
 
-    #[cfg(test)]
     pub fn in_flight(&self) -> usize {
         self.in_flight
     }

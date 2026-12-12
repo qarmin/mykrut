@@ -83,6 +83,20 @@ pub struct Transfer {
 }
 
 impl Transfer {
+    /// A transfer with no worker, for the screens registry.
+    pub fn preview(op: Op, progress: ProgressView) -> Self {
+        let (answers, _) = channel();
+        Self {
+            op,
+            progress,
+            conflict: None,
+            paused: false,
+            cancel: CancelFlag::new(),
+            pause: PauseFlag::new(),
+            answers,
+        }
+    }
+
     pub fn start(job: ClipboardJob, dest: PathBuf, inbox: Inbox<Msg>) -> Self {
         let cancel = CancelFlag::new();
         let pause = PauseFlag::new();
@@ -127,6 +141,13 @@ fn work(
     replies: &Receiver<(Conflict, bool)>,
     inbox: &Inbox<Msg>,
 ) {
+    if let Err(e) = crate::mock_chaos::gate("copy") {
+        inbox.send(Msg::TransferDone(Summary {
+            errors: vec![e],
+            ..Summary::default()
+        }));
+        return;
+    }
     let mut remembered: Option<Conflict> = None;
     let sources = job.paths.clone();
     let op = job.op;

@@ -18,13 +18,16 @@ mod listing;
 mod logging;
 mod menu;
 mod mock;
+mod mock_chaos;
 mod model;
 mod msg;
 mod nav;
 mod openwith;
+mod placeholder;
 mod places;
 mod props;
 mod remote;
+mod screens;
 mod search;
 mod selection;
 mod settings;
@@ -53,6 +56,8 @@ mod tests_explore;
 mod tests_features;
 #[cfg(test)]
 mod tests_grid;
+#[cfg(test)]
+mod tests_screens;
 
 #[cfg(test)]
 mod perf;
@@ -71,5 +76,7 @@ fn main() -> Result<()> {
         pid = std::process::id(),
         "mykrut starting"
     );
-    cli::run()
+    let result = cli::run();
+    mock::cleanup();
+    result
 }

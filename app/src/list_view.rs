@@ -187,7 +187,10 @@ impl FileManager {
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }
-        pane.child(header).child(fill(rows))
+        match self.placeholder(ti) {
+            Some(note) => pane.child(header).child(note),
+            None => pane.child(header).child(fill(rows)),
+        }
     }
 
     pub(crate) fn trash_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {

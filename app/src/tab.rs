@@ -109,7 +109,9 @@ impl Tab {
         Task::run(move || Msg::Listed {
             tab,
             token,
-            result: LocalFs::list_sync(&path).map(Arc::new).map_err(|e| format!("{e:#}")),
+            result: crate::mock_chaos::gate("listing")
+                .and_then(|()| LocalFs::list_sync(&path).map_err(|e| format!("{e:#}")))
+                .map(Arc::new),
             free_space: mykrut_core::disk_space::query(&path),
         })
     }

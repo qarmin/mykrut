@@ -240,6 +240,7 @@ impl FileManager {
                 }
             }
             Msg::Refresh => return self.tab_mut().load(),
+            Msg::Preview(preview) => self.preview(preview),
             Msg::Listed {
                 tab,
                 token,
