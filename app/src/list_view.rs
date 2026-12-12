@@ -89,7 +89,11 @@ impl FileManager {
             _ => "",
         };
         let id = format!("{pre}sort-{}", key.index());
-        let label = format!("{}{arrow}", key.label());
+        let name = match key {
+            SortKey::Modified if self.tab().in_trash() => "Deleted",
+            _ => key.label(),
+        };
+        let label = format!("{name}{arrow}");
         let basis = if layout.grow > 0.0 {
             Dimension::Px(0.0)
         } else {

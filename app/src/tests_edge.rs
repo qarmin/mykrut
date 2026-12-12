@@ -131,12 +131,15 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
         !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
     });
 
-    h.send(Msg::Go(trash));
+    h.send(Msg::Go(trash.clone()));
     wait_for(&mut h, "trash view", |app| {
         app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt")
     });
     h.rect("trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let shown = h.app().tab().entries().find(|e| e.name() == "a.txt").unwrap().mtime;
+    let deleted = mykrut_core::trash_io::deletion_time(&trash.join("a.txt")).unwrap();
+    assert_eq!(shown, deleted, "the trash lists the time of deletion");
     let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
     h.click(format!("t0-row-{row}").as_str()).unwrap();
     h.send(Msg::RestoreSelected);

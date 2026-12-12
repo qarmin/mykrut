@@ -120,7 +120,8 @@ impl Tab {
             token,
             result: crate::mock_chaos::gate("listing")
                 .and_then(|()| {
-                    LocalFs::list_streaming(&path, HEAD, |chunk| {
+                    LocalFs::list_streaming(&path, HEAD, |mut chunk| {
+                        mykrut_core::trash_io::apply_deletion_times(&mut chunk);
                         inbox.send(Msg::ListedChunk {
                             tab,
                             token,
@@ -129,7 +130,10 @@ impl Tab {
                     })
                     .map_err(|e| format!("{e:#}"))
                 })
-                .map(Arc::new),
+                .map(|mut entries| {
+                    mykrut_core::trash_io::apply_deletion_times(&mut entries);
+                    Arc::new(entries)
+                }),
             free_space: mykrut_core::disk_space::query(&path),
         })
     }
