@@ -644,4 +644,53 @@ mod tests {
             let _ = fs::remove_file(p);
         }
     }
+
+    /// A one-page PDF (200x300) with a red rectangle, with a correct xref table.
+    fn tiny_pdf() -> Vec<u8> {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 4 0 R /Resources << >> >>".to_owned(),
+            {
+                let stream = "1 0 0 rg 20 20 160 260 re f";
+                format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len())
+            },
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, body) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for offset in offsets {
+            out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn a_real_pdf_gets_a_thumbnail_of_its_first_page() {
+        let dir = tmp();
+        let src = dir.join("doc.pdf");
+        fs::write(&src, tiny_pdf()).unwrap();
+        let thumb = generate_pdf(&src, ThumbSize::Large).unwrap();
+        let image = imagia::decode_file(&thumb).unwrap();
+        assert!(image.width() > 0 && image.height() > image.width(), "a portrait page stays portrait");
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_file(thumb);
+    }
+
+    #[test]
+    fn an_audio_file_without_a_cover_is_an_error_not_a_panic() {
+        let dir = tmp();
+        let src = dir.join("song.mp3");
+        fs::write(&src, [0u8; 512]).unwrap();
+        assert!(generate_audio(&src, ThumbSize::Large).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
