@@ -29,6 +29,7 @@ impl FileManager {
             (Key::Delete, _) if modifiers.shift => self.apply(Msg::AskDelete),
             (Key::Delete, false) => self.trash_selected(),
             (Key::F(2), _) => self.apply(Msg::StartRename),
+            (Key::F(6), _) => self.apply(Msg::StartBulkRename),
             (Key::F(5), _) => self.tab_mut().load(),
             (Key::Enter, false) => self.open_selected(),
             (Key::Backspace, false) => self.apply(Msg::Up),
@@ -67,6 +68,9 @@ impl FileManager {
                 tab.selected.clear();
                 Task::none()
             }
+            (Key::Char('z'), true) if modifiers.shift => self.apply(Msg::Redo),
+            (Key::Char('z'), true) => self.apply(Msg::Undo),
+            (Key::Char('y'), true) => self.apply(Msg::Redo),
             (Key::Char('a'), true) => self.apply(Msg::SelectAll),
             (Key::Char('c'), true) => self.apply(Msg::Copy),
             (Key::Char('x'), true) => self.apply(Msg::Cut),

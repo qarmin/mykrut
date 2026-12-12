@@ -366,3 +366,64 @@ fn files_dropped_from_another_application_are_copied_here() {
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&outside).unwrap();
 }
+
+#[test]
+fn bulk_rename_applies_the_pattern_and_can_be_undone() {
+    let dir = fixture("bulk");
+    for n in ["b.txt", "c.txt"] {
+        fs::write(dir.join(n), n).unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.press_key(Key::F(6), Modifiers::NONE).unwrap();
+    h.settle();
+    h.send(Msg::DialogInput("photo_{2:idx}{ext.}".to_owned()));
+    h.settle();
+    h.rect("bulk-row-0").unwrap();
+    h.click("dialog-ok").unwrap();
+    wait_until(&mut h, "rename", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "photo_01.txt"));
+    assert!(dir.join("photo_02.txt").exists() && !dir.join("b.txt").exists());
+    h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
+    wait_until(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "b.txt"));
+    assert!(dir.join("c.txt").exists() && !dir.join("photo_01.txt").exists());
+    h.press_key(Key::Char('y'), Modifiers::CTRL).unwrap();
+    wait_until(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "photo_02.txt"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn bulk_rename_rejects_duplicate_targets() {
+    let dir = fixture("bulkdup");
+    fs::write(dir.join("b.txt"), b"b").unwrap();
+    let paths = vec![dir.join("a.txt"), dir.join("b.txt")];
+    assert!(crate::bulk::plan(&paths, "same").is_err());
+    assert!(crate::bulk::plan(&paths, "x{idx}").is_ok());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn undo_reverts_rename_move_and_create() {
+    let (dir, dest) = dir_with_dest("undo");
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::StartRename);
+    h.send(Msg::DialogInput("renamed.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_until(&mut h, "rename", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt"));
+    h.send(Msg::Undo);
+    wait_until(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt"));
+    h.send(Msg::Redo);
+    wait_until(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt"));
+
+    select_by_name(&mut h, "renamed.txt");
+    h.send(Msg::Cut);
+    go(&mut h, &dest);
+    h.send(Msg::Paste);
+    wait_until(&mut h, "move", |app| app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1);
+    assert!(dest.join("renamed.txt").exists());
+    h.send(Msg::Undo);
+    wait_until(&mut h, "undo move", |app| !app.tab().loading && app.tab().len() == 0);
+    assert!(dir.join("renamed.txt").exists());
+    assert!(h.app().error.is_none(), "{:?}", h.app().error);
+    fs::remove_dir_all(&dir).unwrap();
+}

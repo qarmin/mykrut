@@ -16,6 +16,7 @@ pub enum Action {
     Properties,
     AddBookmark,
     NewTab,
+    BulkRename,
 }
 
 impl Action {
@@ -32,14 +33,15 @@ impl Action {
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
             Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
+            Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
 }
 
 pub fn actions_for(on_row: bool) -> Vec<Action> {
-    use Action::{AddBookmark, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    use Action::{AddBookmark, BulkRename, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
     if on_row {
-        vec![Open, NewTab, Rename, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
+        vec![Open, NewTab, Rename, BulkRename, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
     } else {
         vec![Paste, NewFolder, Refresh]
     }
@@ -67,6 +69,7 @@ impl FileManager {
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
+            Action::BulkRename => self.apply(Msg::StartBulkRename),
         }
     }
 }

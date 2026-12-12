@@ -1,5 +1,6 @@
 mod actions;
 mod bookmarks;
+mod bulk;
 mod dialogs;
 mod format_util;
 mod grid_view;
@@ -21,6 +22,7 @@ mod settings_ui;
 mod tab;
 mod thumbs;
 mod transfer;
+mod undo;
 mod view;
 
 #[cfg(test)]

@@ -2,6 +2,7 @@ use mykrut_core::copy_progress::Op;
 use zelazo_app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
+use crate::undo::UndoOp;
 use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};
 
 impl FileManager {
@@ -109,6 +110,13 @@ impl FileManager {
                     self.error = Some(first.clone());
                 }
                 self.status_note = Some(summary_text(op, &summary));
+                if !summary.dests.is_empty() {
+                    self.record(if op == Op::Move {
+                        UndoOp::Move { pairs: summary.dests.clone() }
+                    } else {
+                        UndoOp::Copy { dests: summary.dests.iter().map(|(_, d)| d.clone()).collect() }
+                    });
+                }
                 return self.reload_all();
             }
             _ => {}

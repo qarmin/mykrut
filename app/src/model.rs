@@ -14,6 +14,7 @@ use crate::props::{Counts, Properties};
 use crate::places::{Place, standard_places};
 use crate::tab::{Tab, ViewMode};
 use crate::settings_ui::thumb_size_from_index;
+use crate::undo::UndoOp;
 use crate::thumbs::{Ready, Thumbs};
 use crate::transfer::{ClipboardJob, ProgressView, Summary, Transfer};
 
@@ -82,6 +83,18 @@ pub enum Msg {
     CloseProperties,
     PropsCount(Counts, bool),
     DropFiles(Vec<PathBuf>),
+    Undo,
+    Redo,
+    UndoDone {
+        op: UndoOp,
+        undone: bool,
+        error: Option<String>,
+    },
+    Done {
+        note: String,
+        op: Option<UndoOp>,
+    },
+    StartBulkRename,
     OpenSettings,
     CloseSettings,
     SetDarkTheme(bool),
@@ -114,6 +127,7 @@ pub enum Dialog {
     NewFolder,
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
+    BulkRename(Vec<PathBuf>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -140,6 +154,8 @@ pub struct FileManager {
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
+    pub undo_stack: Vec<UndoOp>,
+    pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
     pub thumb_size_index: u8,
     pub settings_open: bool,
@@ -172,6 +188,8 @@ impl FileManager {
             transfer: None,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb).with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
             thumb_size_index: persisted.thumb_size,
             settings_open: false,
@@ -252,8 +270,8 @@ impl FileManager {
         }
         Task::run(move || {
             let count = paths.len();
-            match mykrut_core::move_to_trash(paths) {
-                Ok(_) => Msg::Finished(Ok(format!("{count} moved to trash"))),
+            match mykrut_core::move_to_trash(&paths) {
+                Ok(_) => Msg::Done { note: format!("{count} moved to trash"), op: Some(UndoOp::Trash { paths }) },
                 Err(e) => Msg::Finished(Err(e.to_string())),
             }
         })
@@ -269,6 +287,13 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        if let Dialog::BulkRename(paths) = dialog {
+            let pattern = self.dialog_text.clone();
+            return Task::run(move || match crate::bulk::apply(&paths, &pattern) {
+                Ok(ops) => Msg::Done { note: format!("Renamed {}", ops.len()), op: Some(UndoOp::Batch(ops)) },
+                Err(e) => Msg::Finished(Err(e)),
+            });
+        }
         if let Dialog::ConfirmDelete(paths) = dialog {
             return Task::run(move || {
                 let count = paths.len();
@@ -286,11 +311,16 @@ impl FileManager {
         let parent = self.tab().current.clone();
         Task::run(move || {
             let result = match dialog {
-                Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name)).map(|_| "Folder created".to_owned()),
-                Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name)).map(|_| "Renamed".to_owned()),
-                Dialog::ConfirmDelete(_) => Ok(String::new()),
+                Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
+                    .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
+                Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
+                    .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
+                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) => Ok((String::new(), None)),
             };
-            Msg::Finished(result)
+            match result {
+                Ok((note, op)) => Msg::Done { note, op },
+                Err(e) => Msg::Finished(Err(e)),
+            }
         })
     }
 
@@ -432,6 +462,12 @@ impl FileManager {
                     self.start_dialog(Dialog::Rename(path), name);
                 }
             }
+            Msg::StartBulkRename => {
+                let paths = self.tab().selected_paths();
+                if paths.len() >= 2 {
+                    self.start_dialog(Dialog::BulkRename(paths), "{name}_{3:idx}{ext.}".to_owned());
+                }
+            }
             Msg::DialogInput(text) => self.dialog_text = text,
             Msg::DialogOk => return self.confirm_dialog(),
             Msg::DialogCancel => self.dialog = None,
@@ -474,6 +510,7 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
+            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
             Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) => {
                 return self.apply_settings(&msg);
             }

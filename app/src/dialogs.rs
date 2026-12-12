@@ -27,6 +27,9 @@ impl FileManager {
             );
             return dismissable(dialog(cx, "dialog", "Delete permanently", [muted("dialog-text", text), buttons]), Msg::DialogCancel);
         }
+        if let Dialog::BulkRename(paths) = dialog_kind {
+            return self.bulk_dialog(cx, paths);
+        }
         let title = if matches!(dialog_kind, Dialog::NewFolder) { "New folder" } else { "Rename" };
         let field = text_input(cx, "dialog-name", "Name", self.dialog_text.clone())
             .build()

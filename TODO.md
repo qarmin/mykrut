@@ -19,15 +19,14 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - List view: resizable and toggleable columns, rubber-band selection.
 - Two-pane split view with a resizable divider.
 - Settings popup: icon style (mono/colored), auto refresh and column visibility are still missing (theme, thumbnail size, item size, hidden files exist).
-- Bulk rename dialog with template patterns (`crates/core/src/bulk_rename.rs`).
 - Root-mode warning banner and title suffix.
 - Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).
 
 ## File operations (glue to port off Slint)
 
 - System clipboard: file lists are copied as `file://` URIs text; add the `x-special/gnome-copied-files` / `text/uri-list` MIME once zelazo exposes non-text clipboard.
-- Undo/redo for rename, create, trash, copy, move.
-- Drag and drop: internal between panes/tabs and from/to other applications (`Element::on_files`).
+- Undo/redo of permanent delete (not undoable by design) and of archive operations; undo of trash restores by original path and is untested against the real trash.
+- Drag and drop: internal between panes/tabs and out to other applications (dropping files in from other applications works).
 - Archives: compress and extract (zip, tar, gz, xz, bz2, 7z, rar).
 - Open with: default application lookup, "open with" list, bulk-open confirmation.
 
