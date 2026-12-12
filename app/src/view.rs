@@ -90,6 +90,9 @@ impl FileManager {
             .child(fill(body))
             .child(self.status_bar(cx))
             .on_shortcut(move |key, modifiers| {
+                if key == Key::Tab && !modifiers.ctrl {
+                    return None;
+                }
                 let editing_key = matches!(
                     key,
                     Key::Delete | Key::Backspace | Key::Enter | Key::Char(_) | Key::Home | Key::End | Key::Space

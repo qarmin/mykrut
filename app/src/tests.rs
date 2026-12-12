@@ -21,6 +21,8 @@ pub(crate) fn isolate_cache() {
         unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
         // SAFETY: as above.
         unsafe { std::env::set_var("XDG_CONFIG_HOME", cache.join("config")) };
+        // SAFETY: as above; keeps the trash of tests away from the real one.
+        unsafe { std::env::set_var("XDG_DATA_HOME", cache.join("data")) };
     });
 }
 

@@ -25,14 +25,24 @@ pub fn cell_height(item_size: u32) -> f32 {
     item_size as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD
 }
 
+/// The item size, shrunk when even one column of it would not fit in a pane `width` pixels wide.
+pub fn fitted_item(width: f32, item_size: u32) -> u32 {
+    let room = (width - 2.0 - 2.0 * CELL_PAD).max(32.0) as u32;
+    item_size.min(room)
+}
+
 /// Columns that fit in a grid `width` pixels wide (inside the list border).
 pub fn columns_for(width: f32, item_size: u32) -> usize {
     ((width - 2.0) / cell_width(item_size)).floor().max(1.0) as usize
 }
 
 impl FileManager {
+    pub(crate) fn item_for(&self, cx: &ViewCx, ti: usize) -> u32 {
+        cx.viewport(&grid_key(ti)).map_or(self.item_size, |s| fitted_item(s.width, self.item_size))
+    }
+
     pub(crate) fn grid_columns(&self, cx: &ViewCx, ti: usize) -> usize {
-        cx.viewport(&grid_key(ti)).map_or(4, |s| columns_for(s.width, self.item_size))
+        cx.viewport(&grid_key(ti)).map_or(4, |s| columns_for(s.width, self.item_for(cx, ti)))
     }
 
     pub(crate) fn grid(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
@@ -41,7 +51,8 @@ impl FileManager {
         let pre = format!("t{ti}-");
         let key = grid_key(ti);
         let cols = self.grid_columns(cx, ti);
-        let row_h = cell_height(self.item_size);
+        let item = self.item_for(cx, ti);
+        let row_h = cell_height(item);
         let total_rows = tab.len().div_ceil(cols);
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
@@ -54,7 +65,7 @@ impl FileManager {
             let y = Tab::reveal_span(row as f64 * f64::from(row_h), f64::from(row_h), scroll_y, viewport_h - 2.0);
             list = list.scroll_to(tab.reveal, y);
         }
-        let rows = list.build(|r| self.grid_row(cx, ti, r, cols)).on_scroll(|_, y| Msg::GridScrolled(y));
+        let rows = list.build(|r| self.grid_row(cx, ti, r, cols, item)).on_scroll(|_, y| Msg::GridScrolled(y));
         let mut pane = Element::container(format!("{pre}files-pane"))
             .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
@@ -66,21 +77,21 @@ impl FileManager {
         pane.child(fill(rows))
     }
 
-    fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize) -> Element<Msg> {
+    fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, item: u32) -> Element<Msg> {
         let cells: Vec<Element<Msg>> = (row * cols..(row + 1) * cols)
             .filter(|&i| i < self.tab_at(ti).len())
-            .map(|i| self.grid_cell(cx, ti, i))
+            .map(|i| self.grid_cell(cx, ti, i, item))
             .collect();
         Element::new(format!("t{ti}-gridline-{row}"), Role::Group)
             .layout(LayoutStyle {
                 direction: cx.row_direction(),
-                size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(cell_height(self.item_size)) },
+                size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(cell_height(item)) },
                 ..LayoutStyle::default()
             })
             .with_children(cells)
     }
 
-    fn grid_cell(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {
+    fn grid_cell(&self, cx: &ViewCx, ti: usize, index: usize, item: u32) -> Element<Msg> {
         let tab = &self.tab_at(ti);
         let active = ti == self.active;
         let pre = format!("t{ti}-");
@@ -88,7 +99,7 @@ impl FileManager {
             return Element::container(format!("{pre}cell-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
-        let size = self.item_size;
+        let size = item;
         let art: Element<Msg> = match self.thumbs.ready(&entry.path) {
             Some(ready) => {
                 let scale = (size as f32 / ready.width as f32).min(size as f32 / ready.height as f32);

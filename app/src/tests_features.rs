@@ -320,3 +320,17 @@ fn very_long_folder_names_do_not_overflow_tabs_breadcrumbs_or_titles() {
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
+    let dir = fixture("grid-narrow");
+    let mut h = harness(&dir);
+    h.send(Msg::SetItemSize(256));
+    h.send(Msg::ToggleView);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::SplitResize(0.1));
+    wait_idle(&mut h);
+    let diagnostics = h.diagnostics().unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}

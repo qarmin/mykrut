@@ -114,6 +114,10 @@ impl Tab {
     }
 
     pub fn navigate(&mut self, path: PathBuf, record_history: bool) -> Task<Msg> {
+        #[cfg(test)]
+        if crate::tests_explore::outside_jail(&path) {
+            return Task::none();
+        }
         if record_history && path != self.current {
             self.back.push(std::mem::replace(&mut self.current, path));
             self.forward.clear();

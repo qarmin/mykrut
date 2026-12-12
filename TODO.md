@@ -49,7 +49,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Testing and tooling
 
 - Screens registry (named states for `--screen`, as in the zelazo examples) and golden screenshots; `--png`, `--tree`, `--stdio`, `--mcp`, `--control` exist (src/cli.rs) but `--explore` does not.
-- Harness tests for every dialog and the context menus; `Harness::explore` and pose sweep runs.
+- Harness tests for every dialog and the context menus; pose sweep runs. (`Harness::explore` runs in `tests_explore.rs` inside a navigation jail; `explorer_many_seeds` is the long ignored variant.)
 
 ## Docs
 
