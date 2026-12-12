@@ -51,6 +51,10 @@ imagia decodes JPEG with DCT-domain scaling (`thumbnail_file`), which is why a 1
 
 A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the damaged area) with the whole 100k listing loaded. The GPU path was not measured here (the harness rasterises on the CPU); F12 in the real window shows the same numbers with the GPU stages.
 
+## Re-measured on zelazo `fxes` (umbrella crate)
+
+Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cache gave 192 ms), first frame 6.3 ms, scroll frame 3.2 ms, grid scroll frame 4.5 ms, split scroll frame 3.5 ms; thumbnails 141 / 564 / 1474 per second on 1 / 4 / all threads, cache hit 23 us. All within noise of the numbers above (the grid scroll frame is about 0.3 ms slower than before, the list frames are the same); no regression to fix.
+
 ## Ideas not done yet
 
 - Stream the listing in chunks (first 2000 entries immediately) for network filesystems.
