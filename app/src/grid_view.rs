@@ -1,8 +1,8 @@
 use zelazo::app::{Element, Space, ViewCx};
 use zelazo::ir::tokens::color;
 use zelazo::ir::{
-    Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Role, Size, State, Style, TextAlign, TextOverflow,
-    Token,
+    Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style, TextAlign,
+    TextOverflow, Token,
 };
 use zelazo::widgets::virtual_list;
 
@@ -133,6 +133,7 @@ impl FileManager {
                     width: Dimension::Percent(100.0),
                     height: Dimension::Px(cell_height(item)),
                 },
+                overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
             .with_children(cells)
