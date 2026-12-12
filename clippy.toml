@@ -1,4 +1,4 @@
-msrv = "1.95.0"
+msrv = "1.99.0"
 allow-indexing-slicing-in-tests = true
 allow-unwrap-in-tests = true
 avoid-breaking-exported-api = false
