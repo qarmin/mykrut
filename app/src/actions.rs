@@ -38,6 +38,11 @@ impl FileManager {
             Msg::Copy => return self.set_clipboard(Op::Copy),
             Msg::Cut => return self.set_clipboard(Op::Move),
             Msg::Paste => return self.paste(),
+            Msg::DropFiles(paths) => {
+                if !paths.is_empty() && self.transfer.is_none() {
+                    self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
+                }
+            }
             Msg::PasteText(text) => {
                 let paths = text.map_or_else(Vec::new, |t| parse_clipboard_paths(&t));
                 if !paths.is_empty() && self.transfer.is_none() {

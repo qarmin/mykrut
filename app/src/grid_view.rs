@@ -52,7 +52,8 @@ impl FileManager {
         let mut pane = Element::container("files-pane")
             .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
             .on_context_menu(|p| Msg::OpenMenu(p.x, p.y, None))
-            .on_pointer_down(|_| Msg::BackgroundDown);
+            .on_pointer_down(|_| Msg::BackgroundDown)
+            .on_files(crate::list_view::drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx));
         }

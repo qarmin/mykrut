@@ -1,7 +1,7 @@
 use mykrut_core::ThumbSize;
 use zelazo_app::{Element, Space, Task, ViewCx};
 use zelazo_theme::Theme;
-use zelazo_widgets::{ElementExt, button, checkbox, dialog, label, muted, radio_group, row, slider};
+use zelazo_widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider};
 
 use crate::dialogs::dismissable;
 use crate::model::{FileManager, Msg};

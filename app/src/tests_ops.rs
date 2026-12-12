@@ -352,3 +352,17 @@ fn settings_dialog_changes_theme_and_thumbnail_size() {
     h.send(Msg::SetDarkTheme(true));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn files_dropped_from_another_application_are_copied_here() {
+    let (dir, dest) = dir_with_dest("drop");
+    let outside = fixture("drop-outside");
+    fs::write(outside.join("dropped.txt"), b"from outside").unwrap();
+    let mut h = harness(&dest);
+    h.drop_files("files-pane", vec![outside.join("dropped.txt")]).unwrap();
+    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1);
+    assert_eq!(fs::read(dest.join("dropped.txt")).unwrap(), b"from outside");
+    assert!(outside.join("dropped.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&outside).unwrap();
+}

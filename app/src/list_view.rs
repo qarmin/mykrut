@@ -1,4 +1,4 @@
-use zelazo_app::{Element, Space, ViewCx};
+use zelazo_app::{Element, FileDrop, Space, ViewCx};
 use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token};
 use zelazo_widgets::{button, row, virtual_list};
 
@@ -13,6 +13,14 @@ const SIZE_WIDTH: f32 = 90.0;
 const MODIFIED_WIDTH: f32 = 150.0;
 const KIND_WIDTH: f32 = 140.0;
 const ICON: u32 = 20;
+
+/// Files dragged in from another application are copied into the current folder.
+pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
+    match drop {
+        FileDrop::Dropped(paths) => Some(Msg::DropFiles(paths.clone())),
+        _ => None,
+    }
+}
 
 impl FileManager {
     fn header_cell(&self, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
@@ -68,7 +76,8 @@ impl FileManager {
         let mut pane = Element::container("files-pane")
             .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
             .on_context_menu(|p| Msg::OpenMenu(p.x, p.y, None))
-            .on_pointer_down(|_| Msg::BackgroundDown);
+            .on_pointer_down(|_| Msg::BackgroundDown)
+            .on_files(drop_message);
         if self.tab().in_trash() {
             pane = pane.child(self.trash_bar(cx));
         }

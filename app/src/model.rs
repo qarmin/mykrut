@@ -81,6 +81,7 @@ pub enum Msg {
     ShowProperties,
     CloseProperties,
     PropsCount(Counts, bool),
+    DropFiles(Vec<PathBuf>),
     OpenSettings,
     CloseSettings,
     SetDarkTheme(bool),
