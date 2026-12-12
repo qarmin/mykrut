@@ -26,6 +26,8 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
 }
 
 /// Same offset as the grab handle in the header, so header text and cells line up.
+const MIN_NAME_WIDTH: f32 = 120.0;
+
 fn column_layout(width: f32) -> LayoutStyle {
     LayoutStyle { padding: Edges { left: GRAB_WIDTH, ..Edges::all(0.0) }, ..fixed(width) }
 }
@@ -72,6 +74,7 @@ impl FileManager {
                 grow: layout.grow,
                 shrink: layout.shrink,
                 basis,
+                min_size: Size { width: if layout.grow > 0.0 { Dimension::Px(MIN_NAME_WIDTH) } else { Dimension::Auto }, height: Dimension::Auto },
                 direction: FlexDirection::Row,
                 align_items: Align::Center,
                 padding: Edges::symmetric(6.0, 0.0),
@@ -162,6 +165,7 @@ impl FileManager {
             n.layout.grow = 1.0;
             n.layout.basis = Dimension::Px(0.0);
             n.layout.align_items = Align::Center;
+            n.layout.min_size.width = Dimension::Px(MIN_NAME_WIDTH);
             n
         });
         let mut element = Element::new(format!("{pre}row-{index}"), Role::ListItem)

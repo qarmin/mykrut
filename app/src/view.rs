@@ -65,7 +65,7 @@ impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let nav = self.nav_geometry(cx);
-        let body = split_view("body", Split::Horizontal, self.sidebar_px, self.sidebar(cx), self.panes(cx))
+        let body = split_view("body", Split::Horizontal, self.sidebar_px, self.sidebar(cx), fill(self.panes(cx)))
             .limits(120.0, 500.0)
             .on_resize(Msg::SidebarResize);
         let mut root = Element::container("root")
