@@ -29,6 +29,7 @@ mod thumbs;
 mod transfer;
 mod undo;
 mod view;
+mod watcher;
 
 #[cfg(test)]
 mod tests;

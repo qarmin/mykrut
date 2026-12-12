@@ -47,6 +47,9 @@ pub struct FileManager {
     /// Visibility of the Size, Modified and Type columns.
     pub columns: [bool; 3],
     pub is_root: bool,
+    pub auto_refresh: bool,
+    pub watch: crate::watcher::Watch,
+    pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
     pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
@@ -88,6 +91,9 @@ impl FileManager {
             columns: [persisted.col_size_visible, persisted.col_modified_visible, persisted.col_kind_visible],
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
+            auto_refresh: persisted.auto_refresh,
+            watch: crate::watcher::Watch::default(),
+            watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),
             open_with: None,
             split: None,
@@ -258,6 +264,7 @@ impl FileManager {
                 target.error = Some(e);
             }
         }
+        self.sync_watch();
         self.pump_thumbnails()
     }
 
@@ -500,6 +507,7 @@ impl FileManager {
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }
             | Msg::SearchDone { .. } => return self.apply_search(msg),
+            Msg::SetAutoRefresh(_) | Msg::WatchChanged(_) | Msg::WatchRefresh => return self.apply_watch(msg),
             Msg::DevicesTick
             | Msg::DevicesListed(_)
             | Msg::OpenDevice(_)
@@ -525,6 +533,7 @@ impl FileManager {
         settings.dark_theme = self.dark_theme;
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
+        settings.auto_refresh = self.auto_refresh;
         [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
         if let Err(e) = crate::settings::save(&settings) {

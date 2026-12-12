@@ -184,3 +184,34 @@ fn hidden_columns_disappear_from_header_and_rows() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn auto_refresh_picks_up_new_files_only_when_enabled() {
+    let dir = fixture("watch");
+    let mut h = harness(&dir);
+    h.send(Msg::SetAutoRefresh(true));
+    h.send(Msg::Refresh);
+    h.settle();
+    fs::write(dir.join("new.txt"), b"x").unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !h.app().tab().entries().any(|e| e.name() == "new.txt") && std::time::Instant::now() < deadline {
+        h.settle();
+        h.advance(50);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(h.app().tab().entries().any(|e| e.name() == "new.txt"));
+    h.send(Msg::SetAutoRefresh(false));
+    for _ in 0..20 {
+        h.settle();
+        h.advance(50);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    fs::write(dir.join("later.txt"), b"x").unwrap();
+    for _ in 0..20 {
+        h.settle();
+        h.advance(50);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(!h.app().tab().entries().any(|e| e.name() == "later.txt"));
+    fs::remove_dir_all(&dir).unwrap();
+}

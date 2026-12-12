@@ -82,6 +82,8 @@ impl FileManager {
             label("set-item-title", "Grid item size"),
             item,
             hidden,
+            checkbox(cx, "set-auto-refresh", "Refresh automatically when files change (experimental)", self.auto_refresh)
+                .on_toggle(Msg::SetAutoRefresh),
             label("set-col-title", "List columns"),
             columns,
             muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),

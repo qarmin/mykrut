@@ -45,6 +45,7 @@ hayro = "0.7"
 lofty = "0.24"
 infer = "0.19"
 libc = "0.2"
+notify = "8"
 lexical-sort = "0.3"
 rayon = "1"
 
