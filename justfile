@@ -55,7 +55,7 @@ tree:
     @cargo tree -e normal | grep -oE '[a-z0-9_-]+-sys v[0-9.]+' | sort -u > /tmp/mykrut-sys-list.txt; \
     ALLOWED='libc libdbus-sys inotify-sys dirs-sys wayland-sys yeslogic-fontconfig-sys linux-raw-sys errno-sys mio-sys'; \
     UNEXPECTED=$(grep -vE "^($(echo $ALLOWED | tr ' ' '|'))" /tmp/mykrut-sys-list.txt | grep -v '^libc') ; \
-    if [ -z "$UNEXPECTED" ]; then echo "OK: only kernel/Slint-stack *-sys present"; cat /tmp/mykrut-sys-list.txt; \
+    if [ -z "$UNEXPECTED" ]; then echo "OK: only kernel/GUI-stack *-sys present"; cat /tmp/mykrut-sys-list.txt; \
     else echo "UNEXPECTED *-sys (review!):"; echo "$UNEXPECTED"; exit 1; fi
 
 deps:

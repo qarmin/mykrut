@@ -35,8 +35,6 @@ pub enum Msg {
     PathEdited(String),
     PathSubmit(String),
     Shortcut(Key, Modifiers),
-    OpenSelected,
-    TrashSelected,
     StartNewFolder,
     StartRename,
     DialogInput(String),
@@ -362,8 +360,6 @@ impl FileManager {
                 self.error = Some(format!("Not a folder: {}", path.display()));
             }
             Msg::Shortcut(key, modifiers) => return self.shortcut(key, modifiers),
-            Msg::OpenSelected => return self.open_selected(),
-            Msg::TrashSelected => return self.trash_selected(),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
             Msg::StartRename => {
                 if let [entry] = self.selected_entries().as_slice() {

@@ -48,7 +48,14 @@ impl App for FileManager {
 impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
-        let body = row(cx, "body", Space::Xs, [self.sidebar(cx), fill(self.list(cx))]);
+        let body = Element::container("body")
+            .layout(LayoutStyle {
+                direction: cx.row_direction(),
+                gap: cx.space(Space::Xs),
+                align_items: Align::Stretch,
+                ..LayoutStyle::default()
+            })
+            .with_children([self.sidebar(cx), fill(self.list(cx))]);
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,

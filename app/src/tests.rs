@@ -52,3 +52,13 @@ fn hidden_toggle_shows_dotfiles() {
     assert_eq!(h.app().entries.len(), 3);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+#[ignore = "writes tmp/screenshot.png for a visual check"]
+fn screenshot() {
+    let dir = fixture("shot");
+    let mut h = harness(&dir);
+    std::fs::create_dir_all("../tmp").unwrap();
+    h.save_png(std::path::Path::new("../tmp/screenshot.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -1,6 +1,6 @@
 # mykrut
 
-A fast, modern file manager for Linux, built with Rust and Slint.
+A fast, modern file manager for Linux, built with Rust and [zelazo](https://github.com/qarmin/zelazo) (images via [imagia](https://github.com/qarmin/imagia)).
 
 The design was heavily inspired by [Nemo](https://github.com/linuxmint/nemo), which covered almost all my needs perfectly. The main pain points that led me to write my own: occasional crashes, icon flickering on mixed-DPI setups with multiple monitors, and very slow thumbnail rendering when browsing directories with thousands of images.
 
