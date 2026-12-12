@@ -256,3 +256,36 @@ fn opening_many_files_asks_for_confirmation() {
     assert!(h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn every_dialog_renders_cleanly_and_escape_closes_it() {
+    let dir = fixture("dialog-sweep");
+    let mut h = harness(&dir);
+    let openers: Vec<Msg> = vec![
+        Msg::StartNewFolder,
+        Msg::StartNewFile,
+        Msg::StartRename,
+        Msg::StartCompress,
+        Msg::StartBulkRename,
+        Msg::EmptyTrash,
+        Msg::ExtractNeedsPassword { archives: vec![dir.join("a.7z")], retry: false },
+        Msg::ExtractNeedsPassword { archives: vec![dir.join("a.7z")], retry: true },
+    ];
+    for (i, opener) in openers.into_iter().enumerate() {
+        if matches!(opener, Msg::StartRename) {
+            h.send(Msg::RowDown { row: 0, modifiers: zelazo_app::Modifiers::NONE, clicks: 1 });
+        } else {
+            h.send(Msg::SelectAll);
+        }
+        h.settle();
+        h.send(opener);
+        h.settle();
+        assert!(h.app().dialog.is_some(), "opener {i} opened no dialog");
+        assert!(h.rect("dialog").is_ok(), "opener {i}: dialog not in the tree");
+        assert!(h.diagnostics().unwrap().is_empty(), "opener {i}: {:?}", h.diagnostics());
+        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.settle();
+        assert!(h.app().dialog.is_none(), "opener {i}: Escape did not close the dialog");
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
