@@ -85,6 +85,33 @@ pub fn parse_lsblk(text: &str) -> Vec<Device> {
     devices
 }
 
+/// "mtp:host=Pixel_7" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
+fn gvfs_name(dir_name: &str) -> String {
+    let (scheme, params) = dir_name.split_once(':').unwrap_or((dir_name, ""));
+    let param = |key: &str| {
+        params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('=')).map(|v| v.replace('_', " "))
+    };
+    match scheme {
+        "smb-share" => format!("{} on {}", param("share").unwrap_or_default(), param("server").unwrap_or_default()),
+        "mtp" | "gphoto2" => format!("{} ({})", param("host").unwrap_or_else(|| dir_name.to_owned()), scheme.to_uppercase()),
+        other => format!("{} ({other})", param("host").or_else(|| param("server")).unwrap_or_else(|| dir_name.to_owned())),
+    }
+}
+
+fn gvfs_mounts(root: &std::path::Path) -> Vec<Device> {
+    let Ok(read) = std::fs::read_dir(root) else { return Vec::new() };
+    let mut found: Vec<Device> = read
+        .flatten()
+        .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
+        .map(|entry| {
+            let name = gvfs_name(&entry.file_name().to_string_lossy());
+            Device { device: format!("gvfs:{}", entry.path().display()), name, mount: Some(entry.path()), size: 0, used_fraction: None }
+        })
+        .collect();
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    found
+}
+
 fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
     for d in &mut devices {
         d.used_fraction = d.mount.as_deref().and_then(disk_space::query).filter(|s| s.total > 0).map(|s| {
@@ -95,6 +122,14 @@ fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
 }
 
 fn list_devices() -> Vec<Device> {
+    // SAFETY: getuid has no preconditions and cannot fail.
+    let uid = unsafe { libc::getuid() };
+    let mut devices = list_block_devices();
+    devices.extend(gvfs_mounts(&PathBuf::from(format!("/run/user/{uid}/gvfs"))));
+    devices
+}
+
+fn list_block_devices() -> Vec<Device> {
     let output = Command::new("lsblk").args(["-bpP", "-o", "NAME,LABEL,SIZE,FSTYPE,MOUNTPOINT,RM,HOTPLUG,TYPE"]).output();
     match output {
         Ok(out) if out.status.success() => with_usage(parse_lsblk(&String::from_utf8_lossy(&out.stdout))),
@@ -110,7 +145,12 @@ fn list_devices() -> Vec<Device> {
 }
 
 fn udisks(verb: &str, device: &str) -> Result<String, String> {
-    let out = Command::new("udisksctl").args([verb, "-b", device]).output().map_err(|e| format!("udisksctl: {e}"))?;
+    let mut command = Command::new(if device.starts_with("gvfs:") { "gio" } else { "udisksctl" });
+    match device.strip_prefix("gvfs:") {
+        Some(path) => command.args(["mount", "-u", path]),
+        None => command.args([verb, "-b", device]),
+    };
+    let out = command.output().map_err(|e| format!("cannot run {}: {e}", command.get_program().to_string_lossy()))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -183,6 +223,26 @@ NAME="/dev/sda5" LABEL="" SIZE="900" FSTYPE="swap" MOUNTPOINT="[SWAP]" RM="0" HO
         assert_eq!(names, [("My Stick", true), ("sdc1", false), ("Data", true)]);
         assert_eq!(devices[0].size, 8_000_000);
         assert_eq!(devices[0].mount.as_deref(), Some(std::path::Path::new("/run/media/u/My Stick")));
+    }
+
+    #[test]
+    fn gvfs_directories_get_readable_names() {
+        assert_eq!(gvfs_name("mtp:host=Google_Pixel_7"), "Google Pixel 7 (MTP)");
+        assert_eq!(gvfs_name("smb-share:server=nas,share=public"), "public on nas");
+        assert_eq!(gvfs_name("sftp:host=10.0.0.5,user=me"), "10.0.0.5 (sftp)");
+        assert_eq!(gvfs_name("weird"), "weird (weird)");
+    }
+
+    #[test]
+    fn gvfs_mounts_are_listed_without_hidden_entries() {
+        let root = std::env::temp_dir().join(format!("mykrut-gvfs-list-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("mtp:host=Phone")).unwrap();
+        std::fs::create_dir_all(root.join(".hidden")).unwrap();
+        let found = gvfs_mounts(&root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Phone (MTP)");
+        assert!(found[0].device.starts_with("gvfs:"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
