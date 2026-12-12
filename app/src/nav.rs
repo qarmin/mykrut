@@ -16,7 +16,11 @@ impl FileManager {
             if matches!(key, Key::Space | Key::Escape) {
                 self.preview = None;
             }
-            return Task::none();
+            return match key {
+                Key::Left | Key::Up => self.apply(Msg::StepPreview(true)),
+                Key::Right | Key::Down => self.apply(Msg::StepPreview(false)),
+                _ => Task::none(),
+            };
         }
         if self.dialog.is_some()
             || self.transfer.is_some()

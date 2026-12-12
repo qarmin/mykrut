@@ -474,7 +474,7 @@ impl FileManager {
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..) => return self.apply_props(&msg),
-            Msg::TogglePreview | Msg::ClosePreview | Msg::PreviewLoaded(..) => return self.apply_preview(msg),
+            Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => return self.apply_preview(msg),
             other => return self.apply_transfer(other),
         }
         Task::none()

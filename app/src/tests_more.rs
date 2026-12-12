@@ -187,6 +187,37 @@ fn space_previews_text_and_images_and_closes_again() {
 }
 
 #[test]
+fn arrows_step_the_preview_over_files_and_skip_folders() {
+    let dir = fixture("preview-step");
+    fs::write(dir.join("a.txt"), "alpha").unwrap();
+    fs::create_dir(dir.join("b-dir")).unwrap();
+    fs::write(dir.join("c.txt"), "gamma").unwrap();
+    let mut h = harness(&dir);
+    open_preview(&mut h, "a.txt");
+    h.press_key(zelazo::app::Key::Right, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    wait_for(&mut h, "the next file", |a| {
+        a.preview
+            .as_ref()
+            .is_some_and(|p| p.body.is_some() && p.path.ends_with("c.txt"))
+    });
+    h.press_key(zelazo::app::Key::Right, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    assert!(
+        h.app().preview.as_ref().unwrap().path.ends_with("c.txt"),
+        "no file after the last"
+    );
+    h.press_key(zelazo::app::Key::Left, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    wait_for(&mut h, "the previous file", |a| {
+        a.preview
+            .as_ref()
+            .is_some_and(|p| p.body.is_some() && p.path.ends_with("a.txt"))
+    });
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 #[ignore = "writes tmp/screenshot_preview.png"]
 fn screenshot_preview() {
     let dir = fixture("preview-shot");

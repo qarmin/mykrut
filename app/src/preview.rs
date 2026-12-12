@@ -3,7 +3,7 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use zelazo::app::{Element, Space, Task, ViewCx};
+use zelazo::app::{Element, Key, Space, Task, ViewCx};
 use zelazo::ir::{Dimension, LayoutStyle, Size};
 use zelazo::raster::SharedAssets;
 use zelazo::scene::Rgba8Image;
@@ -71,6 +71,30 @@ impl FileManager {
         if self.preview.take().is_some() {
             return Task::none();
         }
+        self.open_preview()
+    }
+
+    /// Moves the selection to the previous (`back`) or next file and previews it, skipping folders.
+    pub(crate) fn step_preview(&mut self, back: bool) -> Task<Msg> {
+        let tab = self.tab();
+        let Some(start) = tab.cursor else {
+            return Task::none();
+        };
+        let is_file = |row: &usize| tab.entry(*row).is_some_and(|e| !e.is_dir());
+        let found = if back {
+            (0..start).rev().find(is_file)
+        } else {
+            (start + 1..tab.len()).find(is_file)
+        };
+        let Some(row) = found else {
+            return Task::none();
+        };
+        self.tab_mut().select_row_keyboard(row, false);
+        self.preview = None;
+        self.open_preview()
+    }
+
+    fn open_preview(&mut self) -> Task<Msg> {
         let Some((path, mime)) = self.preview_target() else {
             return Task::none();
         };
@@ -89,6 +113,7 @@ impl FileManager {
     pub(crate) fn apply_preview(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::TogglePreview => return self.toggle_preview(),
+            Msg::StepPreview(back) => return self.step_preview(back),
             Msg::ClosePreview => self.preview = None,
             Msg::PreviewLoaded(path, body) => {
                 if let Some(p) = self.preview.as_mut().filter(|p| p.path == path) {
@@ -125,15 +150,18 @@ impl FileManager {
         let close = button(cx, "preview-close", "Close")
             .primary()
             .on_press(Msg::ClosePreview);
-        crate::dialogs::dismissable(
-            dialog_with_width(
-                cx,
-                "preview",
-                &name,
-                720.0,
-                [column(cx, "preview-col", Space::Md, [body, close])],
-            ),
-            Msg::ClosePreview,
-        )
+        let backdrop = dialog_with_width(
+            cx,
+            "preview",
+            &name,
+            720.0,
+            [column(cx, "preview-col", Space::Md, [body, close])],
+        );
+        backdrop.on_key(|key, _| match key {
+            Key::Escape => Some(Msg::ClosePreview),
+            Key::Left | Key::Up => Some(Msg::StepPreview(true)),
+            Key::Right | Key::Down => Some(Msg::StepPreview(false)),
+            _ => None,
+        })
     }
 }

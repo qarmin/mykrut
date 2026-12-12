@@ -125,6 +125,7 @@ pub enum Msg {
     PropsApplyMode,
     PropsCount(Counts, bool),
     TogglePreview,
+    StepPreview(bool),
     ClosePreview,
     PreviewLoaded(PathBuf, crate::preview::Body),
     DropFiles(Vec<PathBuf>),
