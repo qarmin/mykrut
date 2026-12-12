@@ -63,6 +63,13 @@ fn scheme_of(uri: &str) -> &str {
     uri.split_once("://").map_or("", |(scheme, _)| scheme)
 }
 
+pub fn scheme_icon(uri: &str) -> &'static str {
+    match scheme_of(uri) {
+        "ssh" | "sftp" => "server",
+        _ => "network",
+    }
+}
+
 fn file() -> Option<PathBuf> {
     crate::bookmarks::config_dir().map(|d| d.join("servers.toml"))
 }
@@ -89,6 +96,13 @@ pub fn save(store: &ServerStore) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shell_servers_get_the_server_icon_and_the_rest_the_network_one() {
+        assert_eq!(scheme_icon("sftp://h/x"), "server");
+        assert_eq!(scheme_icon("smb://nas/share"), "network");
+        assert_eq!(scheme_icon("dav://h"), "network");
+    }
 
     #[test]
     fn passwords_are_dropped_before_a_uri_is_stored() {

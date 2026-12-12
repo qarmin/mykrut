@@ -157,7 +157,7 @@ impl FileManager {
                 cx,
                 1500 + i,
                 &server.name,
-                "server",
+                crate::servers::scheme_icon(&server.uri),
                 false,
                 Msg::RemoteOpen(server.uri.clone()),
                 Some(Msg::EditServer(server.uri.clone())),
