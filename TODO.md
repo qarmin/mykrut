@@ -48,9 +48,8 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Testing and tooling
 
-- Screens registry (`--screen`, `--png`, `--tree`) as in the zelazo examples, plus golden screenshots.
+- Screens registry (named states for `--screen`, as in the zelazo examples) and golden screenshots; `--png`, `--tree`, `--stdio`, `--mcp`, `--control` exist (src/cli.rs) but `--explore` does not.
 - Harness tests for every dialog and the context menus; `Harness::explore` and pose sweep runs.
-- Control protocol flags (`--stdio`, `--control`) for driving the app from agents.
 
 ## Docs
 

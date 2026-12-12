@@ -15,6 +15,7 @@ pub fn init() {
         let filter = build_filter();
 
         let fmt_layer = tracing_subscriber::fmt::layer()
+            .with_writer(std::io::stderr)
             .with_target(true)
             .with_thread_names(true)
             .with_line_number(true)
