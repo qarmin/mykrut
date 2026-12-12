@@ -304,6 +304,27 @@ fn alt_shortcuts_navigate_like_a_browser() {
 }
 
 #[test]
+fn ctrl_digit_switches_to_that_tab() {
+    let dir = fixture("ctrl-digit");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    h.send(Msg::NewTab);
+    h.settle();
+    let ctrl = zelazo::app::Modifiers::CTRL;
+    h.press_key(Key::Char('1'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 0);
+    h.press_key(Key::Char('3'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    h.press_key(Key::Char('9'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
     let dir = fixture("pane-bar");
     let mut h = harness(&dir);

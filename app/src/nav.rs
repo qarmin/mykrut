@@ -112,6 +112,14 @@ impl FileManager {
             (Key::F(3), _) => self.apply(Msg::ToggleSplit),
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),
+            (Key::Char(c @ '1'..='9'), true) if !modifiers.shift => {
+                let index = c as usize - '1' as usize;
+                if index < self.tabs.len() {
+                    self.apply(Msg::SelectTab(index))
+                } else {
+                    Task::none()
+                }
+            }
             (Key::Tab, true) => self.apply(Msg::CycleTab(!modifiers.shift)),
             (Key::Char('n'), true) if !modifiers.shift => self.apply(Msg::StartNewFile),
             (Key::Char('n'), true) if modifiers.shift => self.apply(Msg::StartNewFolder),
