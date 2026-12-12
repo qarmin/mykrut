@@ -4,7 +4,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Foundation and build
 
-- Icons: the grid view and a symlink emblem overlay (`symlink-emblem.svg`) still need wiring; view toggle icons (`view-*.svg`).
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
 - CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
 - Decide on `rust-version` (imagia needs 1.99) and clean unused workspace lints/deps.
@@ -13,7 +12,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Grid view: item size scrubber in the UI, Ctrl+wheel zoom (only Ctrl+plus/minus and Ctrl+G exist), symlink emblem, persisted per-tab mode.
+- Grid view: item size scrubber in the UI, Ctrl+wheel zoom (only Ctrl+plus/minus and Ctrl+G exist), persisted per-tab mode.
 
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: rubber-band selection.

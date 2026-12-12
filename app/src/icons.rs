@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use mykrut_core::{FileEntry, icon_for_entry};
 use zelazo_app::Element;
-use zelazo_ir::{Dimension, LayoutStyle, Size};
+use zelazo_ir::{Dimension, Edges, LayoutStyle, Position, Size};
 use zelazo_raster_cpu::SharedAssets;
 use zelazo_svg::{SvgAssets, SvgSource};
 
@@ -48,5 +48,17 @@ pub fn colored<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Ms
 }
 
 pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> Element<Msg> {
-    themed(key, icon_for_entry(entry), size)
+    let key = key.into();
+    let icon = themed(key.clone(), icon_for_entry(entry), size);
+    if !entry.is_symlink {
+        return icon;
+    }
+    let badge = (size / 2).max(8);
+    let emblem = themed(format!("{key}-link"), "symlink-emblem", badge).layout(LayoutStyle {
+        size: Size { width: Dimension::Px(badge as f32), height: Dimension::Px(badge as f32) },
+        position: Position::Absolute,
+        inset: Edges { top: None, right: Some(0.0), bottom: Some(0.0), left: None },
+        ..LayoutStyle::default()
+    });
+    Element::container(format!("{key}-linkbox")).layout(fixed_square(size)).with_children([icon, emblem])
 }

@@ -480,3 +480,17 @@ fn encrypted_archive_asks_for_password() {
     wait_until(&mut h, "extracted", |app| app.dialog.is_none() && app.error.is_none() && app.tab().entries().filter(|e| e.is_dir()).count() == 3);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn symlink_rows_get_an_emblem_over_the_icon() {
+    let dir = fixture("emblem");
+    std::os::unix::fs::symlink(dir.join("sub"), dir.join("link-to-sub")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let index = (0..h.app().tab().len()).find(|&i| h.app().tab().entry(i).is_some_and(|e| e.is_symlink)).unwrap();
+    let icon = h.rect(format!("t0-row-{index}-icon").as_str()).unwrap();
+    let emblem = h.rect(format!("t0-row-{index}-icon-link").as_str()).unwrap();
+    assert!(emblem.width > 0.0 && emblem.width < icon.width);
+    assert!(emblem.x >= icon.x && emblem.y + emblem.height <= icon.y + icon.height + 0.5);
+    fs::remove_dir_all(&dir).unwrap();
+}
