@@ -356,3 +356,28 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn search_in_the_trash_finds_deleted_files_with_their_deletion_time() {
+    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = fixture("trash-search");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::TrashSelected);
+    wait_for(&mut h, "trash", |app| {
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+    });
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    h.send(Msg::Go(trash.clone()));
+    wait_for(&mut h, "trash view", |app| app.tab().in_trash() && !app.tab().loading);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("a.txt".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() >= 1
+    });
+    let hit = h.app().tab().entries().find(|e| e.name() == "a.txt").unwrap().mtime;
+    assert_eq!(Some(hit), mykrut_core::trash_io::deletion_time(&trash.join("a.txt")));
+    fs::remove_file(trash.join("a.txt")).unwrap();
+    let _ = fs::remove_file(trash.parent().unwrap().join("info/a.txt.trashinfo"));
+    fs::remove_dir_all(&dir).unwrap();
+}
