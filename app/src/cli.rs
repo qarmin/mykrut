@@ -106,6 +106,7 @@ pub fn run() -> Result<()> {
             };
             let inbox = app.inbox.clone();
             let shared = app.thumbs.shared.clone();
+            let window = common.size.unwrap_or(app.saved_window);
             let options = WindowOptions {
                 title: title.to_owned(),
                 control,
@@ -113,11 +114,12 @@ pub fn run() -> Result<()> {
                 ..common.window_options()
             };
             run_app(app, options, |mut harness| {
-                harness = harness.assets(icons::assets(shared));
+                harness = harness.size(window.0, window.1).assets(icons::assets(shared));
                 harness.runtime_mut().listen(&inbox);
                 harness.runtime_mut().send(Msg::ApplyTheme);
                 harness.runtime_mut().send(Msg::Refresh);
                 harness.runtime_mut().send(Msg::DevicesTick);
+                harness.runtime_mut().send(Msg::WindowSizeTick);
                 Server::new(harness)
             })?;
         }

@@ -6,7 +6,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
 - CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
-- Settings: `window_size` is not wired: zelazo WindowOptions has no initial size and no resize event.
+- Window size is restored at start (`prepare` closure of `run_app` sets the harness size) and saved by a 2 s timer from the size the view saw; missing: window position, maximized state (zelazo has no such events).
 
 ## UI components (port from the old `.slint` files)
 

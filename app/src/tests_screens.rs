@@ -14,6 +14,12 @@ fn sandbox(name: &str) -> (PathBuf, PathBuf) {
     let home = root.join("home").join("user");
     std::fs::create_dir_all(&home).unwrap();
     crate::mock::populate(&root, &home).unwrap();
+    // The bundled test fonts have no CJK glyphs, so that name would be a missing-glyph diagnostic wherever it is visible.
+    for entry in std::fs::read_dir(home.join("Documents")).unwrap().flatten() {
+        if !entry.file_name().to_string_lossy().is_ascii() {
+            std::fs::remove_file(entry.path()).unwrap();
+        }
+    }
     (root, home)
 }
 

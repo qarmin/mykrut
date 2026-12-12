@@ -324,3 +324,17 @@ fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
     h.save_png(std::path::Path::new("../tmp/pane_bar.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_window_size_is_noticed_and_saved_by_a_timer() {
+    let dir = fixture("window-size");
+    let mut h = harness(&dir);
+    assert_ne!(h.app().saved_window, (900, 600));
+    h.rect("toolbar").unwrap();
+    h.send(Msg::SelectAll);
+    h.rect("toolbar").unwrap();
+    h.send(Msg::WindowSizeTick);
+    h.settle();
+    assert_eq!(h.app().saved_window, (900, 600));
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -75,6 +75,7 @@ impl App for FileManager {
 
 impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
+        self.note_window_size(cx);
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let nav = self.nav_geometry(cx);
         let body = split_view(

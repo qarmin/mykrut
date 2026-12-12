@@ -41,6 +41,7 @@ mod udisks;
 mod undo;
 mod view;
 mod watcher;
+mod window_size;
 
 #[cfg(test)]
 mod tests;
