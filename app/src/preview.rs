@@ -1,0 +1,139 @@
+//! Quick preview (Space): a large image or the head of a text file in a dialog.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use zelazo::app::{Element, Space, Task, ViewCx};
+use zelazo::ir::{Dimension, LayoutStyle, Size};
+use zelazo::raster::SharedAssets;
+use zelazo::scene::Rgba8Image;
+use zelazo::widgets::{button, column, dialog_with_width, label, muted};
+
+use crate::model::{FileManager, Msg};
+use crate::thumbs::Ready;
+
+const ASSET: &str = "preview:current";
+const IMAGE_PX: u32 = 1280;
+const SHOWN_PX: (f32, f32) = (680.0, 440.0);
+const TEXT_BYTES: usize = 8 * 1024;
+const TEXT_LINES: usize = 24;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Body {
+    Image(Ready),
+    Text(String),
+    Unsupported,
+}
+
+#[derive(Debug)]
+pub struct Preview {
+    pub path: PathBuf,
+    pub body: Option<Body>,
+    shared: SharedAssets,
+}
+
+impl Drop for Preview {
+    fn drop(&mut self) {
+        self.shared.remove(ASSET);
+    }
+}
+
+fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
+    if mime.starts_with("image/") {
+        let Ok(thumb) = imagia::thumbnail_file(path, IMAGE_PX, IMAGE_PX) else {
+            return Body::Unsupported;
+        };
+        let (width, height) = (thumb.image.width(), thumb.image.height());
+        let data = thumb.image.into_rgba8();
+        let source = shared.replace(ASSET, Rgba8Image { width, height, data });
+        return Body::Image(Ready { source, width, height });
+    }
+    let mut head = Vec::new();
+    let read = std::fs::File::open(path).and_then(|f| f.take(TEXT_BYTES as u64).read_to_end(&mut head));
+    if read.is_err() || head.contains(&0) {
+        return Body::Unsupported;
+    }
+    let text = String::from_utf8_lossy(&head);
+    Body::Text(text.lines().take(TEXT_LINES).collect::<Vec<_>>().join("\n"))
+}
+
+impl FileManager {
+    fn preview_target(&self) -> Option<(PathBuf, String)> {
+        let tab = self.tab();
+        let entry = match tab.selected_entries().as_slice() {
+            [only] => Some(*only),
+            _ => tab.cursor.and_then(|row| tab.entry(row)),
+        }?;
+        (!entry.is_dir()).then(|| (entry.path.clone(), entry.mime.clone().unwrap_or_default()))
+    }
+
+    pub(crate) fn toggle_preview(&mut self) -> Task<Msg> {
+        if self.preview.take().is_some() {
+            return Task::none();
+        }
+        let Some((path, mime)) = self.preview_target() else {
+            return Task::none();
+        };
+        let shared = self.thumbs.shared.clone();
+        self.preview = Some(Preview {
+            path: path.clone(),
+            body: None,
+            shared: shared.clone(),
+        });
+        Task::run(move || {
+            let body = load(&path, &mime, &shared);
+            Msg::PreviewLoaded(path, body)
+        })
+    }
+
+    pub(crate) fn apply_preview(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::TogglePreview => return self.toggle_preview(),
+            Msg::ClosePreview => self.preview = None,
+            Msg::PreviewLoaded(path, body) => {
+                if let Some(p) = self.preview.as_mut().filter(|p| p.path == path) {
+                    p.body = Some(body);
+                }
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    pub(crate) fn preview_dialog(cx: &ViewCx, preview: &Preview) -> Element<Msg> {
+        let name = preview
+            .path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let body: Element<Msg> = match &preview.body {
+            None => muted("preview-body", "Loading...".to_owned()),
+            Some(Body::Unsupported) => muted("preview-body", "No preview available".to_owned()),
+            Some(Body::Text(text)) => label("preview-body", text.clone()),
+            Some(Body::Image(ready)) => {
+                let scale = (SHOWN_PX.0 / ready.width as f32)
+                    .min(SHOWN_PX.1 / ready.height as f32)
+                    .min(1.0);
+                Element::image("preview-body", ready.source.clone()).layout(LayoutStyle {
+                    size: Size {
+                        width: Dimension::Px((ready.width as f32 * scale).round().max(1.0)),
+                        height: Dimension::Px((ready.height as f32 * scale).round().max(1.0)),
+                    },
+                    ..LayoutStyle::default()
+                })
+            }
+        };
+        let close = button(cx, "preview-close", "Close")
+            .primary()
+            .on_press(Msg::ClosePreview);
+        crate::dialogs::dismissable(
+            dialog_with_width(
+                cx,
+                "preview",
+                &name,
+                720.0,
+                [column(cx, "preview-col", Space::Md, [body, close])],
+            ),
+            Msg::ClosePreview,
+        )
+    }
+}

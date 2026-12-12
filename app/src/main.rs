@@ -27,6 +27,7 @@ mod openwith;
 mod pane_bar;
 mod placeholder;
 mod places;
+mod preview;
 mod props;
 mod remote;
 mod screens;

@@ -12,6 +12,12 @@ pub struct Nav {
 
 impl FileManager {
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
+        if self.preview.is_some() {
+            if matches!(key, Key::Space | Key::Escape) {
+                self.preview = None;
+            }
+            return Task::none();
+        }
         if self.dialog.is_some()
             || self.transfer.is_some()
             || self.properties.is_some()
@@ -77,6 +83,7 @@ impl FileManager {
                 }
                 Task::none()
             }
+            (Key::Space, false) if !modifiers.shift => self.apply(Msg::TogglePreview),
             (Key::Char('f'), true) => self.apply(Msg::SearchOpen),
             (Key::Escape, _) if self.tab().search.is_some() => self.apply(Msg::SearchClose),
             (Key::Escape, _) => {

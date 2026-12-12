@@ -50,6 +50,7 @@ pub struct FileManager {
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
+    pub preview: Option<crate::preview::Preview>,
     /// Visibility of the Size, Modified and Type columns.
     pub columns: [bool; 3],
     pub col_widths: [f32; 3],
@@ -110,6 +111,7 @@ impl FileManager {
             bookmarks: crate::bookmarks::load(),
             servers: crate::servers::load(),
             properties: None,
+            preview: None,
             columns: [
                 persisted.col_size_visible,
                 persisted.col_modified_visible,
@@ -472,6 +474,7 @@ impl FileManager {
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..) => return self.apply_props(&msg),
+            Msg::TogglePreview | Msg::ClosePreview | Msg::PreviewLoaded(..) => return self.apply_preview(msg),
             other => return self.apply_transfer(other),
         }
         Task::none()

@@ -50,7 +50,9 @@ fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() 
     assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: true }));
     h.send(Msg::DialogInput("secret".into()));
     h.send(Msg::DialogOk);
-    wait_for(&mut h, "the error of a device without a block object", |app| app.error.is_some());
+    wait_for(&mut h, "the error of a device without a block object", |app| {
+        app.error.is_some()
+    });
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -119,7 +121,10 @@ fn opening_a_bookmark_of_a_deleted_folder_offers_to_remove_it() {
     assert!(h.app().bookmarks.entries.is_empty());
     h.send(Msg::Go(dir.join("nowhere")));
     h.settle();
-    assert!(h.app().dialog.is_none(), "an unbookmarked missing folder only shows the error");
+    assert!(
+        h.app().dialog.is_none(),
+        "an unbookmarked missing folder only shows the error"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -128,9 +133,75 @@ fn ctrl_d_bookmarks_the_current_folder() {
     let dir = fixture("ctrl-d");
     let mut h = harness(&dir);
     h.settle();
-    h.press_key(zelazo::app::Key::Char('d'), zelazo::app::Modifiers::CTRL).unwrap();
+    h.press_key(zelazo::app::Key::Char('d'), zelazo::app::Modifiers::CTRL)
+        .unwrap();
     h.settle();
     assert_eq!(h.app().bookmarks.entries.len(), 1);
     assert_eq!(h.app().bookmarks.entries[0].path, dir.display().to_string());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+fn open_preview(h: &mut zelazo::test::Harness<crate::model::FileManager>, name: &str) {
+    let row = h.app().tab().entries().position(|e| e.name() == name).unwrap();
+    h.send(Msg::RowDown {
+        row,
+        modifiers: zelazo::app::Modifiers::NONE,
+        clicks: 1,
+    });
+    h.press_key(zelazo::app::Key::Space, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    wait_for(h, "the preview body", |a| {
+        a.preview.as_ref().is_some_and(|p| p.body.is_some())
+    });
+}
+
+#[test]
+fn space_previews_text_and_images_and_closes_again() {
+    use crate::preview::Body;
+    let dir = fixture("preview");
+    fs::write(dir.join("a.txt"), "first line\nsecond line\n").unwrap();
+    fs::write(dir.join("blob.bin"), [0u8, 1, 2, 3]).unwrap();
+    let image = imagia::Image::from_u8(40, 20, imagia::ColorType::Rgba, vec![200; 40 * 20 * 4]).unwrap();
+    fs::write(dir.join("p.png"), image.to_png().unwrap()).unwrap();
+    let mut h = harness(&dir);
+    open_preview(&mut h, "a.txt");
+    h.settle();
+    assert!(matches!(&h.app().preview.as_ref().unwrap().body, Some(Body::Text(t)) if t.starts_with("first line")));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(zelazo::app::Key::Escape, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    h.settle();
+    assert!(h.app().preview.is_none(), "escape");
+    open_preview(&mut h, "blob.bin");
+    assert_eq!(h.app().preview.as_ref().unwrap().body, Some(Body::Unsupported));
+    h.send(Msg::ClosePreview);
+    open_preview(&mut h, "p.png");
+    h.settle();
+    assert!(matches!(&h.app().preview.as_ref().unwrap().body, Some(Body::Image(r)) if r.width == 40));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(zelazo::app::Key::Escape, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    h.settle();
+    assert!(h.app().preview.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/screenshot_preview.png"]
+fn screenshot_preview() {
+    let dir = fixture("preview-shot");
+    let image = imagia::Image::from_u8(
+        300,
+        200,
+        imagia::ColorType::Rgba,
+        [30u8, 120, 200, 255].repeat(300 * 200),
+    )
+    .unwrap();
+    fs::write(dir.join("p.png"), image.to_png().unwrap()).unwrap();
+    let mut h = harness(&dir);
+    open_preview(&mut h, "p.png");
+    h.settle();
+    h.save_png(std::path::Path::new("../tmp/screenshot_preview.png"))
+        .unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
