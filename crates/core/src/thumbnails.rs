@@ -709,4 +709,32 @@ mod tests {
         generate_audio(&src, ThumbSize::Large).unwrap_err();
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn an_audio_file_with_an_embedded_cover_gets_it_as_a_thumbnail() {
+        use lofty::config::WriteOptions;
+        use lofty::picture::{MimeType, Picture, PictureType};
+        use lofty::tag::{Tag, TagExt, TagType};
+
+        let dir = tmp();
+        let cover = dir.join("cover.png");
+        save_solid(&cover, 64, 32, [200, 30, 30, 255]);
+        let src = dir.join("song.mp3");
+        // MPEG-1 Layer III, 128 kbit/s, 44.1 kHz: a 417 byte frame; lofty needs a few to find the stream.
+        let frame = [&[0xFF, 0xFB, 0x90, 0x00][..], &[0u8; 413][..]].concat();
+        fs::write(&src, frame.repeat(8)).unwrap();
+        let mut tag = Tag::new(TagType::Id3v2);
+        let picture = Picture::unchecked(fs::read(&cover).unwrap())
+            .pic_type(PictureType::CoverFront)
+            .mime_type(MimeType::Png)
+            .build();
+        tag.push_picture(picture);
+        tag.save_to_path(&src, WriteOptions::default()).unwrap();
+
+        let thumb = generate_audio(&src, ThumbSize::Large).unwrap();
+        let image = imagia::decode_file(&thumb).unwrap();
+        assert_eq!((image.width(), image.height()), (64, 32));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_file(thumb);
+    }
 }
