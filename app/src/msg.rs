@@ -26,6 +26,11 @@ pub enum Msg {
         result: Result<Arc<Vec<FileEntry>>, String>,
         free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
+    ListedHead {
+        tab: u64,
+        token: u64,
+        entries: Arc<Vec<FileEntry>>,
+    },
     ShowHidden(bool),
     SortBy(SortKey),
     RowDown {

@@ -75,7 +75,8 @@ impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
         crate::icons::set_mono(persisted.icon_style == 1);
-        let mut first = Tab::new(0, start);
+        let inbox = Inbox::new();
+        let mut first = Tab::new(0, start, inbox.clone());
         if persisted.view_mode == 1 {
             first.mode = ViewMode::Grid;
         }
@@ -95,7 +96,7 @@ impl FileManager {
             band: None,
             band_base: None,
             error: None,
-            inbox: Inbox::new(),
+            inbox,
             clipboard: None,
             transfer: None,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
@@ -171,6 +172,21 @@ impl FileManager {
             text.push_str(&format!(" | {note}"));
         }
         text
+    }
+
+    /// The first entries of a big folder, while the rest is still being read; ignored once the listing is complete.
+    fn listed_head(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
+        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        let Some(target) = self
+            .tabs
+            .iter_mut()
+            .find(|t| t.id == tab && t.listing_token == token && t.loading && t.search.is_none())
+        else {
+            return Task::none();
+        };
+        target.all = entries.to_vec();
+        target.rebuild(hidden, key, descending);
+        self.pump_thumbnails()
     }
 
     fn listed(
@@ -256,6 +272,7 @@ impl FileManager {
                 result,
                 free_space,
             } => return self.listed(tab, token, result, free_space),
+            Msg::ListedHead { tab, token, entries } => return self.listed_head(tab, token, &entries),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();

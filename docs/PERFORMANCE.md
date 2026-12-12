@@ -32,7 +32,7 @@ What changed:
 - Status bar: the selection keeps the size of each selected path (`Selection`), so the status line is O(selection) instead of scanning 100k entries with hash lookups on every update. This was the 28 ms keyboard frame and the 42 ms grid scroll frame.
 - Everything runs the listing on a task thread (`Task::run`), the UI thread only does the sort and the diff of 239 visible nodes. Only the visible rows exist as nodes (`virtual_list`), so cost does not depend on the folder size.
 
-Not done: incremental display of a listing while it is still being read (the UI shows "Loading..." for the 55 ms), a watcher, and measuring against the old Slint build (the old binary is not reproducible from this tree any more; qualitatively Slint's `ListView` also virtualises, but the model had to be rebuilt as a `VecModel` of 100k rows with an image per row, which is where the old app spent most of its time).
+Later added: the first 2000 entries of a bigger folder are shown while the rest is read. Not done: appending further chunks, a watcher for it, and measuring against the old Slint build (the old binary is not reproducible from this tree any more; qualitatively Slint's `ListView` also virtualises, but the model had to be rebuilt as a `VecModel` of 100k rows with an image per row, which is where the old app spent most of its time).
 
 ## Thumbnails (imagia)
 
@@ -57,6 +57,6 @@ Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cach
 
 ## Ideas not done yet
 
-- Stream the listing in chunks (first 2000 entries immediately) for network filesystems.
+- Append the listing in several chunks (today: the first 2000 entries, then the complete listing replaces them) and measure on a real network filesystem.
 - Move `Selection` / `order` rebuilds off the UI thread above ~500k entries (sort of 100k takes 12 ms with `par_sort_by`, so it only matters far beyond that).
 - `imagia::Batch` to cap the decode threads of the thumbnail jobs when the window and other work compete for cores.

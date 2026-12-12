@@ -34,7 +34,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Watching and performance
 
-- Incremental (chunked) listing of 100k+ entries and of slow network filesystems; see `docs/PERFORMANCE.md`.
+- Chunked listing: the first 2000 entries of a bigger folder are shown while the rest is read (`LocalFs::list_streaming`, `Msg::ListedHead`); missing: appending further chunks instead of one final replace, a progress count in the status bar, and measuring on a real slow network folder.
 - UI stall watchdog equivalent (frame time overlay is available with F12 in zelazo).
 
 ## Testing and tooling

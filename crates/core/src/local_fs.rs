@@ -37,7 +37,14 @@ impl LocalFs {
     /// One `lstat` per entry (a second `stat` only for symlinks). Content sniffing of extensionless files costs an
     /// open + read each, so it is skipped in huge directories.
     pub fn list_sync(path: &Path) -> Result<Vec<FileEntry>> {
-        let dents: Vec<std::fs::DirEntry> = std::fs::read_dir(path)
+        Self::list_streaming(path, usize::MAX, |_| {})
+    }
+
+    /// Like [`Self::list_sync`], but when the folder holds more than `head` entries `on_head` first gets the first
+    /// `head` of them as soon as they are read, so a huge or slow (network) folder can be shown while the rest is still
+    /// being read. The return value is always the complete listing.
+    pub fn list_streaming(path: &Path, head: usize, on_head: impl FnOnce(Vec<FileEntry>)) -> Result<Vec<FileEntry>> {
+        let mut dents = std::fs::read_dir(path)
             .with_context(|| format!("read_dir({})", path.display()))?
             .filter_map(|d| match d {
                 Ok(d) => Some(d),
@@ -45,19 +52,14 @@ impl LocalFs {
                     warn!(?err, "skip unreadable entry");
                     None
                 }
-            })
-            .collect();
-        // The per-entry lstat dominates; it parallelises well on a warm dentry cache.
-        let mut entries: Vec<FileEntry> = dents
-            .par_iter()
-            .filter_map(|dent| match Self::entry_from_std_dirent(dent) {
-                Ok(e) => Some(e),
-                Err(err) => {
-                    warn!(?err, path = %dent.path().display(), "skip entry");
-                    None
-                }
-            })
-            .collect();
+            });
+        let first: Vec<std::fs::DirEntry> = dents.by_ref().take(head).collect();
+        let mut entries = Self::stat_all(&first);
+        let rest: Vec<std::fs::DirEntry> = dents.collect();
+        if !rest.is_empty() {
+            on_head(entries.clone());
+            entries.extend(Self::stat_all(&rest));
+        }
         if entries.len() <= SNIFF_LIMIT {
             for entry in entries
                 .iter_mut()
@@ -67,6 +69,20 @@ impl LocalFs {
             }
         }
         Ok(entries)
+    }
+
+    /// The per-entry lstat dominates; it parallelises well on a warm dentry cache.
+    fn stat_all(dents: &[std::fs::DirEntry]) -> Vec<FileEntry> {
+        dents
+            .par_iter()
+            .filter_map(|dent| match Self::entry_from_std_dirent(dent) {
+                Ok(e) => Some(e),
+                Err(err) => {
+                    warn!(?err, path = %dent.path().display(), "skip entry");
+                    None
+                }
+            })
+            .collect()
     }
 
     /// Builds the entry of a single path (used by search results).
@@ -193,4 +209,39 @@ fn sniff(path: &Path) -> Option<String> {
         .ok()
         .flatten()
         .map(|kind| kind.mime_type().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder_with(count: usize) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("mykrut-stream-{count}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for i in 0..count {
+            std::fs::write(dir.join(format!("f{i}.txt")), b"x").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_big_folder_reports_its_head_first_and_returns_everything() {
+        let dir = folder_with(25);
+        let mut head = None;
+        let all = LocalFs::list_streaming(&dir, 10, |first| head = Some(first.len())).unwrap();
+        assert_eq!(head, Some(10));
+        assert_eq!(all.len(), 25);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_small_folder_has_no_head_callback() {
+        let dir = folder_with(8);
+        let mut called = false;
+        let all = LocalFs::list_streaming(&dir, 10, |_| called = true).unwrap();
+        assert!(!called);
+        assert_eq!(all.len(), 8);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

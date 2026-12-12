@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use mykrut_core::disk_space::DiskSpace;
 use mykrut_core::{FileEntry, LocalFs};
-use zelazo::app::{Modifiers, Task};
+use zelazo::app::{Inbox, Modifiers, Task};
 
 use crate::listing::{self, SortKey};
 use crate::model::Msg;
@@ -61,11 +61,16 @@ pub struct Tab {
     pub type_ahead: Option<TypeAhead>,
     pub mode: ViewMode,
     pub search: Option<Search>,
+    inbox: Inbox<Msg>,
 }
 
+/// How many entries of a big folder are shown before the rest has been read.
+const HEAD: usize = 2000;
+
 impl Tab {
-    pub fn new(id: u64, path: PathBuf) -> Self {
+    pub fn new(id: u64, path: PathBuf, inbox: Inbox<Msg>) -> Self {
         Self {
+            inbox,
             id,
             path_text: path.display().to_string(),
             current: path,
@@ -91,7 +96,7 @@ impl Tab {
 
     /// A new tab on the same folder, without its listing.
     pub fn duplicate(&self, id: u64) -> Self {
-        let mut tab = Self::new(id, self.current.clone());
+        let mut tab = Self::new(id, self.current.clone(), self.inbox.clone());
         tab.mode = self.mode;
         tab
     }
@@ -105,12 +110,21 @@ impl Tab {
     pub fn load(&mut self) -> Task<Msg> {
         self.listing_token += 1;
         self.loading = true;
-        let (token, tab, path) = (self.listing_token, self.id, self.current.clone());
+        let (token, tab, path, inbox) = (self.listing_token, self.id, self.current.clone(), self.inbox.clone());
         Task::run(move || Msg::Listed {
             tab,
             token,
             result: crate::mock_chaos::gate("listing")
-                .and_then(|()| LocalFs::list_sync(&path).map_err(|e| format!("{e:#}")))
+                .and_then(|()| {
+                    LocalFs::list_streaming(&path, HEAD, |head| {
+                        inbox.send(Msg::ListedHead {
+                            tab,
+                            token,
+                            entries: Arc::new(head),
+                        });
+                    })
+                    .map_err(|e| format!("{e:#}"))
+                })
                 .map(Arc::new),
             free_space: mykrut_core::disk_space::query(&path),
         })
