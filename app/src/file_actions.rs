@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use tracing::{info, warn};
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
 use crate::undo::UndoOp;

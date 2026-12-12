@@ -1,10 +1,10 @@
-use zelazo_app::{Element, Space, ViewCx};
-use zelazo_ir::tokens::color;
-use zelazo_ir::{
+use zelazo::app::{Element, Space, ViewCx};
+use zelazo::ir::tokens::color;
+use zelazo::ir::{
     Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Role, Size, State, Style, TextAlign, TextOverflow,
     Token,
 };
-use zelazo_widgets::virtual_list;
+use zelazo::widgets::virtual_list;
 
 use crate::band::BandLayout;
 use crate::icons;
@@ -86,8 +86,6 @@ impl FileManager {
             );
             list = list.scroll_to(tab.reveal, y);
         }
-        // The list listens for scroll, so any fill with a `-hover` variant would light up the whole empty area under the
-        // pointer; BACKGROUND has none (and no border: border has one too).
         let layout = BandLayout::Grid {
             cols,
             cell_w: cell_width(item),
@@ -95,11 +93,6 @@ impl FileManager {
         };
         let mut rows = list
             .build(|r| self.grid_row(cx, ti, r, cols, item))
-            .map_node(|mut n| {
-                n.style.fill = Some(Token::new(color::BACKGROUND));
-                n.style.border = Some(Token::new(color::BACKGROUND));
-                n
-            })
             .on_scroll(|_, y| Msg::GridScrolled(y));
         if let Some(band) = self.band.filter(|_| active) {
             rows = rows.child(crate::band::outline(&band));

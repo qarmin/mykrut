@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
-use zelazo_protocol::Server;
-use zelazo_shell::cli::{self, Common, Mode};
-use zelazo_shell::{WindowOptions, run_app};
-use zelazo_test::Harness;
+use zelazo::protocol::Server;
+use zelazo::shell::cli::{self, Common, Mode};
+use zelazo::shell::{WindowOptions, run_app};
+use zelazo::test::Harness;
 
 use crate::icons;
 use crate::model::{FileManager, Msg};

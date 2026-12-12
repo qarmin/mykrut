@@ -1,10 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use mykrut_core::{FileEntry, icon_for_entry};
-use zelazo_app::Element;
-use zelazo_ir::{Dimension, Edges, LayoutStyle, Position, Size};
-use zelazo_raster_cpu::SharedAssets;
-use zelazo_svg::{SvgAssets, SvgSource};
+use zelazo::app::Element;
+use zelazo::ir::{Dimension, Edges, LayoutStyle, Position, Size};
+use zelazo::raster::SharedAssets;
+use zelazo::svg::{SvgAssets, SvgSource};
 
 use crate::icon_files::FILES;
 

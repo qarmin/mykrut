@@ -9,16 +9,7 @@ version = "0.1.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
-zelazo-app = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-ir = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-shell = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-theme = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-widgets = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-test = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-protocol = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-raster-cpu = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-svg = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
-zelazo-scene = { git = "https://github.com/qarmin/zelazo", branch = "fxes" }
+zelazo = { git = "https://github.com/qarmin/zelazo", branch = "fxes", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "wayland-csd", "system-fonts", "svg", "protocol", "test"] }
 anyhow = "1"
 thiserror = "2"
 tracing = "0.1"

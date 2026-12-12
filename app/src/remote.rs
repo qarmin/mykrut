@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
 

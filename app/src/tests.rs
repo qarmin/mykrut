@@ -1,6 +1,6 @@
 use std::fs;
 
-use zelazo_test::Harness;
+use zelazo::test::Harness;
 
 use crate::model::{FileManager, Msg};
 
@@ -40,6 +40,13 @@ pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
     h.send(Msg::Refresh);
     h.settle();
     h
+}
+
+pub(crate) fn wait_for(h: &mut Harness<FileManager>, what: &str, cond: impl FnMut(&FileManager) -> bool) {
+    assert!(
+        h.wait_until(std::time::Duration::from_secs(20), cond),
+        "timed out waiting for {what}"
+    );
 }
 
 #[test]

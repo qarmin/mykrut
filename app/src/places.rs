@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
-use zelazo_app::{Element, Space, Task, ViewCx};
-use zelazo_ir::{Dimension, FlexDirection, LayoutStyle, Overflow, Size, Style, TextOverflow};
-use zelazo_widgets::{button, column, muted, progress_bar, row};
+use zelazo::app::{Element, Space, Task, ViewCx};
+use zelazo::ir::{Overflow, TextAlign};
+use zelazo::widgets::{button, column, muted, progress_bar, row};
 
 use crate::devices::Device;
 use crate::icons;
@@ -64,28 +64,10 @@ impl FileManager {
         context: Option<Msg>,
     ) -> Element<Msg> {
         let key = format!("place-{index}");
-        let mut b = button(cx, &key, name.to_owned());
+        let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start);
         b = if active { b.secondary() } else { b.ghost() };
-        let b = b.build::<Msg>().map_node(|mut n| {
-            n.children.clear();
-            n.layout.justify = zelazo_ir::Justify::Start;
-            n.layout.direction = FlexDirection::Row;
-            n.layout.gap = 8.0;
-            n
-        });
-        let label = Element::text(format!("{key}-name"), name.to_owned())
-            .layout(LayoutStyle {
-                shrink: 1.0,
-                min_size: Size {
-                    width: Dimension::Px(0.0),
-                    height: Dimension::Auto,
-                },
-                ..LayoutStyle::default()
-            })
-            .style(Style::default().text_overflow(TextOverflow::Ellipsis));
         let b = b
-            .child(icons::themed(format!("{key}-icon"), icon, 18))
-            .child(label)
+            .with_icon(icons::themed(format!("{key}-icon"), icon, 18))
             .on_press(press);
         match context {
             Some(msg) => b.on_context_menu(move |_| msg.clone()),

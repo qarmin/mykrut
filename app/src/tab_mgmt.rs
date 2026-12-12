@@ -1,4 +1,4 @@
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::FileManager;
 use crate::msg::Msg;

@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use zelazo_app::{Key, Modifiers};
+use zelazo::app::{Key, Modifiers};
 
 use crate::listing::SortKey;
 use crate::model::Msg;

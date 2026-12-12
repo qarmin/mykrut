@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use mykrut_core::disk_space;
 use tracing::warn;
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::{FileManager, Msg};
 

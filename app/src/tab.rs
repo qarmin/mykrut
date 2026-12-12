@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use mykrut_core::disk_space::DiskSpace;
 use mykrut_core::{FileEntry, LocalFs};
-use zelazo_app::{Modifiers, Task};
+use zelazo::app::{Modifiers, Task};
 
 use crate::listing::{self, SortKey};
 use crate::model::Msg;

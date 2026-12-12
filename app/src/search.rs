@@ -4,8 +4,8 @@ use std::time::{Duration, Instant};
 
 use mykrut_core::{FileEntry, LocalFs};
 use walkdir::WalkDir;
-use zelazo_app::{Element, Inbox, Space, Task, ViewCx};
-use zelazo_widgets::{ElementExt, button, muted, row, text_input};
+use zelazo::app::{Element, Inbox, Space, Task, ViewCx};
+use zelazo::widgets::{ElementExt, button, muted, row, text_input};
 
 use crate::model::{FileManager, Msg};
 use crate::view::fill;

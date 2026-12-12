@@ -1,5 +1,5 @@
 use mykrut_core::copy_progress::Op;
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
 use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};

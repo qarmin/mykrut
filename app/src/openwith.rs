@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use tracing::warn;
-use zelazo_app::{Element, Space, Task, ViewCx};
-use zelazo_ir::tokens::color;
-use zelazo_ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token};
-use zelazo_widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list};
+use zelazo::app::{Element, Space, Task, ViewCx};
+use zelazo::ir::tokens::color;
+use zelazo::ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token};
+use zelazo::widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list};
 
 use crate::default_app::{self, DesktopApp};
 use crate::dialogs::dismissable;

@@ -1,7 +1,7 @@
 use mykrut_core::Conflict;
 use mykrut_core::copy_progress::Op;
-use zelazo_app::{Element, Key, Space, ViewCx};
-use zelazo_widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input};
+use zelazo::app::{Element, Key, Space, ViewCx};
+use zelazo::widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input};
 
 use crate::format_util::human_size;
 use crate::model::{Dialog, FileManager, Msg};

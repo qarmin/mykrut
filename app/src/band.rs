@@ -1,8 +1,8 @@
 //! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
 
-use zelazo_app::{DragMove, Element};
-use zelazo_ir::tokens::color;
-use zelazo_ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token};
+use zelazo::app::{DragMove, Element};
+use zelazo::ir::tokens::color;
+use zelazo::ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token};
 
 use crate::list_view::pane_msg;
 use crate::model::{FileManager, Msg};
@@ -150,7 +150,11 @@ mod tests {
     use super::*;
 
     fn band(layout: BandLayout, a: (f32, f32), b: (f32, f32)) -> Band {
-        Band { origin: a, cur: b, layout }
+        Band {
+            origin: a,
+            cur: b,
+            layout,
+        }
     }
 
     #[test]
@@ -164,7 +168,11 @@ mod tests {
 
     #[test]
     fn grid_band_selects_a_block_of_cells() {
-        let layout = BandLayout::Grid { cols: 4, cell_w: 100.0, cell_h: 100.0 };
+        let layout = BandLayout::Grid {
+            cols: 4,
+            cell_w: 100.0,
+            cell_h: 100.0,
+        };
         assert_eq!(band(layout, (150.0, 150.0), (250.0, 250.0)).hits(20), [5, 6, 9, 10]);
         assert_eq!(band(layout, (50.0, 50.0), (950.0, 50.0)).hits(3), [0, 1, 2]);
     }

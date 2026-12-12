@@ -1,6 +1,6 @@
 use std::fs;
 
-use zelazo_test::Selector;
+use zelazo::test::Selector;
 
 use crate::model::Msg;
 use crate::tests::{fixture, harness};
@@ -13,7 +13,7 @@ fn many(name: &str, n: usize) -> std::path::PathBuf {
     dir
 }
 
-fn names(h: &zelazo_test::Harness<crate::model::FileManager>) -> Vec<String> {
+fn names(h: &zelazo::test::Harness<crate::model::FileManager>) -> Vec<String> {
     let app = h.app();
     let mut v: Vec<String> = app
         .tab()
@@ -61,7 +61,7 @@ fn ctrl_drag_keeps_the_earlier_selection() {
     h.send(Msg::SelectAll);
     h.send(Msg::RowDown {
         row: 0,
-        modifiers: zelazo_app::Modifiers::CTRL,
+        modifiers: zelazo::app::Modifiers::CTRL,
         clicks: 1,
     });
     h.settle();
@@ -93,8 +93,8 @@ fn the_empty_area_of_the_grid_does_not_light_up_under_the_pointer() {
     h.settle();
     h.hover(Selector::Point(5.0, 5.0)).unwrap();
     h.settle();
-    let before = h.frame().unwrap().clone();
-    h.hover(Selector::Point(880.0, 300.0)).unwrap();
-    h.settle();
-    assert_eq!(&before, h.frame().unwrap(), "hovering the empty area must not repaint anything");
+    h.assert_no_visual_change(|h| {
+        h.hover(Selector::Point(880.0, 300.0)).unwrap();
+        h.settle();
+    });
 }

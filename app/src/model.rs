@@ -5,8 +5,8 @@ use std::time::Duration;
 use mykrut_core::FileEntry;
 use mykrut_core::disk_space::DiskSpace;
 use tracing::warn;
-use zelazo_app::{Inbox, Modifiers, Task};
-use zelazo_raster_cpu::SharedAssets;
+use zelazo::app::{Inbox, Modifiers, Task};
+use zelazo::raster::SharedAssets;
 
 use crate::listing::SortKey;
 use crate::places::{Place, standard_places};
@@ -240,7 +240,12 @@ impl FileManager {
                 }
             }
             Msg::Refresh => return self.tab_mut().load(),
-            Msg::Listed { tab, token, result, free_space } => return self.listed(tab, token, result, free_space),
+            Msg::Listed {
+                tab,
+                token,
+                result,
+                free_space,
+            } => return self.listed(tab, token, result, free_space),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();

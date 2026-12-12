@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use mykrut_core::bulk_rename::render_batch;
 use mykrut_core::validate_name;
-use zelazo_app::{Element, Space, ViewCx};
-use zelazo_widgets::{ElementExt, button, dialog, label, muted, row, text_input};
+use zelazo::app::{Element, Space, ViewCx};
+use zelazo::widgets::{ElementExt, button, dialog, label, muted, row, text_input};
 
 use crate::dialogs::dismissable;
 use crate::model::{FileManager, Msg};
@@ -90,7 +90,7 @@ impl FileManager {
                     ));
                 }
             }
-            Err(e) => body.push(zelazo_widgets::error_text("bulk-error", e.clone())),
+            Err(e) => body.push(zelazo::widgets::error_text("bulk-error", e.clone())),
         }
         body.push(row(
             cx,

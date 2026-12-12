@@ -4,8 +4,8 @@ use mykrut_core::copy_progress::CancelFlag;
 use mykrut_core::media_meta::probe;
 use mykrut_core::uid_map::{format_group, format_user};
 use mykrut_core::{FileEntry, deep_count};
-use zelazo_app::{Element, Inbox, Space, Task, ViewCx};
-use zelazo_widgets::{button, checkbox, column, dialog, label, muted, row};
+use zelazo::app::{Element, Inbox, Space, Task, ViewCx};
+use zelazo::widgets::{button, checkbox, column, dialog_with_width, label, muted, row};
 
 use crate::format_util::{human_mtime, human_size, kind_text};
 use crate::model::{FileManager, Msg};
@@ -286,6 +286,9 @@ impl FileManager {
             );
         }
         body.push(row(cx, "props-buttons", Space::Sm, buttons));
-        crate::dialogs::dismissable(dialog(cx, "properties", &props.title, body), Msg::CloseProperties)
+        crate::dialogs::dismissable(
+            dialog_with_width(cx, "properties", &props.title, 460.0, body),
+            Msg::CloseProperties,
+        )
     }
 }

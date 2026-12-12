@@ -95,6 +95,25 @@ Dwie konkretne sprawy z użycia aplikacji (zgłoszone przez użytkownika), obie 
 - **Test "nic się nie zmienia" jest tani i skuteczny**: `h.frame()` przed i po `hover` i `assert_eq!` (ramki są porównywalne) wyłapuje każdy niezamierzony efekt hover. Warto mieć to w `zelazo-test` jako `assert_no_visual_change(|h| h.hover(..))`.
 - **Wayland a środowisko procesu.** Tryb mock zmieniał `XDG_RUNTIME_DIR` i okno przestawało się otwierać; komunikat winita ("os error at .../wayland/event_loop/mod.rs:89: Could not find wayland compositor") nie wspomina, że szuka gniazda w `XDG_RUNTIME_DIR`/`WAYLAND_DISPLAY`. Do odtworzenia wystarczył `weston --backend=headless --socket=wl-test`, co warto opisać w dokumentacji zelazo przy testach okna (obecnie jest tylko Xvfb).
 
+## Stan po przejściu na gałąź `fxes` (żywa lista: poprawione i nadal otwarte)
+
+Zależność wskazuje teraz `branch = "fxes"` (jeden wpis `zelazo` z funkcjami `wgpu cpu clipboard x11 wayland wayland-csd system-fonts svg protocol test`; bez `glow`, `live`, `jpeg`, `tiff`, bo miniatury idą przez imagia). Aplikacja zbudowana, `cargo clippy --all-targets` czysto, 98 testów aplikacji + 1 mock + 39 rdzenia zielone.
+
+Poprawione na fxes (sprawdzone testem w aplikacji):
+
+- **Hover węzłów tylko od kółka**: usunięte obejście z `BACKGROUND` w siatce; pusty obszar siatki ma znów `SURFACE`, a test `the_empty_area_of_the_grid_does_not_light_up_under_the_pointer` (teraz przez `assert_no_visual_change`) przechodzi bez obejścia.
+- **`Harness::wait_until` i `assert_no_visual_change`**: trzy własne pętle z `settle`/`advance`/`sleep` i dwa lokalne helpery zastąpione jednym `tests::wait_for` (20 s limitu); zniknęło 7 ręcznych pętli z `Instant::now()`.
+- **`Modifiers::alt` / `meta`**: działają `Alt+Lewo/Prawo` (wstecz/dalej), `Alt+Góra` (wyżej), `Alt+Home`, `Alt+Enter` (właściwości); test `alt_shortcuts_navigate_like_a_browser` naciska je przez `press_key`. Znak z Alt nie trafia już do wyszukiwania "po pierwszej literze".
+- **`Button::align(TextAlign::Start)` + `with_icon`**: wpis paska bocznego to teraz zwykły `button(..).align(Start).with_icon(..)` zamiast ręcznie budowanego `Role::Button`.
+- **`dialog_with_width`**: używane we właściwościach (460 px); zrzut sprawdzony wzrokowo.
+- **Crate-parasol `zelazo` z funkcjami**: zamiast 10 wpisów `zelazo-*`; importy `zelazo::app`, `zelazo::ir`, `zelazo::widgets`, `zelazo::raster`... Wygodne, jedna zmiana w Cargo.toml i sed w źródłach.
+
+Nadal otwarte (zostają obejścia):
+
+- **Przycisk tylko z ikoną** nie istnieje: `Button::with_icon` zawsze dodaje etykietę (i odstęp), więc przyciski paska narzędzi i zamknięcia zakładki dalej czyszczą dzieci przez `map_node` i wstawiają glif. Propozycja: `button(..).icon_only(icon)` z nazwą (tooltip) jako dostępną nazwą.
+- Nagłówki kolumn listy (sortowanie ze strzałką, uchwyt zmiany szerokości) i zamykalne zakładki nadal są własnymi `Role::Button`/`Role::Tab`.
+- Wszystko z listy życzeń wyżej, czego ta sekcja nie wymienia jako poprawione: `on_visible`/`virtual_grid`, `Task::stream`, schowek plików i drag-and-drop na zewnątrz, Ctrl+kółko, rozmiar okna.
+
 ## Pozostałe zależności (krótko)
 
 Doświadczenie z nimi jest wąskie, więc to tylko to, co faktycznie bolało.

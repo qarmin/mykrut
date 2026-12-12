@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use mykrut_core::copy_progress::{self, CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, Progress};
-use zelazo_app::Inbox;
+use zelazo::app::Inbox;
 
 use crate::model::Msg;
 

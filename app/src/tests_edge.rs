@@ -1,9 +1,9 @@
 use std::fs;
 
-use zelazo_app::Key;
+use zelazo::app::Key;
 
 use crate::model::Msg;
-use crate::tests::{fixture, harness};
+use crate::tests::{fixture, harness, wait_for};
 use crate::tests_features::wait_idle;
 
 #[test]
@@ -105,23 +105,6 @@ fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
 
 /// The tests share one isolated trash, so the ones that empty or inspect it run one at a time.
 static TRASH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn wait_for(
-    h: &mut zelazo_test::Harness<crate::model::FileManager>,
-    what: &str,
-    cond: impl Fn(&crate::model::FileManager) -> bool,
-) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    loop {
-        h.settle();
-        if cond(h.app()) {
-            return;
-        }
-        assert!(std::time::Instant::now() < deadline, "timed out waiting for {what}");
-        h.advance(30);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-}
 
 #[test]
 fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
@@ -273,7 +256,7 @@ fn opening_many_files_asks_for_confirmation() {
     }
     let mut h = harness(&dir);
     h.send(Msg::SelectAll);
-    h.press_key(Key::Enter, zelazo_app::Modifiers::NONE).unwrap();
+    h.press_key(Key::Enter, zelazo::app::Modifiers::NONE).unwrap();
     h.settle();
     assert!(matches!(h.app().dialog, Some(crate::model::Dialog::ConfirmOpen(ref p)) if p.len() == 7));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
@@ -306,7 +289,7 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
         if matches!(opener, Msg::StartRename) {
             h.send(Msg::RowDown {
                 row: 0,
-                modifiers: zelazo_app::Modifiers::NONE,
+                modifiers: zelazo::app::Modifiers::NONE,
                 clicks: 1,
             });
         } else {
@@ -318,7 +301,7 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
         assert!(h.app().dialog.is_some(), "opener {i} opened no dialog");
         assert!(h.rect("dialog").is_ok(), "opener {i}: dialog not in the tree");
         assert!(h.diagnostics().unwrap().is_empty(), "opener {i}: {:?}", h.diagnostics());
-        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
         h.settle();
         assert!(h.app().dialog.is_none(), "opener {i}: Escape did not close the dialog");
     }
@@ -340,7 +323,7 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
             "on_row={on_row}: {:?}",
             h.diagnostics()
         );
-        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
         h.settle();
         assert!(h.app().menu.is_none(), "on_row={on_row}: Escape did not close the menu");
     }
@@ -355,7 +338,7 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
         assert!(actions_for(true).contains(&action));
         h.send(Msg::RowDown {
             row: 0,
-            modifiers: zelazo_app::Modifiers::NONE,
+            modifiers: zelazo::app::Modifiers::NONE,
             clicks: 1,
         });
         h.settle();
@@ -365,7 +348,7 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
         h.settle();
         assert!(h.app().menu.is_none(), "{action:?}: menu still open");
         assert!(h.diagnostics().unwrap().is_empty(), "{action:?}: {:?}", h.diagnostics());
-        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
         h.settle();
     }
     fs::remove_dir_all(&dir).unwrap();

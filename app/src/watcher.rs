@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tracing::warn;
-use zelazo_app::{Inbox, Task};
+use zelazo::app::{Inbox, Task};
 
 use crate::model::{FileManager, Msg};
 

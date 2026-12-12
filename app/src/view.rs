@@ -1,9 +1,9 @@
-use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
-use zelazo_ir::tokens::color;
-use zelazo_ir::{
+use zelazo::app::{App, Element, Key, Space, Task, ViewCx};
+use zelazo::ir::tokens::color;
+use zelazo::ir::{
     Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
 };
-use zelazo_widgets::{
+use zelazo::widgets::{
     ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip,
 };
 
@@ -30,7 +30,7 @@ fn tab_style(selected: bool) -> Style {
     Style {
         fill: Some(Token::new(fill)),
         border,
-        radius: Some(Token::new(zelazo_ir::tokens::radius::SM)),
+        radius: Some(Token::new(zelazo::ir::tokens::radius::SM)),
         foreground: Some(Token::new(if selected {
             color::ON_SURFACE
         } else {
@@ -101,7 +101,7 @@ impl FileManager {
             })
             .with_children([self.tab_strip(cx), self.toolbar(cx), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
-                zelazo_widgets::error_text("root-warning", "Running as root: changes affect the whole system")
+                zelazo::widgets::error_text("root-warning", "Running as root: changes affect the whole system")
             }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))

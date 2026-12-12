@@ -1,25 +1,11 @@
 use std::fs;
 use std::path::Path;
-use std::time::{Duration, Instant};
 
-use zelazo_app::{Key, Modifiers};
-use zelazo_test::Harness;
+use zelazo::app::{Key, Modifiers};
+use zelazo::test::Harness;
 
 use crate::model::{FileManager, Msg};
-use crate::tests::{fixture, harness};
-
-fn wait_until(h: &mut Harness<FileManager>, what: &str, cond: impl Fn(&FileManager) -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        h.settle();
-        if cond(h.app()) {
-            return;
-        }
-        assert!(Instant::now() < deadline, "timed out waiting for {what}");
-        h.advance(30);
-        std::thread::sleep(Duration::from_millis(10));
-    }
-}
+use crate::tests::{fixture, harness, wait_for};
 
 fn select_by_name(h: &mut Harness<FileManager>, name: &str) {
     let row = h
@@ -45,7 +31,7 @@ fn dir_with_dest(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 fn go(h: &mut Harness<FileManager>, path: &Path) {
     h.send(Msg::Go(path.to_path_buf()));
     h.settle();
-    wait_until(h, "listing", |app| !app.tab().loading);
+    wait_for(h, "listing", |app| !app.tab().loading);
 }
 
 #[test]
@@ -56,7 +42,7 @@ fn copy_and_paste_into_another_folder() {
     h.press_key(Key::Char('c'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.press_key(Key::Char('v'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(dir.join("a.txt").exists());
     assert!(h.app().status().contains("Copied 1"), "{}", h.app().status());
@@ -71,7 +57,7 @@ fn cut_and_paste_moves_the_file() {
     h.press_key(Key::Char('x'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_until(&mut h, "move", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "move", |app| app.transfer.is_none() && !app.tab().loading);
     assert!(dest.join("a.txt").exists());
     assert!(!dir.join("a.txt").exists());
     assert!(h.app().clipboard.is_none());
@@ -85,7 +71,7 @@ fn pasting_into_the_same_folder_keeps_both() {
     select_by_name(&mut h, "a.txt");
     h.send(Msg::Copy);
     h.send(Msg::Paste);
-    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
     let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
     assert_eq!(names.len(), 3, "{names:?}");
     assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
@@ -101,19 +87,19 @@ fn conflict_dialog_replaces_or_skips() {
     h.send(Msg::Copy);
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_until(&mut h, "conflict", |app| {
+    wait_for(&mut h, "conflict", |app| {
         app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
     });
     h.click("conflict-skip").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
 
     h.send(Msg::Paste);
-    wait_until(&mut h, "conflict", |app| {
+    wait_for(&mut h, "conflict", |app| {
         app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
     });
     h.click("conflict-replace").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -127,11 +113,11 @@ fn cancelling_a_conflict_aborts_the_batch() {
     h.send(Msg::Copy);
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_until(&mut h, "conflict", |app| {
+    wait_for(&mut h, "conflict", |app| {
         app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
     });
     h.click("conflict-cancel").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -182,7 +168,7 @@ fn permanent_delete_asks_first() {
     h.settle();
     assert!(dir.join("a.txt").exists());
     h.click("dialog-ok").unwrap();
-    wait_until(&mut h, "delete", |app| {
+    wait_for(&mut h, "delete", |app| {
         !app.tab().loading && app.dialog.is_none() && !app.tab().entries().any(|e| e.name() == "a.txt")
     });
     assert!(!dir.join("a.txt").exists());
@@ -196,7 +182,7 @@ fn breadcrumb_click_navigates() {
     go(&mut h, &dest);
     let parent_depth = dir.components().count() - 1;
     h.click(format!("crumb-{parent_depth}").as_str()).unwrap();
-    wait_until(&mut h, "listing", |app| !app.tab().loading);
+    wait_for(&mut h, "listing", |app| !app.tab().loading);
     assert_eq!(h.app().tab().current, dir);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -207,7 +193,7 @@ fn tabs_keep_their_own_folder_and_selection() {
     let mut h = harness(&dir);
     select_by_name(&mut h, "a.txt");
     h.press_key(Key::Char('t'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "second tab", |app| app.tabs.len() == 2 && !app.tab().loading);
+    wait_for(&mut h, "second tab", |app| app.tabs.len() == 2 && !app.tab().loading);
     assert_eq!(h.app().active, 1);
     assert!(h.app().tab().selected.is_empty());
     go(&mut h, &dest);
@@ -278,7 +264,7 @@ fn properties_show_rows_and_count_a_folder_in_the_background() {
     let mut h = harness(&dir);
     select_by_name(&mut h, "sub");
     h.press_key(Key::Char('i'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "count", |app| {
+    wait_for(&mut h, "count", |app| {
         app.properties
             .as_ref()
             .is_some_and(|p| p.counts.is_some() && !p.counting)
@@ -321,7 +307,7 @@ fn search_finds_nested_files_and_close_restores_the_listing() {
     h.press_key(Key::Char('f'), Modifiers::CTRL).unwrap();
     h.settle();
     h.send(Msg::SearchEdited("needle".to_owned()));
-    wait_until(&mut h, "search", |app| {
+    wait_for(&mut h, "search", |app| {
         app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
     });
     let hit = h.app().tab().entry(0).unwrap();
@@ -343,7 +329,7 @@ fn a_new_query_discards_results_of_the_old_one() {
     h.send(Msg::SearchOpen);
     h.send(Msg::SearchEdited("alpha".to_owned()));
     h.send(Msg::SearchEdited("beta".to_owned()));
-    wait_until(&mut h, "search", |app| {
+    wait_for(&mut h, "search", |app| {
         app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() >= 1
     });
     let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
@@ -382,7 +368,7 @@ fn context_menu_adds_a_bookmark_and_opens_a_folder_in_a_tab() {
     );
     h.rect("place-1000").unwrap();
     pick(&mut h, row, crate::menu::Action::NewTab);
-    wait_until(&mut h, "tab", |app| app.tabs.len() == 2 && !app.tab().loading);
+    wait_for(&mut h, "tab", |app| app.tabs.len() == 2 && !app.tab().loading);
     assert_eq!(h.app().tab().current, dir.join("sub"));
     h.send(Msg::RemoveBookmark(dir.join("sub")));
     h.settle();
@@ -426,7 +412,7 @@ fn files_dropped_from_another_application_are_copied_here() {
     let mut h = harness(&dest);
     h.drop_files("t0-files-pane", vec![outside.join("dropped.txt")])
         .unwrap();
-    wait_until(&mut h, "copy", |app| {
+    wait_for(&mut h, "copy", |app| {
         app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1
     });
     assert_eq!(fs::read(dest.join("dropped.txt")).unwrap(), b"from outside");
@@ -456,17 +442,17 @@ fn bulk_rename_applies_the_pattern_and_can_be_undone() {
     h.settle();
     h.rect("bulk-row-0").unwrap();
     h.click("dialog-ok").unwrap();
-    wait_until(&mut h, "rename", |app| {
+    wait_for(&mut h, "rename", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "b_001.txt")
     });
     assert!(dir.join("c_002.txt").exists() && !dir.join("b.txt").exists());
     h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "undo", |app| {
+    wait_for(&mut h, "undo", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "b.txt")
     });
     assert!(dir.join("c.txt").exists() && !dir.join("b_001.txt").exists());
     h.press_key(Key::Char('y'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "redo", |app| {
+    wait_for(&mut h, "redo", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "c_002.txt")
     });
     fs::remove_dir_all(&dir).unwrap();
@@ -490,15 +476,15 @@ fn undo_reverts_rename_move_and_create() {
     h.send(Msg::StartRename);
     h.send(Msg::DialogInput("renamed.txt".to_owned()));
     h.send(Msg::DialogOk);
-    wait_until(&mut h, "rename", |app| {
+    wait_for(&mut h, "rename", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt")
     });
     h.send(Msg::Undo);
-    wait_until(&mut h, "undo", |app| {
+    wait_for(&mut h, "undo", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt")
     });
     h.send(Msg::Redo);
-    wait_until(&mut h, "redo", |app| {
+    wait_for(&mut h, "redo", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt")
     });
 
@@ -506,12 +492,12 @@ fn undo_reverts_rename_move_and_create() {
     h.send(Msg::Cut);
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_until(&mut h, "move", |app| {
+    wait_for(&mut h, "move", |app| {
         app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1
     });
     assert!(dest.join("renamed.txt").exists());
     h.send(Msg::Undo);
-    wait_until(&mut h, "undo move", |app| !app.tab().loading && app.tab().len() == 0);
+    wait_for(&mut h, "undo move", |app| !app.tab().loading && app.tab().len() == 0);
     assert!(dir.join("renamed.txt").exists());
     assert!(h.app().error.is_none(), "{:?}", h.app().error);
     fs::remove_dir_all(&dir).unwrap();
@@ -532,11 +518,11 @@ fn compress_and_extract_round_trip() {
     let before = folders(h.app());
     select_by_name(&mut h, "pack.zip");
     h.send(Msg::Extract);
-    wait_until(&mut h, "extract", |app| {
+    wait_for(&mut h, "extract", |app| {
         !app.tab().loading && folders(app) == before + 1
     });
     h.send(Msg::Undo);
-    wait_until(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
+    wait_for(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -568,7 +554,7 @@ fn encrypted_archive_asks_for_password() {
     let mut h = harness(&dir);
     select_by_name(&mut h, "e.7z");
     h.send(Msg::Extract);
-    wait_until(&mut h, "password dialog", |app| {
+    wait_for(&mut h, "password dialog", |app| {
         matches!(
             app.dialog,
             Some(crate::model::Dialog::ExtractPassword { retry: false, .. })
@@ -576,7 +562,7 @@ fn encrypted_archive_asks_for_password() {
     });
     h.send(Msg::DialogInput("secret".to_owned()));
     h.send(Msg::DialogOk);
-    wait_until(&mut h, "extracted", |app| {
+    wait_for(&mut h, "extracted", |app| {
         app.dialog.is_none() && app.error.is_none() && app.tab().entries().filter(|e| e.is_dir()).count() == 3
     });
     fs::remove_dir_all(&dir).unwrap();

@@ -1,9 +1,9 @@
 use std::fs;
 
-use zelazo_app::Key;
+use zelazo::app::Key;
 
 use crate::model::Msg;
-use crate::tests::{fixture, harness};
+use crate::tests::{fixture, harness, wait_for};
 
 #[test]
 fn split_view_shows_two_panes_and_clicking_the_other_activates_it() {
@@ -35,18 +35,13 @@ fn f5_copies_the_selection_into_the_other_pane_folder() {
     h.click("t0-row-1").unwrap();
     h.press_key(
         Key::F(5),
-        zelazo_app::Modifiers {
+        zelazo::app::Modifiers {
             shift: true,
             ..Default::default()
         },
     )
     .unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !dir.join("sub/a.txt").exists() && std::time::Instant::now() < deadline {
-        h.settle();
-        h.advance(30);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
+    wait_for(&mut h, "the copy", |_| dir.join("sub/a.txt").exists());
     assert!(dir.join("sub/a.txt").exists());
     assert!(dir.join("a.txt").exists());
     assert_eq!(h.app().split, Some([0, 1]));
@@ -90,10 +85,7 @@ fn open_with_runs_a_typed_command_on_the_selection() {
     h.send(Msg::OpenWithRun);
     h.settle();
     assert!(h.app().open_with.is_none());
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !copy.exists() && std::time::Instant::now() < deadline {
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    wait_for(&mut h, "the command", |_| copy.exists());
     assert_eq!(fs::read(&copy).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -110,7 +102,7 @@ fn open_with_is_skipped_for_folders_and_closes_with_escape() {
     h.send(Msg::ShowOpenWith);
     h.settle();
     assert!(h.app().open_with.is_some());
-    h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+    h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
     h.settle();
     assert!(h.app().open_with.is_none());
     fs::remove_dir_all(&dir).unwrap();
@@ -170,16 +162,12 @@ fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
 fn new_file_creates_an_empty_file_and_refuses_to_overwrite() {
     let dir = fixture("newfile");
     let mut h = harness(&dir);
-    h.press_key(Key::Char('n'), zelazo_app::Modifiers::CTRL).unwrap();
+    h.press_key(Key::Char('n'), zelazo::app::Modifiers::CTRL).unwrap();
     h.settle();
     assert_eq!(h.app().dialog, Some(crate::model::Dialog::NewFile));
     h.send(Msg::DialogInput("fresh.txt".to_owned()));
     h.send(Msg::DialogOk);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    while !dir.join("fresh.txt").exists() && std::time::Instant::now() < deadline {
-        h.settle();
-        h.advance(30);
-    }
+    wait_for(&mut h, "the new file", |_| dir.join("fresh.txt").exists());
     assert_eq!(fs::read(dir.join("fresh.txt")).unwrap(), b"");
     h.send(Msg::StartNewFile);
     h.send(Msg::DialogInput("a.txt".to_owned()));
@@ -217,12 +205,9 @@ fn auto_refresh_picks_up_new_files_only_when_enabled() {
     h.send(Msg::Refresh);
     h.settle();
     fs::write(dir.join("new.txt"), b"x").unwrap();
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !h.app().tab().entries().any(|e| e.name() == "new.txt") && std::time::Instant::now() < deadline {
-        h.settle();
-        h.advance(50);
-        std::thread::sleep(std::time::Duration::from_millis(20));
-    }
+    wait_for(&mut h, "the watcher", |a| {
+        a.tab().entries().any(|e| e.name() == "new.txt")
+    });
     assert!(h.app().tab().entries().any(|e| e.name() == "new.txt"));
     h.send(Msg::SetAutoRefresh(false));
     for _ in 0..20 {
@@ -257,7 +242,7 @@ fn dragging_the_divider_resizes_the_panes() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-pub(crate) fn wait_idle(h: &mut zelazo_test::Harness<crate::model::FileManager>) {
+pub(crate) fn wait_idle(h: &mut zelazo::test::Harness<crate::model::FileManager>) {
     for _ in 0..10 {
         h.settle();
         h.advance(30);
@@ -285,5 +270,32 @@ fn sidebar_shows_places_title_and_root_usage() {
     h.settle();
     h.rect("places-title").unwrap();
     h.rect("root-usage").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn alt_shortcuts_navigate_like_a_browser() {
+    let dir = fixture("alt-keys");
+    let mut h = harness(&dir);
+    let alt = zelazo::app::Modifiers::ALT;
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    h.press_key(Key::Left, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.press_key(Key::Right, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.press_key(Key::Up, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.click("t0-row-1").unwrap();
+    h.press_key(Key::Enter, alt).unwrap();
+    h.settle();
+    assert!(h.app().properties.is_some());
+    h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
+    h.press_key(Key::Home, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dirs::home_dir().unwrap());
     fs::remove_dir_all(&dir).unwrap();
 }

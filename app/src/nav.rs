@@ -1,4 +1,4 @@
-use zelazo_app::{Key, Modifiers, Task};
+use zelazo::app::{Key, Modifiers, Task};
 
 use crate::model::{FileManager, Msg};
 use crate::tab::{Step, ViewMode};
@@ -31,6 +31,16 @@ impl FileManager {
         let page = nav.page;
         let cols = nav.cols;
         let grid = self.tab().mode == ViewMode::Grid;
+        if modifiers.alt && !modifiers.ctrl {
+            return match key {
+                Key::Left => self.apply(Msg::Back),
+                Key::Right => self.apply(Msg::Forward),
+                Key::Up => self.apply(Msg::Up),
+                Key::Home => self.apply(Msg::Home),
+                Key::Enter => self.apply(Msg::ShowProperties),
+                _ => Task::none(),
+            };
+        }
         match (key, modifiers.ctrl) {
             (Key::Delete, _) if modifiers.shift => self.apply(Msg::AskDelete),
             (Key::Delete, false) => self.trash_selected(),

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use mykrut_core::trash_io::restore_by_original;
-use zelazo_app::Task;
+use zelazo::app::Task;
 
 use crate::model::{FileManager, Msg};
 

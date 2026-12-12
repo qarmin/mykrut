@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
-use zelazo_app::Task;
-use zelazo_raster_cpu::SharedAssets;
-use zelazo_scene::Rgba8Image;
+use zelazo::app::Task;
+use zelazo::raster::SharedAssets;
+use zelazo::scene::Rgba8Image;
 
 use crate::model::Msg;
 use crate::tab::Tab;

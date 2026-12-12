@@ -1,15 +1,15 @@
-use zelazo_app::{Element, FileDrop, Space, ViewCx};
-use zelazo_ir::{
+use zelazo::app::{Element, FileDrop, Space, ViewCx};
+use zelazo::ir::{
     Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
 };
-use zelazo_widgets::{button, row, virtual_list};
+use zelazo::widgets::{button, row, virtual_list};
 
+use crate::band::BandLayout;
 use crate::format_util::{display_name, human_mtime, human_size, kind_text};
 use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
-use crate::band::BandLayout;
 use crate::view::{ROW_HEIGHT, files_key, fill, fixed};
 
 const GRAB_WIDTH: f32 = 6.0;
@@ -61,7 +61,7 @@ impl FileManager {
                 shrink: 0.0,
                 ..LayoutStyle::default()
             })
-            .cursor(zelazo_ir::Cursor::ColResize)
+            .cursor(zelazo::ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, width - drag.dx));
         let cell = fill(self.header_cell(
             pre,
@@ -117,7 +117,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .style(Style {
-                foreground: Some(Token::new(zelazo_ir::tokens::color::ON_SURFACE)),
+                foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE)),
                 ..Style::default()
             })
             .child(
@@ -177,7 +177,12 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
-            .on_drag(crate::band::drag_handler(active, ti, origin, BandLayout::List { row_h: ROW_HEIGHT }))
+            .on_drag(crate::band::drag_handler(
+                active,
+                ti,
+                origin,
+                BandLayout::List { row_h: ROW_HEIGHT },
+            ))
             .on_files(drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
@@ -192,7 +197,7 @@ impl FileManager {
             "trash-bar",
             Space::Sm,
             [
-                fill(zelazo_widgets::muted("trash-note", "Items in the trash")),
+                fill(zelazo::widgets::muted("trash-note", "Items in the trash")),
                 button(cx, "trash-restore", "Restore")
                     .secondary()
                     .disabled(!can_restore)
@@ -266,11 +271,11 @@ impl FileManager {
                 ..LayoutStyle::default()
             });
         let base = if selected {
-            zelazo_ir::tokens::color::SELECTION
+            zelazo::ir::tokens::color::SELECTION
         } else if tab.cursor == Some(index) {
-            zelazo_ir::tokens::color::SURFACE_VARIANT
+            zelazo::ir::tokens::color::SURFACE_VARIANT
         } else {
-            zelazo_ir::tokens::color::SURFACE
+            zelazo::ir::tokens::color::SURFACE
         };
         element = element.style(Style {
             fill: Some(Token::new(base)),

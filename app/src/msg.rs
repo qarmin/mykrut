@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use mykrut_core::{Conflict, FileEntry};
-use zelazo_app::{Key, Modifiers};
+use zelazo::app::{Key, Modifiers};
 
 use crate::listing::SortKey;
 use crate::menu::Action;

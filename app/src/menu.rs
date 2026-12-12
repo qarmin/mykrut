@@ -1,5 +1,5 @@
-use zelazo_app::{Element, Task, ViewCx};
-use zelazo_widgets::{MenuItem, context_menu};
+use zelazo::app::{Element, Task, ViewCx};
+use zelazo::widgets::{MenuItem, context_menu};
 
 use crate::model::{FileManager, Msg};
 
