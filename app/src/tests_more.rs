@@ -187,6 +187,23 @@ fn space_previews_text_and_images_and_closes_again() {
 }
 
 #[test]
+fn space_previews_the_first_page_of_a_pdf() {
+    use crate::preview::Body;
+    let dir = fixture("preview-pdf");
+    let pdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n\
+        2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n\
+        3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 4 0 R /Resources << >> >>\nendobj\n\
+        4 0 obj\n<< /Length 27 >>\nstream\n1 0 0 rg 20 20 160 260 re f\nendstream\nendobj\n\
+        trailer\n<< /Size 5 /Root 1 0 R >>\n%%EOF\n";
+    fs::write(dir.join("doc.pdf"), pdf).unwrap();
+    let mut h = harness(&dir);
+    open_preview(&mut h, "doc.pdf");
+    h.settle();
+    assert!(matches!(&h.app().preview.as_ref().unwrap().body, Some(Body::Image(r)) if r.height > r.width));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn arrows_step_the_preview_over_files_and_skip_folders() {
     let dir = fixture("preview-step");
     fs::write(dir.join("a.txt"), "alpha").unwrap();

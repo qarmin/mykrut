@@ -243,8 +243,8 @@ fn classify(src: &Path) -> Kind {
     Kind::Other
 }
 
-/// Render the first page of a PDF with hayro and downsize to a thumbnail.
-pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
+/// Render the first page of a PDF at `scale` (1.0 is about 72 DPI) on a white background.
+pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     use std::sync::Arc;
 
     use hayro::hayro_interpret::InterpreterSettings;
@@ -253,6 +253,36 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     use hayro::vello_cpu::color::palette::css::WHITE;
     use hayro::{RenderCache, RenderSettings, render};
 
+    let bytes = std::fs::read(src)?;
+    let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
+    let pages = pdf.pages();
+    let Some(first_page) = pages.first() else {
+        return Err(anyhow!("pdf has no pages"));
+    };
+    let interp = InterpreterSettings {
+        font_resolver: Arc::new(|query| match query {
+            FontQuery::Standard(s) => Some(s.get_font_data()),
+            FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
+        }),
+        ..Default::default()
+    };
+    let rs = RenderSettings {
+        x_scale: scale,
+        y_scale: scale,
+        bg_color: WHITE,
+        ..Default::default()
+    };
+    let pixmap = render(first_page, &RenderCache::new(), &interp, &rs);
+    let (w, h) = (pixmap.width() as u32, pixmap.height() as u32);
+    let mut buf = Vec::with_capacity((w * h * 4) as usize);
+    for px in &pixmap.take_unpremultiplied() {
+        buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
+    }
+    Ok(Image::from_u8(w, h, ColorType::Rgba, buf)?)
+}
+
+/// Render the first page of a PDF with hayro and downsize to a thumbnail.
+pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
@@ -264,43 +294,13 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         std::fs::create_dir_all(p)?;
     }
 
-    let bytes = std::fs::read(&canonical)?;
-    let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
-    let pages = pdf.pages();
-    let Some(first_page) = pages.first() else {
-        return Err(anyhow!("pdf has no pages"));
-    };
-
-    let interp = InterpreterSettings {
-        font_resolver: Arc::new(|query| match query {
-            FontQuery::Standard(s) => Some(s.get_font_data()),
-            FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
-        }),
-        ..Default::default()
-    };
-
     // Scale the PDF render proportionally to the requested thumbnail size:
-    // 128 → 0.25, 256 → 0.5, 512 → 1.0 (≈ 72 DPI), 1024 → 2.0. Without this
-    // a US-letter page renders at ~153×198 regardless of target, which looks
+    // 128 -> 0.25, 256 -> 0.5, 512 -> 1.0 (about 72 DPI), 1024 -> 2.0. Without this
+    // a US-letter page renders at ~153x198 regardless of target, which looks
     // pixelated when downsized into the XL gallery tile.
     let scale = (size.pixels() as f32 / 512.0).clamp(0.25, 2.0);
-    let rs = RenderSettings {
-        x_scale: scale,
-        y_scale: scale,
-        bg_color: WHITE,
-        ..Default::default()
-    };
-
-    let cache = RenderCache::new();
-    let pixmap = render(first_page, &cache, &interp, &rs);
-    let w = pixmap.width() as u32;
-    let h = pixmap.height() as u32;
-    let rgba = pixmap.take_unpremultiplied();
-    let mut buf = Vec::with_capacity((w * h * 4) as usize);
-    for px in &rgba {
-        buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
-    }
-    write_fitted(&Image::from_u8(w, h, ColorType::Rgba, buf)?, size, &target)?;
+    let image = render_pdf_page(&canonical, scale)?;
+    write_fitted(&image, size, &target)?;
     debug!(target = %target.display(), "pdf thumbnail written");
     Ok(target)
 }
@@ -691,6 +691,16 @@ mod tests {
         assert!(image.width() > 0 && image.height() > image.width(), "a portrait page stays portrait");
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_file(thumb);
+    }
+
+    #[test]
+    fn a_pdf_page_renders_at_the_requested_scale() {
+        let dir = tmp();
+        let src = dir.join("doc.pdf");
+        fs::write(&src, tiny_pdf()).unwrap();
+        let page = render_pdf_page(&src, 2.0).unwrap();
+        assert_eq!((page.width(), page.height()), (400, 600));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

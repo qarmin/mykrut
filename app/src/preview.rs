@@ -14,6 +14,7 @@ use crate::thumbs::Ready;
 
 const ASSET: &str = "preview:current";
 const IMAGE_PX: u32 = 1280;
+const PDF_SCALE: f32 = 1.6;
 const SHOWN_PX: (f32, f32) = (680.0, 440.0);
 const TEXT_BYTES: usize = 8 * 1024;
 const TEXT_LINES: usize = 24;
@@ -46,6 +47,14 @@ fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
         let (width, height) = (thumb.image.width(), thumb.image.height());
         let data = thumb.image.into_rgba8();
         let source = shared.replace(ASSET, Rgba8Image { width, height, data });
+        return Body::Image(Ready { source, width, height });
+    }
+    if mime == "application/pdf" {
+        let Ok(image) = mykrut_core::thumbnails::render_pdf_page(path, PDF_SCALE) else {
+            return Body::Unsupported;
+        };
+        let (width, height) = (image.width(), image.height());
+        let source = shared.replace(ASSET, Rgba8Image { width, height, data: image.into_rgba8() });
         return Body::Image(Ready { source, width, height });
     }
     let mut head = Vec::new();
