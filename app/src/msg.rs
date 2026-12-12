@@ -83,6 +83,12 @@ pub enum Msg {
     CloseTab(usize),
     SelectTab(usize),
     CycleTab(bool),
+    /// A drag step that needs no reaction; a node only gets its drop when the drag has a handler.
+    Nop,
+    MoveTab {
+        from: usize,
+        to: usize,
+    },
     ToggleView,
     ToggleSplit,
     SplitResize(f32),

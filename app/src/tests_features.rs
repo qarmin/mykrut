@@ -442,3 +442,39 @@ fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() 
     wait_for(&mut h, "the error of a device without a block object", |app| app.error.is_some());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn dragging_a_tab_onto_another_reorders_the_strip_and_keeps_the_active_tab() {
+    let dir = fixture("tab-reorder");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    h.rect("tab-0").unwrap();
+    let ids: Vec<u64> = h.app().tabs.iter().map(|t| t.id).collect();
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    h.drag("tab-0", "tab-2").unwrap();
+    h.settle();
+    let after: Vec<u64> = h.app().tabs.iter().map(|t| t.id).collect();
+    assert_eq!(after, [ids[1], ids[2], ids[0]]);
+    assert_eq!(h.app().tab().id, ids[0], "the dragged tab is still the active one");
+    assert_eq!(h.app().active, 2);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn moving_a_tab_keeps_the_split_panes_on_their_tabs() {
+    let dir = fixture("tab-reorder-split");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let before: Vec<u64> = h.app().split.unwrap().iter().map(|&i| h.app().tabs[i].id).collect();
+    h.send(Msg::MoveTab { from: 0, to: 1 });
+    h.settle();
+    let after: Vec<u64> = h.app().split.unwrap().iter().map(|&i| h.app().tabs[i].id).collect();
+    assert_eq!(before, after);
+    fs::remove_dir_all(&dir).unwrap();
+}

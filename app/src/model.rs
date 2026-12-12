@@ -373,6 +373,8 @@ impl FileManager {
                     self.set_active(index);
                 }
             }
+            Msg::Nop => {}
+            Msg::MoveTab { from, to } => self.move_tab(from, to),
             Msg::CycleTab(forward) => {
                 let n = self.tabs.len();
                 let next = match self.other_pane() {

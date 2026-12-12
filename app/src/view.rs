@@ -210,6 +210,20 @@ impl FileManager {
         with_tooltip(cx, &format!("{key}-tip"), node, tip.to_owned())
     }
 
+    /// Where each tab starts and how wide it is, from the last layout (empty before the first frame).
+    fn tab_spans(&self, cx: &ViewCx) -> Vec<(f32, f32)> {
+        let gap = cx.space(Space::Xs);
+        let mut x = 0.0;
+        (0..self.tabs.len())
+            .map(|i| {
+                let width = cx.size(&format!("tab-{i}")).map_or(0.0, |s| s.width);
+                let span = (x, width);
+                x += width + gap;
+                span
+            })
+            .collect()
+    }
+
     fn tab_strip(&self, cx: &ViewCx) -> Element<Msg> {
         let many = self.tabs.len() > 1;
         let mut items: Vec<Element<Msg>> = Vec::new();
@@ -235,6 +249,9 @@ impl FileManager {
                 .child(Element::text(format!("{key}-label"), tab.title()))
                 .on_press(Msg::SelectTab(i));
             if many {
+                label = label
+                    .on_drag(|_| Msg::Nop)
+                    .on_drop(tab_drop_handler(i, self.tab_spans(cx)));
                 let close = Element::new(format!("{key}-close"), Role::Button)
                     .named("Close tab")
                     .layout(LayoutStyle {
@@ -321,5 +338,20 @@ impl FileManager {
             Space::Md,
             [fill(muted("status", self.status())), free],
         )
+    }
+}
+
+/// A tab released at `d.x` from its own left edge lands where that point falls in the strip.
+fn tab_drop_handler(
+    from: usize,
+    spans: Vec<(f32, f32)>,
+) -> impl Fn(zelazo::app::DragMove) -> Msg + Send + Sync + 'static {
+    move |d| {
+        let x = spans.get(from).map_or(0.0, |s| s.0) + d.x;
+        let to = spans
+            .iter()
+            .position(|&(start, width)| x < start + width)
+            .unwrap_or_else(|| spans.len().saturating_sub(1));
+        Msg::MoveTab { from, to }
     }
 }

@@ -42,6 +42,20 @@ impl FileManager {
         self.active += 1;
     }
 
+    /// Moves a tab to a new place in the strip; the active tab and the split panes keep pointing at the same tabs.
+    pub(crate) fn move_tab(&mut self, from: usize, to: usize) {
+        if from == to || from >= self.tabs.len() || to >= self.tabs.len() {
+            return;
+        }
+        let active_id = self.tab().id;
+        let split_ids = self.split.map(|pair| pair.map(|i| self.tabs.get(i).map(|t| t.id)));
+        let tab = self.tabs.remove(from);
+        self.tabs.insert(to, tab);
+        let index_of = |id: u64| self.tabs.iter().position(|t| t.id == id);
+        self.active = index_of(active_id).unwrap_or(0);
+        self.split = split_ids.and_then(|[a, b]| Some([index_of(a?)?, index_of(b?)?]));
+    }
+
     pub(crate) fn close_tab(&mut self, index: usize) {
         if self.tabs.len() > 1 && index < self.tabs.len() {
             self.split = None;
