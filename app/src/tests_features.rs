@@ -433,3 +433,23 @@ fn dragging_a_column_edge_resizes_it_and_rows_follow() {
     h.send(Msg::ResizeColumn(0, 90.0));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn properties_dialog_edits_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("chmod");
+    fs::set_permissions(dir.join("a.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowProperties);
+    wait_idle(&mut h);
+    h.rect("perm-2-2").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/chmod.png")).unwrap();
+    h.click("perm-2-2").unwrap();
+    h.click("perm-0-1").unwrap();
+    h.click("props-chmod").unwrap();
+    wait_for(&mut h, "chmod", |_| fs::metadata(dir.join("a.txt")).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o746));
+    assert!(h.app().properties.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}

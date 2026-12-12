@@ -5,7 +5,7 @@ use mykrut_core::media_meta::probe;
 use mykrut_core::uid_map::{format_group, format_user};
 use mykrut_core::{FileEntry, deep_count};
 use zelazo_app::{Element, Inbox, Space, Task, ViewCx};
-use zelazo_widgets::{button, dialog, label, muted, row};
+use zelazo_widgets::{button, checkbox, column, dialog, label, muted, row};
 
 use crate::format_util::{human_mtime, human_size, kind_text};
 use crate::model::{FileManager, Msg};
@@ -24,6 +24,8 @@ pub struct Properties {
     pub media_rows: Vec<(String, String)>,
     pub counts: Option<Counts>,
     pub counting: bool,
+    /// Path and permission bits being edited; only for a single selected item.
+    pub chmod: Option<(PathBuf, u32)>,
     cancel: CancelFlag,
 }
 
@@ -90,7 +92,11 @@ impl Properties {
         if counting {
             spawn_count(dirs, Counts { files: loose_files, folders: 0, bytes: loose }, cancel.clone(), inbox.clone());
         }
-        Self { title, rows, media_title, media_rows, counts: None, counting, cancel }
+        let chmod = match entries {
+            [entry] => Some((entry.path.clone(), entry.permissions.mode & 0o777)),
+            _ => None,
+        };
+        Self { title, rows, media_title, media_rows, counts: None, counting, chmod, cancel }
     }
 }
 
@@ -130,6 +136,18 @@ impl FileManager {
         match msg {
             Msg::ShowProperties => self.show_properties(),
             Msg::CloseProperties => self.properties = None,
+            Msg::PropsMode(bit, on) => {
+                if let Some((_, mode)) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
+                    *mode = if *on { *mode | bit } else { *mode & !bit };
+                }
+            }
+            Msg::PropsApplyMode => {
+                let Some((path, mode)) = self.properties.take().and_then(|p| p.chmod.clone()) else { return Task::none() };
+                return Task::run(move || match mykrut_core::set_permissions(&path, mode) {
+                    Ok(()) => Msg::Finished(Ok(format!("Permissions set to {mode:03o}"))),
+                    Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
+                });
+            }
             Msg::PropsCount(counts, done) => {
                 if let Some(p) = &mut self.properties {
                     p.counts = Some(*counts);
@@ -139,6 +157,23 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+
+    fn permission_grid(cx: &ViewCx, mode: u32) -> Element<Msg> {
+        let rows: Vec<Element<Msg>> = [("Owner", 0o100), ("Group", 0o010), ("Others", 0o001)]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (who, base))| {
+                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)].into_iter().map(|(what, weight)| {
+                    let bit = base * weight;
+                    checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0).on_toggle(move |on| Msg::PropsMode(bit, on))
+                });
+                let mut cells = vec![muted(&format!("perm-{i}-who"), who)];
+                cells.extend(boxes);
+                row(cx, &format!("perm-{i}"), Space::Md, cells)
+            })
+            .collect();
+        column(cx, "perm-grid", Space::Xs, rows)
     }
 
     pub(crate) fn properties_dialog(cx: &ViewCx, props: &Properties) -> Element<Msg> {
@@ -160,7 +195,14 @@ impl FileManager {
             body.push(muted("prop-media-title", props.media_title.clone()));
             body.extend(props.media_rows.iter().enumerate().map(|(i, (n, v))| line(format!("media-{i}"), n, v)));
         }
-        body.push(button(cx, "props-close", "Close").primary().on_press(Msg::CloseProperties));
+        if let Some((_, mode)) = &props.chmod {
+            body.push(Self::permission_grid(cx, *mode));
+        }
+        let mut buttons = vec![button(cx, "props-close", "Close").primary().on_press(Msg::CloseProperties)];
+        if props.chmod.is_some() {
+            buttons.push(button(cx, "props-chmod", "Apply permissions").secondary().on_press(Msg::PropsApplyMode));
+        }
+        body.push(row(cx, "props-buttons", Space::Sm, buttons));
         crate::dialogs::dismissable(dialog(cx, "properties", &props.title, body), Msg::CloseProperties)
     }
 }

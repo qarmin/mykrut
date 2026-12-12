@@ -91,6 +91,8 @@ pub enum Msg {
     Zoom(i32),
     ShowProperties,
     CloseProperties,
+    PropsMode(u32, bool),
+    PropsApplyMode,
     PropsCount(Counts, bool),
     DropFiles(Vec<PathBuf>),
     Undo,

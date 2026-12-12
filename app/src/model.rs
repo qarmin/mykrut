@@ -542,7 +542,7 @@ impl FileManager {
             | Msg::OpenWithDefault(_)
             | Msg::OpenWithCommand(_)
             | Msg::OpenWithRun => return self.apply_open_with(msg),
-            Msg::ShowProperties | Msg::CloseProperties | Msg::PropsCount(..) => return self.apply_props(&msg),
+            Msg::ShowProperties | Msg::CloseProperties | Msg::PropsMode(..) | Msg::PropsApplyMode | Msg::PropsCount(..) => return self.apply_props(&msg),
             other => return self.apply_transfer(other),
         }
         Task::none()
