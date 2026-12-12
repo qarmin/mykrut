@@ -54,6 +54,8 @@ pub struct FileManager {
     pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
+    /// Share of the files area taken by the left pane.
+    pub split_ratio: f32,
 }
 
 impl FileManager {
@@ -97,6 +99,7 @@ impl FileManager {
             devices: Vec::new(),
             open_with: None,
             split: None,
+            split_ratio: 0.5,
         }
     }
 
@@ -472,6 +475,7 @@ impl FileManager {
                 self.set_active(next);
             }
             Msg::ToggleSplit => return self.toggle_split(),
+            Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(0.1, 0.9),
             Msg::Activate(tab, inner) => {
                 if tab < self.tabs.len() {
                     self.set_active(tab);

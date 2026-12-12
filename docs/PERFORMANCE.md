@@ -22,7 +22,8 @@ cargo test --release -p mykrut thumbnail_throughput -- --ignored --nocapture
 | switch to grid view | 67 ms | 5.5 ms |
 | grid scroll frame | 42 ms | 4.2 ms |
 | RSS after listing | +74 MB | +48 MB |
-| select all + frame | 36 ms | 38 ms |
+| select all + frame | 36 ms | 30 ms |
+| scroll frame with split view (two panes, same 100k folder) | - | 3.6 ms |
 
 What changed:
 

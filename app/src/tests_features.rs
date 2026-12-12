@@ -34,7 +34,12 @@ fn f5_copies_the_selection_into_the_other_pane_folder() {
     h.settle();
     h.click("t0-row-1").unwrap();
     h.press_key(Key::F(5), zelazo_app::Modifiers { shift: true, ..Default::default() }).unwrap();
-    h.settle();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !dir.join("sub/a.txt").exists() && std::time::Instant::now() < deadline {
+        h.settle();
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     assert!(dir.join("sub/a.txt").exists());
     assert!(dir.join("a.txt").exists());
     assert_eq!(h.app().split, Some([0, 1]));
@@ -213,5 +218,22 @@ fn auto_refresh_picks_up_new_files_only_when_enabled() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert!(!h.app().tab().entries().any(|e| e.name() == "later.txt"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_the_divider_resizes_the_panes() {
+    let dir = fixture("divider");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let before = h.rect("pane-0").unwrap();
+    h.drag("split-panes-divider", "t1-files-pane").unwrap();
+    h.settle();
+    let after = h.rect("pane-0").unwrap();
+    assert!(after.width > before.width, "{before:?} -> {after:?}");
+    assert!(h.app().split_ratio > 0.5);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/split.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }

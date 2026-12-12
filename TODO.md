@@ -17,7 +17,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: resizable columns (toggling exists), rubber-band selection.
-- Split view: resizable divider, thumbnails in the inactive grid pane (only the active tab drives thumbnail loading), sidebar/toolbar act on the active pane only.
+- Split view: thumbnails in the inactive grid pane (only the active tab drives thumbnail loading), sidebar/toolbar act on the active pane only.
 - Settings popup: icon style (mono/colored) is still missing (theme, thumbnail size, item size, hidden files exist).
 - Root-mode: window title suffix (banner exists).
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
@@ -38,7 +38,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Thumbnails and images (imagia)
 
 - PDF (hayro), audio cover (lofty) and video (ffmpegthumbnailer) thumbnails already write through imagia; add tests with real files.
-- Use `imagia::Batch` to cap the total threads used by thumbnail generation.
+- `imagia::Batch` was considered for the thumbnail jobs and not used: the in-flight cap in `thumbs.rs` already bounds threads and Batch would delay per-item results until a whole batch is done.
 - Camera RAW and HEIC/AVIF previews: enable the `raw` feature and measure compile time and binary size.
 
 ## Watching and performance

@@ -1,7 +1,7 @@
 use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo_ir::tokens::color;
 use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
-use zelazo_widgets::{ElementExt, button, checkbox, muted, row, separator, text_input, with_tooltip};
+use zelazo_widgets::{ElementExt, Split, split_view, button, checkbox, muted, row, separator, text_input, with_tooltip};
 
 use crate::format_util::human_size;
 use crate::icons;
@@ -16,6 +16,7 @@ pub fn files_key(ti: usize) -> String {
 }
 const SIDEBAR_WIDTH: f32 = 200.0;
 const TOOL_ICON: u32 = 18;
+const MIN_PANE: f32 = 220.0;
 
 fn tab_style(selected: bool) -> Style {
     let (fill, border) = if selected {
@@ -163,14 +164,11 @@ impl FileManager {
                 .child(fill(self.files(cx, ti)));
             fill(body)
         });
-        Element::container("split-panes")
-            .layout(LayoutStyle {
-                direction: cx.row_direction(),
-                gap: cx.space(Space::Sm),
-                align_items: Align::Stretch,
-                ..LayoutStyle::default()
-            })
-            .with_children(panes)
+        let total = cx.size("split-panes").map_or(700.0, |s| s.width);
+        let [left, right] = panes;
+        split_view("split-panes", Split::Horizontal, total * self.split_ratio, left, right)
+            .limits(MIN_PANE, (total - MIN_PANE).max(MIN_PANE))
+            .on_resize(move |px| Msg::SplitResize(px / total))
     }
 
     pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {

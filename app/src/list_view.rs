@@ -1,5 +1,5 @@
 use zelazo_app::{Element, FileDrop, Space, ViewCx};
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token};
+use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
 use zelazo_widgets::{button, row, virtual_list};
 
 use crate::format_util::{human_mtime, human_size, kind_text};
@@ -80,6 +80,7 @@ impl FileManager {
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header.map_node(|mut n| {
             n.layout.padding = Edges::symmetric(0.0, 9.0);
+            n.layout.overflow_x = Overflow::Clip;
             n
         });
         let mut list = virtual_list(cx, &files_key, "Files", tab.len(), ROW_HEIGHT);
@@ -90,7 +91,7 @@ impl FileManager {
         }
         let rows = list.build(|i| self.file_row(cx, ti, i));
         let mut pane = Element::container(format!("{pre}files-pane"))
-            .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
+            .layout(LayoutStyle { direction: FlexDirection::Column, overflow_x: Overflow::Clip, ..LayoutStyle::default() })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_files(drop_message);
@@ -147,6 +148,7 @@ impl FileManager {
                 align_items: Align::Center,
                 gap: cx.space(Space::Xs),
                 padding: Edges::symmetric(0.0, cx.space(Space::Sm)),
+                overflow_x: Overflow::Clip,
                 size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(ROW_HEIGHT) },
                 ..LayoutStyle::default()
             });

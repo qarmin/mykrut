@@ -68,6 +68,7 @@ pub enum Msg {
     CycleTab(bool),
     ToggleView,
     ToggleSplit,
+    SplitResize(f32),
     DevicesTick,
     DevicesListed(Vec<crate::devices::Device>),
     OpenDevice(usize),

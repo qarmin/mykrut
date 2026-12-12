@@ -57,7 +57,7 @@ fn large_directory() {
     let t = Instant::now();
     let steps = 60;
     for _ in 0..steps {
-        h.scroll("files", 0.0, 280.0).unwrap();
+        h.scroll("files-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
     println!("scroll frame       {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
@@ -81,10 +81,21 @@ fn large_directory() {
     println!("switch to grid     {:>8.1} ms", ms(t));
     let t = Instant::now();
     for _ in 0..steps {
-        h.scroll("grid", 0.0, 280.0).unwrap();
+        h.scroll("grid-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
     println!("grid scroll frame  {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.frame().unwrap();
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.scroll("files-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+    println!("split scroll frame {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
     println!("rss end            {:>8.1} MB", rss_mb());
 }
 
