@@ -6,7 +6,7 @@ use mykrut_core::disk_space;
 use tracing::{info, warn};
 use zelazo::app::{Inbox, Task};
 
-use crate::model::{FileManager, Msg};
+use crate::model::{Dialog, FileManager, Msg};
 use crate::udisks;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
@@ -32,6 +32,8 @@ pub struct Device {
     pub used_fraction: Option<u32>,
     pub kind: DeviceKind,
     pub can_eject: bool,
+    /// An encrypted volume that needs its passphrase before it can be mounted.
+    pub locked: bool,
 }
 
 /// "mtp:host=Pixel_7" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
@@ -189,6 +191,14 @@ fn mount_image(path: &std::path::Path) -> Result<PathBuf, String> {
     udisks::block_on(async { udisks::mount_image(&udisks::system_connection().await?, path).await })?
 }
 
+fn unlock_device(device: &Device, passphrase: &str) -> Result<PathBuf, String> {
+    if crate::mock::is_mock() {
+        return mock_refused();
+    }
+    let block = device.object.as_deref().ok_or("not a block device")?;
+    udisks::block_on(async { udisks::unlock_and_mount(&udisks::system_connection().await?, block, passphrase).await })?
+}
+
 fn unmount_device(device: &Device) -> Result<(), String> {
     if crate::mock::is_mock() {
         return mock_refused();
@@ -220,6 +230,17 @@ fn eject_device(device: &Device, siblings: &[Device]) -> Result<(), String> {
 }
 
 impl FileManager {
+    pub(crate) fn unlock_task(&self, index: usize, password: String) -> Task<Msg> {
+        let Some(device) = self.devices.get(index).cloned() else {
+            return Task::none();
+        };
+        Task::run(move || match unlock_device(&device, &password) {
+            Ok(path) => Msg::DeviceMounted(Some(path)),
+            Err(e) if e == udisks::WRONG_PASSPHRASE => Msg::UnlockNeedsPassword { index, retry: true },
+            Err(e) => Msg::Finished(Err(e)),
+        })
+    }
+
     pub(crate) fn apply_devices(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::DevicesTick => {
@@ -238,6 +259,10 @@ impl FileManager {
                 if let Some(mount) = device.mount {
                     return self.tab_mut().navigate(mount, true);
                 }
+                if device.locked {
+                    self.start_dialog(Dialog::UnlockDevice { index, retry: false }, String::new());
+                    return Task::none();
+                }
                 return Task::run(move || match mount_device(&device) {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
                     Err(e) => Msg::Finished(Err(e)),
@@ -252,6 +277,9 @@ impl FileManager {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
                     Err(e) => Msg::Finished(Err(e)),
                 });
+            }
+            Msg::UnlockNeedsPassword { index, retry } => {
+                self.start_dialog(Dialog::UnlockDevice { index, retry }, String::new());
             }
             Msg::DeviceMounted(path) => {
                 return match path {

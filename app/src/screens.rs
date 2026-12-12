@@ -37,6 +37,7 @@ pub mod id {
     pub const BULK_RENAME: &str = "bulk-rename";
     pub const COMPRESS: &str = "compress";
     pub const PASSWORD: &str = "password";
+    pub const UNLOCK: &str = "unlock";
     pub const PROPERTIES: &str = "properties";
     pub const SETTINGS: &str = "settings";
     pub const OPEN_WITH: &str = "open-with";
@@ -246,6 +247,15 @@ pub const ALL: &[Screen] = &[
                 archives: vec![home.join("Downloads/sample.tar")],
                 retry: true,
             });
+        },
+    },
+    Screen {
+        id: id::UNLOCK,
+        about: "the passphrase prompt for an encrypted volume",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::DevicesListed(vec![crate::mock::vault()]));
+            h.send(Msg::OpenDevice(0));
         },
     },
     Screen {

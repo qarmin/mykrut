@@ -102,6 +102,10 @@ impl FileManager {
             }
             return self.apply_remote(Msg::RemoteOpen(uri));
         }
+        if let Dialog::UnlockDevice { index, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.unlock_task(index, password);
+        }
         if let Dialog::RemotePassword { uri, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
             return self.apply_remote(Msg::RemotePassword(uri, password));
@@ -167,6 +171,7 @@ impl FileManager {
                 | Dialog::Compress(_)
                 | Dialog::RemotePassword { .. }
                 | Dialog::ExtractPassword { .. }
+                | Dialog::UnlockDevice { .. }
                 | Dialog::ConnectServer
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),

@@ -16,6 +16,7 @@ const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
 const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
+const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const USER_MOUNTS: [&str; 3] = ["/media", "/run/media", "/mnt"];
 const MOUNT_RETRIES: usize = 15;
@@ -72,7 +73,9 @@ pub fn list_from(objects: &Objects) -> Vec<Device> {
 
 fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<Device> {
     let block = interfaces.get(BLOCK)?;
-    let filesystem = interfaces.get(FILESYSTEM)?;
+    let locked = interfaces.contains_key(ENCRYPTED) && !interfaces.contains_key(FILESYSTEM);
+    let no_props = Props::new();
+    let filesystem = interfaces.get(FILESYSTEM).or(locked.then_some(&no_props))?;
     if prop::<bool>(block, "HintIgnore").unwrap_or(false) {
         return None;
     }
@@ -121,6 +124,7 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
             removable
                 && (prop::<bool>(d, "Ejectable").unwrap_or(false) || prop::<bool>(d, "CanPowerOff").unwrap_or(false))
         }),
+        locked,
     })
 }
 
@@ -182,9 +186,13 @@ pub async fn mount_image(connection: &Connection, image: &std::path::Path) -> Re
         .await
         .map_err(describe)?;
     let block: OwnedObjectPath = reply.body().deserialize().map_err(|e| e.to_string())?;
+    mount_with_retries(connection, block.as_str()).await
+}
+
+async fn mount_with_retries(connection: &Connection, block: &str) -> Result<PathBuf, String> {
     let mut last = String::new();
     for _ in 0..MOUNT_RETRIES {
-        match mount(connection, block.as_str()).await {
+        match mount(connection, block).await {
             Ok(path) => return Ok(path),
             Err(e) => last = e,
         }
@@ -197,6 +205,28 @@ pub async fn mount(connection: &Connection, block: &str) -> Result<PathBuf, Stri
     let reply = call(connection, block, FILESYSTEM, "Mount").await?;
     let path: String = reply.body().deserialize().map_err(|e| e.to_string())?;
     Ok(PathBuf::from(path))
+}
+
+/// Unlocks an encrypted volume and mounts the cleartext device that appears; a wrong passphrase is `Err(WRONG)`.
+pub async fn unlock_and_mount(connection: &Connection, block: &str, passphrase: &str) -> Result<PathBuf, String> {
+    let options: HashMap<&str, Variant<'_>> = HashMap::new();
+    let reply = connection
+        .call_method(Some(SERVICE), block, Some(ENCRYPTED), "Unlock", &(passphrase, options))
+        .await
+        .map_err(|e| {
+            let text = describe(e);
+            if is_wrong_passphrase(&text) { WRONG_PASSPHRASE.to_owned() } else { text }
+        })?;
+    let cleartext: OwnedObjectPath = reply.body().deserialize().map_err(|e| e.to_string())?;
+    mount_with_retries(connection, cleartext.as_str()).await
+}
+
+pub const WRONG_PASSPHRASE: &str = "wrong passphrase";
+
+/// cryptsetup reports a wrong passphrase as EPERM ("Operation not permitted"), older versions say so in words.
+pub(crate) fn is_wrong_passphrase(text: &str) -> bool {
+    let text = text.to_lowercase();
+    ["passphrase", "operation not permitted", "incorrect"].iter().any(|m| text.contains(m))
 }
 
 pub async fn unmount(connection: &Connection, block: &str) -> Result<(), String> {

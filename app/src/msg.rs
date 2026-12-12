@@ -96,6 +96,7 @@ pub enum Msg {
     UnmountDevice(usize),
     DeviceMounted(Option<PathBuf>),
     MountImage,
+    UnlockNeedsPassword { index: usize, retry: bool },
     ShowOpenWith,
     CloseOpenWith,
     OpenWithPick(usize),
@@ -192,6 +193,7 @@ pub enum Dialog {
     Compress(Vec<PathBuf>),
     ExtractPassword { archives: Vec<PathBuf>, retry: bool },
     ConnectServer,
+    UnlockDevice { index: usize, retry: bool },
 }
 
 #[derive(Clone, Debug, PartialEq)]

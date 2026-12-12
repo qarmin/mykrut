@@ -82,6 +82,17 @@ pub fn cleanup() {
     }
 }
 
+pub fn vault() -> Device {
+    Device {
+        device: "mock:Vault".to_owned(),
+        name: "Vault (mock, encrypted)".to_owned(),
+        size: 64_000_000_000,
+        kind: DeviceKind::Removable,
+        locked: true,
+        ..Device::default()
+    }
+}
+
 pub fn devices() -> Vec<Device> {
     let Some(root) = root() else { return Vec::new() };
     let mounted = |dir: &str, name: &str, size: u64, used: u32| Device {
@@ -104,6 +115,7 @@ pub fn devices() -> Vec<Device> {
             kind: DeviceKind::Internal,
             ..Device::default()
         },
+        vault(),
     ]
 }
 

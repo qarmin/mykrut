@@ -129,6 +129,25 @@ impl FakeManager {
     }
 }
 
+struct FakeEncrypted;
+
+#[interface(name = "org.freedesktop.UDisks2.Encrypted")]
+impl FakeEncrypted {
+    fn unlock(
+        &self,
+        passphrase: &str,
+        _options: HashMap<String, OwnedVariant>,
+    ) -> zbus::fdo::Result<zbus::OwnedObjectPath> {
+        if passphrase == "open sesame" {
+            Ok(zbus::OwnedObjectPath::try_from(BLOCK).unwrap())
+        } else {
+            Err(zbus::fdo::Error::Failed(
+                "Error unlocking /dev/sdc1: Failed to activate device: Operation not permitted".to_owned(),
+            ))
+        }
+    }
+}
+
 struct Bus(Child);
 
 impl Drop for Bus {
@@ -307,4 +326,57 @@ fn only_iso_and_img_files_are_disk_images() {
     assert!(is_disk_image(std::path::Path::new("disk.img")));
     assert!(!is_disk_image(std::path::Path::new("notes.txt")));
     assert!(!is_disk_image(std::path::Path::new("iso")));
+}
+
+#[test]
+fn an_encrypted_volume_without_a_filesystem_is_listed_as_locked() {
+    use crate::udisks::{Objects, Props};
+    let variant = |v: zbus::Variant<'_>| OwnedVariant::try_from(v).unwrap();
+    let mut block = Props::new();
+    block.insert("Device".into(), variant(b"/dev/sdc1\0".to_vec().into()));
+    block.insert("Size".into(), variant(4_000_000_000_u64.into()));
+    block.insert("HintSystem".into(), variant(false.into()));
+    block.insert("IdLabel".into(), variant("Vault".to_owned().into()));
+    let objects: Objects = HashMap::from([(
+        "/org/freedesktop/UDisks2/block_devices/sdc1".to_owned(),
+        HashMap::from([
+            ("org.freedesktop.UDisks2.Block".to_owned(), block),
+            ("org.freedesktop.UDisks2.Encrypted".to_owned(), Props::new()),
+        ]),
+    )]);
+    let devices = udisks::list_from(&objects);
+    assert_eq!(devices.len(), 1);
+    assert!(devices[0].locked && devices[0].mount.is_none());
+    assert_eq!(devices[0].name, "Vault");
+}
+
+#[test]
+fn only_a_wrong_passphrase_is_reported_as_one() {
+    assert!(udisks::is_wrong_passphrase("Error unlocking /dev/sdc1: Failed to activate device: Operation not permitted"));
+    assert!(!udisks::is_wrong_passphrase("Device is busy"));
+}
+
+#[test]
+fn an_encrypted_volume_is_unlocked_and_mounted_and_a_wrong_passphrase_is_recognised() {
+    let Some((_bus, address)) = start_bus() else {
+        return;
+    };
+    let mounted = Arc::new(Mutex::new(None));
+    udisks::block_on(async move {
+        let _service = zbus::connection::Builder::address(address.as_str())
+            .name("org.freedesktop.UDisks2")
+            .serve_at("/org/freedesktop/UDisks2", zbus::fdo::ObjectManager)
+            .serve_at("/org/freedesktop/UDisks2/block_devices/sdc1", FakeEncrypted)
+            .serve_at(BLOCK, FakeFilesystem { mounted })
+            .build()
+            .await
+            .unwrap();
+        let client = connect(&address).await;
+        let vault = "/org/freedesktop/UDisks2/block_devices/sdc1";
+        let wrong = udisks::unlock_and_mount(&client, vault, "nope").await.unwrap_err();
+        assert_eq!(wrong, udisks::WRONG_PASSPHRASE);
+        let path = udisks::unlock_and_mount(&client, vault, "open sesame").await.unwrap();
+        assert_eq!(path, std::path::PathBuf::from("/run/media/user/My Stick"));
+    })
+    .unwrap();
 }

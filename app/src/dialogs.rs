@@ -12,6 +12,13 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
 }
 
+#[derive(Clone, Copy)]
+enum PasswordKind {
+    Archive,
+    Disk,
+    Remote,
+}
+
 impl FileManager {
     fn confirm_view(cx: &ViewCx, title: &str, text: String, ok: &str, danger: bool) -> Element<Msg> {
         let ok_button = button(cx, "dialog-ok", ok.to_owned());
@@ -69,14 +76,18 @@ impl FileManager {
         let title = match dialog_kind {
             Dialog::RemotePassword { uri, retry } => {
                 let host = crate::remote::display_authority(uri);
-                return self.password_dialog(cx, &host, *retry, false);
+                return self.password_dialog(cx, &host, *retry, PasswordKind::Remote);
+            }
+            Dialog::UnlockDevice { index, retry } => {
+                let name = self.devices.get(*index).map_or_else(String::new, |d| d.name.clone());
+                return self.password_dialog(cx, &name, *retry, PasswordKind::Disk);
             }
             Dialog::ExtractPassword { archives, retry } => {
                 let name = archives
                     .first()
                     .and_then(|p| p.file_name())
                     .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                return self.password_dialog(cx, &name, *retry, true);
+                return self.password_dialog(cx, &name, *retry, PasswordKind::Archive);
             }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
@@ -107,17 +118,18 @@ impl FileManager {
         dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
     }
 
-    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, archive: bool) -> Element<Msg> {
+    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
         let field = text_input(cx, "dialog-name", "Password", self.dialog_text.clone())
             .masked(true)
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
-        let hint = match (archive, retry) {
-            (true, true) => "Wrong password, try again.",
-            (true, false) => "This archive is encrypted.",
-            (false, true) => "Could not connect, check the password.",
-            (false, false) => "Anonymous access was refused.",
+        let hint = match (kind, retry) {
+            (PasswordKind::Archive | PasswordKind::Disk, true) => "Wrong password, try again.",
+            (PasswordKind::Archive, false) => "This archive is encrypted.",
+            (PasswordKind::Disk, false) => "This volume is encrypted.",
+            (PasswordKind::Remote, true) => "Could not connect, check the password.",
+            (PasswordKind::Remote, false) => "Anonymous access was refused.",
         };
         let buttons = row(
             cx,
@@ -127,7 +139,11 @@ impl FileManager {
                 button(cx, "dialog-cancel", "Cancel")
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", if archive { "Extract" } else { "Connect" })
+                button(cx, "dialog-ok", match kind {
+                        PasswordKind::Archive => "Extract",
+                        PasswordKind::Disk => "Unlock",
+                        PasswordKind::Remote => "Connect",
+                    })
                     .primary()
                     .on_press(Msg::DialogOk),
             ],

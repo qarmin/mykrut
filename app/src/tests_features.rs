@@ -415,3 +415,30 @@ fn the_mount_image_entry_appears_only_for_a_disk_image() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() {
+    use crate::devices::Device;
+    use crate::model::Dialog;
+    let dir = fixture("locked");
+    let mut h = harness(&dir);
+    let locked = Device {
+        device: "/dev/sdc1".into(),
+        name: "Vault".into(),
+        locked: true,
+        ..Device::default()
+    };
+    h.send(Msg::DevicesListed(vec![locked]));
+    h.send(Msg::OpenDevice(0));
+    h.settle();
+    assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: false }));
+    h.rect("dialog-ok").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::UnlockNeedsPassword { index: 0, retry: true });
+    h.settle();
+    assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: true }));
+    h.send(Msg::DialogInput("secret".into()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "the error of a device without a block object", |app| app.error.is_some());
+    fs::remove_dir_all(&dir).unwrap();
+}
