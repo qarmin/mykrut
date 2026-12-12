@@ -275,12 +275,17 @@ impl FileManager {
     }
 
     pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
-        let index = self.active.min(self.tabs.len() - 1);
+        let shown: Vec<usize> = match self.split {
+            Some(pair) => pair.to_vec(),
+            None => vec![self.active.min(self.tabs.len() - 1)],
+        };
         let Self { tabs, thumbs, .. } = self;
-        match tabs.get(index) {
-            Some(tab) if tab.mode == ViewMode::Grid => thumbs.pump(tab),
-            _ => Task::none(),
+        let panes: Vec<(usize, &Tab)> =
+            shown.into_iter().filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t))).collect();
+        if panes.is_empty() {
+            return Task::none();
         }
+        thumbs.pump(&panes)
     }
 
     fn set_active(&mut self, index: usize) {

@@ -56,9 +56,9 @@ impl FileManager {
         let total_rows = tab.len().div_ceil(cols);
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
-        if active {
+        {
             let mut geometry = self.thumbs.geometry.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            *geometry = crate::thumbs::Geometry { cols, row_height: row_h, viewport_height: viewport_h, scroll_y };
+            geometry.insert(ti, crate::thumbs::Geometry { cols, row_height: row_h, viewport_height: viewport_h, scroll_y });
         }
         let mut list = virtual_list(cx, &key, "Files", total_rows, row_h);
         if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {

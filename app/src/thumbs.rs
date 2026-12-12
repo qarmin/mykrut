@@ -55,7 +55,8 @@ impl Geometry {
 
 pub struct Thumbs {
     pub shared: SharedAssets,
-    pub geometry: Arc<Mutex<Geometry>>,
+    /// What each grid pane shows, by tab index; written by the view, read when thumbnails are pumped.
+    pub geometry: Arc<Mutex<HashMap<usize, Geometry>>>,
     slots: HashMap<PathBuf, Slot>,
     used_bytes: usize,
     budget_bytes: usize,
@@ -79,7 +80,7 @@ impl Thumbs {
     pub fn new(shared: SharedAssets, budget_mb: u32) -> Self {
         Self {
             shared,
-            geometry: Arc::new(Mutex::new(Geometry::default())),
+            geometry: Arc::new(Mutex::new(HashMap::new())),
             slots: HashMap::new(),
             used_bytes: 0,
             budget_bytes: if budget_mb == 0 { usize::MAX } else { budget_mb as usize * 1024 * 1024 },
@@ -93,8 +94,8 @@ impl Thumbs {
         self
     }
 
-    pub fn geometry(&self) -> Geometry {
-        *self.geometry.lock().unwrap_or_else(PoisonError::into_inner)
+    pub fn geometry(&self, tab_index: usize) -> Geometry {
+        self.geometry.lock().unwrap_or_else(PoisonError::into_inner).get(&tab_index).copied().unwrap_or_default()
     }
 
     pub fn ready(&self, path: &Path) -> Option<&Ready> {
@@ -123,20 +124,24 @@ impl Thumbs {
         self.used_bytes = 0;
     }
 
-    /// Starts loading what the grid shows (and a margin around it), evicting far-away thumbnails above the budget.
-    pub fn pump(&mut self, tab: &Tab) -> Task<Msg> {
-        let total = tab.len();
-        let visible = self.geometry().visible_items(total);
-        let from = visible.start.saturating_sub(MARGIN_ITEMS);
-        let to = (visible.end + MARGIN_ITEMS).min(total);
-        self.evict(tab, from..to);
+    /// Starts loading what the grid panes show (and a margin around it), evicting far-away thumbnails above the budget.
+    pub fn pump(&mut self, panes: &[(usize, &Tab)]) -> Task<Msg> {
+        let mut visible_first: Vec<&FileEntry> = Vec::new();
+        let mut margins: Vec<&FileEntry> = Vec::new();
+        for (index, tab) in panes {
+            let total = tab.len();
+            let visible = self.geometry(*index).visible_items(total);
+            let from = visible.start.saturating_sub(MARGIN_ITEMS);
+            let to = (visible.end + MARGIN_ITEMS).min(total);
+            visible_first.extend((visible.start..visible.end).filter_map(|i| tab.entry(i)));
+            margins.extend((from..visible.start).chain(visible.end..to).filter_map(|i| tab.entry(i)));
+        }
+        self.evict(visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
         let mut jobs = Vec::new();
-        let ordered = (visible.start..visible.end).chain(from..visible.start).chain(visible.end..to);
-        for index in ordered {
+        for entry in visible_first.into_iter().chain(margins).filter(|e| wants_thumbnail(e)) {
             if self.in_flight >= MAX_IN_FLIGHT {
                 break;
             }
-            let Some(entry) = tab.entry(index).filter(|e| wants_thumbnail(e)) else { continue };
             if self.slots.contains_key(&entry.path) {
                 continue;
             }
@@ -170,11 +175,10 @@ impl Thumbs {
         }
     }
 
-    fn evict(&mut self, tab: &Tab, keep: Range<usize>) {
+    fn evict(&mut self, protected: std::collections::HashSet<&Path>) {
         if self.used_bytes <= self.budget_bytes {
             return;
         }
-        let protected: std::collections::HashSet<&Path> = keep.filter_map(|i| tab.entry(i)).map(|e| e.path.as_path()).collect();
         let victims: Vec<PathBuf> = self
             .slots
             .iter()

@@ -84,7 +84,7 @@ fn thumbnail_memory_is_kept_under_the_budget() {
         );
     }
     assert!(thumbs.used_bytes() > 1024 * 1024);
-    let _ = thumbs.pump(h.app().tab());
+    let _ = thumbs.pump(&[(0, h.app().tab())]);
     assert!(thumbs.used_bytes() <= 1024 * 1024 + 256 * 256 * 4 * 200, "evicted far entries only");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -106,4 +106,29 @@ fn screenshot_grid() {
     h.settle();
     h.save_png(Path::new("../tmp/screenshot_grid.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn both_grid_panes_load_their_thumbnails() {
+    let dir = grid_fixture("gridsplit", 4);
+    let other = grid_fixture("gridsplit-other", 3);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(other.clone()))));
+    h.send(Msg::Activate(1, Box::new(Msg::ToggleView)));
+    h.send(Msg::Activate(0, Box::new(Msg::ToggleView)));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        h.settle();
+        let app = h.app();
+        let loaded: usize = app.tabs.iter().map(|t| t.entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count()).sum();
+        if loaded == 7 {
+            break;
+        }
+        assert!(Instant::now() < deadline, "only {loaded} thumbnails loaded");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&other).unwrap();
 }
