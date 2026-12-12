@@ -143,6 +143,9 @@ impl FileManager {
     /// otherwise.
     pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
+        if dragging {
+            self.status_note = None;
+        }
         if !dragging || pane_w <= 0.0 || self.transfer.is_some() {
             return Task::none();
         }

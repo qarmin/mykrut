@@ -253,7 +253,10 @@ impl FileManager {
                 }
             }
             Msg::Band { at, delta, layout } => {
-                if !self.drag_files {
+                if self.drag_files {
+                    let count = self.tab().selected.len();
+                    self.status_note = Some(format!("Dragging {count} item(s): release on a folder or on the other pane"));
+                } else {
                     self.band_step(at, delta, layout);
                 }
             }

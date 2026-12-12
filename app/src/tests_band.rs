@@ -163,3 +163,21 @@ fn dragging_a_selected_row_onto_a_folder_moves_it_inside() {
     assert!(!dir.join("f01.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn dragging_selected_rows_says_what_is_being_dragged() {
+    let dir = many("drag-note", 3);
+    let mut h = harness(&dir);
+    h.settle();
+    h.click("t0-row-1").unwrap();
+    h.settle();
+    let from = h.rect("t0-row-1").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(from.x + 60.0, from.y + 60.0).unwrap();
+    h.settle();
+    assert!(h.app().status().contains("Dragging 1 item"), "{}", h.app().status());
+    h.release("t0-row-1").unwrap();
+    h.settle();
+    assert!(!h.app().status().contains("Dragging"), "{}", h.app().status());
+    fs::remove_dir_all(&dir).unwrap();
+}
