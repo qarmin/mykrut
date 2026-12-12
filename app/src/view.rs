@@ -1,6 +1,6 @@
 use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo_ir::tokens::color;
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
+use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token};
 use zelazo_widgets::{ElementExt, Split, split_view, button, checkbox, muted, row, separator, text_input, with_tooltip};
 
 use crate::format_util::human_size;
@@ -154,10 +154,13 @@ impl FileManager {
             let active = ti == self.active;
             let header = Element::text(format!("pane-{ti}-title"), title)
                 .layout(LayoutStyle { padding: Edges::symmetric(2.0, 6.0), ..LayoutStyle::default() })
-                .style(Style {
-                    foreground: Some(Token::new(if active { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
-                    ..Style::default()
-                });
+                .style(
+                    Style {
+                        foreground: Some(Token::new(if active { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
+                        ..Style::default()
+                    }
+                    .text_overflow(TextOverflow::Ellipsis),
+                );
             let body = Element::container(format!("pane-{ti}"))
                 .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
                 .child(header)

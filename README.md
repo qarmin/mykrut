@@ -4,26 +4,30 @@ A fast, modern file manager for Linux, built with Rust and [zelazo](https://gith
 
 The design was heavily inspired by [Nemo](https://github.com/linuxmint/nemo), which covered almost all my needs perfectly. The main pain points that led me to write my own: occasional crashes, icon flickering on mixed-DPI setups with multiple monitors, and very slow thumbnail rendering when browsing directories with thousands of images.
 
-> **Linux only.** The app uses zbus (UDisks2), MTP and inotify - no Windows/macOS support is planned.
+> **Linux only.** The app uses udisks, MTP and inotify - no Windows/macOS support is planned.
 
 <div align="center"><img src="https://github.com/user-attachments/assets/36fe3429-0eb1-4375-a55c-f47ae69343eb" alt="screenshoot" width="800" /></div>
 
 ## Features
 
-- Two-pane split view - independent tabs, history and listing per pane, resizable divider
-- Tabs with per-tab history (back/forward/up)
-- Grid and list views with resizable/toggleable columns, independent icon/row size scrubber
-- Places sidebar - Computer/Places/Devices/Bookmarks, with per-device disk-usage bar
-- Device support - UDisks2 mounting via zbus, MTP device detection
-- File operations - copy, move, delete/trash, rename, bulk rename with template patterns
-- Archives - compress and extract common formats
-- Search, properties (with deep directory size counting), bulk-open confirmation
-- Bookmarks, monochrome/colored icon sets, dark mode
-- **No automatic folder watching by default** - this is intentional: it keeps the app lean and fast even in directories with thousands of files. An opt-in filesystem watcher exists as an experimental setting.
+Implemented in the zelazo rewrite (see `TODO.md` for what is still missing):
+
+- Tabs with per-tab history, and a two-pane split view (F3) with a draggable divider; Shift+F5 / Shift+F6 copy or move the selection into the other pane
+- List view (toggleable columns) and grid view with asynchronous imagia thumbnails under a memory budget
+- Places sidebar with bookmarks and a devices section (lsblk + udisksctl, usage bars, mount and unmount)
+- Copy, cut, paste with progress, pause and conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
+- Archives - extract here, compress to zip/7z/tar
+- Search, properties (with deep directory size counting), open with (installed applications, default application)
+- Files dropped from other applications are copied into the current folder
+- Dark and light theme, keyboard navigation with type-to-find
+- **No automatic folder watching by default** - this keeps the app lean in directories with thousands of files. An opt-in watcher (inotify) is in the settings dialog.
+
+Performance numbers (100k file folder, thumbnails) are in `docs/PERFORMANCE.md`; notes on zelazo and imagia from this port are in `zelazo_ocena.md` (Polish).
 
 ## Build & run
 
 ```bash
+# needs a recent stable Rust (imagia requires 1.99); zelazo is a git dependency
 cargo build --release
 # binary: target/release/mykrut
 ```

@@ -304,3 +304,19 @@ fn names_with_odd_characters_list_and_draw() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn very_long_folder_names_do_not_overflow_tabs_breadcrumbs_or_titles() {
+    let dir = fixture("long-folder");
+    let long = dir.join("long-folder-name-".repeat(14));
+    fs::create_dir_all(&long).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::Go(long.clone()));
+    wait_idle(&mut h);
+    h.send(Msg::NewTab);
+    h.send(Msg::ToggleSplit);
+    wait_idle(&mut h);
+    let diagnostics = h.diagnostics().unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
