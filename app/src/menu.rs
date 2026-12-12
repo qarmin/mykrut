@@ -21,6 +21,9 @@ pub enum Action {
     BulkRename,
     Extract,
     Compress,
+    OpenTerminal,
+    OpenAsRoot,
+    EmptyTrash,
 }
 
 impl Action {
@@ -43,15 +46,18 @@ impl Action {
             Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
             Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
+            Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
+            Self::OpenAsRoot => MenuItem::new("Open as root"),
+            Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
 }
 
-pub fn actions_for(on_row: bool) -> Vec<Action> {
+pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, Cut, Extract, NewFile, NewFolder, NewTab, Open, OpenWith, Paste,
-        Properties, Refresh, Rename, Trash,
+        AddBookmark, BulkRename, Compress, Copy, Cut, EmptyTrash, Extract, NewFile, NewFolder, NewTab, Open, OpenAsRoot,
+        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Trash,
     };
     if on_row {
         vec![
@@ -70,10 +76,14 @@ pub fn actions_for(on_row: bool) -> Vec<Action> {
             NewFolder,
             NewFile,
             Refresh,
+            OpenTerminal,
+            OpenAsRoot,
             Properties,
         ]
+    } else if in_trash {
+        vec![Refresh, EmptyTrash]
     } else {
-        vec![Paste, NewFolder, NewFile, Refresh]
+        vec![Paste, NewFolder, NewFile, Refresh, OpenTerminal, OpenAsRoot]
     }
 }
 
@@ -94,6 +104,15 @@ impl FileManager {
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
     }
 
+    /// A single selected folder, otherwise the folder being viewed.
+    fn menu_target_dir(&self) -> std::path::PathBuf {
+        let tab = self.tab();
+        match tab.selected_entries().as_slice() {
+            [only] if only.is_dir() => only.path.clone(),
+            _ => tab.current.clone(),
+        }
+    }
+
     pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
         match action {
             Action::Open => self.open_selected(),
@@ -112,6 +131,15 @@ impl FileManager {
             Action::Extract => self.apply(Msg::Extract),
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
+            Action::OpenTerminal => {
+                crate::spawn::open_terminal(&self.menu_target_dir());
+                Task::none()
+            }
+            Action::OpenAsRoot => {
+                crate::spawn::open_as_root(&self.menu_target_dir());
+                Task::none()
+            }
+            Action::EmptyTrash => self.apply(Msg::EmptyTrash),
         }
     }
 }

@@ -316,7 +316,7 @@ impl FileManager {
                 };
                 self.menu = Some(MenuState {
                     at: (x, y),
-                    actions: crate::menu::actions_for(row.is_some()),
+                    actions: crate::menu::actions_for(row.is_some(), self.tab().in_trash()),
                     default_app,
                 });
             }

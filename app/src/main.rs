@@ -30,6 +30,7 @@ mod props;
 mod remote;
 mod screens;
 mod search;
+mod spawn;
 mod selection;
 mod servers;
 mod settings;

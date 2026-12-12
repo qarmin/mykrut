@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use tracing::{info, warn};
 use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
@@ -222,13 +221,7 @@ fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn open_external(path: &Path) {
-    if crate::mock::is_mock() {
-        info!(path = %path.display(), "MOCK mode: not opening");
-        return;
-    }
-    if let Err(e) = opener::open(path) {
-        warn!(error = %e, path = %path.display(), "open failed");
-    }
+    crate::spawn::open_file(path);
 }
 
 fn block_on<T>(future: impl std::future::Future<Output = Result<T, mykrut_core::FileOpError>>) -> Result<T, String> {
