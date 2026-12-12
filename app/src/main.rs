@@ -3,6 +3,7 @@ mod archive;
 mod bookmarks;
 mod bulk;
 mod default_app;
+mod devices;
 mod dialogs;
 mod format_util;
 mod grid_view;
@@ -75,6 +76,7 @@ fn main() -> Result<()> {
         harness.runtime_mut().listen(&inbox);
         harness.runtime_mut().send(Msg::ApplyTheme);
         harness.runtime_mut().send(Msg::Refresh);
+        harness.runtime_mut().send(Msg::DevicesTick);
         Server::new(harness)
     })?;
     Ok(())

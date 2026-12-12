@@ -31,10 +31,9 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Devices and remote
 
-- UDisks2 mounting through zbus (the dependency was removed; re-add when porting).
+- Devices currently come from `lsblk` polled every 3 s and `udisksctl mount/unmount` (src/devices.rs); replace with zbus UDisks2 signals (no polling, no external binaries) and add "Computer" section with internal disks.
 - MTP device detection and browsing (`mtp-rs`).
 - Remote locations (sftp/smb) from the old `remote.rs`.
-- Mount/unmount events refreshing the sidebar.
 
 ## Thumbnails and images (imagia)
 

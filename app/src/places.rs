@@ -2,11 +2,12 @@ use std::path::PathBuf;
 
 use zelazo_app::{Element, Space, Task, ViewCx};
 use zelazo_ir::{FlexDirection, Overflow};
-use zelazo_widgets::{button, column, muted};
+use zelazo_widgets::{button, column, muted, progress_bar, row};
 
 use crate::icons;
 use crate::model::{FileManager, Msg};
-use crate::view::fixed;
+use crate::devices::Device;
+use crate::view::{fill, fixed};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -38,7 +39,7 @@ pub fn standard_places() -> Vec<Place> {
 }
 
 impl FileManager {
-    fn place_button(cx: &ViewCx, index: usize, name: &str, icon: &str, active: bool, path: &std::path::Path, bookmark: bool) -> Element<Msg> {
+    fn place_button(cx: &ViewCx, index: usize, name: &str, icon: &str, active: bool, press: Msg, context: Option<Msg>) -> Element<Msg> {
         let key = format!("place-{index}");
         let mut b = button(cx, &key, name.to_owned());
         b = if active { b.secondary() } else { b.ghost() };
@@ -50,13 +51,25 @@ impl FileManager {
             n
         });
         let label = Element::text(format!("{key}-name"), name.to_owned());
-        let b = b.child(icons::colored(format!("{key}-icon"), icon, 18)).child(label).on_press(Msg::Go(path.to_path_buf()));
-        if bookmark {
-            let owned = path.to_path_buf();
-            b.on_context_menu(move |_| Msg::RemoveBookmark(owned.clone()))
-        } else {
-            b
+        let b = b.child(icons::colored(format!("{key}-icon"), icon, 18)).child(label).on_press(press);
+        match context {
+            Some(msg) => b.on_context_menu(move |_| msg.clone()),
+            None => b,
         }
+    }
+
+    fn device_item(cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
+        let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
+        let main = Self::place_button(cx, 2000 + i, &d.name, "disk-removable", active, Msg::OpenDevice(i), None);
+        let mut line = vec![fill(main)];
+        if d.mount.is_some() {
+            line.push(Self::icon_button(cx, &format!("eject-{i}"), "close", "Unmount", true, Msg::UnmountDevice(i)));
+        }
+        let mut items = vec![row(cx, &format!("device-{i}"), Space::Xs, line)];
+        if let Some(percent) = d.used_fraction {
+            items.push(progress_bar(&format!("device-{i}-usage"), "Used space", percent as f32 / 100.0));
+        }
+        column(cx, &format!("device-{i}-box"), Space::Xs, items)
     }
 
     pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
@@ -65,13 +78,20 @@ impl FileManager {
             .places
             .iter()
             .enumerate()
-            .map(|(i, p)| Self::place_button(cx, i, &p.name, p.icon, &p.path == current, &p.path, false))
+            .map(|(i, p)| Self::place_button(cx, i, &p.name, p.icon, &p.path == current, Msg::Go(p.path.clone()), None))
             .collect();
         if !self.bookmarks.entries.is_empty() {
             items.push(muted("bookmarks-title", "Bookmarks (right-click removes)"));
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
-                items.push(Self::place_button(cx, 1000 + i, &b.name, "folder", &path == current, &path, true));
+                let remove = Msg::RemoveBookmark(path.clone());
+                items.push(Self::place_button(cx, 1000 + i, &b.name, "folder", &path == current, Msg::Go(path.clone()), Some(remove)));
+            }
+        }
+        if !self.devices.is_empty() {
+            items.push(muted("devices-title", "Devices"));
+            for (i, d) in self.devices.iter().enumerate() {
+                items.push(Self::device_item(cx, i, d, current));
             }
         }
         column(cx, "places", Space::Xs, items).map_node(|mut node| {

@@ -115,3 +115,29 @@ fn open_with_screenshot() {
     h.save_png(std::path::Path::new("../tmp/open_with.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+fn sample_devices(dir: &std::path::Path) -> Vec<crate::devices::Device> {
+    use crate::devices::Device;
+    vec![
+        Device { device: "/dev/sdb1".into(), name: "Stick".into(), mount: Some(dir.to_path_buf()), size: 8_000_000, used_fraction: Some(40) },
+        Device { device: "/dev/sdc1".into(), name: "Spare".into(), mount: None, size: 500, used_fraction: None },
+    ]
+}
+
+#[test]
+fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
+    let dir = fixture("devices");
+    let other = fixture("devices-other");
+    let mut h = harness(&other);
+    h.send(Msg::DevicesListed(sample_devices(&dir)));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("place-2000").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.rect("eject-0").unwrap();
+    h.rect("device-0-usage").unwrap();
+    h.save_png(std::path::Path::new("../tmp/devices.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&other).unwrap();
+}

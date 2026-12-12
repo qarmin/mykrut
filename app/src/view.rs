@@ -170,7 +170,7 @@ impl FileManager {
             .with_children(panes)
     }
 
-    fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
+    pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
         let mut node = button(cx, key, tip.to_owned()).ghost().disabled(!enabled).build::<Msg>();
         node = node.map_node(|mut n| {
