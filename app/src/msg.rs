@@ -199,6 +199,7 @@ pub enum Dialog {
     Compress(Vec<PathBuf>),
     ExtractPassword { archives: Vec<PathBuf>, retry: bool },
     ConnectServer,
+    MissingBookmark(PathBuf),
     UnlockDevice { index: usize, retry: bool },
 }
 

@@ -82,6 +82,7 @@ impl FileManager {
         };
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
+            Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
             Dialog::ConfirmOpen(paths) => {
                 for path in paths {
                     open_external(path);
@@ -172,6 +173,7 @@ impl FileManager {
                 | Dialog::RemotePassword { .. }
                 | Dialog::ExtractPassword { .. }
                 | Dialog::UnlockDevice { .. }
+                | Dialog::MissingBookmark(_)
                 | Dialog::ConnectServer
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),

@@ -50,6 +50,10 @@ impl FileManager {
                 let text = format!("Permanently delete {} item(s)? This cannot be undone.", paths.len());
                 return Self::confirm_view(cx, "Delete permanently", text, "Delete", true);
             }
+            Dialog::MissingBookmark(path) => {
+                let text = format!("The bookmarked folder {} cannot be opened. Remove the bookmark?", path.display());
+                return Self::confirm_view(cx, "Bookmark unavailable", text, "Remove bookmark", true);
+            }
             Dialog::ConfirmEmptyTrash => {
                 return Self::confirm_view(
                     cx,
