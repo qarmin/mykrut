@@ -351,7 +351,10 @@ fn a_long_path_keeps_its_end_and_jumps_through_the_ellipsis() {
     h.settle();
     assert!(h.rect("t0-crumb-more").is_ok(), "the start of a long path is folded");
     let last = deep.components().count() - 1;
-    assert!(h.rect(format!("t0-crumb-{last}").as_str()).is_ok(), "the end stays visible");
+    assert!(
+        h.rect(format!("t0-crumb-{last}").as_str()).is_ok(),
+        "the end stays visible"
+    );
     h.rect("t0-crumb-0").unwrap_err();
     h.click("t0-crumb-more").unwrap();
     h.settle();

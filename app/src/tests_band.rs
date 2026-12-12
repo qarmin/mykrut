@@ -98,3 +98,44 @@ fn the_empty_area_of_the_grid_does_not_light_up_under_the_pointer() {
         h.settle();
     });
 }
+
+#[test]
+fn dragging_a_selected_row_onto_the_other_pane_moves_it_there() {
+    let dir = many("drag-files", 3);
+    let dest = dir.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dest.clone()))));
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    let row = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "f01.txt"))
+        .unwrap();
+    let key = format!("t0-row-{row}");
+    h.click(key.as_str()).unwrap();
+    h.settle();
+    h.drag(key.as_str(), "t1-files-pane").unwrap();
+    crate::tests::wait_for(&mut h, "move", |app| {
+        app.transfer.is_none() && dest.join("f01.txt").exists()
+    });
+    assert!(!dir.join("f01.txt").exists(), "same device: moved");
+    assert!(dir.join("f00.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_an_unselected_row_still_draws_a_band() {
+    let dir = many("drag-band", 6);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let from = h.rect("t0-row-1").unwrap();
+    let to = h.rect("t0-row-3").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.settle();
+    assert_eq!(names(&h).len(), 3);
+    assert!(h.app().transfer.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}

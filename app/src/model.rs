@@ -37,6 +37,8 @@ pub struct FileManager {
     pub status_note: Option<String>,
     pub band: Option<crate::band::Band>,
     pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
+    /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
+    pub drag_files: bool,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -95,6 +97,7 @@ impl FileManager {
             status_note: None,
             band: None,
             band_base: None,
+            drag_files: false,
             error: None,
             inbox,
             clipboard: None,
@@ -296,15 +299,26 @@ impl FileManager {
             }
             Msg::RowDown { row, modifiers, clicks } => {
                 self.menu = None;
+                let was_selected = self
+                    .tab()
+                    .entry(row)
+                    .is_some_and(|e| self.tab().selected.contains(&e.path));
                 self.tab_mut().select_row(row, modifiers);
                 self.begin_press(modifiers.ctrl);
+                self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
                 if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
                     return self.open_entry(row);
                 }
             }
-            Msg::Band { at, delta, layout } => self.band_step(at, delta, layout),
+            Msg::Band { at, delta, layout } => {
+                if !self.drag_files {
+                    self.band_step(at, delta, layout);
+                }
+            }
+            Msg::DragEnd { x, pane_w } => return self.drag_end(x, pane_w),
             Msg::BackgroundDown => {
                 self.menu = None;
+                self.drag_files = false;
                 self.begin_press(false);
                 self.tab_mut().selected.clear();
             }

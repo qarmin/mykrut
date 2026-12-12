@@ -1,6 +1,6 @@
 //! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
 
-use zelazo::app::{DragMove, Element};
+use zelazo::app::{DragMove, Element, Task};
 use zelazo::ir::tokens::color;
 use zelazo::ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token};
 
@@ -86,6 +86,25 @@ pub fn drag_handler(
     }
 }
 
+/// The release of a drag whose node sits `origin_x` from the left edge of the pane `pane_w` wide.
+pub fn drop_handler(
+    active: bool,
+    ti: usize,
+    origin_x: f32,
+    pane_w: f32,
+) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
+    move |d| {
+        pane_msg(
+            active,
+            ti,
+            Msg::DragEnd {
+                x: origin_x + d.x,
+                pane_w,
+            },
+        )
+    }
+}
+
 /// The outline of the band, a child of the scrolling list so it moves with the content.
 pub fn outline(band: &Band) -> Element<Msg> {
     let (x0, y0, x1, y1) = band.rect();
@@ -111,6 +130,26 @@ pub fn outline(band: &Band) -> Element<Msg> {
 }
 
 impl FileManager {
+    pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
+        cx.size(&format!("t{ti}-files-pane")).map_or(0.0, |s| s.width)
+    }
+
+    /// Selected files released over the other pane go there: moved on the same device, copied otherwise.
+    pub(crate) fn drag_end(&mut self, x: f32, pane_w: f32) -> Task<Msg> {
+        let dragging = std::mem::take(&mut self.drag_files);
+        if !dragging || pane_w <= 0.0 || (0.0..=pane_w).contains(&x) {
+            return Task::none();
+        }
+        let Some(other) = self.other_pane() else {
+            return Task::none();
+        };
+        let same_device = self.tab().selected_paths().first().is_some_and(|path| {
+            use std::os::unix::fs::MetadataExt;
+            let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
+            dev(path) == dev(&self.tab_at(other).current)
+        });
+        self.apply_transfer(Msg::ToOtherPane(same_device))
+    }
     pub(crate) fn begin_press(&mut self, ctrl: bool) {
         self.band = None;
         self.band_base = ctrl.then(|| self.tab().selected.to_vec());

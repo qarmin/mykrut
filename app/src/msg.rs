@@ -44,6 +44,11 @@ pub enum Msg {
         delta: (f32, f32),
         layout: crate::band::BandLayout,
     },
+    /// A drag that began on a selected row ended `x` pixels from the left edge of a pane `pane_w` wide.
+    DragEnd {
+        x: f32,
+        pane_w: f32,
+    },
     OpenMenu(f32, f32, Option<usize>),
     CloseMenu,
     MenuPick(usize),
