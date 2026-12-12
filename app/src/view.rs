@@ -82,6 +82,9 @@ impl FileManager {
             })
             .style(Style { fill: Some(Token::new(color::BACKGROUND)), ..Style::default() })
             .with_children([self.tab_strip(cx), self.toolbar(cx), separator("toolbar-rule")])
+            .with_children(self.is_root.then(|| {
+                zelazo_widgets::error_text("root-warning", "Running as root: changes affect the whole system")
+            }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
             .child(self.status_bar(cx))

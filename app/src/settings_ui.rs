@@ -33,6 +33,12 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
+            Msg::SetColumn(index, visible) => {
+                if let Some(slot) = self.columns.get_mut(*index) {
+                    *slot = *visible;
+                    self.persist();
+                }
+            }
             Msg::SetItemSize(px) => {
                 self.item_size = (*px).clamp(64, 256);
                 self.persist();
@@ -59,6 +65,15 @@ impl FileManager {
             .step(16.0)
             .on_change(|v| Msg::SetItemSize(v as u32));
         let hidden = checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden);
+        let column = |i: usize, key: &str, name: &str| {
+            checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true)).on_toggle(move |v| Msg::SetColumn(i, v))
+        };
+        let columns = row(
+            cx,
+            "set-columns",
+            Space::Md,
+            [column(0, "set-col-size", "Size"), column(1, "set-col-modified", "Modified"), column(2, "set-col-kind", "Type")],
+        );
         let body = [
             label("set-theme-title", "Theme"),
             theme,
@@ -67,6 +82,8 @@ impl FileManager {
             label("set-item-title", "Grid item size"),
             item,
             hidden,
+            label("set-col-title", "List columns"),
+            columns,
             muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
             row(cx, "set-buttons", Space::Sm, [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)]),
         ];

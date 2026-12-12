@@ -13,6 +13,7 @@ pub enum Action {
     Cut,
     Paste,
     NewFolder,
+    NewFile,
     Refresh,
     Properties,
     AddBookmark,
@@ -32,7 +33,8 @@ impl Action {
             Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
             Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
             Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
-            Self::NewFolder => MenuItem::new("New folder").divided(),
+            Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
+            Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
             Self::Refresh => MenuItem::new("Refresh"),
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
@@ -45,11 +47,11 @@ impl Action {
 }
 
 pub fn actions_for(on_row: bool) -> Vec<Action> {
-    use Action::{OpenWith, AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    use Action::{OpenWith, AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewFile, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
     if on_row {
-        vec![Open, OpenWith, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
+        vec![Open, OpenWith, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, NewFile, Refresh, Properties]
     } else {
-        vec![Paste, NewFolder, Refresh]
+        vec![Paste, NewFolder, NewFile, Refresh]
     }
 }
 
@@ -74,6 +76,7 @@ impl FileManager {
             Action::Cut => self.apply(Msg::Cut),
             Action::Paste => self.apply(Msg::Paste),
             Action::NewFolder => self.apply(Msg::StartNewFolder),
+            Action::NewFile => self.apply(Msg::StartNewFile),
             Action::Refresh => self.tab_mut().load(),
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),

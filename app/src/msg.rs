@@ -40,6 +40,7 @@ pub enum Msg {
     PathSubmit(String),
     Shortcut(Key, Modifiers, Nav),
     StartNewFolder,
+    StartNewFile,
     StartRename,
     DialogInput(String),
     DialogOk,
@@ -110,6 +111,7 @@ pub enum Msg {
     SetDarkTheme(bool),
     SetThumbSize(u8),
     SetItemSize(u32),
+    SetColumn(usize, bool),
     ApplyTheme,
     AddBookmark,
     RemoveBookmark(PathBuf),
@@ -135,6 +137,7 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dialog {
     NewFolder,
+    NewFile,
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
     BulkRename(Vec<PathBuf>),

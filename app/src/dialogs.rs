@@ -32,6 +32,7 @@ impl FileManager {
         }
         let title = match dialog_kind {
             Dialog::NewFolder => "New folder",
+            Dialog::NewFile => "New file",
             Dialog::Compress(_) => "Compress to (.zip .7z .tar .tar.gz .tar.xz)",
             _ => "Rename",
         };

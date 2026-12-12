@@ -16,11 +16,11 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Grid view: item size scrubber in the UI, Ctrl+wheel zoom (only Ctrl+plus/minus and Ctrl+G exist), symlink emblem, persisted per-tab mode.
 
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
-- List view: resizable and toggleable columns, rubber-band selection.
+- List view: resizable columns (toggling exists), rubber-band selection.
 - Split view: resizable divider, thumbnails in the inactive grid pane (only the active tab drives thumbnail loading), sidebar/toolbar act on the active pane only.
-- Settings popup: icon style (mono/colored), auto refresh and column visibility are still missing (theme, thumbnail size, item size, hidden files exist).
-- Root-mode warning banner and title suffix.
-- Context menus: new file, properties (copy, cut, paste, rename, trash, open with, compress exist).
+- Settings popup: icon style (mono/colored) and auto refresh are still missing (theme, thumbnail size, item size, hidden files exist).
+- Root-mode: window title suffix (banner exists).
+- Context menus (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)
 

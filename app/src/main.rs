@@ -39,7 +39,7 @@ mod tests_ops;
 #[cfg(test)]
 mod tests_grid;
 #[cfg(test)]
-mod tests_split;
+mod tests_features;
 
 #[cfg(test)]
 mod perf;

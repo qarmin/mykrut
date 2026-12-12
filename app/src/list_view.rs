@@ -28,6 +28,12 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
 }
 
 impl FileManager {
+    /// The type column is dropped in split view, where panes are too narrow for it.
+    fn visible_columns(&self) -> [bool; 3] {
+        let [size, modified, kind] = self.columns;
+        [size, modified, kind && self.split.is_none()]
+    }
+
     fn header_cell(&self, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
         let arrow = match (self.sort_key == key, self.descending) {
             (true, true) => " v",
@@ -58,15 +64,17 @@ impl FileManager {
         let tab = self.tab_at(ti);
         let files_key = files_key(ti);
         let active = ti == self.active;
-        let split = self.split.is_some();
         let pre = format!("t{ti}-");
         let name_layout = LayoutStyle { grow: 1.0, ..LayoutStyle::default() };
-        let mut cells = vec![
-            self.header_cell(&pre, SortKey::Name, &name_layout),
-            self.header_cell(&pre, SortKey::Size, &fixed(SIZE_WIDTH)),
-            self.header_cell(&pre, SortKey::Modified, &fixed(MODIFIED_WIDTH)),
-        ];
-        if !split {
+        let [show_size, show_modified, show_kind] = self.visible_columns();
+        let mut cells = vec![self.header_cell(&pre, SortKey::Name, &name_layout)];
+        if show_size {
+            cells.push(self.header_cell(&pre, SortKey::Size, &fixed(SIZE_WIDTH)));
+        }
+        if show_modified {
+            cells.push(self.header_cell(&pre, SortKey::Modified, &fixed(MODIFIED_WIDTH)));
+        }
+        if show_kind {
             cells.push(self.header_cell(&pre, SortKey::Kind, &fixed(KIND_WIDTH)));
         }
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
@@ -110,6 +118,7 @@ impl FileManager {
         let tab = self.tab_at(ti);
         let pre = format!("t{ti}-");
         let active = ti == self.active;
+        let [show_size, show_modified, show_kind] = self.visible_columns();
         let Some(entry) = tab.entry(index) else {
             return Element::container(format!("{pre}row-empty-{index}"));
         };
@@ -153,8 +162,8 @@ impl FileManager {
             .on_pointer_down(move |p| pane_msg(active, ti, Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks }))
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .child(name)
-            .child(cell("size", size, fixed(SIZE_WIDTH)))
-            .child(cell("modified", human_mtime(entry.mtime), fixed(MODIFIED_WIDTH)))
-            .with_children((self.split.is_none()).then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH))))
+            .with_children(show_size.then(|| cell("size", size, fixed(SIZE_WIDTH))))
+            .with_children(show_modified.then(|| cell("modified", human_mtime(entry.mtime), fixed(MODIFIED_WIDTH))))
+            .with_children(show_kind.then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH))))
     }
 }

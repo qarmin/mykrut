@@ -141,3 +141,46 @@ fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&other).unwrap();
 }
+
+#[test]
+fn new_file_creates_an_empty_file_and_refuses_to_overwrite() {
+    let dir = fixture("newfile");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('n'), zelazo_app::Modifiers::CTRL).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::NewFile));
+    h.send(Msg::DialogInput("fresh.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !dir.join("fresh.txt").exists() && std::time::Instant::now() < deadline {
+        h.settle();
+        h.advance(30);
+    }
+    assert_eq!(fs::read(dir.join("fresh.txt")).unwrap(), b"");
+    h.send(Msg::StartNewFile);
+    h.send(Msg::DialogInput("a.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    h.settle();
+    h.advance(100);
+    h.settle();
+    assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
+    assert!(h.app().error.is_some());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn hidden_columns_disappear_from_header_and_rows() {
+    let dir = fixture("columns");
+    let mut h = harness(&dir);
+    h.rect("t0-sort-1").unwrap();
+    h.rect("t0-row-0-kind").unwrap();
+    h.send(Msg::SetColumn(0, false));
+    h.send(Msg::SetColumn(2, false));
+    h.settle();
+    h.rect("t0-sort-1").unwrap_err();
+    h.rect("t0-row-0-size").unwrap_err();
+    h.rect("t0-row-0-kind").unwrap_err();
+    h.rect("t0-row-0-modified").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

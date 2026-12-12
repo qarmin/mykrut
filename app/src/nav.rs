@@ -86,6 +86,7 @@ impl FileManager {
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),
             (Key::Tab, true) => self.apply(Msg::CycleTab(!modifiers.shift)),
+            (Key::Char('n'), true) if !modifiers.shift => self.apply(Msg::StartNewFile),
             (Key::Char('n'), true) if modifiers.shift => self.apply(Msg::StartNewFolder),
             (Key::Char(c), false) if !c.is_control() => {
                 self.tab_mut().type_ahead(c);

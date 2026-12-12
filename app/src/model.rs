@@ -44,6 +44,9 @@ pub struct FileManager {
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub properties: Option<Properties>,
+    /// Visibility of the Size, Modified and Type columns.
+    pub columns: [bool; 3],
+    pub is_root: bool,
     pub devices: Vec<crate::devices::Device>,
     pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
@@ -82,6 +85,9 @@ impl FileManager {
             settings_open: false,
             bookmarks: crate::bookmarks::load(),
             properties: None,
+            columns: [persisted.col_size_visible, persisted.col_modified_visible, persisted.col_kind_visible],
+            // SAFETY: geteuid has no preconditions and cannot fail.
+            is_root: unsafe { libc::geteuid() } == 0,
             devices: Vec::new(),
             open_with: None,
             split: None,
@@ -215,6 +221,8 @@ impl FileManager {
             let result = match dialog {
                 Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
                     .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
+                Dialog::NewFile => create_file(&parent, &name)
+                    .map(|path| ("File created".to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) => Ok((String::new(), None)),
@@ -383,6 +391,7 @@ impl FileManager {
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
+            Msg::StartNewFile => self.start_dialog(Dialog::NewFile, "New file.txt".to_owned()),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
             Msg::StartRename => {
                 if let [entry] = self.tab().selected_entries().as_slice() {
@@ -480,7 +489,7 @@ impl FileManager {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
-            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) => {
+            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) => {
                 return self.apply_settings(&msg);
             }
             Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
@@ -516,11 +525,22 @@ impl FileManager {
         settings.dark_theme = self.dark_theme;
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
+        [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
         if let Err(e) = crate::settings::save(&settings) {
             warn!(error = %e, "could not save settings");
         }
     }
+}
+
+fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
+    let path = parent.join(name);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map(|_| path)
+        .map_err(|e| format!("{name}: {e}"))
 }
 
 fn open_external(path: &Path) {
