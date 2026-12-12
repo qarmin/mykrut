@@ -95,6 +95,7 @@ pub enum Msg {
     OpenDevice(usize),
     UnmountDevice(usize),
     DeviceMounted(Option<PathBuf>),
+    MountImage,
     ShowOpenWith,
     CloseOpenWith,
     OpenWithPick(usize),

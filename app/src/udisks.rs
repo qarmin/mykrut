@@ -18,6 +18,7 @@ const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
 const USER_MOUNTS: [&str; 3] = ["/media", "/run/media", "/mnt"];
+const MOUNT_RETRIES: usize = 15;
 const INTERNAL_ESP_LIMIT: u64 = 2 << 30;
 
 pub type Props = HashMap<String, OwnedVariant>;
@@ -150,15 +151,46 @@ pub async fn list(connection: &Connection) -> Result<Vec<Device>, String> {
     Ok(list_from(&objects))
 }
 
+fn describe(error: zbus::Error) -> String {
+    match error {
+        zbus::Error::MethodError(_, Some(text), _) => text,
+        other => other.to_string(),
+    }
+}
+
 async fn call(connection: &Connection, path: &str, interface: &str, method: &str) -> Result<zbus::Message, String> {
     let options: HashMap<&str, Variant<'_>> = HashMap::new();
     connection
         .call_method(Some(SERVICE), path, Some(interface), method, &(options,))
         .await
-        .map_err(|e| match e {
-            zbus::Error::MethodError(_, Some(text), _) => text,
-            other => other.to_string(),
-        })
+        .map_err(describe)
+}
+
+/// Attaches a disk image as a read-only loop device and mounts it; the new block object can take a moment to get its
+/// filesystem interface, so the mount is retried.
+pub async fn mount_image(connection: &Connection, image: &std::path::Path) -> Result<PathBuf, String> {
+    let file = std::fs::File::open(image).map_err(|e| format!("{}: {e}", image.display()))?;
+    let options = HashMap::from([("read-only", Variant::from(true))]);
+    let reply = connection
+        .call_method(
+            Some(SERVICE),
+            format!("{ROOT}/Manager"),
+            Some("org.freedesktop.UDisks2.Manager"),
+            "LoopSetup",
+            &(zbus::Fd::from(&file), options),
+        )
+        .await
+        .map_err(describe)?;
+    let block: OwnedObjectPath = reply.body().deserialize().map_err(|e| e.to_string())?;
+    let mut last = String::new();
+    for _ in 0..MOUNT_RETRIES {
+        match mount(connection, block.as_str()).await {
+            Ok(path) => return Ok(path),
+            Err(e) => last = e,
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    Err(last)
 }
 
 pub async fn mount(connection: &Connection, block: &str) -> Result<PathBuf, String> {

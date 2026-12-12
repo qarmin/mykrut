@@ -276,9 +276,14 @@ impl FileManager {
                     ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
                     _ => None,
                 };
+                let mut actions = crate::menu::actions_for(row.is_some(), self.tab().in_trash());
+                let image = matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
+                if row.is_some() && image {
+                    actions.insert(1, crate::menu::Action::MountImage);
+                }
                 self.menu = Some(MenuState {
                     at: (x, y),
-                    actions: crate::menu::actions_for(row.is_some(), self.tab().in_trash()),
+                    actions,
                     default_app,
                 });
             }
@@ -440,6 +445,7 @@ impl FileManager {
             | Msg::DevicesListed(_)
             | Msg::OpenDevice(_)
             | Msg::UnmountDevice(_)
+            | Msg::MountImage
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
             Msg::RemoteOpen(_)
             | Msg::StartConnect

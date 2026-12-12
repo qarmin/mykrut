@@ -176,6 +176,19 @@ fn mount_device(device: &Device) -> Result<PathBuf, String> {
     udisks::block_on(async { udisks::mount(&udisks::system_connection().await?, block).await })?
 }
 
+pub fn is_disk_image(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| ["iso", "img"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+fn mount_image(path: &std::path::Path) -> Result<PathBuf, String> {
+    if crate::mock::is_mock() {
+        return mock_refused();
+    }
+    udisks::block_on(async { udisks::mount_image(&udisks::system_connection().await?, path).await })?
+}
+
 fn unmount_device(device: &Device) -> Result<(), String> {
     if crate::mock::is_mock() {
         return mock_refused();
@@ -226,6 +239,16 @@ impl FileManager {
                     return self.tab_mut().navigate(mount, true);
                 }
                 return Task::run(move || match mount_device(&device) {
+                    Ok(path) => Msg::DeviceMounted(Some(path)),
+                    Err(e) => Msg::Finished(Err(e)),
+                });
+            }
+            Msg::MountImage => {
+                let image = match self.tab().selected_entries().as_slice() {
+                    [only] if is_disk_image(&only.path) => only.path.clone(),
+                    _ => return Task::none(),
+                };
+                return Task::run(move || match mount_image(&image) {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
                     Err(e) => Msg::Finished(Err(e)),
                 });

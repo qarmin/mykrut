@@ -391,3 +391,27 @@ fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_mount_image_entry_appears_only_for_a_disk_image() {
+    use crate::menu::Action;
+    let dir = fixture("mount-image-menu");
+    fs::write(dir.join("disk.iso"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let row_of = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        (0..h.app().tab().len())
+            .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == name))
+            .unwrap()
+    };
+    for (name, expected) in [("disk.iso", true), ("a.txt", false)] {
+        let row = row_of(&h, name);
+        h.send(Msg::OpenMenu(120.0, 120.0, Some(row)));
+        h.settle();
+        let has = h.app().menu.as_ref().unwrap().actions.contains(&Action::MountImage);
+        assert_eq!(has, expected, "{name}");
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.send(Msg::CloseMenu);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

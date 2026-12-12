@@ -24,6 +24,7 @@ pub enum Action {
     OpenTerminal,
     OpenAsRoot,
     EmptyTrash,
+    MountImage,
 }
 
 impl Action {
@@ -49,6 +50,7 @@ impl Action {
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
             Self::OpenAsRoot => MenuItem::new("Open as root"),
             Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
+            Self::MountImage => MenuItem::new("Mount disk image"),
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
@@ -140,6 +142,7 @@ impl FileManager {
                 Task::none()
             }
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
+            Action::MountImage => self.apply(Msg::MountImage),
         }
     }
 }

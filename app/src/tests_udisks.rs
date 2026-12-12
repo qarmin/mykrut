@@ -2,6 +2,7 @@
 //! eject and the signal watcher run for real without touching the machine's devices.
 
 #![expect(
+    clippy::needless_pass_by_value,
     clippy::unused_self,
     clippy::used_underscore_binding,
     reason = "zbus interface methods of a fake service"
@@ -111,6 +112,20 @@ impl FakeFilesystem {
             .iter()
             .map(|p| format!("{p}\0").into_bytes())
             .collect()
+    }
+}
+
+struct FakeManager {
+    image: Arc<Mutex<Vec<u8>>>,
+}
+
+#[interface(name = "org.freedesktop.UDisks2.Manager")]
+impl FakeManager {
+    fn loop_setup(&self, fd: zbus::OwnedFd, options: &HashMap<String, OwnedVariant>) -> zbus::OwnedObjectPath {
+        use std::os::fd::AsRawFd;
+        assert!(options.contains_key("read-only"));
+        *self.image.lock().unwrap() = std::fs::read(format!("/proc/self/fd/{}", fd.as_raw_fd())).unwrap();
+        zbus::OwnedObjectPath::try_from(BLOCK).unwrap()
     }
 }
 
@@ -255,4 +270,41 @@ fn internal_system_mounts_are_left_out_and_user_mounts_are_kept() {
     assert_eq!(names("/mnt/data", true), ["Data"]);
     assert_eq!(names("", false), ["Data"]);
     assert!(names("", true).is_empty());
+}
+
+#[test]
+fn a_disk_image_is_attached_as_a_loop_device_and_mounted() {
+    let Some((_bus, address)) = start_bus() else {
+        return;
+    };
+    let dir = crate::tests::fixture("loop-image");
+    let image = dir.join("disk.iso");
+    std::fs::write(&image, b"ISO9660").unwrap();
+    let (mounted, image_seen) = (Arc::new(Mutex::new(None)), Arc::new(Mutex::new(Vec::new())));
+    let seen = image_seen.clone();
+    udisks::block_on(async move {
+        let _service = zbus::connection::Builder::address(address.as_str())
+            .name("org.freedesktop.UDisks2")
+            .serve_at("/org/freedesktop/UDisks2", zbus::fdo::ObjectManager)
+            .serve_at("/org/freedesktop/UDisks2/Manager", FakeManager { image: seen })
+            .serve_at(BLOCK, FakeFilesystem { mounted })
+            .build()
+            .await
+            .unwrap();
+        let client = connect(&address).await;
+        let path = udisks::mount_image(&client, &image).await.unwrap();
+        assert_eq!(path, std::path::PathBuf::from("/run/media/user/My Stick"));
+    })
+    .unwrap();
+    assert_eq!(image_seen.lock().unwrap().as_slice(), b"ISO9660", "the service got a usable file descriptor");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn only_iso_and_img_files_are_disk_images() {
+    use crate::devices::is_disk_image;
+    assert!(is_disk_image(std::path::Path::new("a/Debian.ISO")));
+    assert!(is_disk_image(std::path::Path::new("disk.img")));
+    assert!(!is_disk_image(std::path::Path::new("notes.txt")));
+    assert!(!is_disk_image(std::path::Path::new("iso")));
 }
