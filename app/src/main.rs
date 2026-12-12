@@ -29,6 +29,7 @@ mod selection;
 mod settings;
 mod settings_ui;
 mod tab;
+mod tab_mgmt;
 mod thumbs;
 mod transfer;
 mod undo;
