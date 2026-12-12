@@ -1,0 +1,258 @@
+use std::fs;
+
+use zelazo_app::Key;
+
+use crate::model::Msg;
+use crate::tests::{fixture, harness};
+use crate::tests_features::wait_idle;
+
+#[test]
+fn navigating_to_a_missing_or_unreadable_folder_keeps_the_app_usable() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("edge");
+    let mut h = harness(&dir);
+    h.send(Msg::PathSubmit(dir.join("nope").display().to_string()));
+    wait_idle(&mut h);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let locked = dir.join("locked");
+    fs::create_dir(&locked).unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    h.send(Msg::Go(locked.clone()));
+    wait_idle(&mut h);
+    let readable = fs::read_dir(&locked).is_ok();
+    if !readable {
+        assert!(h.app().tab().error.is_some(), "no error shown for an unreadable folder");
+    }
+    h.send(Msg::Up);
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_deleted_current_folder_shows_an_error_and_up_recovers() {
+    let dir = fixture("edge-gone");
+    let inner = dir.join("sub");
+    let mut h = harness(&dir);
+    h.send(Msg::Go(inner.clone()));
+    wait_idle(&mut h);
+    fs::remove_dir_all(&inner).unwrap();
+    h.send(Msg::Refresh);
+    wait_idle(&mut h);
+    assert!(h.app().tab().error.is_some());
+    assert_eq!(h.app().tab().len(), 0);
+    h.send(Msg::Up);
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.app().tab().error.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn names_with_odd_characters_list_and_draw() {
+    let dir = fixture("odd-names");
+    for name in ["tab\there.txt", "new\nline.txt", "za\u{17c}\u{f3}\u{142}\u{107}-\u{105}\u{119}.txt", "  spaces  ", "%20.txt", "very-long-".repeat(20).as_str()] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    h.system_fonts_when_missing();
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().len(), 8);
+    h.frame().unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn very_long_folder_names_do_not_overflow_tabs_breadcrumbs_or_titles() {
+    let dir = fixture("long-folder");
+    let long = dir.join("long-folder-name-".repeat(14));
+    fs::create_dir_all(&long).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::Go(long));
+    wait_idle(&mut h);
+    h.send(Msg::AddBookmark);
+    h.send(Msg::NewTab);
+    h.send(Msg::ToggleSplit);
+    wait_idle(&mut h);
+    let diagnostics = h.diagnostics().unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
+    let dir = fixture("grid-narrow");
+    let mut h = harness(&dir);
+    h.send(Msg::SetItemSize(256));
+    h.send(Msg::ToggleView);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::SplitResize(0.1));
+    wait_idle(&mut h);
+    let diagnostics = h.diagnostics().unwrap();
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The tests share one isolated trash, so the ones that empty or inspect it run one at a time.
+static TRASH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn wait_for(h: &mut zelazo_test::Harness<crate::model::FileManager>, what: &str, cond: impl Fn(&crate::model::FileManager) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        h.settle();
+        if cond(h.app()) {
+            return;
+        }
+        assert!(std::time::Instant::now() < deadline, "timed out waiting for {what}");
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
+    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = fixture("trash");
+    let mut h = harness(&dir);
+    let file = dir.join("a.txt");
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::TrashSelected);
+    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    assert!(!file.exists());
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    assert!(trash.join("a.txt").exists(), "{trash:?}");
+
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt"));
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
+    h.send(Msg::Redo);
+    wait_for(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+
+    h.send(Msg::Go(trash));
+    wait_for(&mut h, "trash view", |app| app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt"));
+    h.rect("trash-restore").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::RestoreSelected);
+    let restored = file.clone();
+    for _ in 0..200 {
+        if restored.exists() {
+            break;
+        }
+        h.settle();
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn monochrome_icon_setting_redraws_without_diagnostics() {
+    let dir = fixture("mono");
+    let mut h = harness(&dir);
+    h.send(Msg::SetMonoIcons(true));
+    wait_idle(&mut h);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert!(h.app().mono_icons);
+    h.send(Msg::SetMonoIcons(false));
+    wait_idle(&mut h);
+    assert!(!h.app().mono_icons);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn unreachable_remote_location_asks_for_a_password_or_reports_a_missing_gio() {
+    let dir = fixture("remote");
+    let mut h = harness(&dir);
+    h.send(Msg::PathSubmit("sftp://127.0.0.1:1/".to_owned()));
+    wait_for(&mut h, "remote answer", |app| app.dialog.is_some() || app.error.is_some());
+    if let Some(crate::model::Dialog::RemotePassword { retry, .. }) = &h.app().dialog {
+        assert!(!retry);
+        h.send(Msg::DialogInput("secret".to_owned()));
+        h.rect("dialog-name").unwrap();
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.send(Msg::DialogCancel);
+    }
+    assert_eq!(h.app().tab().current, dir);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_a_column_edge_resizes_it_and_rows_follow() {
+    let dir = fixture("colresize");
+    let mut h = harness(&dir);
+    let before = h.rect("t0-row-0-size").unwrap();
+    h.drag("t0-grab-0", "t0-sort-0").unwrap();
+    h.settle();
+    let after = h.rect("t0-row-0-size").unwrap();
+    assert!((after.width - before.width).abs() > 1.0, "{before:?} -> {after:?}");
+    assert!((h.app().col_widths[0] - 90.0).abs() > 1.0);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/columns.png")).unwrap();
+    h.send(Msg::ResizeColumn(0, 90.0));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn properties_dialog_edits_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("chmod");
+    fs::set_permissions(dir.join("a.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowProperties);
+    wait_idle(&mut h);
+    h.rect("perm-2-2").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/chmod.png")).unwrap();
+    h.click("perm-2-2").unwrap();
+    h.click("perm-0-1").unwrap();
+    h.click("props-chmod").unwrap();
+    wait_for(&mut h, "chmod", |_| fs::metadata(dir.join("a.txt")).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o746));
+    assert!(h.app().properties.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn emptying_the_trash_asks_first() {
+    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = fixture("empty-trash");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::TrashSelected);
+    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    assert!(trash.join("a.txt").exists());
+    h.send(Msg::EmptyTrash);
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConfirmEmptyTrash));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-cancel").unwrap();
+    assert!(trash.join("a.txt").exists());
+    h.send(Msg::EmptyTrash);
+    h.click("dialog-ok").unwrap();
+    wait_for(&mut h, "emptied", |_| !trash.join("a.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn opening_many_files_asks_for_confirmation() {
+    let dir = fixture("bulk-open");
+    for i in 0..6 {
+        fs::write(dir.join(format!("f{i}.txt")), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.press_key(Key::Enter, zelazo_app::Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(matches!(h.app().dialog, Some(crate::model::Dialog::ConfirmOpen(ref p)) if p.len() == 7));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-cancel").unwrap();
+    assert!(h.app().dialog.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
