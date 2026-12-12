@@ -289,3 +289,34 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn context_menus_render_cleanly_and_their_dialog_actions_open() {
+    use crate::menu::{Action, actions_for};
+    let dir = fixture("menu-sweep");
+    let mut h = harness(&dir);
+    for on_row in [false, true] {
+        h.send(Msg::OpenMenu(120.0, 120.0, on_row.then_some(0)));
+        h.settle();
+        assert!(h.app().menu.is_some(), "on_row={on_row}: menu not opened");
+        assert!(h.rect("context-menu").is_ok(), "on_row={on_row}: menu not in the tree");
+        assert!(h.diagnostics().unwrap().is_empty(), "on_row={on_row}: {:?}", h.diagnostics());
+        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.settle();
+        assert!(h.app().menu.is_none(), "on_row={on_row}: Escape did not close the menu");
+    }
+    for action in [Action::OpenWith, Action::Properties, Action::Rename, Action::Compress, Action::NewFolder, Action::NewFile] {
+        assert!(actions_for(true).contains(&action));
+        h.send(Msg::RowDown { row: 0, modifiers: zelazo_app::Modifiers::NONE, clicks: 1 });
+        h.settle();
+        let index = actions_for(true).iter().position(|a| *a == action).unwrap();
+        h.send(Msg::OpenMenu(120.0, 120.0, Some(0)));
+        h.send(Msg::MenuPick(index));
+        h.settle();
+        assert!(h.app().menu.is_none(), "{action:?}: menu still open");
+        assert!(h.diagnostics().unwrap().is_empty(), "{action:?}: {:?}", h.diagnostics());
+        h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+        h.settle();
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
