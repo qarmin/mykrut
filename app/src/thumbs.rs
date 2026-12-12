@@ -136,7 +136,7 @@ impl Thumbs {
             visible_first.extend((visible.start..visible.end).filter_map(|i| tab.entry(i)));
             margins.extend((from..visible.start).chain(visible.end..to).filter_map(|i| tab.entry(i)));
         }
-        self.evict(visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
+        self.evict(&visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
         let mut jobs = Vec::new();
         for entry in visible_first.into_iter().chain(margins).filter(|e| wants_thumbnail(e)) {
             if self.in_flight >= MAX_IN_FLIGHT {
@@ -175,7 +175,7 @@ impl Thumbs {
         }
     }
 
-    fn evict(&mut self, protected: std::collections::HashSet<&Path>) {
+    fn evict(&mut self, protected: &std::collections::HashSet<&Path>) {
         if self.used_bytes <= self.budget_bytes {
             return;
         }
