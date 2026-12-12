@@ -15,6 +15,7 @@ mod icon_files;
 mod icons;
 mod list_view;
 mod listing;
+mod streaming;
 mod logging;
 mod menu;
 mod mock;

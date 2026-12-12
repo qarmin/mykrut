@@ -1,9 +1,6 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::Duration;
 
-use mykrut_core::FileEntry;
-use mykrut_core::disk_space::DiskSpace;
 use tracing::warn;
 use zelazo::app::{Inbox, Modifiers, Task};
 use zelazo::raster::SharedAssets;
@@ -175,61 +172,6 @@ impl FileManager {
             text.push_str(&format!(" | {note}"));
         }
         text
-    }
-
-    /// The head and then the middle chunks of a big folder while the rest is still being read; ignored once the listing is complete.
-    fn listed_chunk(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
-        let Some(target) = self
-            .tabs
-            .iter_mut()
-            .find(|t| t.id == tab && t.listing_token == token && t.loading && t.search.is_none())
-        else {
-            return Task::none();
-        };
-        if target.partial {
-            target.all.extend_from_slice(entries);
-        } else {
-            target.all = entries.to_vec();
-        }
-        target.partial = true;
-        target.rebuild(hidden, key, descending);
-        self.pump_thumbnails()
-    }
-
-    fn listed(
-        &mut self,
-        tab: u64,
-        token: u64,
-        result: Result<Arc<Vec<FileEntry>>, String>,
-        free_space: Option<DiskSpace>,
-    ) -> Task<Msg> {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
-        let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
-            return Task::none();
-        };
-        target.loading = false;
-        target.partial = false;
-        target.free_space = free_space;
-        match result {
-            Ok(entries) => {
-                let listing = Arc::unwrap_or_clone(entries);
-                match &mut target.search {
-                    Some(search) => search.stash = listing,
-                    None => {
-                        target.all = listing;
-                        target.rebuild(hidden, key, descending);
-                    }
-                }
-            }
-            Err(e) => {
-                warn!(error = %e, "listing failed");
-                target.clear_listing();
-                target.error = Some(e);
-            }
-        }
-        self.sync_watch();
-        self.pump_thumbnails()
     }
 
     pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
