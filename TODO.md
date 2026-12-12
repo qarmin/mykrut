@@ -32,7 +32,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - Devices currently come from `lsblk` polled every 3 s and `udisksctl mount/unmount` (src/devices.rs); replace with zbus UDisks2 signals (no polling, no external binaries) and add "Computer" section with internal disks.
 - MTP device detection and browsing (`mtp-rs`).
-- Remote locations (sftp/smb) from the old `remote.rs`.
+- Remote locations: ssh/sftp/smb/ftp/dav URIs typed in the location bar mount through `gio` (src/remote.rs); missing: a "Connect to server" entry in the sidebar and remembered servers.
 
 ## Thumbnails and images (imagia)
 

@@ -199,6 +199,10 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        if let Dialog::RemotePassword { uri, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.apply_remote(Msg::RemotePassword(uri, password));
+        }
         if let Dialog::Compress(paths) = dialog {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
             self.status_note = Some("Compressing...".to_owned());
@@ -237,7 +241,7 @@ impl FileManager {
                     .map(|path| ("File created".to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
-                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) => Ok((String::new(), None)),
+                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },
@@ -400,6 +404,7 @@ impl FileManager {
                 tab.path_text = tab.current.display().to_string();
                 return Task::focus("path");
             }
+            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned())),
             Msg::PathSubmit(text) => {
                 let path = PathBuf::from(text.trim());
                 if path.is_dir() {
@@ -525,6 +530,7 @@ impl FileManager {
             | Msg::OpenDevice(_)
             | Msg::UnmountDevice(_)
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
+            Msg::RemoteOpen(_) | Msg::RemotePassword(..) | Msg::RemoteMountDone { .. } => return self.apply_remote(msg),
             Msg::ShowOpenWith
             | Msg::CloseOpenWith
             | Msg::OpenWithPick(_)

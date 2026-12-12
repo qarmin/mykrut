@@ -31,6 +31,10 @@ impl FileManager {
             return self.bulk_dialog(cx, paths);
         }
         let title = match dialog_kind {
+            Dialog::RemotePassword { uri, retry } => {
+                let host = crate::remote::display_authority(uri);
+                return self.password_dialog(cx, &host, *retry);
+            }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
             Dialog::Compress(_) => "Compress to (.zip .7z .tar .tar.gz .tar.xz)",
@@ -50,6 +54,26 @@ impl FileManager {
             ],
         );
         dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
+    }
+
+    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool) -> Element<Msg> {
+        let field = text_input(cx, "dialog-name", "Password", self.dialog_text.clone())
+            .masked(true)
+            .build()
+            .on_input(Msg::DialogInput)
+            .on_submit(|_| Msg::DialogOk);
+        let hint = if retry { "Could not connect, check the password." } else { "Anonymous access was refused." };
+        let buttons = row(
+            cx,
+            "dialog-buttons",
+            Space::Sm,
+            [
+                button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
+                button(cx, "dialog-ok", "Connect").primary().on_press(Msg::DialogOk),
+            ],
+        );
+        let title = format!("Password for {host}");
+        dismissable(dialog(cx, "dialog", &title, [muted("dialog-hint", hint), field, buttons]), Msg::DialogCancel)
     }
 
     pub(crate) fn transfer_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {

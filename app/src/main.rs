@@ -21,6 +21,7 @@ mod nav;
 mod openwith;
 mod places;
 mod props;
+mod remote;
 mod search;
 mod selection;
 mod settings;

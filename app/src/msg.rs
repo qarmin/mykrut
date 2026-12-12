@@ -113,6 +113,13 @@ pub enum Msg {
     SetThumbSize(u8),
     SetItemSize(u32),
     SetColumn(usize, bool),
+    RemoteOpen(String),
+    RemotePassword(String, String),
+    RemoteMountDone {
+        uri: String,
+        anonymous: bool,
+        result: Result<(), String>,
+    },
     SetMonoIcons(bool),
     SetAutoRefresh(bool),
     WatchChanged(PathBuf),
@@ -143,6 +150,7 @@ pub enum Msg {
 pub enum Dialog {
     NewFolder,
     NewFile,
+    RemotePassword { uri: String, retry: bool },
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
     BulkRename(Vec<PathBuf>),

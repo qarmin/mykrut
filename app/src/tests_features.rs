@@ -400,3 +400,20 @@ fn monochrome_icon_setting_redraws_without_diagnostics() {
     assert!(!h.app().mono_icons);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn unreachable_remote_location_asks_for_a_password_or_reports_a_missing_gio() {
+    let dir = fixture("remote");
+    let mut h = harness(&dir);
+    h.send(Msg::PathSubmit("sftp://127.0.0.1:1/".to_owned()));
+    wait_for(&mut h, "remote answer", |app| app.dialog.is_some() || app.error.is_some());
+    if let Some(crate::model::Dialog::RemotePassword { retry, .. }) = &h.app().dialog {
+        assert!(!retry);
+        h.send(Msg::DialogInput("secret".to_owned()));
+        h.rect("dialog-name").unwrap();
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.send(Msg::DialogCancel);
+    }
+    assert_eq!(h.app().tab().current, dir);
+    fs::remove_dir_all(&dir).unwrap();
+}
