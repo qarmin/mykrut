@@ -137,3 +137,21 @@ fn both_grid_panes_load_their_thumbnails() {
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&other).unwrap();
 }
+
+#[test]
+fn ctrl_wheel_zoom_resizes_grid_items_between_the_limits() {
+    let dir = grid_fixture("pinch", 6);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    let before = h.app().item_size;
+    h.pinch("t0-files-pane", 1.25).unwrap();
+    h.settle();
+    assert_eq!(h.app().item_size, (before as f32 * 1.25).round() as u32);
+    h.pinch("t0-files-pane", 100.0).unwrap();
+    assert_eq!(h.app().item_size, 256);
+    h.pinch("t0-files-pane", 0.001).unwrap();
+    assert_eq!(h.app().item_size, 64);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

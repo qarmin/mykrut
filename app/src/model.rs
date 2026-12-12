@@ -422,6 +422,11 @@ impl FileManager {
             }
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
+                self.persist();
+            }
+            Msg::ZoomBy(scale) => {
+                self.item_size = (self.item_size as f32 * scale).round().clamp(64.0, 256.0) as u32;
+                self.persist();
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
             Msg::OpenSettings

@@ -98,6 +98,7 @@ pub enum Msg {
     },
     ThumbTick,
     Zoom(i32),
+    ZoomBy(f32),
     ShowProperties,
     CloseProperties,
     PropsMode(u32, bool),
