@@ -53,11 +53,18 @@ pub struct PersistedSettings {
     pub col_modified_visible: bool,
     #[serde(default = "default_true")]
     pub col_kind_visible: bool,
+    /// Widths in pixels of the Size, Modified and Type columns.
+    #[serde(default = "default_col_widths")]
+    pub col_widths: [f32; 3],
     /// Upper bound on RAM held by loaded thumbnails, in MiB. Once reached, more
     /// images simply stop loading (they fall back to the generic icon) so a
     /// folder with thousands of large images can't exhaust memory. 0 = no cap.
     #[serde(default = "default_thumb_mem_budget_mb")]
     pub thumb_mem_budget_mb: u32,
+}
+
+pub fn default_col_widths() -> [f32; 3] {
+    [90.0, 150.0, 140.0]
 }
 
 fn default_thumb_mem_budget_mb() -> u32 {
@@ -106,6 +113,7 @@ impl Default for PersistedSettings {
             col_size_visible: true,
             col_modified_visible: true,
             col_kind_visible: true,
+            col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
         }
     }

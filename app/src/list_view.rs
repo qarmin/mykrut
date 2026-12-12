@@ -9,9 +9,7 @@ use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
 use crate::view::{ROW_HEIGHT, fill, fixed, files_key};
 
-const SIZE_WIDTH: f32 = 90.0;
-const MODIFIED_WIDTH: f32 = 150.0;
-const KIND_WIDTH: f32 = 140.0;
+const GRAB_WIDTH: f32 = 6.0;
 const ICON: u32 = 20;
 
 /// Files dragged in from another application are copied into the current folder.
@@ -27,11 +25,35 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
     if active { msg } else { Msg::Activate(ti, Box::new(msg)) }
 }
 
+/// Same offset as the grab handle in the header, so header text and cells line up.
+fn column_layout(width: f32) -> LayoutStyle {
+    LayoutStyle { padding: Edges { left: GRAB_WIDTH, ..Edges::all(0.0) }, ..fixed(width) }
+}
+
 impl FileManager {
     /// The type column is dropped in split view, where panes are too narrow for it.
     fn visible_columns(&self) -> [bool; 3] {
         let [size, modified, kind] = self.columns;
         [size, modified, kind && self.split.is_none()]
+    }
+
+    /// A fixed-width header whose left edge drags the column width.
+    fn sized_header(&self, pre: &str, column: usize, key: SortKey) -> Element<Msg> {
+        let width = self.col_widths.get(column).copied().unwrap_or(100.0);
+        let grab = Element::new(format!("{pre}grab-{column}"), Role::Group)
+            .named("Resize column")
+            .layout(LayoutStyle {
+                size: Size { width: Dimension::Px(GRAB_WIDTH), height: Dimension::Auto },
+                shrink: 0.0,
+                ..LayoutStyle::default()
+            })
+            .cursor(zelazo_ir::Cursor::ColResize)
+            .on_drag(move |drag| Msg::ResizeColumn(column, width - drag.dx));
+        let cell = fill(self.header_cell(pre, key, &LayoutStyle { grow: 1.0, ..LayoutStyle::default() }));
+        Element::container(format!("{pre}colhead-{column}"))
+            .layout(LayoutStyle { direction: FlexDirection::Row, align_items: Align::Stretch, ..fixed(width) })
+            .child(grab)
+            .child(cell)
     }
 
     fn header_cell(&self, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
@@ -69,13 +91,13 @@ impl FileManager {
         let [show_size, show_modified, show_kind] = self.visible_columns();
         let mut cells = vec![self.header_cell(&pre, SortKey::Name, &name_layout)];
         if show_size {
-            cells.push(self.header_cell(&pre, SortKey::Size, &fixed(SIZE_WIDTH)));
+            cells.push(self.sized_header(&pre, 0, SortKey::Size));
         }
         if show_modified {
-            cells.push(self.header_cell(&pre, SortKey::Modified, &fixed(MODIFIED_WIDTH)));
+            cells.push(self.sized_header(&pre, 1, SortKey::Modified));
         }
         if show_kind {
-            cells.push(self.header_cell(&pre, SortKey::Kind, &fixed(KIND_WIDTH)));
+            cells.push(self.sized_header(&pre, 2, SortKey::Kind));
         }
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header.map_node(|mut n| {
@@ -166,8 +188,8 @@ impl FileManager {
             .on_pointer_down(move |p| pane_msg(active, ti, Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks }))
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .child(name)
-            .with_children(show_size.then(|| cell("size", size, fixed(SIZE_WIDTH))))
-            .with_children(show_modified.then(|| cell("modified", human_mtime(entry.mtime), fixed(MODIFIED_WIDTH))))
-            .with_children(show_kind.then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH))))
+            .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0]))))
+            .with_children(show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1]))))
+            .with_children(show_kind.then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), column_layout(self.col_widths[2]))))
     }
 }

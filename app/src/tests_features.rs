@@ -417,3 +417,19 @@ fn unreachable_remote_location_asks_for_a_password_or_reports_a_missing_gio() {
     assert_eq!(h.app().tab().current, dir);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn dragging_a_column_edge_resizes_it_and_rows_follow() {
+    let dir = fixture("colresize");
+    let mut h = harness(&dir);
+    let before = h.rect("t0-row-0-size").unwrap();
+    h.drag("t0-grab-0", "t0-sort-0").unwrap();
+    h.settle();
+    let after = h.rect("t0-row-0-size").unwrap();
+    assert!((after.width - before.width).abs() > 1.0, "{before:?} -> {after:?}");
+    assert!((h.app().col_widths[0] - 90.0).abs() > 1.0);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/columns.png")).unwrap();
+    h.send(Msg::ResizeColumn(0, 90.0));
+    fs::remove_dir_all(&dir).unwrap();
+}

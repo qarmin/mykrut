@@ -33,6 +33,12 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
+            Msg::ResizeColumn(index, width) => {
+                if let Some(slot) = self.col_widths.get_mut(*index) {
+                    *slot = width.clamp(crate::model::MIN_COLUMN, crate::model::MAX_COLUMN);
+                    self.persist();
+                }
+            }
             Msg::SetMonoIcons(mono) => {
                 self.mono_icons = *mono;
                 crate::icons::set_mono(*mono);

@@ -16,6 +16,9 @@ use crate::undo::UndoOp;
 use crate::thumbs::Thumbs;
 use crate::transfer::{ClipboardJob, Transfer};
 
+pub const MIN_COLUMN: f32 = 50.0;
+pub const MAX_COLUMN: f32 = 400.0;
+
 pub use crate::msg::{Dialog, MenuState, Msg};
 
 
@@ -46,6 +49,7 @@ pub struct FileManager {
     pub properties: Option<Properties>,
     /// Visibility of the Size, Modified and Type columns.
     pub columns: [bool; 3],
+    pub col_widths: [f32; 3],
     pub is_root: bool,
     pub auto_refresh: bool,
     pub mono_icons: bool,
@@ -93,6 +97,7 @@ impl FileManager {
             bookmarks: crate::bookmarks::load(),
             properties: None,
             columns: [persisted.col_size_visible, persisted.col_modified_visible, persisted.col_kind_visible],
+            col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
@@ -513,7 +518,7 @@ impl FileManager {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
-            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) | Msg::SetMonoIcons(_) => {
+            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) | Msg::SetMonoIcons(_) | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
             Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
@@ -552,6 +557,7 @@ impl FileManager {
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
         settings.auto_refresh = self.auto_refresh;
+        settings.col_widths = self.col_widths;
         settings.icon_style = u8::from(self.mono_icons);
         [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);

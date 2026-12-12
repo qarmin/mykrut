@@ -113,6 +113,7 @@ pub enum Msg {
     SetThumbSize(u8),
     SetItemSize(u32),
     SetColumn(usize, bool),
+    ResizeColumn(usize, f32),
     RemoteOpen(String),
     RemotePassword(String, String),
     RemoteMountDone {
