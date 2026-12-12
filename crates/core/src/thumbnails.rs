@@ -706,7 +706,7 @@ mod tests {
         let dir = tmp();
         let src = dir.join("song.mp3");
         fs::write(&src, [0u8; 512]).unwrap();
-        assert!(generate_audio(&src, ThumbSize::Large).is_err());
+        generate_audio(&src, ThumbSize::Large).unwrap_err();
         let _ = fs::remove_dir_all(&dir);
     }
 }
