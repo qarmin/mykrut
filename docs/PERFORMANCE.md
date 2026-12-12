@@ -55,6 +55,8 @@ A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the d
 
 Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cache gave 192 ms), first frame 6.3 ms, scroll frame 3.2 ms, grid scroll frame 4.5 ms, split scroll frame 3.5 ms; thumbnails 141 / 564 / 1474 per second on 1 / 4 / all threads, cache hit 23 us. All within noise of the numbers above (the grid scroll frame is about 0.3 ms slower than before, the list frames are the same); no regression to fix.
 
+After chunked listing appends, drag and drop handlers on every row and cell, and the per-pane toolbar (100k files): `list_sync` 56.6 ms, first frame 5.4 ms, scroll frame 3.1 ms, grid scroll frame 4.5 ms, split scroll frame 4.0 ms (was 3.5-3.6, one `cx.size` lookup per visible row for the drop handler); no regression worth fixing.
+
 ## Ideas not done yet
 
 - Append the listing in several chunks (today: the first 2000 entries, then the complete listing replaces them) and measure on a real network filesystem.
