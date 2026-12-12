@@ -50,7 +50,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Thumbnails and images (imagia)
 
 - Async thumbnail loading in the new UI: `generate_or_fail` on a worker pool, results into zelazo `SharedAssets`, memory budget (`thumb_mem_budget_mb`).
-- Replace `kamadak-exif` with imagia's `metadata`/`inspect` for the properties dialog, if it covers all the shown tags.
 - PDF (hayro), audio cover (lofty) and video (ffmpegthumbnailer) thumbnails already write through imagia; add tests with real files.
 - Use `imagia::Batch` to cap the total threads used by thumbnail generation.
 - Camera RAW and HEIC/AVIF previews: enable the `raw` feature and measure compile time and binary size.

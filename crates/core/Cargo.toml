@@ -20,7 +20,6 @@ imagia.workspace = true
 md-5.workspace = true
 hayro.workspace = true
 lofty.workspace = true
-kamadak-exif.workspace = true
 infer.workspace = true
 
 [dev-dependencies]

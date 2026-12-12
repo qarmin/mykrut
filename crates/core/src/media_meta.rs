@@ -2,7 +2,7 @@
 //!
 //! Cheap, header-only reads:
 //! * **Image** — pixel dimensions (`imagia::info`) + a curated set of
-//!   EXIF tags (`kamadak-exif`).
+//!   EXIF tags (`imagia::read_exif`).
 //! * **Audio / Video** — tags + stream properties via `lofty` (covers the common
 //!   containers it supports; MP4-family video yields duration/tags too).
 //!
@@ -84,37 +84,42 @@ fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
     Some((info.width, info.height))
 }
 
+/// EXIF is read from the whole file because RAW and TIFF keep it anywhere.
+const EXIF_READ_LIMIT: u64 = 64 << 20;
+
+fn format_exposure(seconds: f64) -> String {
+    if seconds > 0.0 && seconds < 1.0 {
+        format!("1/{:.0} s", 1.0 / seconds)
+    } else {
+        format!("{seconds:.1} s")
+    }
+}
+
 fn image_rows(path: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     if let Some((w, h)) = image_dimensions(path) {
         rows.push(("Dimensions".to_string(), format!("{w} × {h}")));
     }
-    if let Ok(file) = std::fs::File::open(path) {
-        let mut buf = std::io::BufReader::new(&file);
-        if let Ok(exif) = exif::Reader::new().read_from_container(&mut buf) {
-            use exif::{In, Tag};
-            let wanted = [
-                (Tag::Make, "Camera make"),
-                (Tag::Model, "Camera model"),
-                (Tag::LensModel, "Lens"),
-                (Tag::DateTimeOriginal, "Taken"),
-                (Tag::ExposureTime, "Exposure"),
-                (Tag::FNumber, "Aperture"),
-                (Tag::PhotographicSensitivity, "ISO"),
-                (Tag::FocalLength, "Focal length"),
-                (Tag::Orientation, "Orientation"),
-                (Tag::Software, "Software"),
-            ];
-            for (tag, label) in wanted {
-                if let Some(field) = exif.get_field(tag, In::PRIMARY) {
-                    let value = field.display_value().with_unit(&exif).to_string();
-                    let value = value.trim().trim_matches('"').to_string();
-                    if !value.is_empty() {
-                        rows.push((label.to_string(), value));
-                    }
-                }
+    let Ok(bytes) = imagia::read_file(path, EXIF_READ_LIMIT) else {
+        return rows;
+    };
+    if let Ok(Some(exif)) = imagia::read_exif(&bytes) {
+        use imagia::{Ifd, Tag};
+        let mut push = |label: &str, value: Option<String>| {
+            if let Some(v) = value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()) {
+                rows.push((label.to_owned(), v));
             }
-        }
+        };
+        push("Camera make", exif.make());
+        push("Camera model", exif.model());
+        push("Lens", exif.get(Tag { ifd: Ifd::Exif, id: 0xA434 }).map(|v| v.to_string()));
+        push("Taken", exif.date_time_original());
+        push("Exposure", exif.exposure_time().map(format_exposure));
+        push("Aperture", exif.f_number().map(|f| format!("f/{f:.1}")));
+        push("ISO", exif.iso().map(|v| v.to_string()));
+        push("Focal length", exif.focal_length().map(|f| format!("{f:.0} mm")));
+        push("Orientation", exif.orientation().map(|v| v.to_string()));
+        push("Software", exif.get(Tag::SOFTWARE).map(|v| v.to_string()));
     }
     rows
 }
@@ -194,5 +199,27 @@ mod tests {
         let info = probe(Path::new("/etc/hostname"), Some("text/plain"));
         assert_eq!(info.kind, MediaKind::None);
         assert!(info.rows.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod exif_tests {
+    use imagia::{ColorType, Encode, Image, Subsampling};
+
+    use super::*;
+
+    #[test]
+    fn exif_rows_come_from_imagia() {
+        let image = Image::from_u8(16, 16, ColorType::Rgb, vec![120; 16 * 16 * 3]).unwrap();
+        let jpeg = image
+            .encode(Encode::Jpeg { quality: 90, subsampling: Subsampling::S420 })
+            .unwrap();
+        let tagged = imagia::edit_exif(&jpeg, |exif| exif.set("Make", "ACME")).unwrap().into_owned();
+        let path = std::env::temp_dir().join(format!("mykrut-exif-{}.jpg", std::process::id()));
+        std::fs::write(&path, tagged).unwrap();
+        let rows = image_rows(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(rows.contains(&("Camera make".to_owned(), "ACME".to_owned())), "{rows:?}");
+        assert!(rows.iter().any(|(k, v)| k == "Dimensions" && v.contains("16")));
     }
 }
