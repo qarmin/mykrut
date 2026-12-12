@@ -242,6 +242,22 @@ fn a_stale_listing_from_a_closed_tab_is_ignored() {
 }
 
 #[test]
+fn a_listing_with_an_outdated_token_does_not_replace_the_current_one() {
+    let dir = fixture("stale-token");
+    let mut h = harness(&dir);
+    let (id, token) = (h.app().tab().id, h.app().tab().listing_token);
+    h.send(Msg::Listed {
+        tab: id,
+        token: token.wrapping_sub(1),
+        result: Ok(std::sync::Arc::new(Vec::new())),
+        free_space: None,
+    });
+    h.settle();
+    assert_eq!(h.app().tab().len(), 2);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 #[ignore = "writes tmp/screenshot_tabs.png"]
 fn screenshot_tabs() {
     let (dir, dest) = dir_with_dest("shot-tabs");
