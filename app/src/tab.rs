@@ -110,6 +110,7 @@ impl Tab {
             tab,
             token,
             result: LocalFs::list_sync(&path).map(Arc::new).map_err(|e| format!("{e:#}")),
+            free_space: mykrut_core::disk_space::query(&path),
         })
     }
 

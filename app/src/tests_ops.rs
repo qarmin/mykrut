@@ -233,6 +233,7 @@ fn a_stale_listing_from_a_closed_tab_is_ignored() {
         tab: 99,
         token: 1,
         result: Ok(std::sync::Arc::new(Vec::new())),
+        free_space: None,
     };
     h.send(stale);
     h.settle();

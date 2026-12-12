@@ -3,6 +3,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use mykrut_core::FileEntry;
+use mykrut_core::disk_space::DiskSpace;
 use tracing::warn;
 use zelazo_app::{Inbox, Modifiers, Task};
 use zelazo_raster_cpu::SharedAssets;
@@ -160,13 +161,19 @@ impl FileManager {
         text
     }
 
-    fn listed(&mut self, tab: u64, token: u64, result: Result<Arc<Vec<FileEntry>>, String>) -> Task<Msg> {
+    fn listed(
+        &mut self,
+        tab: u64,
+        token: u64,
+        result: Result<Arc<Vec<FileEntry>>, String>,
+        free_space: Option<DiskSpace>,
+    ) -> Task<Msg> {
         let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
         let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
             return Task::none();
         };
         target.loading = false;
-        target.free_space = mykrut_core::disk_space::query(&target.current);
+        target.free_space = free_space;
         match result {
             Ok(entries) => {
                 let listing = Arc::unwrap_or_clone(entries);
@@ -229,7 +236,7 @@ impl FileManager {
                 }
             }
             Msg::Refresh => return self.tab_mut().load(),
-            Msg::Listed { tab, token, result } => return self.listed(tab, token, result),
+            Msg::Listed { tab, token, result, free_space } => return self.listed(tab, token, result, free_space),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();

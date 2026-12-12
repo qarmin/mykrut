@@ -24,6 +24,7 @@ pub enum Msg {
         tab: u64,
         token: u64,
         result: Result<Arc<Vec<FileEntry>>, String>,
+        free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
     ShowHidden(bool),
     SortBy(SortKey),
