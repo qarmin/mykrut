@@ -13,6 +13,7 @@ use crate::nav::Nav;
 use crate::props::{Counts, Properties};
 use crate::places::{Place, standard_places};
 use crate::tab::{Tab, ViewMode};
+use crate::settings_ui::thumb_size_from_index;
 use crate::thumbs::{Ready, Thumbs};
 use crate::transfer::{ClipboardJob, ProgressView, Summary, Transfer};
 
@@ -80,6 +81,12 @@ pub enum Msg {
     ShowProperties,
     CloseProperties,
     PropsCount(Counts, bool),
+    OpenSettings,
+    CloseSettings,
+    SetDarkTheme(bool),
+    SetThumbSize(u8),
+    SetItemSize(u32),
+    ApplyTheme,
     AddBookmark,
     RemoveBookmark(PathBuf),
     OpenInNewTab,
@@ -132,6 +139,9 @@ pub struct FileManager {
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
+    pub dark_theme: bool,
+    pub thumb_size_index: u8,
+    pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub properties: Option<Properties>,
 }
@@ -139,9 +149,13 @@ pub struct FileManager {
 impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
+        let mut first = Tab::new(0, start);
+        if persisted.view_mode == 1 {
+            first.mode = ViewMode::Grid;
+        }
         Self {
             places: standard_places(),
-            tabs: vec![Tab::new(0, start)],
+            tabs: vec![first],
             active: 0,
             next_tab_id: 1,
             show_hidden: persisted.show_hidden,
@@ -155,8 +169,11 @@ impl FileManager {
             inbox: Inbox::new(),
             clipboard: None,
             transfer: None,
-            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb),
-            item_size: 128,
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb).with_size(thumb_size_from_index(persisted.thumb_size)),
+            item_size: persisted.grid_px.clamp(64, 256),
+            dark_theme: persisted.dark_theme,
+            thumb_size_index: persisted.thumb_size,
+            settings_open: false,
             bookmarks: crate::bookmarks::load(),
             properties: None,
         }
@@ -445,6 +462,7 @@ impl FileManager {
                     ViewMode::List => ViewMode::Grid,
                     ViewMode::Grid => ViewMode::List,
                 };
+                self.persist();
                 return Task::batch([self.pump_thumbnails(), Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick)]);
             }
             Msg::GridScrolled(_) | Msg::ThumbTick => return self.pump_thumbnails(),
@@ -455,6 +473,10 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
+            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) => {
+                return self.apply_settings(&msg);
+            }
+            Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
             Msg::SearchOpen
             | Msg::SearchClose
@@ -468,11 +490,15 @@ impl FileManager {
         Task::none()
     }
 
-    fn persist(&self) {
+    pub(crate) fn persist(&self) {
         let mut settings = crate::settings::load();
         settings.show_hidden = self.show_hidden;
         settings.sort_key = self.sort_key.index();
         settings.sort_order = u8::from(self.descending);
+        settings.dark_theme = self.dark_theme;
+        settings.thumb_size = self.thumb_size_index;
+        settings.grid_px = self.item_size;
+        settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
         if let Err(e) = crate::settings::save(&settings) {
             warn!(error = %e, "could not save settings");
         }

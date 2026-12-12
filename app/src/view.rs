@@ -102,6 +102,9 @@ impl FileManager {
         if let Some(dialog) = &self.dialog {
             root = root.child(self.dialog(cx, dialog));
         }
+        if self.settings_open {
+            root = root.child(self.settings_dialog(cx));
+        }
         if let Some(props) = &self.properties {
             root = root.child(Self::properties_dialog(cx, props));
         }
@@ -211,6 +214,7 @@ impl FileManager {
                     true,
                     Msg::ToggleView,
                 ),
+                Self::icon_button(cx, "settings", "settings", "Settings (Ctrl+,)", true, Msg::OpenSettings),
                 Self::icon_button(cx, "copy", "copy", "Copy", has_selection, Msg::Copy),
                 Self::icon_button(cx, "cut", "cut", "Cut", has_selection, Msg::Cut),
                 Self::icon_button(cx, "paste", "paste", "Paste", true, Msg::Paste),

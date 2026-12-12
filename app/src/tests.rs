@@ -28,6 +28,7 @@ pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
     isolate_cache();
     let mut app = FileManager::new(dir.to_path_buf());
     app.show_hidden = false;
+    app.tab_mut().mode = crate::tab::ViewMode::List;
     let inbox = app.inbox.clone();
     let shared = app.thumbs.shared.clone();
     let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(shared));

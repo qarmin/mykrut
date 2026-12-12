@@ -331,3 +331,24 @@ fn context_menu_adds_a_bookmark_and_opens_a_folder_in_a_tab() {
     assert!(h.app().bookmarks.entries.iter().all(|b| b.path != dir.join("sub").display().to_string()));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn settings_dialog_changes_theme_and_thumbnail_size() {
+    let dir = fixture("settings");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char(','), Modifiers::CTRL).unwrap();
+    h.settle();
+    assert!(h.app().settings_open);
+    h.click("set-thumbs-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().thumbs.size, mykrut_core::ThumbSize::Large);
+    h.click("set-theme-1").unwrap();
+    h.settle();
+    assert!(!h.app().dark_theme);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/screenshot_settings.png")).unwrap();
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    assert!(!h.app().settings_open);
+    h.send(Msg::SetDarkTheme(true));
+    fs::remove_dir_all(&dir).unwrap();
+}

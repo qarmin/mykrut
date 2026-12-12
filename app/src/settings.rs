@@ -21,6 +21,9 @@ pub struct PersistedSettings {
     pub item_size: u8,
     #[serde(default)]
     pub show_hidden: bool,
+    /// Grid item size in pixels (64..=256).
+    #[serde(default = "default_grid_px")]
+    pub grid_px: u32,
     /// 0=name, 1=size, 2=mtime, 3=kind
     #[serde(default)]
     pub sort_key: u8,
@@ -65,6 +68,10 @@ fn default_thumb_size() -> u8 {
     2 // X-Large (512px) — matches the previous hard-coded value
 }
 
+fn default_grid_px() -> u32 {
+    128
+}
+
 fn default_sidebar_width() -> u32 {
     220
 }
@@ -88,6 +95,7 @@ impl Default for PersistedSettings {
             view_mode: 0,
             item_size: default_item_size(),
             show_hidden: false,
+            grid_px: default_grid_px(),
             sort_key: 0,
             sort_order: 0,
             auto_refresh: false,

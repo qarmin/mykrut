@@ -17,6 +17,7 @@ mod props;
 mod search;
 mod selection;
 mod settings;
+mod settings_ui;
 mod tab;
 mod thumbs;
 mod transfer;
@@ -64,6 +65,7 @@ fn main() -> Result<()> {
     run_app(app, options, |mut harness| {
         harness = harness.assets(icons::assets(shared));
         harness.runtime_mut().listen(&inbox);
+        harness.runtime_mut().send(Msg::ApplyTheme);
         harness.runtime_mut().send(Msg::Refresh);
         Server::new(harness)
     })?;

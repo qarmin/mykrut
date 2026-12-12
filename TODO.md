@@ -9,7 +9,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
 - Decide on `rust-version` (imagia needs 1.99) and clean unused workspace lints/deps.
 - Remove `#[allow]`s for dead code in `bookmarks.rs` and `format_util.rs` once used.
-- Settings: `settings.rs` is kept but only `show_hidden` and sort are wired; wire window size, item size, icon style, thumbnail size and memory budget.
+- Settings: window size, sidebar width, icon style and column visibility from `settings.rs` are not wired yet.
 
 ## UI components (port from the old `.slint` files)
 
@@ -18,7 +18,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: resizable and toggleable columns, rubber-band selection.
 - Two-pane split view with a resizable divider.
-- Settings popup (theme dark/light, icon style, thumbnail size, auto refresh, hidden files).
+- Settings popup: icon style (mono/colored), auto refresh and column visibility are still missing (theme, thumbnail size, item size, hidden files exist).
 - Bulk rename dialog with template patterns (`crates/core/src/bulk_rename.rs`).
 - Root-mode warning banner and title suffix.
 - Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).
