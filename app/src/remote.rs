@@ -164,7 +164,7 @@ impl FileManager {
                     (Ok(()), None) => self.error = Some(format!("Mounted, but no folder found for {uri}")),
                     (Err(e), _) if e == GIO_MISSING => self.error = Some(e),
                     (Err(_), _) if anonymous => {
-                        self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new())
+                        self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new());
                     }
                     (Err(e), _) => {
                         self.error = Some(e);

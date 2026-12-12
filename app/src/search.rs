@@ -210,7 +210,7 @@ fn spawn_walk(
                 tab,
                 generation: mine,
                 hits,
-            })
+            });
         });
         inbox.send(Msg::SearchDone { tab, generation: mine });
     });

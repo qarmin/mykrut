@@ -118,9 +118,9 @@ impl FileManager {
                     Some(e) => {
                         self.error = Some(e);
                         if undone {
-                            self.undo_stack.push(op)
+                            self.undo_stack.push(op);
                         } else {
-                            self.redo_stack.push(op)
+                            self.redo_stack.push(op);
                         }
                     }
                     None if undone => {
