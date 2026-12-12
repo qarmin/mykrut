@@ -6,6 +6,7 @@ use zelazo_ir::{
 };
 use zelazo_widgets::virtual_list;
 
+use crate::band::BandLayout;
 use crate::icons;
 use crate::list_view::pane_msg;
 use crate::model::{FileManager, Msg};
@@ -85,16 +86,38 @@ impl FileManager {
             );
             list = list.scroll_to(tab.reveal, y);
         }
-        let rows = list
+        // The list listens for scroll, so any fill with a `-hover` variant would light up the whole empty area under the
+        // pointer; BACKGROUND has none (and no border: border has one too).
+        let layout = BandLayout::Grid {
+            cols,
+            cell_w: cell_width(item),
+            cell_h: row_h,
+        };
+        let mut rows = list
             .build(|r| self.grid_row(cx, ti, r, cols, item))
+            .map_node(|mut n| {
+                n.style.fill = Some(Token::new(color::BACKGROUND));
+                n.style.border = Some(Token::new(color::BACKGROUND));
+                n
+            })
             .on_scroll(|_, y| Msg::GridScrolled(y));
-        let mut pane = Element::container(format!("{pre}files-pane"))
+        if let Some(band) = self.band.filter(|_| active) {
+            rows = rows.child(crate::band::outline(&band));
+        }
+        let pane_key = format!("{pre}files-pane");
+        let list_top = cx
+            .size(&pane_key)
+            .zip(cx.viewport(&key))
+            .map_or(0.0, |(pane, list)| pane.height - list.height);
+        let origin = (-1.0, scroll_y as f32 - 1.0 - list_top);
+        let mut pane = Element::container(pane_key)
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 ..LayoutStyle::default()
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_drag(crate::band::drag_handler(active, ti, origin, layout))
             .on_files(crate::list_view::drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
@@ -127,6 +150,14 @@ impl FileManager {
             return Element::container(format!("{pre}cell-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
+        let cols = self.grid_columns(cx, ti);
+        let layout = BandLayout::Grid {
+            cols,
+            cell_w: cell_width(item),
+            cell_h: cell_height(item),
+        };
+        let cell_x = (index % cols) as f32 * cell_width(item);
+        let cell_y = (index / cols) as f32 * cell_height(item);
         let size = item;
         let art: Element<Msg> = match self.thumbs.ready(&entry.path) {
             Some(ready) => {
@@ -213,6 +244,7 @@ impl FileManager {
                 )
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
+            .on_drag(crate::band::drag_handler(active, ti, (cell_x, cell_y), layout))
             .child(frame.child(art))
             .child(label)
     }

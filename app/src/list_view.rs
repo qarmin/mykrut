@@ -9,6 +9,7 @@ use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
+use crate::band::BandLayout;
 use crate::view::{ROW_HEIGHT, files_key, fill, fixed};
 
 const GRAB_WIDTH: f32 = 6.0;
@@ -74,6 +75,7 @@ impl FileManager {
             .layout(LayoutStyle {
                 direction: FlexDirection::Row,
                 align_items: Align::Stretch,
+                overflow_x: Overflow::Clip,
                 ..fixed(width)
             })
             .child(grab)
@@ -111,13 +113,17 @@ impl FileManager {
                 direction: FlexDirection::Row,
                 align_items: Align::Center,
                 padding: Edges::symmetric(6.0, 0.0),
+                overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
             .style(Style {
                 foreground: Some(Token::new(zelazo_ir::tokens::color::ON_SURFACE)),
                 ..Style::default()
             })
-            .child(Element::text(format!("{id}-label"), label))
+            .child(
+                Element::text(format!("{id}-label"), label)
+                    .style(Style::default().text_overflow(TextOverflow::Ellipsis)),
+            )
             .on_press(Msg::SortBy(key))
     }
 
@@ -153,8 +159,17 @@ impl FileManager {
             let y = Tab::reveal_offset(row, cx.scroll(&files_key).y, height);
             list = list.scroll_to(tab.reveal, y);
         }
-        let rows = list.build(|i| self.file_row(cx, ti, i));
-        let mut pane = Element::container(format!("{pre}files-pane"))
+        let mut rows = list.build(|i| self.file_row(cx, ti, i));
+        if let Some(band) = self.band.filter(|_| active) {
+            rows = rows.child(crate::band::outline(&band));
+        }
+        let pane_key = format!("{pre}files-pane");
+        let list_top = cx
+            .size(&pane_key)
+            .zip(cx.viewport(&files_key))
+            .map_or(0.0, |(pane, list)| pane.height - list.height);
+        let origin = (-1.0, cx.scroll(&files_key).y as f32 - 1.0 - list_top);
+        let mut pane = Element::container(pane_key)
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 overflow_x: Overflow::Clip,
@@ -162,6 +177,7 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_drag(crate::band::drag_handler(active, ti, origin, BandLayout::List { row_h: ROW_HEIGHT }))
             .on_files(drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
@@ -273,6 +289,12 @@ impl FileManager {
                 )
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
+            .on_drag(crate::band::drag_handler(
+                active,
+                ti,
+                (0.0, index as f32 * ROW_HEIGHT),
+                BandLayout::List { row_h: ROW_HEIGHT },
+            ))
             .child(name)
             .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0]))))
             .with_children(

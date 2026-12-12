@@ -1,5 +1,6 @@
 mod actions;
 mod archive;
+mod band;
 mod bookmarks;
 mod bulk;
 mod cli;
@@ -42,6 +43,8 @@ mod tests;
 #[cfg(test)]
 mod tests_ops;
 
+#[cfg(test)]
+mod tests_band;
 #[cfg(test)]
 mod tests_edge;
 #[cfg(test)]

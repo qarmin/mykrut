@@ -34,6 +34,11 @@ pub enum Msg {
         clicks: u8,
     },
     BackgroundDown,
+    Band {
+        at: (f32, f32),
+        delta: (f32, f32),
+        layout: crate::band::BandLayout,
+    },
     OpenMenu(f32, f32, Option<usize>),
     CloseMenu,
     MenuPick(usize),

@@ -40,6 +40,10 @@ impl Selection {
         self.items.keys()
     }
 
+    pub fn to_vec(&self) -> Vec<(PathBuf, u64)> {
+        self.items.iter().map(|(p, b)| (p.clone(), *b)).collect()
+    }
+
     pub fn retain(&mut self, keep: impl Fn(&Path) -> bool) {
         self.items.retain(|p, _| keep(p));
     }

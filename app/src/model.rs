@@ -35,6 +35,8 @@ pub struct FileManager {
     pub dialog_text: String,
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
+    pub band: Option<crate::band::Band>,
+    pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -86,6 +88,8 @@ impl FileManager {
             dialog_text: String::new(),
             menu: None,
             status_note: None,
+            band: None,
+            band_base: None,
             error: None,
             inbox: Inbox::new(),
             clipboard: None,
@@ -255,12 +259,15 @@ impl FileManager {
             Msg::RowDown { row, modifiers, clicks } => {
                 self.menu = None;
                 self.tab_mut().select_row(row, modifiers);
+                self.begin_press(modifiers.ctrl);
                 if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
                     return self.open_entry(row);
                 }
             }
+            Msg::Band { at, delta, layout } => self.band_step(at, delta, layout),
             Msg::BackgroundDown => {
                 self.menu = None;
+                self.begin_press(false);
                 self.tab_mut().selected.clear();
             }
             Msg::OpenMenu(x, y, row) => {
