@@ -16,7 +16,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: rubber-band selection.
 - Split view: the sidebar and toolbar act on the active pane only (no per-pane toolbar or breadcrumbs).
-- Root-mode: window title suffix (banner exists).
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)

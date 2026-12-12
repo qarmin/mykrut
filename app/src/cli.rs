@@ -56,9 +56,10 @@ pub fn run() -> Result<()> {
     match common.mode().map_err(|e| anyhow!("{e}"))? {
         Mode::Window { control, debug_overlay } => {
             let app = FileManager::new(dir);
+            let title = if app.is_root { "mykrut (root)" } else { "mykrut" };
             let inbox = app.inbox.clone();
             let shared = app.thumbs.shared.clone();
-            let options = WindowOptions { title: "mykrut".to_owned(), control, debug_overlay, ..common.window_options() };
+            let options = WindowOptions { title: title.to_owned(), control, debug_overlay, ..common.window_options() };
             run_app(app, options, |mut harness| {
                 harness = harness.assets(icons::assets(shared));
                 harness.runtime_mut().listen(&inbox);
