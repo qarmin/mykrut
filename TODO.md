@@ -11,7 +11,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Grid view: item size scrubber in the UI, Ctrl+wheel zoom (only Ctrl+plus/minus and Ctrl+G exist), persisted per-tab mode.
+- Grid view: Ctrl+wheel zoom (zelazo has no wheel-with-modifier event; the item size slider is in Settings and Ctrl+plus/minus work), persisted per-tab mode.
 
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: rubber-band selection.
