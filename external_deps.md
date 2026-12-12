@@ -152,3 +152,7 @@ Doświadczenie z nimi jest wąskie, więc to tylko to, co faktycznie bolało.
 - `on_drag` + `on_drop` na wezle zrodlowym wystarczaja do przeciagania zaznaczonych wierszy na drugi panel lub na folder (mykrut: `Msg::DragEnd`). Test: `Harness::drag(from, to)` dziala dobrze.
 - Brakuje: zdarzenia po stronie celu (enter/leave/drop z payloadem), wiec nie ma podswietlenia celu, a pozycje trzeba liczyc z geometrii (`Drop` ma x/y wzgledem wezla zrodlowego); brak ducha przeciaganego elementu; brak zrodla drag poza okno.
 - `on_drop` bez `on_drag` na tym samym wezle nigdy nie dostaje zdarzenia (trzeba dodac pusty `on_drag`); dokumentacja `on_drop` o tym nie wspomina.
+
+## E-RENDER-003 w dlugim eksploratorze
+
+- `explorer_many_seeds` (ignorowany) konczy sie na przypadkowym seedzie bledem frameworka `E-RENDER-003 repainting N regions gave M different pixels than a full render` (2-8 pikseli przy y=217, dol zaznaczonego wiersza paska bocznego). Pojedynczy seed uruchomiony osobno przechodzi, wiec zalezy od historii hover/focus (sledzenie uszkodzen). Wystepuje tez na commicie sprzed prac nad drag and drop. Powtorzenie: `EXPLORE_SEED=132 cargo test -p mykrut explorer_many_seeds -- --ignored` przechodzi, pelny przebieg 126..170 nie.

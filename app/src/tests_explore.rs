@@ -83,7 +83,8 @@ fn explorer_finds_no_errors_on_seed_3() {
 #[test]
 #[ignore = "longer exploration over many seeds"]
 fn explorer_many_seeds() {
-    for seed in 126..170 {
+    let only = std::env::var("EXPLORE_SEED").ok().and_then(|s| s.parse::<u64>().ok());
+    for seed in only.map_or(126..170, |s| s..s + 1) {
         explore_seed_steps(seed, 400);
     }
 }
