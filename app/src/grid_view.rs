@@ -243,7 +243,13 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .on_drag(crate::band::drag_handler(active, ti, (cell_x, cell_y), layout))
-            .on_drop(crate::band::drop_handler(active, ti, cell_x, Self::pane_width(cx, ti)))
+            .on_drop(crate::band::drop_handler(
+                active,
+                ti,
+                (cell_x, cell_y),
+                layout,
+                Self::pane_width(cx, ti),
+            ))
             .child(frame.child(art))
             .child(label)
     }

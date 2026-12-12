@@ -36,7 +36,7 @@ impl FileManager {
         self.begin_transfer_to(job, dest);
     }
 
-    fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
+    pub(crate) fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
         self.status_note = None;
         self.transfer = Some(Transfer::start(job, dest, self.inbox.clone()));
     }

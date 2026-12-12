@@ -139,3 +139,27 @@ fn dragging_an_unselected_row_still_draws_a_band() {
     assert!(h.app().transfer.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn dragging_a_selected_row_onto_a_folder_moves_it_inside() {
+    let dir = many("drag-folder", 3);
+    let dest = dir.join("aaa-dest");
+    fs::create_dir_all(&dest).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let row_of = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        (0..h.app().tab().len())
+            .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == name))
+            .unwrap()
+    };
+    let (file, folder) = (row_of(&h, "f01.txt"), row_of(&h, "aaa-dest"));
+    h.click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    h.drag(format!("t0-row-{file}").as_str(), format!("t0-row-{folder}").as_str())
+        .unwrap();
+    crate::tests::wait_for(&mut h, "move", |app| {
+        app.transfer.is_none() && dest.join("f01.txt").exists()
+    });
+    assert!(!dir.join("f01.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -5,7 +5,10 @@ use zelazo::ir::tokens::color;
 use zelazo::ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token};
 
 use crate::list_view::pane_msg;
+use mykrut_core::copy_progress::Op;
+
 use crate::model::{FileManager, Msg};
+use crate::transfer::ClipboardJob;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandLayout {
@@ -86,11 +89,12 @@ pub fn drag_handler(
     }
 }
 
-/// The release of a drag whose node sits `origin_x` from the left edge of the pane `pane_w` wide.
+/// The release of a drag of the node that sits at `origin` in the content of a pane `pane_w` wide.
 pub fn drop_handler(
     active: bool,
     ti: usize,
-    origin_x: f32,
+    origin: (f32, f32),
+    layout: BandLayout,
     pane_w: f32,
 ) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
     move |d| {
@@ -98,7 +102,8 @@ pub fn drop_handler(
             active,
             ti,
             Msg::DragEnd {
-                x: origin_x + d.x,
+                at: (origin.0 + d.x, origin.1 + d.y),
+                layout,
                 pane_w,
             },
         )
@@ -134,21 +139,47 @@ impl FileManager {
         cx.size(&format!("t{ti}-files-pane")).map_or(0.0, |s| s.width)
     }
 
-    /// Selected files released over the other pane go there: moved on the same device, copied otherwise.
-    pub(crate) fn drag_end(&mut self, x: f32, pane_w: f32) -> Task<Msg> {
+    /// Selected files released over the other pane or over a folder go there: moved on the same device, copied
+    /// otherwise.
+    pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
-        if !dragging || pane_w <= 0.0 || (0.0..=pane_w).contains(&x) {
+        if !dragging || pane_w <= 0.0 || self.transfer.is_some() {
             return Task::none();
         }
-        let Some(other) = self.other_pane() else {
-            return Task::none();
-        };
-        let same_device = self.tab().selected_paths().first().is_some_and(|path| {
+        let paths = self.tab().selected_paths();
+        let moves_to = |dest: &std::path::Path| {
             use std::os::unix::fs::MetadataExt;
             let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
-            dev(path) == dev(&self.tab_at(other).current)
-        });
-        self.apply_transfer(Msg::ToOtherPane(same_device))
+            paths.first().is_some_and(|path| dev(path) == dev(dest))
+        };
+        if (0.0..=pane_w).contains(&at.0) {
+            let band = Band {
+                origin: at,
+                cur: at,
+                layout,
+            };
+            let folder = band
+                .hits(self.tab().len())
+                .first()
+                .and_then(|&i| self.tab().entry(i))
+                .filter(|e| e.is_dir() && !paths.contains(&e.path));
+            if let Some(folder) = folder {
+                let (dest, op) = (
+                    folder.path.clone(),
+                    if moves_to(&folder.path) { Op::Move } else { Op::Copy },
+                );
+                self.begin_transfer_to(ClipboardJob { paths, op }, dest);
+                return Task::none();
+            }
+            return Task::none();
+        }
+        match self.other_pane() {
+            Some(other) => {
+                let is_move = moves_to(&self.tab_at(other).current);
+                self.apply_transfer(Msg::ToOtherPane(is_move))
+            }
+            None => Task::none(),
+        }
     }
     pub(crate) fn begin_press(&mut self, ctrl: bool) {
         self.band = None;

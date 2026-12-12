@@ -257,7 +257,7 @@ impl FileManager {
                     self.band_step(at, delta, layout);
                 }
             }
-            Msg::DragEnd { x, pane_w } => return self.drag_end(x, pane_w),
+            Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
             Msg::BackgroundDown => {
                 self.menu = None;
                 self.drag_files = false;

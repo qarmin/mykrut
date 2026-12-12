@@ -303,7 +303,13 @@ impl FileManager {
                 (0.0, index as f32 * ROW_HEIGHT),
                 BandLayout::List { row_h: ROW_HEIGHT },
             ))
-            .on_drop(crate::band::drop_handler(active, ti, 0.0, Self::pane_width(cx, ti)))
+            .on_drop(crate::band::drop_handler(
+                active,
+                ti,
+                (0.0, index as f32 * ROW_HEIGHT),
+                BandLayout::List { row_h: ROW_HEIGHT },
+                Self::pane_width(cx, ti),
+            ))
             .child(name)
             .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0]))))
             .with_children(
