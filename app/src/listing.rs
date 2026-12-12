@@ -121,4 +121,22 @@ mod tests {
         assert_eq!(arrange(&v, false, SortKey::Name, false).len(), 1);
         assert_eq!(arrange(&v, true, SortKey::Name, false).len(), 2);
     }
+
+    #[test]
+    fn name_descending_reverses_files_but_not_directory_priority() {
+        let v = vec![entry("a", false, 1), entry("c", false, 1), entry("b", true, 1)];
+        let names = names_of(&v, &arrange(&v, true, SortKey::Name, true));
+        assert_eq!(names, ["b", "c", "a"]);
+    }
+
+    #[test]
+    fn modified_sort_orders_by_mtime_then_name() {
+        let mut old = entry("z", false, 1);
+        old.mtime = SystemTime::UNIX_EPOCH;
+        let mut new = entry("a", false, 1);
+        new.mtime = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10);
+        let v = vec![new, old];
+        assert_eq!(names_of(&v, &arrange(&v, true, SortKey::Modified, false)), ["z", "a"]);
+        assert_eq!(names_of(&v, &arrange(&v, true, SortKey::Modified, true)), ["a", "z"]);
+    }
 }
