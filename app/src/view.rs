@@ -1,7 +1,7 @@
 use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo_ir::tokens::color;
 use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
-use zelazo_widgets::{ElementExt, button, checkbox, column, muted, row, separator, text_input, with_tooltip};
+use zelazo_widgets::{ElementExt, button, checkbox, muted, row, separator, text_input, with_tooltip};
 
 use crate::format_util::human_size;
 use crate::icons;
@@ -243,33 +243,8 @@ impl FileManager {
             .child(strip)
     }
 
-    fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
-        let items: Vec<_> = self
-            .places
-            .iter()
-            .enumerate()
-            .map(|(i, place)| {
-                let key = format!("place-{i}");
-                let active = place.path == self.tab().current;
-                let mut b = button(cx, &key, place.name.clone());
-                b = if active { b.secondary() } else { b.ghost() };
-                let b = b.build::<Msg>().map_node(|mut n| {
-                    n.children.clear();
-                    n.layout.justify = zelazo_ir::Justify::Start;
-                    n.layout.direction = FlexDirection::Row;
-                    n.layout.gap = 8.0;
-                    n
-                });
-                let name = Element::text(format!("{key}-name"), place.name.clone());
-                b.child(icons::colored(format!("{key}-icon"), place.icon, 18)).child(name).on_press(Msg::Go(place.path.clone()))
-            })
-            .collect();
-        column(cx, "places", Space::Xs, items).map_node(|mut node| {
-            node.layout.size = fixed(SIDEBAR_WIDTH).size;
-            node.layout.shrink = 0.0;
-            node.layout.overflow_y = Overflow::Scroll;
-            node
-        })
+    pub(crate) fn sidebar_width() -> f32 {
+        SIDEBAR_WIDTH
     }
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {

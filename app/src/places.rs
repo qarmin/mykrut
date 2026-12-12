@@ -1,5 +1,13 @@
 use std::path::PathBuf;
 
+use zelazo_app::{Element, Space, Task, ViewCx};
+use zelazo_ir::{FlexDirection, Overflow};
+use zelazo_widgets::{button, column, muted};
+
+use crate::icons;
+use crate::model::{FileManager, Msg};
+use crate::view::fixed;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub name: String,
@@ -27,4 +35,88 @@ pub fn standard_places() -> Vec<Place> {
     }
     places.push(Place { name: "File System".to_owned(), path: PathBuf::from("/"), icon: "folder" });
     places
+}
+
+impl FileManager {
+    fn place_button(cx: &ViewCx, index: usize, name: &str, icon: &str, active: bool, path: &std::path::Path, bookmark: bool) -> Element<Msg> {
+        let key = format!("place-{index}");
+        let mut b = button(cx, &key, name.to_owned());
+        b = if active { b.secondary() } else { b.ghost() };
+        let b = b.build::<Msg>().map_node(|mut n| {
+            n.children.clear();
+            n.layout.justify = zelazo_ir::Justify::Start;
+            n.layout.direction = FlexDirection::Row;
+            n.layout.gap = 8.0;
+            n
+        });
+        let label = Element::text(format!("{key}-name"), name.to_owned());
+        let b = b.child(icons::colored(format!("{key}-icon"), icon, 18)).child(label).on_press(Msg::Go(path.to_path_buf()));
+        if bookmark {
+            let owned = path.to_path_buf();
+            b.on_context_menu(move |_| Msg::RemoveBookmark(owned.clone()))
+        } else {
+            b
+        }
+    }
+
+    pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
+        let current = &self.tab().current;
+        let mut items: Vec<Element<Msg>> = self
+            .places
+            .iter()
+            .enumerate()
+            .map(|(i, p)| Self::place_button(cx, i, &p.name, p.icon, &p.path == current, &p.path, false))
+            .collect();
+        if !self.bookmarks.entries.is_empty() {
+            items.push(muted("bookmarks-title", "Bookmarks (right-click removes)"));
+            for (i, b) in self.bookmarks.entries.iter().enumerate() {
+                let path = PathBuf::from(&b.path);
+                items.push(Self::place_button(cx, 1000 + i, &b.name, "folder", &path == current, &path, true));
+            }
+        }
+        column(cx, "places", Space::Xs, items).map_node(|mut node| {
+            node.layout.size = fixed(Self::sidebar_width()).size;
+            node.layout.shrink = 0.0;
+            node.layout.overflow_y = Overflow::Scroll;
+            node
+        })
+    }
+
+    pub(crate) fn apply_places(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::AddBookmark => {
+                let tab = self.tab();
+                let target = match tab.selected_entries().as_slice() {
+                    [entry] if entry.is_dir() => entry.path.clone(),
+                    _ => tab.current.clone(),
+                };
+                let name = target.file_name().map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
+                self.bookmarks.upsert(&name, &target);
+                self.save_bookmarks();
+                self.status_note = Some(format!("Bookmarked {name}"));
+            }
+            Msg::RemoveBookmark(path) => {
+                self.bookmarks.remove_by_path(&path.display().to_string());
+                self.save_bookmarks();
+            }
+            Msg::OpenInNewTab => {
+                let target = match self.tab().selected_entries().as_slice() {
+                    [entry] if entry.is_dir() => Some(entry.path.clone()),
+                    _ => None,
+                };
+                if let Some(path) = target {
+                    self.new_tab();
+                    return self.tab_mut().navigate(path, false);
+                }
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    fn save_bookmarks(&self) {
+        if let Err(e) = crate::bookmarks::save(&self.bookmarks) {
+            tracing::warn!(error = %e, "could not save bookmarks");
+        }
+    }
 }

@@ -306,3 +306,28 @@ fn a_new_query_discards_results_of_the_old_one() {
     assert_eq!(names, ["beta.txt"]);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+fn pick(h: &mut Harness<FileManager>, row: usize, action: crate::menu::Action) {
+    h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
+    h.settle();
+    let index = h.app().menu.as_ref().unwrap().actions.iter().position(|a| *a == action).unwrap();
+    h.send(Msg::MenuPick(index));
+    h.settle();
+}
+
+#[test]
+fn context_menu_adds_a_bookmark_and_opens_a_folder_in_a_tab() {
+    let dir = fixture("bookmark");
+    let mut h = harness(&dir);
+    let row = h.app().tab().entries().position(|e| e.name() == "sub").unwrap();
+    pick(&mut h, row, crate::menu::Action::AddBookmark);
+    assert!(h.app().bookmarks.entries.iter().any(|b| b.path == dir.join("sub").display().to_string()));
+    h.rect("place-1000").unwrap();
+    pick(&mut h, row, crate::menu::Action::NewTab);
+    wait_until(&mut h, "tab", |app| app.tabs.len() == 2 && !app.tab().loading);
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.send(Msg::RemoveBookmark(dir.join("sub")));
+    h.settle();
+    assert!(h.app().bookmarks.entries.iter().all(|b| b.path != dir.join("sub").display().to_string()));
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -1,7 +1,7 @@
 use mykrut_core::copy_progress::Op;
 use mykrut_core::Conflict;
 use zelazo_app::{Element, Key, Space, ViewCx};
-use zelazo_widgets::{ElementExt, MenuItem, button, context_menu, dialog, muted, progress_bar, row, text_input};
+use zelazo_widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input};
 
 use crate::format_util::human_size;
 use crate::model::{Dialog, FileManager, Msg};
@@ -13,28 +13,6 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
 }
 
 impl FileManager {
-    pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
-        let Some(menu) = &self.menu else { return Element::container("no-menu") };
-        let can_paste = self.clipboard.is_some();
-        let items: Vec<MenuItem> = if menu.on_row {
-            let single = self.tab().selected.len() == 1;
-            vec![
-                MenuItem::new("Open"),
-                MenuItem::new("Rename").disabled(!single).shortcut("F2"),
-                MenuItem::new("Move to trash").shortcut("Del"),
-                MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
-                MenuItem::new("Cut").shortcut("Ctrl+X"),
-                MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
-                MenuItem::new("New folder").divided(),
-                MenuItem::new("Refresh"),
-                MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
-            ]
-        } else {
-            vec![MenuItem::new("Paste").shortcut("Ctrl+V"), MenuItem::new("New folder"), MenuItem::new("Refresh")]
-        };
-        context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
-    }
-
     pub(crate) fn dialog(&self, cx: &ViewCx, dialog_kind: &Dialog) -> Element<Msg> {
         if let Dialog::ConfirmDelete(paths) = dialog_kind {
             let text = format!("Permanently delete {} item(s)? This cannot be undone.", paths.len());

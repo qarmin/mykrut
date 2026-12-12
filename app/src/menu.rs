@@ -1,0 +1,72 @@
+use zelazo_app::{Element, Task, ViewCx};
+use zelazo_widgets::{MenuItem, context_menu};
+
+use crate::model::{FileManager, Msg};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Open,
+    Rename,
+    Trash,
+    Copy,
+    Cut,
+    Paste,
+    NewFolder,
+    Refresh,
+    Properties,
+    AddBookmark,
+    NewTab,
+}
+
+impl Action {
+    fn item(self, can_paste: bool, single: bool) -> MenuItem {
+        match self {
+            Self::Open => MenuItem::new("Open"),
+            Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
+            Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
+            Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
+            Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
+            Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::NewFolder => MenuItem::new("New folder").divided(),
+            Self::Refresh => MenuItem::new("Refresh"),
+            Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
+            Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
+            Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
+        }
+    }
+}
+
+pub fn actions_for(on_row: bool) -> Vec<Action> {
+    use Action::{AddBookmark, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    if on_row {
+        vec![Open, NewTab, Rename, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
+    } else {
+        vec![Paste, NewFolder, Refresh]
+    }
+}
+
+impl FileManager {
+    pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
+        let Some(menu) = &self.menu else { return Element::container("no-menu") };
+        let can_paste = self.clipboard.is_some();
+        let single = self.tab().selected.len() == 1;
+        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single)).collect();
+        context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
+    }
+
+    pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
+        match action {
+            Action::Open => self.open_selected(),
+            Action::Rename => self.apply(Msg::StartRename),
+            Action::Trash => self.trash_selected(),
+            Action::Copy => self.apply(Msg::Copy),
+            Action::Cut => self.apply(Msg::Cut),
+            Action::Paste => self.apply(Msg::Paste),
+            Action::NewFolder => self.apply(Msg::StartNewFolder),
+            Action::Refresh => self.tab_mut().load(),
+            Action::Properties => self.apply(Msg::ShowProperties),
+            Action::AddBookmark => self.apply(Msg::AddBookmark),
+            Action::NewTab => self.apply(Msg::OpenInNewTab),
+        }
+    }
+}

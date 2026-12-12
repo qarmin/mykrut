@@ -8,6 +8,7 @@ use zelazo_app::{Inbox, Key, Modifiers, Task};
 use zelazo_raster_cpu::SharedAssets;
 
 use crate::listing::SortKey;
+use crate::menu::Action;
 use crate::nav::Nav;
 use crate::props::{Counts, Properties};
 use crate::places::{Place, standard_places};
@@ -79,6 +80,9 @@ pub enum Msg {
     ShowProperties,
     CloseProperties,
     PropsCount(Counts, bool),
+    AddBookmark,
+    RemoveBookmark(PathBuf),
+    OpenInNewTab,
     SearchOpen,
     SearchClose,
     SearchEdited(String),
@@ -107,7 +111,7 @@ pub enum Dialog {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MenuState {
     pub at: (f32, f32),
-    pub on_row: bool,
+    pub actions: Vec<Action>,
 }
 
 pub struct FileManager {
@@ -128,6 +132,7 @@ pub struct FileManager {
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
+    pub bookmarks: crate::bookmarks::BookmarkStore,
     pub properties: Option<Properties>,
 }
 
@@ -152,6 +157,7 @@ impl FileManager {
             transfer: None,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb),
             item_size: 128,
+            bookmarks: crate::bookmarks::load(),
             properties: None,
         }
     }
@@ -306,7 +312,7 @@ impl FileManager {
         }
     }
 
-    fn new_tab(&mut self) {
+    pub(crate) fn new_tab(&mut self) {
         let id = self.next_tab_id;
         self.next_tab_id += 1;
         let tab = self.tab().duplicate(id);
@@ -376,24 +382,14 @@ impl FileManager {
                 if let (Some(row), true) = (row, outside) {
                     self.tab_mut().select_row(row, Modifiers::NONE);
                 }
-                self.menu = Some(MenuState { at: (x, y), on_row: row.is_some() });
+                self.menu = Some(MenuState { at: (x, y), actions: crate::menu::actions_for(row.is_some()) });
             }
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => {
-                let on_row = self.menu.as_ref().is_some_and(|m| m.on_row);
+                let action = self.menu.as_ref().and_then(|m| m.actions.get(index).copied());
                 self.menu = None;
-                return match (on_row, index) {
-                    (true, 0) => self.open_selected(),
-                    (true, 1) => self.apply(Msg::StartRename),
-                    (true, 2) => self.trash_selected(),
-                    (true, 3) => self.apply(Msg::Copy),
-                    (true, 4) => self.apply(Msg::Cut),
-                    (true, 5) | (false, 0) => self.apply(Msg::Paste),
-                    (true, 6) | (false, 1) => self.apply(Msg::StartNewFolder),
-                    (true, 8) => self.apply(Msg::ShowProperties),
-                    _ => self.tab_mut().load(),
-                };
+                return action.map_or_else(Task::none, |a| self.run_action(a));
             }
             Msg::PathEdited(text) => self.tab_mut().path_text = text,
             Msg::EditPath => {
@@ -459,6 +455,7 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
+            Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
             Msg::SearchOpen
             | Msg::SearchClose
             | Msg::SearchEdited(_)

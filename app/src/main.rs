@@ -9,6 +9,7 @@ mod fs_atomic;
 mod list_view;
 mod listing;
 mod logging;
+mod menu;
 mod model;
 mod nav;
 mod places;
