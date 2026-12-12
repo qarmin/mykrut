@@ -31,7 +31,8 @@ pub fn outside_sandbox(path: &Path) -> bool {
     root().is_some_and(|root| !path.starts_with(root))
 }
 
-/// Must run before any other thread exists (it sets environment variables).
+/// Must run before any other thread exists (it sets environment variables). XDG_RUNTIME_DIR is left alone: the
+/// Wayland and D-Bus sockets live there and the window cannot open without it.
 pub fn enter() -> std::io::Result<PathBuf> {
     sweep_stale(&std::env::temp_dir());
     let root = std::env::temp_dir().join(format!("mykrut-mock-{}", std::process::id()));
@@ -50,8 +51,6 @@ pub fn enter() -> std::io::Result<PathBuf> {
         // SAFETY: called first thing in main, before any thread is spawned.
         unsafe { std::env::set_var(name, &dir) };
     }
-    // SAFETY: same as above.
-    unsafe { std::env::remove_var("XDG_RUNTIME_DIR") };
     if let Err(e) = populate(&root, &home) {
         warn!(error = %e, "mock sample tree incomplete");
     }
