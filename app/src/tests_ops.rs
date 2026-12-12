@@ -374,20 +374,23 @@ fn bulk_rename_applies_the_pattern_and_can_be_undone() {
         fs::write(dir.join(n), n).unwrap();
     }
     let mut h = harness(&dir);
-    h.send(Msg::SelectAll);
+    select_by_name(&mut h, "b.txt");
+    let c = h.app().tab().entries().position(|e| e.name() == "c.txt").unwrap();
+    h.send(Msg::RowDown { row: c, modifiers: Modifiers::CTRL, clicks: 1 });
+    h.settle();
     h.press_key(Key::F(6), Modifiers::NONE).unwrap();
     h.settle();
-    h.send(Msg::DialogInput("photo_{2:idx}{ext.}".to_owned()));
+    h.send(Msg::DialogInput(crate::bulk::DEFAULT_PATTERN.to_owned()));
     h.settle();
     h.rect("bulk-row-0").unwrap();
     h.click("dialog-ok").unwrap();
-    wait_until(&mut h, "rename", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "photo_01.txt"));
-    assert!(dir.join("photo_02.txt").exists() && !dir.join("b.txt").exists());
+    wait_until(&mut h, "rename", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "b_001.txt"));
+    assert!(dir.join("c_002.txt").exists() && !dir.join("b.txt").exists());
     h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
     wait_until(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "b.txt"));
-    assert!(dir.join("c.txt").exists() && !dir.join("photo_01.txt").exists());
+    assert!(dir.join("c.txt").exists() && !dir.join("b_001.txt").exists());
     h.press_key(Key::Char('y'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "photo_02.txt"));
+    wait_until(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "c_002.txt"));
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -396,8 +399,8 @@ fn bulk_rename_rejects_duplicate_targets() {
     let dir = fixture("bulkdup");
     fs::write(dir.join("b.txt"), b"b").unwrap();
     let paths = vec![dir.join("a.txt"), dir.join("b.txt")];
-    assert!(crate::bulk::plan(&paths, "same").is_err());
-    assert!(crate::bulk::plan(&paths, "x{idx}").is_ok());
+    crate::bulk::plan(&paths, "same").unwrap_err();
+    crate::bulk::plan(&paths, "x{idx}").unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
 

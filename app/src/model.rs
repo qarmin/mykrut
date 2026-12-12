@@ -465,7 +465,7 @@ impl FileManager {
             Msg::StartBulkRename => {
                 let paths = self.tab().selected_paths();
                 if paths.len() >= 2 {
-                    self.start_dialog(Dialog::BulkRename(paths), "{name}_{3:idx}{ext.}".to_owned());
+                    self.start_dialog(Dialog::BulkRename(paths), crate::bulk::DEFAULT_PATTERN.to_owned());
                 }
             }
             Msg::DialogInput(text) => self.dialog_text = text,

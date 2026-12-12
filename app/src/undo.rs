@@ -15,7 +15,7 @@ pub enum UndoOp {
     Move { pairs: Vec<(PathBuf, PathBuf)> },
     /// Copies made at `dests`; undone by moving them to the trash.
     Copy { dests: Vec<PathBuf> },
-    Batch(Vec<UndoOp>),
+    Batch(Vec<Self>),
 }
 
 fn rename_path(from: &Path, to: &Path) -> Result<(), String> {

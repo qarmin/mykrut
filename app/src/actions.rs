@@ -112,7 +112,7 @@ impl FileManager {
                 self.status_note = Some(summary_text(op, &summary));
                 if !summary.dests.is_empty() {
                     self.record(if op == Op::Move {
-                        UndoOp::Move { pairs: summary.dests.clone() }
+                        UndoOp::Move { pairs: summary.dests }
                     } else {
                         UndoOp::Copy { dests: summary.dests.iter().map(|(_, d)| d.clone()).collect() }
                     });

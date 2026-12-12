@@ -12,6 +12,9 @@ use crate::undo::UndoOp;
 
 const PREVIEW_ROWS: usize = 6;
 
+pub const DEFAULT_PATTERN: &str = "{name}_{3:idx}{ext.}";
+pub const PATTERN_HELP: &str = "{name} {ext} {ext.} {idx} {3:idx}";
+
 fn names_of(paths: &[PathBuf]) -> Vec<String> {
     paths.iter().map(|p| p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())).collect()
 }
@@ -58,7 +61,7 @@ impl FileManager {
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let preview = plan(paths, &self.dialog_text);
-        let mut body = vec![muted("bulk-help", "{name} {ext} {ext.} {idx} {3:idx}"), field];
+        let mut body = vec![muted("bulk-help", PATTERN_HELP), field];
         match &preview {
             Ok(pairs) => {
                 for (i, (from, to)) in pairs.iter().take(PREVIEW_ROWS).enumerate() {
