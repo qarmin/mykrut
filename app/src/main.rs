@@ -12,6 +12,7 @@ mod model;
 mod nav;
 mod places;
 mod settings;
+mod tab;
 mod transfer;
 mod view;
 

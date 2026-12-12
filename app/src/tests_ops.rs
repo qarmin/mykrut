@@ -21,7 +21,7 @@ fn wait_until(h: &mut Harness<FileManager>, what: &str, cond: impl Fn(&FileManag
 }
 
 fn select_by_name(h: &mut Harness<FileManager>, name: &str) {
-    let row = h.app().entries.iter().position(|e| e.name() == name).expect("entry exists");
+    let row = h.app().tab().entries.iter().position(|e| e.name() == name).expect("entry exists");
     h.send(Msg::RowDown { row, modifiers: Modifiers::NONE, clicks: 1 });
     h.settle();
 }
@@ -35,7 +35,7 @@ fn dir_with_dest(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 fn go(h: &mut Harness<FileManager>, path: &Path) {
     h.send(Msg::Go(path.to_path_buf()));
     h.settle();
-    wait_until(h, "listing", |app| !app.loading);
+    wait_until(h, "listing", |app| !app.tab().loading);
 }
 
 #[test]
@@ -46,7 +46,7 @@ fn copy_and_paste_into_another_folder() {
     h.press_key(Key::Char('c'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.press_key(Key::Char('v'), Modifiers::CTRL).unwrap();
-    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.loading);
+    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(dir.join("a.txt").exists());
     assert!(h.app().status().contains("Copied 1"), "{}", h.app().status());
@@ -61,7 +61,7 @@ fn cut_and_paste_moves_the_file() {
     h.press_key(Key::Char('x'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_until(&mut h, "move", |app| app.transfer.is_none() && !app.loading);
+    wait_until(&mut h, "move", |app| app.transfer.is_none() && !app.tab().loading);
     assert!(dest.join("a.txt").exists());
     assert!(!dir.join("a.txt").exists());
     assert!(h.app().clipboard.is_none());
@@ -75,8 +75,8 @@ fn pasting_into_the_same_folder_keeps_both() {
     select_by_name(&mut h, "a.txt");
     h.send(Msg::Copy);
     h.send(Msg::Paste);
-    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.loading);
-    let names: Vec<_> = h.app().entries.iter().map(|e| e.name().to_owned()).collect();
+    wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
+    let names: Vec<_> = h.app().tab().entries.iter().map(|e| e.name().to_owned()).collect();
     assert_eq!(names.len(), 3, "{names:?}");
     assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
@@ -93,13 +93,13 @@ fn conflict_dialog_replaces_or_skips() {
     h.send(Msg::Paste);
     wait_until(&mut h, "conflict", |app| app.transfer.as_ref().is_some_and(|t| t.conflict.is_some()));
     h.click("conflict-skip").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.loading);
+    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
 
     h.send(Msg::Paste);
     wait_until(&mut h, "conflict", |app| app.transfer.as_ref().is_some_and(|t| t.conflict.is_some()));
     h.click("conflict-replace").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.loading);
+    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -115,7 +115,7 @@ fn cancelling_a_conflict_aborts_the_batch() {
     h.send(Msg::Paste);
     wait_until(&mut h, "conflict", |app| app.transfer.as_ref().is_some_and(|t| t.conflict.is_some()));
     h.click("conflict-cancel").unwrap();
-    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.loading);
+    wait_until(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -128,19 +128,19 @@ fn arrow_keys_move_the_selection_and_home_end_jump() {
     }
     let mut h = harness(&dir);
     h.press_key(Key::Down, Modifiers::NONE).unwrap();
-    assert_eq!(h.app().cursor, Some(0));
+    assert_eq!(h.app().tab().cursor, Some(0));
     h.press_key(Key::Down, Modifiers::NONE).unwrap();
-    assert_eq!(h.app().cursor, Some(1));
+    assert_eq!(h.app().tab().cursor, Some(1));
     h.press_key(Key::Down, Modifiers::SHIFT).unwrap();
-    assert_eq!(h.app().selected.len(), 2);
+    assert_eq!(h.app().tab().selected.len(), 2);
     h.press_key(Key::End, Modifiers::NONE).unwrap();
-    let last = h.app().entries.len() - 1;
-    assert_eq!(h.app().cursor, Some(last));
-    assert_eq!(h.app().selected.len(), 1);
+    let last = h.app().tab().entries.len() - 1;
+    assert_eq!(h.app().tab().cursor, Some(last));
+    assert_eq!(h.app().tab().selected.len(), 1);
     h.press_key(Key::Home, Modifiers::NONE).unwrap();
-    assert_eq!(h.app().cursor, Some(0));
+    assert_eq!(h.app().tab().cursor, Some(0));
     h.press_key(Key::PageDown, Modifiers::NONE).unwrap();
-    assert!(h.app().cursor.unwrap() > 3);
+    assert!(h.app().tab().cursor.unwrap() > 3);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -152,8 +152,8 @@ fn type_ahead_jumps_to_a_matching_name() {
     fs::write(dir.join("mango.txt"), b"x").unwrap();
     let mut h = harness(&dir);
     h.press_key(Key::Char('m'), Modifiers::NONE).unwrap();
-    let row = h.app().cursor.unwrap();
-    assert_eq!(h.app().entries[row].name(), "mango.txt");
+    let row = h.app().tab().cursor.unwrap();
+    assert_eq!(h.app().tab().entries[row].name(), "mango.txt");
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -166,7 +166,7 @@ fn permanent_delete_asks_first() {
     h.settle();
     assert!(dir.join("a.txt").exists());
     h.click("dialog-ok").unwrap();
-    wait_until(&mut h, "delete", |app| !app.loading && app.dialog.is_none() && !app.entries.iter().any(|e| e.name() == "a.txt"));
+    wait_until(&mut h, "delete", |app| !app.tab().loading && app.dialog.is_none() && !app.tab().entries.iter().any(|e| e.name() == "a.txt"));
     assert!(!dir.join("a.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -178,7 +178,56 @@ fn breadcrumb_click_navigates() {
     go(&mut h, &dest);
     let parent_depth = dir.components().count() - 1;
     h.click(format!("crumb-{parent_depth}").as_str()).unwrap();
-    wait_until(&mut h, "listing", |app| !app.loading);
-    assert_eq!(h.app().current, dir);
+    wait_until(&mut h, "listing", |app| !app.tab().loading);
+    assert_eq!(h.app().tab().current, dir);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn tabs_keep_their_own_folder_and_selection() {
+    let (dir, dest) = dir_with_dest("tabs");
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.press_key(Key::Char('t'), Modifiers::CTRL).unwrap();
+    wait_until(&mut h, "second tab", |app| app.tabs.len() == 2 && !app.tab().loading);
+    assert_eq!(h.app().active, 1);
+    assert!(h.app().tab().selected.is_empty());
+    go(&mut h, &dest);
+    h.click("tab-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    assert_eq!(h.app().tab().selected.len(), 1);
+    h.press_key(Key::Tab, Modifiers::CTRL).unwrap();
+    assert_eq!(h.app().tab().current, dest);
+    h.click("tab-1-close").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_stale_listing_from_a_closed_tab_is_ignored() {
+    let dir = fixture("stale");
+    let mut h = harness(&dir);
+    let stale = Msg::Listed { tab: 99, token: 1, result: Ok(std::sync::Arc::new(Vec::new())) };
+    h.send(stale);
+    h.settle();
+    assert_eq!(h.app().tab().entries.len(), 2);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/screenshot_tabs.png"]
+fn screenshot_tabs() {
+    let (dir, dest) = dir_with_dest("shot-tabs");
+    let mut h = harness(&dir);
+    fs::write(dest.join("inner.md"), b"# hi").unwrap();
+    h.send(Msg::NewTab);
+    h.settle();
+    go(&mut h, &dest);
+    select_by_name(&mut h, "inner.md");
+    h.save_png(std::path::Path::new("../tmp/screenshot_tabs.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }

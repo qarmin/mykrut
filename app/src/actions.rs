@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use mykrut_core::copy_progress::Op;
 use zelazo_app::Task;
 
@@ -7,12 +5,8 @@ use crate::model::{Dialog, FileManager, Msg};
 use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};
 
 impl FileManager {
-    fn selected_paths(&self) -> Vec<PathBuf> {
-        self.selected_entries().iter().map(|e| e.path.clone()).collect()
-    }
-
     fn set_clipboard(&mut self, op: Op) -> Task<Msg> {
-        let paths = self.selected_paths();
+        let paths = self.tab().selected_paths();
         if paths.is_empty() {
             return Task::none();
         }
@@ -23,7 +17,7 @@ impl FileManager {
     }
 
     fn begin_transfer(&mut self, job: ClipboardJob) {
-        let dest = self.current.clone();
+        let dest = self.tab().current.clone();
         self.status_note = None;
         self.transfer = Some(Transfer::start(job, dest, self.inbox.clone()));
     }
@@ -51,14 +45,14 @@ impl FileManager {
                 }
             }
             Msg::AskDelete => {
-                let paths = self.selected_paths();
+                let paths = self.tab().selected_paths();
                 if !paths.is_empty() {
                     self.menu = None;
                     self.dialog = Some(Dialog::ConfirmDelete(paths));
                 }
             }
             Msg::RestoreSelected => {
-                let paths = self.selected_paths();
+                let paths = self.tab().selected_paths();
                 return Task::run(move || {
                     let failed: Vec<String> = paths
                         .iter()
@@ -110,7 +104,7 @@ impl FileManager {
                     self.error = Some(first.clone());
                 }
                 self.status_note = Some(summary_text(op, &summary));
-                return self.load();
+                return self.reload_all();
             }
             _ => {}
         }

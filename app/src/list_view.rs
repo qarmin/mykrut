@@ -6,6 +6,7 @@ use crate::format_util::{human_mtime, human_size, kind_text};
 use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
+use crate::tab::Tab;
 use crate::view::{FILES_KEY, ROW_HEIGHT, fill, fixed};
 
 const SIZE_WIDTH: f32 = 90.0;
@@ -57,25 +58,25 @@ impl FileManager {
             n.layout.padding = Edges::symmetric(0.0, 9.0);
             n
         });
-        let mut list = virtual_list(cx, FILES_KEY, "Files", self.entries.len(), ROW_HEIGHT);
-        if let Some(row) = self.cursor.filter(|_| self.reveal > 0) {
+        let mut list = virtual_list(cx, FILES_KEY, "Files", self.tab().entries.len(), ROW_HEIGHT);
+        if let Some(row) = self.tab().cursor.filter(|_| self.tab().reveal > 0) {
             let height = cx.viewport(FILES_KEY).map_or(400.0, |s| s.height - 2.0);
-            let y = Self::reveal_offset(row, cx.scroll(FILES_KEY).y, height);
-            list = list.scroll_to(self.reveal, y);
+            let y = Tab::reveal_offset(row, cx.scroll(FILES_KEY).y, height);
+            list = list.scroll_to(self.tab().reveal, y);
         }
         let rows = list.build(|i| self.file_row(cx, i));
         let mut pane = Element::container("files-pane")
             .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
             .on_context_menu(|p| Msg::OpenMenu(p.x, p.y, None))
             .on_pointer_down(|_| Msg::BackgroundDown);
-        if self.in_trash() {
+        if self.tab().in_trash() {
             pane = pane.child(self.trash_bar(cx));
         }
         pane.child(header).child(fill(rows))
     }
 
     fn trash_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let can_restore = !self.selected.is_empty();
+        let can_restore = !self.tab().selected.is_empty();
         row(
             cx,
             "trash-bar",
@@ -89,10 +90,10 @@ impl FileManager {
     }
 
     fn file_row(&self, cx: &ViewCx, index: usize) -> Element<Msg> {
-        let Some(entry) = self.entries.get(index) else {
+        let Some(entry) = self.tab().entries.get(index) else {
             return Element::container(format!("row-empty-{index}"));
         };
-        let selected = self.selected.contains(&entry.path);
+        let selected = self.tab().selected.contains(&entry.path);
         let size = if entry.is_dir() { String::new() } else { human_size(entry.size) };
         let cell = |key: &str, text: String, layout: LayoutStyle| {
             Element::text(format!("row-{index}-{key}"), text).layout(LayoutStyle { align_items: Align::Center, ..layout })
@@ -120,9 +121,14 @@ impl FileManager {
                 size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(ROW_HEIGHT) },
                 ..LayoutStyle::default()
             });
-        if self.cursor == Some(index) && !selected {
-            element = element.style(Style { fill: Some(Token::new(zelazo_ir::tokens::color::SURFACE_VARIANT)), ..Style::default() });
-        }
+        let base = if selected {
+            zelazo_ir::tokens::color::SELECTION
+        } else if self.tab().cursor == Some(index) {
+            zelazo_ir::tokens::color::SURFACE_VARIANT
+        } else {
+            zelazo_ir::tokens::color::SURFACE
+        };
+        element = element.style(Style { fill: Some(Token::new(base)), ..Style::default() });
         element
             .on_pointer_down(move |p| Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks })
             .on_context_menu(move |p| Msg::OpenMenu(p.x, p.y, Some(index)))

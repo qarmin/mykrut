@@ -16,7 +16,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - Grid (gallery) view with thumbnails and the item size scrubber, Ctrl+wheel zoom.
 - List view: resizable and toggleable columns, rubber-band selection.
-- Tab strip with per-tab history.
 - Two-pane split view with a resizable divider.
 - Search bar and results view.
 - Settings popup (theme dark/light, icon style, thumbnail size, auto refresh, hidden files).

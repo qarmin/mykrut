@@ -1,6 +1,6 @@
 use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo_ir::tokens::color;
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token};
+use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
 use zelazo_widgets::{ElementExt, button, checkbox, column, muted, row, separator, text_input, with_tooltip};
 
 use crate::format_util::human_size;
@@ -11,6 +11,21 @@ pub const ROW_HEIGHT: f32 = 28.0;
 pub const FILES_KEY: &str = "files";
 const SIDEBAR_WIDTH: f32 = 200.0;
 const TOOL_ICON: u32 = 18;
+
+fn tab_style(selected: bool) -> Style {
+    let (fill, border) = if selected {
+        (color::SURFACE_VARIANT, Some(Token::new(color::BORDER)))
+    } else {
+        (color::GHOST, None)
+    };
+    Style {
+        fill: Some(Token::new(fill)),
+        border,
+        radius: Some(Token::new(zelazo_ir::tokens::radius::SM)),
+        foreground: Some(Token::new(if selected { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
+        ..Style::default()
+    }
+}
 
 pub fn fixed(width: f32) -> LayoutStyle {
     LayoutStyle {
@@ -62,6 +77,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .style(Style { fill: Some(Token::new(color::BACKGROUND)), ..Style::default() })
+            .child(self.tab_strip(cx))
             .child(self.toolbar(cx))
             .child(separator("toolbar-rule"))
             .child(fill(body))
@@ -104,9 +120,44 @@ impl FileManager {
         with_tooltip(cx, &format!("{key}-tip"), node, tip.to_owned())
     }
 
+    fn tab_strip(&self, cx: &ViewCx) -> Element<Msg> {
+        let many = self.tabs.len() > 1;
+        let mut items: Vec<Element<Msg>> = Vec::new();
+        for (i, tab) in self.tabs.iter().enumerate() {
+            let selected = i == self.active;
+            let key = format!("tab-{i}");
+            let style = tab_style(selected);
+            let mut label = Element::new(key.as_str(), Role::Tab)
+                .named(tab.title())
+                .state(State { selected, ..State::default() })
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Row,
+                    align_items: Align::Center,
+                    gap: cx.space(Space::Xs),
+                    padding: Edges::symmetric(4.0, cx.space(Space::Md)),
+                    ..LayoutStyle::default()
+                })
+                .style(style)
+                .child(icons::colored(format!("{key}-icon"), "folder", 16))
+                .child(Element::text(format!("{key}-label"), tab.title()))
+                .on_press(Msg::SelectTab(i));
+            if many {
+                let close = Element::new(format!("{key}-close"), Role::Button)
+                    .named("Close tab")
+                    .layout(LayoutStyle { padding: Edges::all(2.0), ..LayoutStyle::default() })
+                    .child(icons::mono::<Msg>(format!("{key}-close-icon"), "close", 12))
+                    .on_press(Msg::CloseTab(i));
+                label = label.child(close);
+            }
+            items.push(label);
+        }
+        items.push(button(cx, "new-tab", "+").ghost().on_press(Msg::NewTab));
+        row(cx, "tab-strip", Space::Xs, items)
+    }
+
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
-        let location = if self.editing_path {
-            text_input(cx, "path", "Location", self.path_text.clone())
+        let location = if self.tab().editing_path {
+            text_input(cx, "path", "Location", self.tab().path_text.clone())
                 .build()
                 .on_input(Msg::PathEdited)
                 .on_submit(|text| Msg::PathSubmit(text.to_owned()))
@@ -114,15 +165,15 @@ impl FileManager {
             self.breadcrumbs(cx)
         };
         let hidden = checkbox(cx, "hidden", "Hidden", self.show_hidden).on_toggle(Msg::ShowHidden);
-        let has_selection = !self.selected.is_empty();
+        let has_selection = !self.tab().selected.is_empty();
         row(
             cx,
             "toolbar",
             Space::Xs,
             [
-                self.icon_button(cx, "back", "back", "Back", !self.back.is_empty(), Msg::Back),
-                self.icon_button(cx, "forward", "forward", "Forward", !self.forward.is_empty(), Msg::Forward),
-                self.icon_button(cx, "up", "up", "Up", self.can_go_up(), Msg::Up),
+                self.icon_button(cx, "back", "back", "Back", !self.tab().back.is_empty(), Msg::Back),
+                self.icon_button(cx, "forward", "forward", "Forward", !self.tab().forward.is_empty(), Msg::Forward),
+                self.icon_button(cx, "up", "up", "Up", self.tab().can_go_up(), Msg::Up),
                 self.icon_button(cx, "home", "home", "Home", true, Msg::Home),
                 self.icon_button(cx, "refresh", "refresh", "Refresh", true, Msg::Refresh),
                 fill(location),
@@ -138,7 +189,7 @@ impl FileManager {
     fn breadcrumbs(&self, cx: &ViewCx) -> Element<Msg> {
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
         let mut acc = std::path::PathBuf::new();
-        for (i, component) in self.current.components().enumerate() {
+        for (i, component) in self.tab().current.components().enumerate() {
             acc.push(component);
             let label = match component {
                 std::path::Component::RootDir => "/".to_owned(),
@@ -165,7 +216,7 @@ impl FileManager {
             .enumerate()
             .map(|(i, place)| {
                 let key = format!("place-{i}");
-                let active = place.path == self.current;
+                let active = place.path == self.tab().current;
                 let mut b = button(cx, &key, place.name.clone());
                 b = if active { b.secondary() } else { b.ghost() };
                 let b = b.build::<Msg>().map_node(|mut n| {
@@ -189,6 +240,7 @@ impl FileManager {
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {
         let free = self
+            .tab()
             .free_space
             .map(|d| format!("{} free of {}", human_size(d.free), human_size(d.total)))
             .unwrap_or_default();

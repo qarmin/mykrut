@@ -12,7 +12,7 @@ impl FileManager {
         let Some(menu) = &self.menu else { return Element::container("no-menu") };
         let can_paste = self.clipboard.is_some();
         let items: Vec<MenuItem> = if menu.on_row {
-            let single = self.selected.len() == 1;
+            let single = self.tab().selected.len() == 1;
             vec![
                 MenuItem::new("Open"),
                 MenuItem::new("Rename").disabled(!single).shortcut("F2"),

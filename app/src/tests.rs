@@ -26,7 +26,7 @@ pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
 fn lists_a_directory_without_hidden_files_and_draws_without_diagnostics() {
     let dir = fixture("list");
     let mut h = harness(&dir);
-    let names: Vec<_> = h.app().entries.iter().map(|e| e.name().to_owned()).collect();
+    let names: Vec<_> = h.app().tab().entries.iter().map(|e| e.name().to_owned()).collect();
     assert_eq!(names, ["sub", "a.txt"]);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
@@ -38,10 +38,10 @@ fn double_click_enters_a_folder_and_up_returns() {
     let mut h = harness(&dir);
     h.click_times("row-0", 2).unwrap();
     h.settle();
-    assert_eq!(h.app().current, dir.join("sub"));
+    assert_eq!(h.app().tab().current, dir.join("sub"));
     h.send(Msg::Up);
     h.settle();
-    assert_eq!(h.app().current, dir);
+    assert_eq!(h.app().tab().current, dir);
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -51,7 +51,7 @@ fn hidden_toggle_shows_dotfiles() {
     let mut h = harness(&dir);
     h.send(Msg::ShowHidden(true));
     h.settle();
-    assert_eq!(h.app().entries.len(), 3);
+    assert_eq!(h.app().tab().entries.len(), 3);
     fs::remove_dir_all(&dir).unwrap();
 }
 
