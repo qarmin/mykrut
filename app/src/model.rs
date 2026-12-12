@@ -73,6 +73,12 @@ pub enum Msg {
     CycleTab(bool),
     ToggleView,
     ToggleSplit,
+    ShowOpenWith,
+    CloseOpenWith,
+    OpenWithPick(usize),
+    OpenWithDefault(bool),
+    OpenWithCommand(String),
+    OpenWithRun,
     Activate(usize, Box<Self>),
     ToOtherPane(bool),
     GridScrolled(f64),
@@ -167,6 +173,7 @@ pub struct FileManager {
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub properties: Option<Properties>,
+    pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
 }
@@ -203,6 +210,7 @@ impl FileManager {
             settings_open: false,
             bookmarks: crate::bookmarks::load(),
             properties: None,
+            open_with: None,
             split: None,
         }
     }
@@ -610,6 +618,12 @@ impl FileManager {
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }
             | Msg::SearchDone { .. } => return self.apply_search(msg),
+            Msg::ShowOpenWith
+            | Msg::CloseOpenWith
+            | Msg::OpenWithPick(_)
+            | Msg::OpenWithDefault(_)
+            | Msg::OpenWithCommand(_)
+            | Msg::OpenWithRun => return self.apply_open_with(msg),
             Msg::ShowProperties | Msg::CloseProperties | Msg::PropsCount(..) => return self.apply_props(&msg),
             other => return self.apply_transfer(other),
         }

@@ -20,14 +20,14 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Split view: resizable divider, thumbnails in the inactive grid pane (only the active tab drives thumbnail loading), sidebar/toolbar act on the active pane only.
 - Settings popup: icon style (mono/colored), auto refresh and column visibility are still missing (theme, thumbnail size, item size, hidden files exist).
 - Root-mode warning banner and title suffix.
-- Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).
+- Context menus: new file, properties (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)
 
 - System clipboard: file lists are copied as `file://` URIs text; add the `x-special/gnome-copied-files` / `text/uri-list` MIME once zelazo exposes non-text clipboard.
 - Undo/redo of permanent delete (not undoable by design); undo of trash restores by original path and is untested against the real trash.
 - Drag and drop: internal between panes/tabs and out to other applications (dropping files in from other applications works).
-- Open with: default application lookup, "open with" list, bulk-open confirmation.
+- Open with: remembered custom commands (old custom_apps.toml), default-app name in the "Open" menu label, bulk-open confirmation.
 
 ## Devices and remote
 

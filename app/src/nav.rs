@@ -12,11 +12,12 @@ pub struct Nav {
 
 impl FileManager {
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
-        if self.dialog.is_some() || self.transfer.is_some() || self.properties.is_some() || self.settings_open {
+        if self.dialog.is_some() || self.transfer.is_some() || self.properties.is_some() || self.settings_open || self.open_with.is_some() {
             if key == Key::Escape {
                 self.dialog = None;
                 self.properties = None;
                 self.settings_open = false;
+                self.open_with = None;
                 return self.apply(Msg::TransferCancel);
             }
             return Task::none();

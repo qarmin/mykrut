@@ -6,6 +6,7 @@ use crate::model::{FileManager, Msg};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Open,
+    OpenWith,
     Rename,
     Trash,
     Copy,
@@ -25,6 +26,7 @@ impl Action {
     fn item(self, can_paste: bool, single: bool, all_archives: bool) -> MenuItem {
         match self {
             Self::Open => MenuItem::new("Open"),
+            Self::OpenWith => MenuItem::new("Open with..."),
             Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
             Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
             Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
@@ -43,9 +45,9 @@ impl Action {
 }
 
 pub fn actions_for(on_row: bool) -> Vec<Action> {
-    use Action::{AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    use Action::{OpenWith, AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
     if on_row {
-        vec![Open, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
+        vec![Open, OpenWith, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
     } else {
         vec![Paste, NewFolder, Refresh]
     }
@@ -65,6 +67,7 @@ impl FileManager {
     pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
         match action {
             Action::Open => self.open_selected(),
+            Action::OpenWith => self.apply(Msg::ShowOpenWith),
             Action::Rename => self.apply(Msg::StartRename),
             Action::Trash => self.trash_selected(),
             Action::Copy => self.apply(Msg::Copy),

@@ -1868,6 +1868,7 @@ dependencies = [
  "imagia",
  "lexical-sort",
  "libc",
+ "mime_guess",
  "mykrut-core",
  "opener",
  "rayon",

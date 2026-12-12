@@ -63,3 +63,55 @@ fn split_screenshot() {
     h.save_png(std::path::Path::new("../tmp/split.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn open_with_runs_a_typed_command_on_the_selection() {
+    let dir = fixture("openwith");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_some());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let copy = dir.join("copied.txt");
+    h.send(Msg::OpenWithCommand(format!("cp %f {}", copy.display())));
+    h.send(Msg::OpenWithRun);
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !copy.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(fs::read(&copy).unwrap(), b"hello");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn open_with_is_skipped_for_folders_and_closes_with_escape() {
+    let dir = fixture("openwith-dir");
+    let mut h = harness(&dir);
+    h.click("t0-row-0").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_some());
+    h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/open_with.png for a visual check"]
+fn open_with_screenshot() {
+    let dir = fixture("openwith-shot");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    h.save_png(std::path::Path::new("../tmp/open_with.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
