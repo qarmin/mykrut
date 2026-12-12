@@ -43,7 +43,11 @@ impl LocalFs {
     /// Like [`Self::list_sync`], but when the folder holds more than `head` entries `on_head` first gets the first
     /// `head` of them as soon as they are read, so a huge or slow (network) folder can be shown while the rest is still
     /// being read. The return value is always the complete listing.
-    pub fn list_streaming(path: &Path, head: usize, mut on_chunk: impl FnMut(Vec<FileEntry>)) -> Result<Vec<FileEntry>> {
+    pub fn list_streaming(
+        path: &Path,
+        head: usize,
+        mut on_chunk: impl FnMut(Vec<FileEntry>),
+    ) -> Result<Vec<FileEntry>> {
         let mut dents = std::fs::read_dir(path)
             .with_context(|| format!("read_dir({})", path.display()))?
             .filter_map(|d| match d {
@@ -239,7 +243,11 @@ mod tests {
         let dir = folder_with(25);
         let mut chunks = Vec::new();
         let all = LocalFs::list_streaming(&dir, 10, |chunk| chunks.push(chunk.len())).unwrap();
-        assert_eq!(chunks, vec![10], "the head, then the last chunk is left to the final result");
+        assert_eq!(
+            chunks,
+            vec![10],
+            "the head, then the last chunk is left to the final result"
+        );
         assert_eq!(all.len(), 25);
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -249,7 +257,11 @@ mod tests {
         let dir = folder_with(130);
         let mut chunks = Vec::new();
         let all = LocalFs::list_streaming(&dir, 10, |chunk| chunks.push(chunk.len())).unwrap();
-        assert_eq!(chunks, vec![10, 50, 50], "head, two middle chunks, the last 20 come with the result");
+        assert_eq!(
+            chunks,
+            vec![10, 50, 50],
+            "head, two middle chunks, the last 20 come with the result"
+        );
         assert_eq!(all.len(), 130);
         std::fs::remove_dir_all(&dir).unwrap();
     }

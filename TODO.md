@@ -10,7 +10,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); missing: per-pane view-mode toggle and a breadcrumb that keeps the end of a long path visible.
+- Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)

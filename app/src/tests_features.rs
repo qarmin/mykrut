@@ -326,6 +326,41 @@ fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
 }
 
 #[test]
+fn a_pane_toggles_its_own_view_mode() {
+    let dir = fixture("pane-view");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.click("t1-view").unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    assert_eq!(h.app().tabs[1].mode, crate::tab::ViewMode::Grid);
+    assert_eq!(h.app().tabs[0].mode, crate::tab::ViewMode::List);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_long_path_keeps_its_end_and_jumps_through_the_ellipsis() {
+    let dir = fixture("long-crumbs");
+    let deep = dir.join("a/b/c/d/e/f/g");
+    fs::create_dir_all(&deep).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Go(deep.clone()));
+    h.settle();
+    assert!(h.rect("t0-crumb-more").is_ok(), "the start of a long path is folded");
+    let last = deep.components().count() - 1;
+    assert!(h.rect(format!("t0-crumb-{last}").as_str()).is_ok(), "the end stays visible");
+    h.rect("t0-crumb-0").unwrap_err();
+    h.click("t0-crumb-more").unwrap();
+    h.settle();
+    assert!(h.app().tab().current.starts_with(&dir) || dir.starts_with(&h.app().tab().current));
+    assert!(h.app().tab().current.components().count() < deep.components().count());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_window_size_is_noticed_and_saved_by_a_timer() {
     let dir = fixture("window-size");
     let mut h = harness(&dir);
