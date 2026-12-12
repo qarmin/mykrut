@@ -108,6 +108,7 @@ pub enum Msg {
     },
     StartBulkRename,
     Extract,
+    ExtractNeedsPassword { archives: Vec<PathBuf>, retry: bool },
     StartCompress,
     OpenSettings,
     CloseSettings,
@@ -160,6 +161,7 @@ pub enum Dialog {
     ConfirmDelete(Vec<PathBuf>),
     BulkRename(Vec<PathBuf>),
     Compress(Vec<PathBuf>),
+    ExtractPassword { archives: Vec<PathBuf>, retry: bool },
 }
 
 #[derive(Clone, Debug, PartialEq)]

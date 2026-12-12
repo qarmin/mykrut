@@ -438,7 +438,7 @@ fn compress_and_extract_round_trip() {
     for name in ["pack.zip", "pack.tar.gz"] {
         let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")]).unwrap();
         assert!(crate::archive::is_archive_path(&archive));
-        let out = crate::archive::extract(&archive).unwrap();
+        let out = crate::archive::extract(&archive, None).ok().unwrap();
         assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");
     }
     let folders = |app: &FileManager| app.tab().entries().filter(|e| e.is_dir()).count();
@@ -449,5 +449,34 @@ fn compress_and_extract_round_trip() {
     wait_until(&mut h, "extract", |app| !app.tab().loading && folders(app) == before + 1);
     h.send(Msg::Undo);
     wait_until(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn encrypted_archive_asks_for_password() {
+    use crate::archive::ExtractError;
+    let dir = fixture("encrypted");
+    fs::write(dir.join("a.txt"), b"hi").unwrap();
+    let made = std::process::Command::new("7z")
+        .current_dir(&dir)
+        .args(["a", "-psecret", "-mhe=on", "e.7z", "a.txt"])
+        .output();
+    if !made.is_ok_and(|o| o.status.success()) {
+        fs::remove_dir_all(&dir).unwrap();
+        return;
+    }
+    let archive = dir.join("e.7z");
+    assert!(matches!(crate::archive::extract(&archive, None), Err(ExtractError::NeedsPassword)));
+    assert!(matches!(crate::archive::extract(&archive, Some("nope")), Err(ExtractError::NeedsPassword)));
+    let out = crate::archive::extract(&archive, Some("secret")).ok().unwrap();
+    assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hi");
+
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "e.7z");
+    h.send(Msg::Extract);
+    wait_until(&mut h, "password dialog", |app| matches!(app.dialog, Some(crate::model::Dialog::ExtractPassword { retry: false, .. })));
+    h.send(Msg::DialogInput("secret".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_until(&mut h, "extracted", |app| app.dialog.is_none() && app.error.is_none() && app.tab().entries().filter(|e| e.is_dir()).count() == 3);
     fs::remove_dir_all(&dir).unwrap();
 }

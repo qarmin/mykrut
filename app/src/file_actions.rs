@@ -80,6 +80,10 @@ impl FileManager {
             }
             _ => {}
         }
+        if let Dialog::ExtractPassword { archives, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.extract_task(archives, Some(password));
+        }
         if let Dialog::RemotePassword { uri, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
             return self.apply_remote(Msg::RemotePassword(uri, password));
@@ -122,12 +126,34 @@ impl FileManager {
                     .map(|path| ("File created".to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
-                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } | Dialog::ConfirmEmptyTrash | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
+                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } | Dialog::ExtractPassword { .. } | Dialog::ConfirmEmptyTrash | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },
                 Err(e) => Msg::Finished(Err(e)),
             }
+        })
+    }
+}
+
+impl FileManager {
+    pub(crate) fn extract_task(&mut self, archives: Vec<PathBuf>, password: Option<String>) -> Task<Msg> {
+        if archives.is_empty() {
+            return Task::none();
+        }
+        self.status_note = Some("Extracting...".to_owned());
+        Task::run(move || {
+            let mut ops = Vec::new();
+            for (i, archive) in archives.iter().enumerate() {
+                match crate::archive::extract(archive, password.as_deref()) {
+                    Ok(path) => ops.push(UndoOp::Create { path }),
+                    Err(crate::archive::ExtractError::NeedsPassword) => {
+                        return Msg::ExtractNeedsPassword { archives: archives.iter().skip(i).cloned().collect(), retry: password.is_some() };
+                    }
+                    Err(crate::archive::ExtractError::Failed(e)) => return Msg::Finished(Err(e)),
+                }
+            }
+            Msg::Done { note: format!("Extracted {}", ops.len()), op: Some(UndoOp::Batch(ops)) }
         })
     }
 }

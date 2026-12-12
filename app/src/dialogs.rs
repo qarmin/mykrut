@@ -45,7 +45,11 @@ impl FileManager {
         let title = match dialog_kind {
             Dialog::RemotePassword { uri, retry } => {
                 let host = crate::remote::display_authority(uri);
-                return self.password_dialog(cx, &host, *retry);
+                return self.password_dialog(cx, &host, *retry, false);
+            }
+            Dialog::ExtractPassword { archives, retry } => {
+                let name = archives.first().and_then(|p| p.file_name()).map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                return self.password_dialog(cx, &name, *retry, true);
             }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
@@ -68,20 +72,25 @@ impl FileManager {
         dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
     }
 
-    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool) -> Element<Msg> {
+    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, archive: bool) -> Element<Msg> {
         let field = text_input(cx, "dialog-name", "Password", self.dialog_text.clone())
             .masked(true)
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
-        let hint = if retry { "Could not connect, check the password." } else { "Anonymous access was refused." };
+        let hint = match (archive, retry) {
+            (true, true) => "Wrong password, try again.",
+            (true, false) => "This archive is encrypted.",
+            (false, true) => "Could not connect, check the password.",
+            (false, false) => "Anonymous access was refused.",
+        };
         let buttons = row(
             cx,
             "dialog-buttons",
             Space::Sm,
             [
                 button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", "Connect").primary().on_press(Msg::DialogOk),
+                button(cx, "dialog-ok", if archive { "Extract" } else { "Connect" }).primary().on_press(Msg::DialogOk),
             ],
         );
         let title = format!("Password for {host}");

@@ -321,20 +321,11 @@ impl FileManager {
             Msg::Extract => {
                 let archives: Vec<PathBuf> =
                     self.tab().selected_entries().iter().filter(|e| crate::archive::is_archive_entry(e)).map(|e| e.path.clone()).collect();
-                if archives.is_empty() {
-                    return Task::none();
-                }
-                self.status_note = Some("Extracting...".to_owned());
-                return Task::run(move || {
-                    let mut ops = Vec::new();
-                    for archive in &archives {
-                        match crate::archive::extract(archive) {
-                            Ok(path) => ops.push(UndoOp::Create { path }),
-                            Err(e) => return Msg::Finished(Err(e)),
-                        }
-                    }
-                    Msg::Done { note: format!("Extracted {}", ops.len()), op: Some(UndoOp::Batch(ops)) }
-                });
+                return self.extract_task(archives, None);
+            }
+            Msg::ExtractNeedsPassword { archives, retry } => {
+                self.status_note = None;
+                self.start_dialog(Dialog::ExtractPassword { archives, retry }, String::new());
             }
             Msg::StartCompress => {
                 let paths = self.tab().selected_paths();

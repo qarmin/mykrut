@@ -27,7 +27,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Undo/redo of permanent delete (not undoable by design); undo of trash restores by original path and is untested against the real trash.
 - Drag and drop: internal between panes/tabs and out to other applications (dropping files in from other applications works).
 - Open with: remembered custom commands (old custom_apps.toml), default-app name in the "Open" menu label.
-- Extract password dialog for encrypted archives (old ExtractPasswordDialog).
 
 ## Devices and remote
 
