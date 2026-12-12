@@ -34,6 +34,8 @@ mod tests_ops;
 
 #[cfg(test)]
 mod tests_grid;
+#[cfg(test)]
+mod tests_split;
 
 #[cfg(test)]
 mod perf;

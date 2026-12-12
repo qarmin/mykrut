@@ -51,7 +51,7 @@ fn lists_a_directory_without_hidden_files_and_draws_without_diagnostics() {
 fn double_click_enters_a_folder_and_up_returns() {
     let dir = fixture("nav");
     let mut h = harness(&dir);
-    h.click_times("row-0", 2).unwrap();
+    h.click_times("t0-row-0", 2).unwrap();
     h.settle();
     assert_eq!(h.app().tab().current, dir.join("sub"));
     h.send(Msg::Up);

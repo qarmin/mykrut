@@ -359,7 +359,7 @@ fn files_dropped_from_another_application_are_copied_here() {
     let outside = fixture("drop-outside");
     fs::write(outside.join("dropped.txt"), b"from outside").unwrap();
     let mut h = harness(&dest);
-    h.drop_files("files-pane", vec![outside.join("dropped.txt")]).unwrap();
+    h.drop_files("t0-files-pane", vec![outside.join("dropped.txt")]).unwrap();
     wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1);
     assert_eq!(fs::read(dest.join("dropped.txt")).unwrap(), b"from outside");
     assert!(outside.join("dropped.txt").exists());

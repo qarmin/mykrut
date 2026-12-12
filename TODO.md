@@ -17,7 +17,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: resizable and toggleable columns, rubber-band selection.
-- Two-pane split view with a resizable divider.
+- Split view: resizable divider, thumbnails in the inactive grid pane (only the active tab drives thumbnail loading), sidebar/toolbar act on the active pane only.
 - Settings popup: icon style (mono/colored), auto refresh and column visibility are still missing (theme, thumbnail size, item size, hidden files exist).
 - Root-mode warning banner and title suffix.
 - Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).

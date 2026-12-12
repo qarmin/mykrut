@@ -107,7 +107,7 @@ fn thumbnail_throughput() {
             return;
         }
         let mut data = vec![0u8; (w * h * 3) as usize];
-        for (n, px) in data.chunks_exact_mut(3).enumerate() {
+        for (n, px) in data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
             let (x, y) = ((n as u32 % w) as usize, (n as u32 / w) as usize);
             px.copy_from_slice(&[((x + i * 7) % 256) as u8, ((y * 2 + i) % 256) as u8, ((x ^ y) % 256) as u8]);
         }

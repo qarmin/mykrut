@@ -72,6 +72,9 @@ pub enum Msg {
     SelectTab(usize),
     CycleTab(bool),
     ToggleView,
+    ToggleSplit,
+    Activate(usize, Box<Self>),
+    ToOtherPane(bool),
     GridScrolled(f64),
     ThumbReady {
         path: PathBuf,
@@ -164,6 +167,8 @@ pub struct FileManager {
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub properties: Option<Properties>,
+    /// Tab indices shown in the left and right pane while split view is on.
+    pub split: Option<[usize; 2]>,
 }
 
 impl FileManager {
@@ -198,11 +203,16 @@ impl FileManager {
             settings_open: false,
             bookmarks: crate::bookmarks::load(),
             properties: None,
+            split: None,
         }
     }
 
     pub fn tab(&self) -> &Tab {
         self.tabs.get(self.active).or_else(|| self.tabs.first()).expect("there is always a tab")
+    }
+
+    pub fn tab_at(&self, index: usize) -> &Tab {
+        self.tabs.get(index).unwrap_or_else(|| self.tab())
     }
 
     pub fn tab_mut(&mut self) -> &mut Tab {
@@ -371,6 +381,31 @@ impl FileManager {
         }
     }
 
+    fn set_active(&mut self, index: usize) {
+        let active = self.active;
+        let slot = self.split.as_mut().filter(|p| !p.contains(&index)).and_then(|p| p.iter_mut().find(|t| **t == active));
+        if let Some(slot) = slot {
+            *slot = index;
+        }
+        self.active = index;
+    }
+
+    fn toggle_split(&mut self) -> Task<Msg> {
+        if self.split.take().is_some() {
+            return Task::none();
+        }
+        let left = self.active;
+        self.new_tab();
+        self.active = left;
+        self.split = Some([left, left + 1]);
+        self.tabs.get_mut(left + 1).map_or_else(Task::none, Tab::load)
+    }
+
+    pub(crate) fn other_pane(&self) -> Option<usize> {
+        let pair = self.split?;
+        pair.into_iter().find(|&t| t != self.active)
+    }
+
     pub(crate) fn new_tab(&mut self) {
         let id = self.next_tab_id;
         self.next_tab_id += 1;
@@ -381,6 +416,7 @@ impl FileManager {
 
     fn close_tab(&mut self, index: usize) {
         if self.tabs.len() > 1 && index < self.tabs.len() {
+            self.split = None;
             self.tabs.remove(index);
             if self.active > index || self.active >= self.tabs.len() {
                 self.active = self.active.saturating_sub(1);
@@ -519,18 +555,31 @@ impl FileManager {
             }
             Msg::SelectAll => self.tab_mut().select_all(),
             Msg::NewTab => {
+                self.split = None;
                 self.new_tab();
                 return self.tab_mut().load();
             }
             Msg::CloseTab(index) => self.close_tab(index),
             Msg::SelectTab(index) => {
                 if index < self.tabs.len() {
-                    self.active = index;
+                    self.set_active(index);
                 }
             }
             Msg::CycleTab(forward) => {
                 let n = self.tabs.len();
-                self.active = if forward { (self.active + 1) % n } else { (self.active + n - 1) % n };
+                let next = match self.other_pane() {
+                    Some(other) => other,
+                    None if forward => (self.active + 1) % n,
+                    None => (self.active + n - 1) % n,
+                };
+                self.set_active(next);
+            }
+            Msg::ToggleSplit => return self.toggle_split(),
+            Msg::Activate(tab, inner) => {
+                if tab < self.tabs.len() {
+                    self.set_active(tab);
+                }
+                return self.apply(*inner);
             }
             Msg::ToggleView => {
                 let tab = self.tab_mut();

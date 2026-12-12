@@ -19,6 +19,10 @@ impl FileManager {
 
     fn begin_transfer(&mut self, job: ClipboardJob) {
         let dest = self.tab().current.clone();
+        self.begin_transfer_to(job, dest);
+    }
+
+    fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
         self.status_note = None;
         self.transfer = Some(Transfer::start(job, dest, self.inbox.clone()));
     }
@@ -39,6 +43,14 @@ impl FileManager {
             Msg::Copy => return self.set_clipboard(Op::Copy),
             Msg::Cut => return self.set_clipboard(Op::Move),
             Msg::Paste => return self.paste(),
+            Msg::ToOtherPane(is_move) => {
+                let paths = self.tab().selected_paths();
+                if let (Some(other), false) = (self.other_pane(), paths.is_empty() || self.transfer.is_some()) {
+                    let dest = self.tab_at(other).current.clone();
+                    let op = if is_move { Op::Move } else { Op::Copy };
+                    self.begin_transfer_to(ClipboardJob { paths, op }, dest);
+                }
+            }
             Msg::DropFiles(paths) => {
                 if !paths.is_empty() && self.transfer.is_none() {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });

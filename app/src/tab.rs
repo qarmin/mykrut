@@ -191,8 +191,18 @@ impl Tab {
         self.entries().filter(|e| self.selected.contains(&e.path)).collect()
     }
 
+    /// In listing order, so batch operations (bulk rename numbering, copies) are deterministic.
     pub fn selected_paths(&self) -> Vec<PathBuf> {
-        self.selected.paths().cloned().collect()
+        if self.selected.is_empty() {
+            return Vec::new();
+        }
+        let ordered: Vec<PathBuf> =
+            self.entries().filter(|e| self.selected.contains(&e.path)).map(|e| e.path.clone()).collect();
+        if ordered.len() == self.selected.len() {
+            ordered
+        } else {
+            self.selected.paths().cloned().collect()
+        }
     }
 
     pub fn in_trash(&self) -> bool {

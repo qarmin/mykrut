@@ -45,7 +45,7 @@ fn grid_mode_loads_thumbnails_and_draws_them() {
     assert_eq!(h.app().thumbs.in_flight(), 0);
     assert!(h.app().thumbs.used_bytes() > 0);
     let row = h.app().tab().entries().position(|e| e.name() == "img002.png").unwrap();
-    h.rect(format!("cell-{row}-thumb").as_str()).unwrap();
+    h.rect(format!("t0-cell-{row}-thumb").as_str()).unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -5,13 +5,15 @@ use zelazo_widgets::{ElementExt, button, checkbox, muted, row, separator, text_i
 
 use crate::format_util::human_size;
 use crate::icons;
-use crate::grid_view::{GRID_KEY, cell_height};
+use crate::grid_view::{cell_height, grid_key};
 use crate::model::{FileManager, Msg};
 use crate::nav::Nav;
 use crate::tab::ViewMode;
 
 pub const ROW_HEIGHT: f32 = 28.0;
-pub const FILES_KEY: &str = "files";
+pub fn files_key(ti: usize) -> String {
+    format!("files-{ti}")
+}
 const SIDEBAR_WIDTH: f32 = 200.0;
 const TOOL_ICON: u32 = 18;
 
@@ -70,7 +72,7 @@ impl FileManager {
                 align_items: Align::Stretch,
                 ..LayoutStyle::default()
             })
-            .with_children([self.sidebar(cx), fill(self.files(cx))]);
+            .with_children([self.sidebar(cx), fill(self.panes(cx))]);
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
@@ -117,23 +119,52 @@ impl FileManager {
     fn nav_geometry(&self, cx: &ViewCx) -> Nav {
         match self.tab().mode {
             ViewMode::List => {
-                let viewport = cx.viewport(FILES_KEY).map_or(400.0, |s| s.height);
+                let viewport = cx.viewport(&files_key(self.active)).map_or(400.0, |s| s.height);
                 Nav { page: ((viewport / ROW_HEIGHT) as usize).saturating_sub(2).max(1), cols: 1 }
             }
             ViewMode::Grid => {
-                let cols = self.grid_columns(cx);
-                let viewport = cx.viewport(GRID_KEY).map_or(400.0, |s| s.height);
+                let cols = self.grid_columns(cx, self.active);
+                let viewport = cx.viewport(&grid_key(self.active)).map_or(400.0, |s| s.height);
                 let rows = ((viewport / cell_height(self.item_size)) as usize).saturating_sub(1).max(1);
                 Nav { page: rows * cols, cols }
             }
         }
     }
 
-    fn files(&self, cx: &ViewCx) -> Element<Msg> {
-        match self.tab().mode {
-            ViewMode::List => self.list(cx),
-            ViewMode::Grid => self.grid(cx),
+    fn files(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        match self.tab_at(ti).mode {
+            ViewMode::List => self.list(cx, ti),
+            ViewMode::Grid => self.grid(cx, ti),
         }
+    }
+
+    fn panes(&self, cx: &ViewCx) -> Element<Msg> {
+        let Some(pair) = self.split else {
+            return self.files(cx, self.active);
+        };
+        let panes = pair.map(|ti| {
+            let title = self.tab_at(ti).current.display().to_string();
+            let active = ti == self.active;
+            let header = Element::text(format!("pane-{ti}-title"), title)
+                .layout(LayoutStyle { padding: Edges::symmetric(2.0, 6.0), ..LayoutStyle::default() })
+                .style(Style {
+                    foreground: Some(Token::new(if active { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
+                    ..Style::default()
+                });
+            let body = Element::container(format!("pane-{ti}"))
+                .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
+                .child(header)
+                .child(fill(self.files(cx, ti)));
+            fill(body)
+        });
+        Element::container("split-panes")
+            .layout(LayoutStyle {
+                direction: cx.row_direction(),
+                gap: cx.space(Space::Sm),
+                align_items: Align::Stretch,
+                ..LayoutStyle::default()
+            })
+            .with_children(panes)
     }
 
     fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
@@ -214,6 +245,7 @@ impl FileManager {
                     true,
                     Msg::ToggleView,
                 ),
+                Self::icon_button(cx, "split-btn", "view-dual", "Split view (F3)", true, Msg::ToggleSplit),
                 Self::icon_button(cx, "settings", "settings", "Settings (Ctrl+,)", true, Msg::OpenSettings),
                 Self::icon_button(cx, "copy", "copy", "Copy", has_selection, Msg::Copy),
                 Self::icon_button(cx, "cut", "cut", "Cut", has_selection, Msg::Cut),

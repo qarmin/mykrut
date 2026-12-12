@@ -7,7 +7,7 @@ use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
-use crate::view::{FILES_KEY, ROW_HEIGHT, fill, fixed};
+use crate::view::{ROW_HEIGHT, fill, fixed, files_key};
 
 const SIZE_WIDTH: f32 = 90.0;
 const MODIFIED_WIDTH: f32 = 150.0;
@@ -22,14 +22,19 @@ pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
     }
 }
 
+/// Events from the inactive pane first make its tab the active one.
+pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
+    if active { msg } else { Msg::Activate(ti, Box::new(msg)) }
+}
+
 impl FileManager {
-    fn header_cell(&self, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
+    fn header_cell(&self, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
         let arrow = match (self.sort_key == key, self.descending) {
             (true, true) => " v",
             (true, false) => " ^",
             _ => "",
         };
-        let id = format!("sort-{}", key.index());
+        let id = format!("{pre}sort-{}", key.index());
         let label = format!("{}{arrow}", key.label());
         let basis = if layout.grow > 0.0 { Dimension::Px(0.0) } else { Dimension::Auto };
         Element::new(id.as_str(), Role::Button)
@@ -49,43 +54,46 @@ impl FileManager {
             .on_press(Msg::SortBy(key))
     }
 
-    pub(crate) fn list(&self, cx: &ViewCx) -> Element<Msg> {
+    pub(crate) fn list(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        let tab = self.tab_at(ti);
+        let files_key = files_key(ti);
+        let active = ti == self.active;
+        let split = self.split.is_some();
+        let pre = format!("t{ti}-");
         let name_layout = LayoutStyle { grow: 1.0, ..LayoutStyle::default() };
-        let header = row(
-            cx,
-            "list-header",
-            Space::Xs,
-            [
-                self.header_cell(SortKey::Name, &name_layout),
-                self.header_cell(SortKey::Size, &fixed(SIZE_WIDTH)),
-                self.header_cell(SortKey::Modified, &fixed(MODIFIED_WIDTH)),
-                self.header_cell(SortKey::Kind, &fixed(KIND_WIDTH)),
-            ],
-        );
+        let mut cells = vec![
+            self.header_cell(&pre, SortKey::Name, &name_layout),
+            self.header_cell(&pre, SortKey::Size, &fixed(SIZE_WIDTH)),
+            self.header_cell(&pre, SortKey::Modified, &fixed(MODIFIED_WIDTH)),
+        ];
+        if !split {
+            cells.push(self.header_cell(&pre, SortKey::Kind, &fixed(KIND_WIDTH)));
+        }
+        let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header.map_node(|mut n| {
             n.layout.padding = Edges::symmetric(0.0, 9.0);
             n
         });
-        let mut list = virtual_list(cx, FILES_KEY, "Files", self.tab().len(), ROW_HEIGHT);
-        if let Some(row) = self.tab().cursor.filter(|_| self.tab().reveal > 0) {
-            let height = cx.viewport(FILES_KEY).map_or(400.0, |s| s.height - 2.0);
-            let y = Tab::reveal_offset(row, cx.scroll(FILES_KEY).y, height);
-            list = list.scroll_to(self.tab().reveal, y);
+        let mut list = virtual_list(cx, &files_key, "Files", tab.len(), ROW_HEIGHT);
+        if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
+            let height = cx.viewport(&files_key).map_or(400.0, |s| s.height - 2.0);
+            let y = Tab::reveal_offset(row, cx.scroll(&files_key).y, height);
+            list = list.scroll_to(tab.reveal, y);
         }
-        let rows = list.build(|i| self.file_row(cx, i));
-        let mut pane = Element::container("files-pane")
+        let rows = list.build(|i| self.file_row(cx, ti, i));
+        let mut pane = Element::container(format!("{pre}files-pane"))
             .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
-            .on_context_menu(|p| Msg::OpenMenu(p.x, p.y, None))
-            .on_pointer_down(|_| Msg::BackgroundDown)
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
+            .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_files(drop_message);
-        if self.tab().in_trash() {
-            pane = pane.child(self.trash_bar(cx));
+        if tab.in_trash() {
+            pane = pane.child(self.trash_bar(cx, ti));
         }
         pane.child(header).child(fill(rows))
     }
 
-    pub(crate) fn trash_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let can_restore = !self.tab().selected.is_empty();
+    pub(crate) fn trash_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        let can_restore = !self.tab_at(ti).selected.is_empty();
         row(
             cx,
             "trash-bar",
@@ -98,20 +106,23 @@ impl FileManager {
         )
     }
 
-    fn file_row(&self, cx: &ViewCx, index: usize) -> Element<Msg> {
-        let Some(entry) = self.tab().entry(index) else {
-            return Element::container(format!("row-empty-{index}"));
+    fn file_row(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {
+        let tab = self.tab_at(ti);
+        let pre = format!("t{ti}-");
+        let active = ti == self.active;
+        let Some(entry) = tab.entry(index) else {
+            return Element::container(format!("{pre}row-empty-{index}"));
         };
-        let selected = self.tab().selected.contains(&entry.path);
+        let selected = tab.selected.contains(&entry.path);
         let size = if entry.is_dir() { String::new() } else { human_size(entry.size) };
         let cell = |key: &str, text: String, layout: LayoutStyle| {
-            Element::text(format!("row-{index}-{key}"), text).layout(LayoutStyle { align_items: Align::Center, ..layout })
+            Element::text(format!("{pre}row-{index}-{key}"), text).layout(LayoutStyle { align_items: Align::Center, ..layout })
         };
         let name = row(
             cx,
-            &format!("row-{index}-namebox"),
+            &format!("{pre}row-{index}-namebox"),
             Space::Sm,
-            [icons::for_entry(format!("row-{index}-icon"), entry, ICON), fill(cell("name", entry.name().to_owned(), LayoutStyle::default()))],
+            [icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON), fill(cell("name", entry.name().to_owned(), LayoutStyle::default()))],
         )
         .map_node(|mut n| {
             n.layout.grow = 1.0;
@@ -119,7 +130,7 @@ impl FileManager {
             n.layout.align_items = Align::Center;
             n
         });
-        let mut element = Element::new(format!("row-{index}"), Role::ListItem)
+        let mut element = Element::new(format!("{pre}row-{index}"), Role::ListItem)
             .named(entry.name().to_owned())
             .state(State { selected, ..State::default() })
             .layout(LayoutStyle {
@@ -132,18 +143,18 @@ impl FileManager {
             });
         let base = if selected {
             zelazo_ir::tokens::color::SELECTION
-        } else if self.tab().cursor == Some(index) {
+        } else if tab.cursor == Some(index) {
             zelazo_ir::tokens::color::SURFACE_VARIANT
         } else {
             zelazo_ir::tokens::color::SURFACE
         };
         element = element.style(Style { fill: Some(Token::new(base)), ..Style::default() });
         element
-            .on_pointer_down(move |p| Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks })
-            .on_context_menu(move |p| Msg::OpenMenu(p.x, p.y, Some(index)))
+            .on_pointer_down(move |p| pane_msg(active, ti, Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks }))
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .child(name)
             .child(cell("size", size, fixed(SIZE_WIDTH)))
             .child(cell("modified", human_mtime(entry.mtime), fixed(MODIFIED_WIDTH)))
-            .child(cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH)))
+            .with_children((self.split.is_none()).then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH))))
     }
 }
