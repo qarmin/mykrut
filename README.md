@@ -24,7 +24,7 @@ Implemented in the zelazo rewrite (see `TODO.md` for what is still missing):
 - Dark and light theme, keyboard navigation with type-to-find
 - **No automatic folder watching by default** - this keeps the app lean in directories with thousands of files. An opt-in watcher (inotify) is in the settings dialog.
 
-Performance numbers (100k file folder, thumbnails) are in `docs/PERFORMANCE.md`; notes on zelazo and imagia from this port are in `zelazo_ocena.md` (Polish).
+Performance numbers (100k file folder, thumbnails) are in `docs/PERFORMANCE.md`; notes on external dependencies (mainly zelazo and imagia) from this port are in `external_deps.md` (Polish).
 
 ## Build & run
 

@@ -6,7 +6,7 @@ Linux file manager in Rust on the zelazo GUI framework (git dependency) with ima
 
 - `app/src` - the application, Elm style: `FileManager` (model.rs) implements `zelazo_app::App`; `Msg` (msg.rs) is the only way to change state; `update` returns a `Task` for background work (`Task::run`, `Task::timer`) and worker threads report back through `Inbox<Msg>`.
 - `crates/core` - UI independent file operations, copy engine, thumbnails (imagia), trash, bulk rename, media metadata.
-- `docs/PERFORMANCE.md` - measurements and how to reproduce them; `zelazo_ocena.md` - Polish evaluation of zelazo/imagia; `TODO.md` - open work only (remove items when done).
+- `docs/PERFORMANCE.md` - measurements and how to reproduce them; `external_deps.md` - Polish notes on external dependencies (zelazo and imagia in depth, others briefly); `TODO.md` - open work only (remove items when done).
 
 ## Workflow
 
