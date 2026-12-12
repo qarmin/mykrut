@@ -23,7 +23,7 @@ fn start_directory(path: Option<PathBuf>) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("/"))
 }
 
-fn headless(dir: PathBuf, common: &Common) -> Result<Harness<FileManager>> {
+fn headless(dir: PathBuf, common: &Common) -> Harness<FileManager> {
     let app = FileManager::new(dir);
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
     let (width, height) = common.size.unwrap_or((1100, 700));
@@ -31,9 +31,10 @@ fn headless(dir: PathBuf, common: &Common) -> Result<Harness<FileManager>> {
     let mut harness = Harness::new(app).theme(theme).size(width, height).listen(&inbox).assets(icons::assets(shared));
     harness.send(Msg::Refresh);
     harness.settle();
-    Ok(harness)
+    harness
 }
 
+#[expect(clippy::print_stdout, reason = "a command line tool prints its result")]
 pub fn run() -> Result<()> {
     let mut common = Common::default();
     let mut dir = None;
@@ -68,10 +69,10 @@ pub fn run() -> Result<()> {
             })?;
         }
         Mode::Picture(picture) => {
-            let text = cli::picture(headless(dir, &common)?, &picture).map_err(|e| anyhow!("{e}"))?;
+            let text = cli::picture(headless(dir, &common), &picture).map_err(|e| anyhow!("{e}"))?;
             println!("{text}");
         }
-        Mode::Serve(how) => cli::serve(Server::new(headless(dir, &common)?), how).map_err(|e| anyhow!("{e}"))?,
+        Mode::Serve(how) => cli::serve(Server::new(headless(dir, &common)), how).map_err(|e| anyhow!("{e}"))?,
         Mode::Explore(_) => return Err(anyhow!("--explore is not supported yet")),
     }
     Ok(())

@@ -311,7 +311,7 @@ fn very_long_folder_names_do_not_overflow_tabs_breadcrumbs_or_titles() {
     let long = dir.join("long-folder-name-".repeat(14));
     fs::create_dir_all(&long).unwrap();
     let mut h = harness(&dir);
-    h.send(Msg::Go(long.clone()));
+    h.send(Msg::Go(long));
     wait_idle(&mut h);
     h.send(Msg::NewTab);
     h.send(Msg::ToggleSplit);
