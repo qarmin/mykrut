@@ -43,3 +43,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - Screens registry (named states for `--screen`, as in the zelazo examples) and golden screenshots; `--png`, `--tree`, `--stdio`, `--mcp`, `--control` exist (src/cli.rs) but `--explore` does not.
 - Pose sweep runs (dialogs and context menus are covered by sweep tests in tests_edge.rs). (`Harness::explore` runs in `tests_explore.rs` inside a navigation jail; `explorer_many_seeds` is the long ignored variant.)
+
+## Mock mode (priority, requested by the user)
+
+- `just mock` / `--mock`: run the whole app on an in-memory fake filesystem (generated sample tree, imagia-generated images, fake trash, devices, bookmarks, settings), touching no real data. See the "USER PRIORITY REQUEST" entry in tmp/DO_UNTIL_PROGRESS.md for the full spec.
