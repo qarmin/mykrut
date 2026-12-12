@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use zelazo_app::{Element, Space, Task, ViewCx};
-use zelazo_ir::{FlexDirection, Overflow};
+use zelazo_ir::{Dimension, FlexDirection, LayoutStyle, Overflow, Size, Style, TextOverflow};
 use zelazo_widgets::{button, column, muted, progress_bar, row};
 
 use crate::icons;
@@ -50,7 +50,13 @@ impl FileManager {
             n.layout.gap = 8.0;
             n
         });
-        let label = Element::text(format!("{key}-name"), name.to_owned());
+        let label = Element::text(format!("{key}-name"), name.to_owned())
+            .layout(LayoutStyle {
+                shrink: 1.0,
+                min_size: Size { width: Dimension::Px(0.0), height: Dimension::Auto },
+                ..LayoutStyle::default()
+            })
+            .style(Style::default().text_overflow(TextOverflow::Ellipsis));
         let b = b.child(icons::colored(format!("{key}-icon"), icon, 18)).child(label).on_press(press);
         match context {
             Some(msg) => b.on_context_menu(move |_| msg.clone()),

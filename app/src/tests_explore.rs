@@ -39,7 +39,12 @@ fn explore_seed_steps(seed: u64, steps: usize) {
     let dir = sandbox(&format!("s{seed}"));
     JAIL.with(|j| *j.borrow_mut() = Some(dir.clone()));
     let mut h = harness(&dir);
-    h.send(Msg::ToggleSplit);
+    if seed % 2 == 1 {
+        h.send(Msg::ToggleView);
+    }
+    if seed % 3 != 0 {
+        h.send(Msg::ToggleSplit);
+    }
     h.settle();
     let plan = Explore::new(seed).steps(steps).blind_percent(0).keep_going().max_seconds(60);
     let report = h.explore(&plan).unwrap();
@@ -68,7 +73,7 @@ fn explorer_finds_no_errors_on_seed_3() {
 #[test]
 #[ignore = "longer exploration over many seeds"]
 fn explorer_many_seeds() {
-    for seed in 10..40 {
+    for seed in 100..140 {
         explore_seed_steps(seed, 400);
     }
 }

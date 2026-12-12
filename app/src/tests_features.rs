@@ -313,6 +313,7 @@ fn very_long_folder_names_do_not_overflow_tabs_breadcrumbs_or_titles() {
     let mut h = harness(&dir);
     h.send(Msg::Go(long));
     wait_idle(&mut h);
+    h.send(Msg::AddBookmark);
     h.send(Msg::NewTab);
     h.send(Msg::ToggleSplit);
     wait_idle(&mut h);
@@ -332,5 +333,56 @@ fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
     wait_idle(&mut h);
     let diagnostics = h.diagnostics().unwrap();
     assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+fn wait_for(h: &mut zelazo_test::Harness<crate::model::FileManager>, what: &str, cond: impl Fn(&crate::model::FileManager) -> bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        h.settle();
+        if cond(h.app()) {
+            return;
+        }
+        assert!(std::time::Instant::now() < deadline, "timed out waiting for {what}");
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
+    let dir = fixture("trash");
+    let mut h = harness(&dir);
+    let file = dir.join("a.txt");
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::TrashSelected);
+    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    assert!(!file.exists());
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    assert!(trash.join("a.txt").exists(), "{trash:?}");
+
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt"));
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
+    h.send(Msg::Redo);
+    wait_for(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+
+    h.send(Msg::Go(trash.clone()));
+    wait_for(&mut h, "trash view", |app| app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt"));
+    h.rect("trash-restore").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::RestoreSelected);
+    let restored = file.clone();
+    for _ in 0..200 {
+        if restored.exists() {
+            break;
+        }
+        h.settle();
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
