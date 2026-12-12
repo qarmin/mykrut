@@ -167,7 +167,7 @@ impl FileManager {
             [column(cx, "preview-col", Space::Md, [body, close])],
         );
         backdrop.on_key(|key, _| match key {
-            Key::Escape => Some(Msg::ClosePreview),
+            Key::Escape | Key::Space => Some(Msg::ClosePreview),
             Key::Left | Key::Up => Some(Msg::StepPreview(true)),
             Key::Right | Key::Down => Some(Msg::StepPreview(false)),
             _ => None,

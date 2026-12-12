@@ -231,6 +231,9 @@ fn arrows_step_the_preview_over_files_and_skip_folders() {
             .as_ref()
             .is_some_and(|p| p.body.is_some() && p.path.ends_with("a.txt"))
     });
+    h.press_key(zelazo::app::Key::Space, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    assert!(h.app().preview.is_none(), "Space closes the preview");
     fs::remove_dir_all(&dir).unwrap();
 }
 
