@@ -8,6 +8,8 @@ The design was heavily inspired by [Nemo](https://github.com/linuxmint/nemo), wh
 
 <div align="center"><img src="https://github.com/user-attachments/assets/36fe3429-0eb1-4375-a55c-f47ae69343eb" alt="screenshoot" width="800" /></div>
 
+<div align="center"><img src="docs/screenshot.png" alt="zelazo rewrite" width="800" /></div>
+
 ## Features
 
 Implemented in the zelazo rewrite (see `TODO.md` for what is still missing):
