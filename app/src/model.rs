@@ -16,6 +16,7 @@ use crate::undo::UndoOp;
 use crate::thumbs::Thumbs;
 use crate::transfer::{ClipboardJob, Transfer};
 
+const BULK_OPEN_CONFIRM_AT: usize = 5;
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
 
@@ -170,10 +171,11 @@ impl FileManager {
             [] => Task::none(),
             [row] => self.open_entry(*row),
             many => {
-                for row in many {
-                    if let Some(e) = self.tab().entry(*row).filter(|e| !e.is_dir()) {
-                        open_external(&e.path);
-                    }
+                let files: Vec<PathBuf> = many.iter().filter_map(|r| self.tab().entry(*r)).filter(|e| !e.is_dir()).map(|e| e.path.clone()).collect();
+                if files.len() >= BULK_OPEN_CONFIRM_AT {
+                    self.dialog = Some(Dialog::ConfirmOpen(files));
+                } else {
+                    files.iter().for_each(|p| open_external(p));
                 }
                 Task::none()
             }
@@ -204,6 +206,14 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        match &dialog {
+            Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
+            Dialog::ConfirmOpen(paths) => {
+                paths.iter().for_each(|p| open_external(p));
+                return Task::none();
+            }
+            _ => {}
+        }
         if let Dialog::RemotePassword { uri, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
             return self.apply_remote(Msg::RemotePassword(uri, password));
@@ -246,7 +256,7 @@ impl FileManager {
                     .map(|path| ("File created".to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
-                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } => Ok((String::new(), None)),
+                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } | Dialog::ConfirmEmptyTrash | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },

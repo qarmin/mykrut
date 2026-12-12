@@ -5,6 +5,13 @@ use crate::model::{Dialog, FileManager, Msg};
 use crate::undo::UndoOp;
 use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};
 
+pub(crate) fn empty_trash_task() -> Task<Msg> {
+    Task::run(|| match mykrut_core::trash_io::empty_trash() {
+        Ok(n) => Msg::Finished(Ok(format!("Trash emptied ({n} items)"))),
+        Err(e) => Msg::Finished(Err(format!("{e:#}"))),
+    })
+}
+
 impl FileManager {
     fn set_clipboard(&mut self, op: Op) -> Task<Msg> {
         let paths = self.tab().selected_paths();
@@ -82,12 +89,7 @@ impl FileManager {
                     }
                 });
             }
-            Msg::EmptyTrash => {
-                return Task::run(|| match mykrut_core::trash_io::empty_trash() {
-                    Ok(n) => Msg::Finished(Ok(format!("Trash emptied ({n} items)"))),
-                    Err(e) => Msg::Finished(Err(format!("{e:#}"))),
-                });
-            }
+            Msg::EmptyTrash => self.dialog = Some(Dialog::ConfirmEmptyTrash),
             Msg::TransferProgress(progress) => {
                 if let Some(t) = &mut self.transfer {
                     t.progress = progress;

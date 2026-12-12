@@ -336,6 +336,9 @@ fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The tests share one isolated trash, so the ones that empty or inspect it run one at a time.
+static TRASH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn wait_for(h: &mut zelazo_test::Harness<crate::model::FileManager>, what: &str, cond: impl Fn(&crate::model::FileManager) -> bool) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
@@ -351,6 +354,7 @@ fn wait_for(h: &mut zelazo_test::Harness<crate::model::FileManager>, what: &str,
 
 #[test]
 fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
+    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let dir = fixture("trash");
     let mut h = harness(&dir);
     let file = dir.join("a.txt");
@@ -451,5 +455,44 @@ fn properties_dialog_edits_permissions() {
     h.click("props-chmod").unwrap();
     wait_for(&mut h, "chmod", |_| fs::metadata(dir.join("a.txt")).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o746));
     assert!(h.app().properties.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn emptying_the_trash_asks_first() {
+    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir = fixture("empty-trash");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::TrashSelected);
+    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    assert!(trash.join("a.txt").exists());
+    h.send(Msg::EmptyTrash);
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConfirmEmptyTrash));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-cancel").unwrap();
+    assert!(trash.join("a.txt").exists());
+    h.send(Msg::EmptyTrash);
+    h.click("dialog-ok").unwrap();
+    wait_for(&mut h, "emptied", |_| !trash.join("a.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn opening_many_files_asks_for_confirmation() {
+    let dir = fixture("bulk-open");
+    for i in 0..6 {
+        fs::write(dir.join(format!("f{i}.txt")), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.press_key(Key::Enter, zelazo_app::Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(matches!(h.app().dialog, Some(crate::model::Dialog::ConfirmOpen(ref p)) if p.len() == 7));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-cancel").unwrap();
+    assert!(h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }

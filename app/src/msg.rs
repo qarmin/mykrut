@@ -153,6 +153,8 @@ pub enum Msg {
 pub enum Dialog {
     NewFolder,
     NewFile,
+    ConfirmEmptyTrash,
+    ConfirmOpen(Vec<PathBuf>),
     RemotePassword { uri: String, retry: bool },
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),

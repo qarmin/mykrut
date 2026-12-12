@@ -13,19 +13,31 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
 }
 
 impl FileManager {
+    fn confirm_view(cx: &ViewCx, title: &str, text: String, ok: &str, danger: bool) -> Element<Msg> {
+        let ok_button = button(cx, "dialog-ok", ok.to_owned());
+        let ok_button = if danger { ok_button.danger() } else { ok_button.primary() };
+        let buttons = row(
+            cx,
+            "dialog-buttons",
+            Space::Sm,
+            [button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel), ok_button.on_press(Msg::DialogOk)],
+        );
+        dismissable(dialog(cx, "dialog", title, [muted("dialog-text", text), buttons]), Msg::DialogCancel)
+    }
+
     pub(crate) fn dialog(&self, cx: &ViewCx, dialog_kind: &Dialog) -> Element<Msg> {
-        if let Dialog::ConfirmDelete(paths) = dialog_kind {
-            let text = format!("Permanently delete {} item(s)? This cannot be undone.", paths.len());
-            let buttons = row(
-                cx,
-                "dialog-buttons",
-                Space::Sm,
-                [
-                    button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
-                    button(cx, "dialog-ok", "Delete").danger().on_press(Msg::DialogOk),
-                ],
-            );
-            return dismissable(dialog(cx, "dialog", "Delete permanently", [muted("dialog-text", text), buttons]), Msg::DialogCancel);
+        match dialog_kind {
+            Dialog::ConfirmDelete(paths) => {
+                let text = format!("Permanently delete {} item(s)? This cannot be undone.", paths.len());
+                return Self::confirm_view(cx, "Delete permanently", text, "Delete", true);
+            }
+            Dialog::ConfirmEmptyTrash => {
+                return Self::confirm_view(cx, "Empty trash", "Permanently delete everything in the trash?".to_owned(), "Empty trash", true);
+            }
+            Dialog::ConfirmOpen(paths) => {
+                return Self::confirm_view(cx, "Open files", format!("Open {} files at once?", paths.len()), "Open", false);
+            }
+            _ => {}
         }
         if let Dialog::BulkRename(paths) = dialog_kind {
             return self.bulk_dialog(cx, paths);
