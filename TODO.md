@@ -7,7 +7,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
 - CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
 - Decide on `rust-version` (imagia needs 1.99) and clean unused workspace lints/deps.
-- Remove `#[allow]`s for dead code in `bookmarks.rs` and `format_util.rs` once used.
 - Settings: window size, sidebar width, icon style and column visibility from `settings.rs` are not wired yet.
 
 ## UI components (port from the old `.slint` files)

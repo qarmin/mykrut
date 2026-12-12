@@ -1,6 +1,6 @@
 # Ocena zelazo i imagia po przepisaniu mykrut
 
-Notatki z przepisywania menedżera plików (mykrut) z Slint na zelazo (git, branch `master`, rewizja d45892fa) z imagia 0.2.0 do całej obsługi obrazów. Wszystko poniżej pochodzi z realnych sytuacji z tej pracy (surowe notatki: `tmp/ZELAZO_NOTES.md`), nie z ogólnych wrażeń. Stan aplikacji w momencie pisania: lista i siatka z miniaturami, zakładki, kopiuj/wytnij/wklej z postępem i konfliktami, kosz, wyszukiwanie, właściwości, ustawienia, zakładki użytkownika, upuszczanie plików z innych aplikacji, 65 testów harnessu, 100 tys. plików w katalogu bez problemu.
+Notatki z przepisywania menedżera plików (mykrut) z Slint na zelazo (git, branch `master`, rewizja d45892fa) z imagia 0.2.0 do całej obsługi obrazów. Wszystko poniżej pochodzi z realnych sytuacji z tej pracy (surowe notatki: `tmp/ZELAZO_NOTES.md`), nie z ogólnych wrażeń. Stan aplikacji w momencie pisania: lista i siatka z miniaturami, zakładki, kopiuj/wytnij/wklej z postępem i konfliktami, kosz, wyszukiwanie, właściwości, ustawienia, zakładki użytkownika, upuszczanie plików z innych aplikacji, 81 testów aplikacji i 39 testów rdzenia, 100 tys. plików w katalogu bez problemu.
 
 ## Krótko
 
