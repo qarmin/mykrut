@@ -175,7 +175,9 @@ impl FileManager {
                 if files.len() >= BULK_OPEN_CONFIRM_AT {
                     self.dialog = Some(Dialog::ConfirmOpen(files));
                 } else {
-                    files.iter().for_each(|p| open_external(p));
+                    for path in &files {
+                        open_external(path);
+                    }
                 }
                 Task::none()
             }
@@ -209,7 +211,9 @@ impl FileManager {
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
             Dialog::ConfirmOpen(paths) => {
-                paths.iter().for_each(|p| open_external(p));
+                for path in paths {
+                    open_external(path);
+                }
                 return Task::none();
             }
             _ => {}
