@@ -12,6 +12,8 @@ mod logging;
 mod model;
 mod nav;
 mod places;
+mod props;
+mod selection;
 mod settings;
 mod tab;
 mod thumbs;
@@ -26,6 +28,9 @@ mod tests_ops;
 
 #[cfg(test)]
 mod tests_grid;
+
+#[cfg(test)]
+mod perf;
 
 use std::path::PathBuf;
 

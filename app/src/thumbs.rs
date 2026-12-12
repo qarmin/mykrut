@@ -9,6 +9,7 @@ use zelazo_raster_cpu::SharedAssets;
 use zelazo_scene::Rgba8Image;
 
 use crate::model::Msg;
+use crate::tab::Tab;
 
 /// Longest side of the pixels kept in memory; the on-disk cache may be larger.
 const MEMORY_THUMB_PX: u32 = 256;
@@ -118,18 +119,19 @@ impl Thumbs {
     }
 
     /// Starts loading what the grid shows (and a margin around it), evicting far-away thumbnails above the budget.
-    pub fn pump(&mut self, entries: &[FileEntry]) -> Task<Msg> {
-        let visible = self.geometry().visible_items(entries.len());
+    pub fn pump(&mut self, tab: &Tab) -> Task<Msg> {
+        let total = tab.len();
+        let visible = self.geometry().visible_items(total);
         let from = visible.start.saturating_sub(MARGIN_ITEMS);
-        let to = (visible.end + MARGIN_ITEMS).min(entries.len());
-        self.evict(entries, from..to);
+        let to = (visible.end + MARGIN_ITEMS).min(total);
+        self.evict(tab, from..to);
         let mut jobs = Vec::new();
         let ordered = (visible.start..visible.end).chain(from..visible.start).chain(visible.end..to);
         for index in ordered {
             if self.in_flight >= MAX_IN_FLIGHT {
                 break;
             }
-            let Some(entry) = entries.get(index).filter(|e| wants_thumbnail(e)) else { continue };
+            let Some(entry) = tab.entry(index).filter(|e| wants_thumbnail(e)) else { continue };
             if self.slots.contains_key(&entry.path) {
                 continue;
             }
@@ -163,12 +165,11 @@ impl Thumbs {
         }
     }
 
-    fn evict(&mut self, entries: &[FileEntry], keep: Range<usize>) {
+    fn evict(&mut self, tab: &Tab, keep: Range<usize>) {
         if self.used_bytes <= self.budget_bytes {
             return;
         }
-        let protected: std::collections::HashSet<&Path> =
-            entries.get(keep).unwrap_or_default().iter().map(|e| e.path.as_path()).collect();
+        let protected: std::collections::HashSet<&Path> = keep.filter_map(|i| tab.entry(i)).map(|e| e.path.as_path()).collect();
         let victims: Vec<PathBuf> = self
             .slots
             .iter()

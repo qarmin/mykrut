@@ -58,7 +58,7 @@ impl FileManager {
             n.layout.padding = Edges::symmetric(0.0, 9.0);
             n
         });
-        let mut list = virtual_list(cx, FILES_KEY, "Files", self.tab().entries.len(), ROW_HEIGHT);
+        let mut list = virtual_list(cx, FILES_KEY, "Files", self.tab().len(), ROW_HEIGHT);
         if let Some(row) = self.tab().cursor.filter(|_| self.tab().reveal > 0) {
             let height = cx.viewport(FILES_KEY).map_or(400.0, |s| s.height - 2.0);
             let y = Tab::reveal_offset(row, cx.scroll(FILES_KEY).y, height);
@@ -90,7 +90,7 @@ impl FileManager {
     }
 
     fn file_row(&self, cx: &ViewCx, index: usize) -> Element<Msg> {
-        let Some(entry) = self.tab().entries.get(index) else {
+        let Some(entry) = self.tab().entry(index) else {
             return Element::container(format!("row-empty-{index}"));
         };
         let selected = self.tab().selected.contains(&entry.path);

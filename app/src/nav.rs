@@ -12,7 +12,12 @@ pub struct Nav {
 
 impl FileManager {
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
-        if self.dialog.is_some() || self.transfer.is_some() {
+        if self.dialog.is_some() || self.transfer.is_some() || self.properties.is_some() {
+            if key == Key::Escape {
+                self.dialog = None;
+                self.properties = None;
+                return self.apply(Msg::TransferCancel);
+            }
             return Task::none();
         }
         let extend = modifiers.shift;
@@ -64,6 +69,7 @@ impl FileManager {
             (Key::Char('x'), true) => self.apply(Msg::Cut),
             (Key::Char('v'), true) => self.apply(Msg::Paste),
             (Key::Char('h'), true) => self.apply(Msg::ShowHidden(!self.show_hidden)),
+            (Key::Char('i'), true) => self.apply(Msg::ShowProperties),
             (Key::Char('l'), true) => self.apply(Msg::EditPath),
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),

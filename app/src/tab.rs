@@ -8,6 +8,7 @@ use mykrut_core::{FileEntry, LocalFs};
 use zelazo_app::{Modifiers, Task};
 
 use crate::listing::{self, SortKey};
+use crate::selection::Selection;
 use crate::model::Msg;
 use crate::view::ROW_HEIGHT;
 
@@ -44,8 +45,9 @@ pub struct Tab {
     pub back: Vec<PathBuf>,
     pub forward: Vec<PathBuf>,
     pub all: Vec<FileEntry>,
-    pub entries: Vec<FileEntry>,
-    pub selected: HashSet<PathBuf>,
+    pub order: Vec<u32>,
+    pub folders: usize,
+    pub selected: Selection,
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
@@ -68,8 +70,9 @@ impl Tab {
             back: Vec::new(),
             forward: Vec::new(),
             all: Vec::new(),
-            entries: Vec::new(),
-            selected: HashSet::new(),
+            order: Vec::new(),
+            folders: 0,
+            selected: Selection::default(),
             anchor: None,
             cursor: None,
             reveal: 0,
@@ -151,20 +154,39 @@ impl Tab {
     }
 
     pub fn rebuild(&mut self, show_hidden: bool, key: SortKey, descending: bool) {
-        self.entries = listing::visible(&self.all, show_hidden);
-        listing::sort(&mut self.entries, key, descending);
-        let present: HashSet<&PathBuf> = self.entries.iter().map(|e| &e.path).collect();
-        self.selected.retain(|p| present.contains(p));
+        self.order = listing::arrange(&self.all, show_hidden, key, descending);
+        self.folders = self.entries().filter(|e| e.is_dir()).count();
+        if !self.selected.is_empty() {
+            let present: HashSet<&Path> = self.order.iter().filter_map(|&i| self.all.get(i as usize)).map(|e| e.path.as_path()).collect();
+            self.selected.retain(|p| present.contains(p));
+        }
         self.anchor = None;
         self.cursor = None;
     }
 
+    pub fn len(&self) -> usize {
+        self.order.len()
+    }
+
+    pub fn entry(&self, row: usize) -> Option<&FileEntry> {
+        self.all.get(*self.order.get(row)? as usize)
+    }
+
+    pub fn entries(&self) -> impl Iterator<Item = &FileEntry> {
+        self.order.iter().filter_map(|&i| self.all.get(i as usize))
+    }
+
+    pub fn clear_listing(&mut self) {
+        self.all.clear();
+        self.order.clear();
+    }
+
     pub fn selected_entries(&self) -> Vec<&FileEntry> {
-        self.entries.iter().filter(|e| self.selected.contains(&e.path)).collect()
+        self.entries().filter(|e| self.selected.contains(&e.path)).collect()
     }
 
     pub fn selected_paths(&self) -> Vec<PathBuf> {
-        self.selected_entries().iter().map(|e| e.path.clone()).collect()
+        self.selected.paths().cloned().collect()
     }
 
     pub fn in_trash(&self) -> bool {
@@ -182,19 +204,19 @@ impl Tab {
         if self.loading {
             return format!("Loading {}...", self.current.display());
         }
-        let folders = self.entries.iter().filter(|e| e.is_dir()).count();
-        let files = self.entries.len() - folders;
+        let folders = self.folders;
+        let files = self.len() - folders;
         let mut text = format!("{folders} folders, {files} files");
-        let chosen = self.selected_entries();
-        if !chosen.is_empty() {
-            let bytes: u64 = chosen.iter().filter(|e| !e.is_dir()).map(|e| e.size).sum();
-            text.push_str(&format!(" | {} selected ({})", chosen.len(), crate::format_util::human_size(bytes)));
+        if !self.selected.is_empty() {
+            text.push_str(&format!(" | {} selected ({})", self.selected.len(), crate::format_util::human_size(self.selected.bytes())));
         }
         text
     }
 
     pub fn select_row(&mut self, row: usize, modifiers: Modifiers) {
-        let Some(entry) = self.entries.get(row) else { return };
+        let Some((path, bytes)) = self.entry(row).map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size })) else {
+            return;
+        };
         self.cursor = Some(row);
         if modifiers.shift {
             let anchor = self.anchor.unwrap_or(row);
@@ -202,17 +224,23 @@ impl Tab {
             if !modifiers.ctrl {
                 self.selected.clear();
             }
-            self.selected
-                .extend(self.entries.iter().skip(lo).take(hi - lo + 1).map(|e| e.path.clone()));
+            let range: Vec<(PathBuf, u64)> = self
+                .entries()
+                .skip(lo)
+                .take(hi - lo + 1)
+                .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+                .collect();
+            for (p, b) in range {
+                self.selected.insert(p, b);
+            }
         } else if modifiers.ctrl {
-            let path = entry.path.clone();
             if !self.selected.remove(&path) {
-                self.selected.insert(path);
+                self.selected.insert(path, bytes);
             }
             self.anchor = Some(row);
         } else {
             self.selected.clear();
-            self.selected.insert(entry.path.clone());
+            self.selected.insert(path, bytes);
             self.anchor = Some(row);
         }
     }
@@ -224,17 +252,20 @@ impl Tab {
     }
 
     pub fn select_all(&mut self) {
-        self.selected = self.entries.iter().map(|e| e.path.clone()).collect();
+        let all: Vec<(PathBuf, u64)> = self.entries().map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size })).collect();
+        self.selected.clear();
+        for (p, b) in all {
+            self.selected.insert(p, b);
+        }
     }
 
     /// `cols` is the number of items per grid row (1 in the list view).
     pub fn target_row(&self, step: Step, cols: usize) -> Option<usize> {
-        let last = self.entries.len().checked_sub(1)?;
+        let last = self.len().checked_sub(1)?;
         let cols = cols.max(1);
         Some(match (step, self.cursor) {
             (Step::First | Step::Down | Step::PageDown(_) | Step::Right, None) | (Step::First, _) => 0,
-            (Step::Last, _) => last,
-            (Step::Up | Step::PageUp(_) | Step::Left, None) => last,
+            (Step::Last | Step::Up | Step::PageUp(_) | Step::Left, None) | (Step::Last, _) => last,
             (Step::Up, Some(row)) => row.saturating_sub(cols),
             (Step::Down, Some(row)) => (row + cols).min(last),
             (Step::Left, Some(row)) => row.saturating_sub(1),
@@ -269,10 +300,10 @@ impl Tab {
         let start = self.cursor.unwrap_or(0);
         let single = state.buffer.chars().count() == 1;
         let skip = usize::from(single && self.cursor.is_some());
-        let len = self.entries.len();
+        let len = self.len();
         let found = (0..len)
             .map(|offset| (start + skip + offset) % len.max(1))
-            .find(|&i| self.entries.get(i).is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer)));
+            .find(|&i| self.entry(i).is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer)));
         self.type_ahead = Some(state);
         if let Some(row) = found {
             self.select_row_keyboard(row, false);

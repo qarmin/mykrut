@@ -1,11 +1,16 @@
 use mykrut_core::copy_progress::Op;
 use mykrut_core::Conflict;
-use zelazo_app::{Element, Space, ViewCx};
+use zelazo_app::{Element, Key, Space, ViewCx};
 use zelazo_widgets::{ElementExt, MenuItem, button, context_menu, dialog, muted, progress_bar, row, text_input};
 
 use crate::format_util::human_size;
 use crate::model::{Dialog, FileManager, Msg};
 use crate::transfer::Transfer;
+
+/// Escape anywhere inside the modal sends `msg`.
+pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
+    backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
+}
 
 impl FileManager {
     pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
@@ -22,6 +27,7 @@ impl FileManager {
                 MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
                 MenuItem::new("New folder").divided(),
                 MenuItem::new("Refresh"),
+                MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             ]
         } else {
             vec![MenuItem::new("Paste").shortcut("Ctrl+V"), MenuItem::new("New folder"), MenuItem::new("Refresh")]
@@ -41,7 +47,7 @@ impl FileManager {
                     button(cx, "dialog-ok", "Delete").danger().on_press(Msg::DialogOk),
                 ],
             );
-            return dialog(cx, "dialog", "Delete permanently", [muted("dialog-text", text), buttons]);
+            return dismissable(dialog(cx, "dialog", "Delete permanently", [muted("dialog-text", text), buttons]), Msg::DialogCancel);
         }
         let title = if matches!(dialog_kind, Dialog::NewFolder) { "New folder" } else { "Rename" };
         let field = text_input(cx, "dialog-name", "Name", self.dialog_text.clone())
@@ -57,7 +63,7 @@ impl FileManager {
                 button(cx, "dialog-ok", "OK").primary().on_press(Msg::DialogOk),
             ],
         );
-        dialog(cx, "dialog", title, [field, buttons])
+        dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
     }
 
     pub(crate) fn transfer_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
@@ -88,7 +94,7 @@ impl FileManager {
                     button(cx, "conflict-cancel", "Cancel").danger().on_press(Msg::TransferCancel),
                 ],
             );
-            return dialog(cx, "transfer", "File exists", [muted("conflict-text", text), buttons, all]);
+            return dismissable(dialog(cx, "transfer", "File exists", [muted("conflict-text", text), buttons, all]), Msg::TransferCancel);
         }
         let p = &transfer.progress;
         let current = p.current.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -110,11 +116,14 @@ impl FileManager {
                 button(cx, "transfer-cancel", "Cancel").danger().on_press(Msg::TransferCancel),
             ],
         );
-        dialog(
-            cx,
-            "transfer",
-            verb,
-            [muted("transfer-current", current), progress_bar("transfer-bar", verb, p.fraction()), muted("transfer-detail", detail), buttons],
+        dismissable(
+            dialog(
+                cx,
+                "transfer",
+                verb,
+                [muted("transfer-current", current), progress_bar("transfer-bar", verb, p.fraction()), muted("transfer-detail", detail), buttons],
+            ),
+            Msg::TransferCancel,
         )
     }
 }

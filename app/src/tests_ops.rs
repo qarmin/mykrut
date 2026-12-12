@@ -21,7 +21,7 @@ fn wait_until(h: &mut Harness<FileManager>, what: &str, cond: impl Fn(&FileManag
 }
 
 fn select_by_name(h: &mut Harness<FileManager>, name: &str) {
-    let row = h.app().tab().entries.iter().position(|e| e.name() == name).expect("entry exists");
+    let row = h.app().tab().entries().position(|e| e.name() == name).expect("entry exists");
     h.send(Msg::RowDown { row, modifiers: Modifiers::NONE, clicks: 1 });
     h.settle();
 }
@@ -76,7 +76,7 @@ fn pasting_into_the_same_folder_keeps_both() {
     h.send(Msg::Copy);
     h.send(Msg::Paste);
     wait_until(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
-    let names: Vec<_> = h.app().tab().entries.iter().map(|e| e.name().to_owned()).collect();
+    let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
     assert_eq!(names.len(), 3, "{names:?}");
     assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
@@ -134,7 +134,7 @@ fn arrow_keys_move_the_selection_and_home_end_jump() {
     h.press_key(Key::Down, Modifiers::SHIFT).unwrap();
     assert_eq!(h.app().tab().selected.len(), 2);
     h.press_key(Key::End, Modifiers::NONE).unwrap();
-    let last = h.app().tab().entries.len() - 1;
+    let last = h.app().tab().len() - 1;
     assert_eq!(h.app().tab().cursor, Some(last));
     assert_eq!(h.app().tab().selected.len(), 1);
     h.press_key(Key::Home, Modifiers::NONE).unwrap();
@@ -153,7 +153,7 @@ fn type_ahead_jumps_to_a_matching_name() {
     let mut h = harness(&dir);
     h.press_key(Key::Char('m'), Modifiers::NONE).unwrap();
     let row = h.app().tab().cursor.unwrap();
-    assert_eq!(h.app().tab().entries[row].name(), "mango.txt");
+    assert_eq!(h.app().tab().entry(row).unwrap().name(), "mango.txt");
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -166,7 +166,7 @@ fn permanent_delete_asks_first() {
     h.settle();
     assert!(dir.join("a.txt").exists());
     h.click("dialog-ok").unwrap();
-    wait_until(&mut h, "delete", |app| !app.tab().loading && app.dialog.is_none() && !app.tab().entries.iter().any(|e| e.name() == "a.txt"));
+    wait_until(&mut h, "delete", |app| !app.tab().loading && app.dialog.is_none() && !app.tab().entries().any(|e| e.name() == "a.txt"));
     assert!(!dir.join("a.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -214,7 +214,7 @@ fn a_stale_listing_from_a_closed_tab_is_ignored() {
     let stale = Msg::Listed { tab: 99, token: 1, result: Ok(std::sync::Arc::new(Vec::new())) };
     h.send(stale);
     h.settle();
-    assert_eq!(h.app().tab().entries.len(), 2);
+    assert_eq!(h.app().tab().len(), 2);
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -229,5 +229,40 @@ fn screenshot_tabs() {
     go(&mut h, &dest);
     select_by_name(&mut h, "inner.md");
     h.save_png(std::path::Path::new("../tmp/screenshot_tabs.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn properties_show_rows_and_count_a_folder_in_the_background() {
+    let dir = fixture("props");
+    fs::write(dir.join("sub").join("deep.bin"), vec![0u8; 3000]).unwrap();
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "sub");
+    h.press_key(Key::Char('i'), Modifiers::CTRL).unwrap();
+    wait_until(&mut h, "count", |app| app.properties.as_ref().is_some_and(|p| p.counts.is_some() && !p.counting));
+    let props = h.app().properties.as_ref().unwrap();
+    assert_eq!(props.title, "sub");
+    assert_eq!(props.counts.unwrap().bytes, 3000);
+    assert_eq!(props.counts.unwrap().files, 1);
+    assert!(props.rows.iter().any(|(n, _)| n == "Permissions"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    assert!(h.app().properties.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn listing_reports_symlinks_and_sniffs_extensionless_files() {
+    let dir = fixture("symlink");
+    std::os::unix::fs::symlink(dir.join("sub"), dir.join("link-to-sub")).unwrap();
+    std::os::unix::fs::symlink(dir.join("missing"), dir.join("dangling")).unwrap();
+    let mut zip = b"PK\x03\x04".to_vec();
+    zip.extend_from_slice(&[0u8; 32]);
+    fs::write(dir.join("noext"), zip).unwrap();
+    let entries = mykrut_core::LocalFs::list_sync(&dir).unwrap();
+    let find = |n: &str| entries.iter().find(|e| e.name() == n).unwrap();
+    assert!(find("link-to-sub").is_dir() && find("link-to-sub").is_symlink);
+    assert!(find("dangling").is_symlink);
+    assert_eq!(find("noext").mime.as_deref(), Some("application/zip"));
     fs::remove_dir_all(&dir).unwrap();
 }

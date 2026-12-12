@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 
 use lexical_sort::natural_lexical_cmp;
+use rayon::slice::ParallelSliceMut;
 use mykrut_core::FileEntry;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,31 +38,30 @@ impl SortKey {
     }
 }
 
-/// Directories first, then by the key; ties fall back to the natural name order.
-pub fn sort(entries: &mut [FileEntry], key: SortKey, descending: bool) {
-    entries.sort_by(|a, b| {
-        let dirs = b.is_dir().cmp(&a.is_dir());
-        if dirs != Ordering::Equal {
-            return dirs;
-        }
-        let primary = match key {
-            SortKey::Name => Ordering::Equal,
-            SortKey::Size => a.size.cmp(&b.size),
-            SortKey::Modified => a.mtime.cmp(&b.mtime),
-            SortKey::Kind => a.mime.cmp(&b.mime),
-        };
-        let primary = if descending { primary.reverse() } else { primary };
-        let by_name = natural_lexical_cmp(a.name(), b.name());
-        primary.then(if descending && key == SortKey::Name {
-            by_name.reverse()
-        } else {
-            by_name
-        })
-    });
+fn compare(a: &FileEntry, b: &FileEntry, key: SortKey, descending: bool) -> Ordering {
+    let dirs = b.is_dir().cmp(&a.is_dir());
+    if dirs != Ordering::Equal {
+        return dirs;
+    }
+    let primary = match key {
+        SortKey::Name => Ordering::Equal,
+        SortKey::Size => a.size.cmp(&b.size),
+        SortKey::Modified => a.mtime.cmp(&b.mtime),
+        SortKey::Kind => a.mime.cmp(&b.mime),
+    };
+    let primary = if descending { primary.reverse() } else { primary };
+    let by_name = natural_lexical_cmp(a.name(), b.name());
+    primary.then(if descending && key == SortKey::Name { by_name.reverse() } else { by_name })
 }
 
-pub fn visible(all: &[FileEntry], show_hidden: bool) -> Vec<FileEntry> {
-    all.iter().filter(|e| show_hidden || !e.is_hidden).cloned().collect()
+/// Indices into `all` of the entries to show: directories first, then by the key, ties by natural name order.
+pub fn arrange(all: &[FileEntry], show_hidden: bool, key: SortKey, descending: bool) -> Vec<u32> {
+    let mut order: Vec<u32> = (0..all.len() as u32).filter(|&i| show_hidden || all.get(i as usize).is_some_and(|e| !e.is_hidden)).collect();
+    order.par_sort_by(|&a, &b| match (all.get(a as usize), all.get(b as usize)) {
+        (Some(x), Some(y)) => compare(x, y, key, descending),
+        _ => Ordering::Equal,
+    });
+    order
 }
 
 #[cfg(test)]
@@ -72,6 +72,10 @@ mod tests {
     use mykrut_core::{FileType, Permissions};
 
     use super::*;
+
+    fn names_of<'a>(v: &'a [FileEntry], order: &[u32]) -> Vec<&'a str> {
+        order.iter().filter_map(|&i| v.get(i as usize)).map(FileEntry::name).collect()
+    }
 
     fn entry(name: &str, dir: bool, size: u64) -> FileEntry {
         FileEntry {
@@ -89,24 +93,22 @@ mod tests {
 
     #[test]
     fn directories_come_first_and_names_are_natural() {
-        let mut v = vec![entry("b10", false, 1), entry("b2", false, 1), entry("z", true, 1)];
-        sort(&mut v, SortKey::Name, false);
-        let names: Vec<_> = v.iter().map(FileEntry::name).collect();
+        let v = vec![entry("b10", false, 1), entry("b2", false, 1), entry("z", true, 1)];
+        let names = names_of(&v, &arrange(&v, true, SortKey::Name, false));
         assert_eq!(names, ["z", "b2", "b10"]);
     }
 
     #[test]
     fn size_sort_descending_keeps_directories_first() {
-        let mut v = vec![entry("a", false, 1), entry("b", false, 9), entry("d", true, 0)];
-        sort(&mut v, SortKey::Size, true);
-        let names: Vec<_> = v.iter().map(FileEntry::name).collect();
+        let v = vec![entry("a", false, 1), entry("b", false, 9), entry("d", true, 0)];
+        let names = names_of(&v, &arrange(&v, true, SortKey::Size, true));
         assert_eq!(names, ["d", "b", "a"]);
     }
 
     #[test]
     fn hidden_files_are_filtered() {
         let v = vec![entry(".x", false, 1), entry("y", false, 1)];
-        assert_eq!(visible(&v, false).len(), 1);
-        assert_eq!(visible(&v, true).len(), 2);
+        assert_eq!(arrange(&v, false, SortKey::Name, false).len(), 1);
+        assert_eq!(arrange(&v, true, SortKey::Name, false).len(), 2);
     }
 }

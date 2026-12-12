@@ -20,7 +20,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Two-pane split view with a resizable divider.
 - Search bar and results view.
 - Settings popup (theme dark/light, icon style, thumbnail size, auto refresh, hidden files).
-- Properties dialog (permissions, owner, deep directory size, media info, EXIF).
 - Bulk rename dialog with template patterns (`crates/core/src/bulk_rename.rs`).
 - Root-mode warning banner and title suffix.
 - Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).
@@ -49,9 +48,8 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Watching and performance
 
 - Optional (experimental) folder watcher with `notify`, as before (off by default).
-- Large directories: sorting and listing off the UI thread, incremental listing of 100k+ entries.
+- Incremental (chunked) listing of 100k+ entries and of slow network filesystems; see `docs/PERFORMANCE.md`.
 - UI stall watchdog equivalent (frame time overlay is available with F12 in zelazo).
-- Benchmark startup and listing against the Slint version.
 
 ## Testing and tooling
 

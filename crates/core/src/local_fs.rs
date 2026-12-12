@@ -3,6 +3,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use anyhow::{Context, Result};
+use rayon::prelude::*;
 use tokio::fs;
 use tracing::warn;
 
@@ -32,21 +33,55 @@ impl LocalFs {
     }
 
     /// Blocking listing for worker threads that have no async runtime.
+    ///
+    /// One `lstat` per entry (a second `stat` only for symlinks). Content sniffing of extensionless files costs an
+    /// open + read each, so it is skipped in huge directories.
     pub fn list_sync(path: &Path) -> Result<Vec<FileEntry>> {
-        let mut entries = Vec::new();
-        for dent in std::fs::read_dir(path).with_context(|| format!("read_dir({})", path.display()))? {
-            let dent = dent?;
-            match Self::entry_from_path(dent.path(), dent.file_name().to_string_lossy().into_owned()) {
-                Ok(e) => entries.push(e),
-                Err(err) => warn!(?err, path = %dent.path().display(), "skip entry"),
+        let dents: Vec<std::fs::DirEntry> = std::fs::read_dir(path)
+            .with_context(|| format!("read_dir({})", path.display()))?
+            .filter_map(|d| match d {
+                Ok(d) => Some(d),
+                Err(err) => {
+                    warn!(?err, "skip unreadable entry");
+                    None
+                }
+            })
+            .collect();
+        // The per-entry lstat dominates; it parallelises well on a warm dentry cache.
+        let mut entries: Vec<FileEntry> = dents
+            .par_iter()
+            .filter_map(|dent| match Self::entry_from_std_dirent(dent) {
+                Ok(e) => Some(e),
+                Err(err) => {
+                    warn!(?err, path = %dent.path().display(), "skip entry");
+                    None
+                }
+            })
+            .collect();
+        if entries.len() <= SNIFF_LIMIT {
+            for entry in entries.iter_mut().filter(|e| e.mime.is_none() && e.file_type == FileType::Regular) {
+                entry.mime = sniff(&entry.path);
             }
         }
         Ok(entries)
     }
 
-    fn entry_from_path(path: std::path::PathBuf, display_name: String) -> Result<FileEntry> {
-        let metadata = std::fs::metadata(&path).or_else(|_| std::fs::symlink_metadata(&path))?;
-        let is_symlink = std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
+    /// Builds the entry of a single path (used by search results).
+    pub fn entry_for(path: &Path) -> Result<FileEntry> {
+        let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let lstat = std::fs::symlink_metadata(path)?;
+        let entry = Self::entry_from_metadata(path.to_path_buf(), name, lstat);
+        Ok(entry)
+    }
+
+    fn entry_from_std_dirent(dent: &std::fs::DirEntry) -> Result<FileEntry> {
+        let lstat = dent.metadata()?;
+        Ok(Self::entry_from_metadata(dent.path(), dent.file_name().to_string_lossy().into_owned(), lstat))
+    }
+
+    fn entry_from_metadata(path: std::path::PathBuf, display_name: String, lstat: std::fs::Metadata) -> FileEntry {
+        let is_symlink = lstat.file_type().is_symlink();
+        let metadata = if is_symlink { std::fs::metadata(&path).unwrap_or(lstat) } else { lstat };
         let file_type = if metadata.is_dir() {
             FileType::Directory
         } else if metadata.is_file() {
@@ -56,17 +91,17 @@ impl LocalFs {
         } else {
             FileType::Special
         };
-        Ok(FileEntry {
+        FileEntry {
             permissions: Self::extract_permissions(&metadata),
             size: metadata.len(),
             mtime: metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH),
-            mime: mime_for(&path, file_type),
+            mime: mime_for(&path, file_type, false),
             is_hidden: display_name.starts_with('.'),
             path,
             display_name,
             file_type,
             is_symlink,
-        })
+        }
     }
 
     async fn entry_from_dirent(dent: &tokio::fs::DirEntry) -> Result<FileEntry> {
@@ -96,7 +131,7 @@ impl LocalFs {
         let size = metadata.len();
         let mtime = metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH);
 
-        let mime = mime_for(&path, file_type);
+        let mime = mime_for(&path, file_type, true);
 
         Ok(FileEntry {
             path,
@@ -123,20 +158,23 @@ impl LocalFs {
     }
 }
 
-fn mime_for(path: &Path, ft: FileType) -> Option<String> {
+/// Above this many entries a listing does not read file headers to find the type of extensionless files.
+const SNIFF_LIMIT: usize = 5_000;
+
+fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<String> {
     if ft == FileType::Directory {
         return Some("inode/directory".to_string());
     }
     if let Some(m) = mime_guess::from_path(path).first() {
         return Some(m.essence_str().to_string());
     }
-    // No (or unknown) extension: sniff the content's magic bytes so e.g. a file
-    // named "C" that's really a zip is recognised as an archive rather than an
-    // unknown blob. Only regular files; reads just the header.
-    if ft == FileType::Regular
-        && let Ok(Some(kind)) = infer::get_from_path(path)
-    {
-        return Some(kind.mime_type().to_string());
+    if sniff_content && ft == FileType::Regular {
+        return sniff(path);
     }
     None
+}
+
+/// Extensionless files are recognised by their magic bytes (a file named "C" that is a zip is an archive).
+fn sniff(path: &Path) -> Option<String> {
+    infer::get_from_path(path).ok().flatten().map(|kind| kind.mime_type().to_string())
 }

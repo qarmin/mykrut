@@ -9,6 +9,7 @@ use zelazo_raster_cpu::SharedAssets;
 
 use crate::listing::SortKey;
 use crate::nav::Nav;
+use crate::props::{Counts, Properties};
 use crate::places::{Place, standard_places};
 use crate::tab::{Tab, ViewMode};
 use crate::thumbs::{Ready, Thumbs};
@@ -75,6 +76,9 @@ pub enum Msg {
     },
     ThumbTick,
     Zoom(i32),
+    ShowProperties,
+    CloseProperties,
+    PropsCount(Counts, bool),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +112,7 @@ pub struct FileManager {
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
+    pub properties: Option<Properties>,
 }
 
 impl FileManager {
@@ -131,6 +136,7 @@ impl FileManager {
             transfer: None,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb),
             item_size: 128,
+            properties: None,
         }
     }
 
@@ -166,7 +172,7 @@ impl FileManager {
     }
 
     fn open_entry(&mut self, row: usize) -> Task<Msg> {
-        let Some(entry) = self.tab().entries.get(row) else {
+        let Some(entry) = self.tab().entry(row) else {
             return Task::none();
         };
         if entry.is_dir() {
@@ -180,8 +186,7 @@ impl FileManager {
     pub(crate) fn open_selected(&mut self) -> Task<Msg> {
         let tab = self.tab();
         let rows: Vec<usize> = tab
-            .entries
-            .iter()
+            .entries()
             .enumerate()
             .filter(|(_, e)| tab.selected.contains(&e.path))
             .map(|(i, _)| i)
@@ -191,7 +196,7 @@ impl FileManager {
             [row] => self.open_entry(*row),
             many => {
                 for row in many {
-                    if let Some(e) = self.tab().entries.get(*row).filter(|e| !e.is_dir()) {
+                    if let Some(e) = self.tab().entry(*row).filter(|e| !e.is_dir()) {
                         open_external(&e.path);
                     }
                 }
@@ -263,8 +268,7 @@ impl FileManager {
             }
             Err(e) => {
                 warn!(error = %e, "listing failed");
-                target.all.clear();
-                target.entries.clear();
+                target.clear_listing();
                 target.error = Some(e);
             }
         }
@@ -275,7 +279,7 @@ impl FileManager {
         let index = self.active.min(self.tabs.len() - 1);
         let Self { tabs, thumbs, .. } = self;
         match tabs.get(index) {
-            Some(tab) if tab.mode == ViewMode::Grid => thumbs.pump(&tab.entries),
+            Some(tab) if tab.mode == ViewMode::Grid => thumbs.pump(tab),
             _ => Task::none(),
         }
     }
@@ -345,7 +349,7 @@ impl FileManager {
             Msg::OpenMenu(x, y, row) => {
                 let outside = row.is_some_and(|r| {
                     let tab = self.tab();
-                    tab.entries.get(r).is_some_and(|e| !tab.selected.contains(&e.path))
+                    tab.entry(r).is_some_and(|e| !tab.selected.contains(&e.path))
                 });
                 if let (Some(row), true) = (row, outside) {
                     self.tab_mut().select_row(row, Modifiers::NONE);
@@ -365,6 +369,7 @@ impl FileManager {
                     (true, 4) => self.apply(Msg::Cut),
                     (true, 5) | (false, 0) => self.apply(Msg::Paste),
                     (true, 6) | (false, 1) => self.apply(Msg::StartNewFolder),
+                    (true, 8) => self.apply(Msg::ShowProperties),
                     _ => self.tab_mut().load(),
                 };
             }
@@ -432,6 +437,7 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
+            Msg::ShowProperties | Msg::CloseProperties | Msg::PropsCount(..) => return self.apply_props(&msg),
             other => return self.apply_transfer(other),
         }
         Task::none()

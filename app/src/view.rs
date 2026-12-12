@@ -103,6 +103,9 @@ impl FileManager {
         if let Some(dialog) = &self.dialog {
             root = root.child(self.dialog(cx, dialog));
         }
+        if let Some(props) = &self.properties {
+            root = root.child(Self::properties_dialog(cx, props));
+        }
         if let Some(transfer) = &self.transfer {
             root = root.child(Self::transfer_dialog(cx, transfer));
         }

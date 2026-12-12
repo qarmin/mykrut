@@ -36,7 +36,7 @@ impl FileManager {
         let tab = self.tab();
         let cols = self.grid_columns(cx);
         let row_h = cell_height(self.item_size);
-        let total_rows = tab.entries.len().div_ceil(cols);
+        let total_rows = tab.len().div_ceil(cols);
         let viewport_h = cx.viewport(GRID_KEY).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(GRID_KEY).y;
         {
@@ -61,7 +61,7 @@ impl FileManager {
 
     fn grid_row(&self, cx: &ViewCx, row: usize, cols: usize) -> Element<Msg> {
         let cells: Vec<Element<Msg>> = (row * cols..(row + 1) * cols)
-            .filter(|&i| i < self.tab().entries.len())
+            .filter(|&i| i < self.tab().len())
             .map(|i| self.grid_cell(cx, i))
             .collect();
         Element::new(format!("gridline-{row}"), Role::Group)
@@ -75,7 +75,7 @@ impl FileManager {
 
     fn grid_cell(&self, cx: &ViewCx, index: usize) -> Element<Msg> {
         let tab = self.tab();
-        let Some(entry) = tab.entries.get(index) else {
+        let Some(entry) = tab.entry(index) else {
             return Element::container(format!("cell-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);

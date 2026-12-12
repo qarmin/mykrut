@@ -35,7 +35,7 @@ fn grid_mode_loads_thumbnails_and_draws_them() {
     loop {
         h.settle();
         let app = h.app();
-        let loaded = app.tab().entries.iter().filter(|e| app.thumbs.ready(&e.path).is_some()).count();
+        let loaded = app.tab().entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count();
         if loaded == 6 {
             break;
         }
@@ -74,16 +74,16 @@ fn thumbnail_memory_is_kept_under_the_budget() {
     let mut h = harness(&dir);
     h.send(Msg::ToggleView);
     h.settle();
-    let entries = h.app().tab().entries.clone();
+    let paths: Vec<_> = h.app().tab().entries().map(|e| e.path.clone()).collect();
     let mut thumbs = crate::thumbs::Thumbs::new(zelazo_raster_cpu::SharedAssets::new(), 1);
-    for e in &entries {
+    for path in &paths {
         thumbs.finished(
-            e.path.clone(),
+            path.clone(),
             Some(crate::thumbs::Ready { source: "x".into(), width: 256, height: 256 }),
         );
     }
     assert!(thumbs.used_bytes() > 1024 * 1024);
-    let _ = thumbs.pump(&entries);
+    let _ = thumbs.pump(h.app().tab());
     assert!(thumbs.used_bytes() <= 1024 * 1024 + 256 * 256 * 4 * 200, "evicted far entries only");
     fs::remove_dir_all(&dir).unwrap();
 }
