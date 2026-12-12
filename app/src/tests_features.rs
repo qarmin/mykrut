@@ -391,3 +391,28 @@ fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
+    let dir = fixture("server_edit");
+    crate::tests::isolate_cache();
+    let mut store = crate::servers::ServerStore::default();
+    store.remember("smb://nas/share");
+    crate::servers::save(&store).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::EditServer("smb://nas/share".to_owned()));
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::EditServer("smb://nas/share".to_owned())));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::DialogInput("Office NAS".to_owned()));
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert_eq!(h.app().servers.entries.first().map(|e| e.name.as_str()), Some("Office NAS"));
+    h.send(Msg::EditServer("smb://nas/share".to_owned()));
+    h.settle();
+    h.click("dialog-forget").unwrap();
+    h.settle();
+    assert!(h.app().servers.entries.is_empty());
+    assert_eq!(h.app().dialog, None);
+    fs::remove_dir_all(&dir).unwrap();
+}

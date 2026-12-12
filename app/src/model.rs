@@ -456,6 +456,7 @@ impl FileManager {
             Msg::RemoteOpen(_)
             | Msg::StartConnect
             | Msg::RemoveServer(_)
+            | Msg::EditServer(_)
             | Msg::RemotePassword(..)
             | Msg::RemoteMountDone { .. } => {
                 return self.apply_remote(msg);

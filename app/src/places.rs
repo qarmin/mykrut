@@ -160,7 +160,7 @@ impl FileManager {
                 "disk-removable",
                 false,
                 Msg::RemoteOpen(server.uri.clone()),
-                Some(Msg::RemoveServer(server.uri.clone())),
+                Some(Msg::EditServer(server.uri.clone())),
             ));
         }
         items.push(Self::place_button(

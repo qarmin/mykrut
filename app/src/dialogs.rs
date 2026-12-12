@@ -51,7 +51,10 @@ impl FileManager {
                 return Self::confirm_view(cx, "Delete permanently", text, "Delete", true);
             }
             Dialog::MissingBookmark(path) => {
-                let text = format!("The bookmarked folder {} cannot be opened. Remove the bookmark?", path.display());
+                let text = format!(
+                    "The bookmarked folder {} cannot be opened. Remove the bookmark?",
+                    path.display()
+                );
                 return Self::confirm_view(cx, "Bookmark unavailable", text, "Remove bookmark", true);
             }
             Dialog::ConfirmEmptyTrash => {
@@ -76,6 +79,9 @@ impl FileManager {
         }
         if let Dialog::BulkRename(paths) = dialog_kind {
             return self.bulk_dialog(cx, paths);
+        }
+        if let Dialog::EditServer(uri) = dialog_kind {
+            return self.edit_server_view(cx, uri);
         }
         let title = match dialog_kind {
             Dialog::RemotePassword { uri, retry } => {
@@ -122,6 +128,36 @@ impl FileManager {
         dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
     }
 
+    fn edit_server_view(&self, cx: &ViewCx, uri: &str) -> Element<Msg> {
+        let field = text_input(cx, "dialog-name", "Name", self.dialog_text.clone())
+            .build()
+            .on_input(Msg::DialogInput)
+            .on_submit(|_| Msg::DialogOk);
+        let buttons = row(
+            cx,
+            "dialog-buttons",
+            Space::Sm,
+            [
+                button(cx, "dialog-forget", "Forget")
+                    .danger()
+                    .on_press(Msg::RemoveServer(uri.to_owned())),
+                button(cx, "dialog-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
+                button(cx, "dialog-ok", "Save").primary().on_press(Msg::DialogOk),
+            ],
+        );
+        dismissable(
+            dialog(
+                cx,
+                "dialog",
+                "Edit server",
+                [muted("dialog-hint", uri.to_owned()), field, buttons],
+            ),
+            Msg::DialogCancel,
+        )
+    }
+
     fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
         let field = text_input(cx, "dialog-name", "Password", self.dialog_text.clone())
             .masked(true)
@@ -143,13 +179,17 @@ impl FileManager {
                 button(cx, "dialog-cancel", "Cancel")
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", match kind {
+                button(
+                    cx,
+                    "dialog-ok",
+                    match kind {
                         PasswordKind::Archive => "Extract",
                         PasswordKind::Disk => "Unlock",
                         PasswordKind::Remote => "Connect",
-                    })
-                    .primary()
-                    .on_press(Msg::DialogOk),
+                    },
+                )
+                .primary()
+                .on_press(Msg::DialogOk),
             ],
         );
         let title = format!("Password for {host}");

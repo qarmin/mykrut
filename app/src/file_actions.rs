@@ -103,6 +103,12 @@ impl FileManager {
             }
             return self.apply_remote(Msg::RemoteOpen(uri));
         }
+        if let Dialog::EditServer(uri) = &dialog {
+            let name = std::mem::take(&mut self.dialog_text);
+            self.servers.rename(uri, &name);
+            self.save_servers();
+            return Task::none();
+        }
         if let Dialog::UnlockDevice { index, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
             return self.unlock_task(index, password);
@@ -175,6 +181,7 @@ impl FileManager {
                 | Dialog::UnlockDevice { .. }
                 | Dialog::MissingBookmark(_)
                 | Dialog::ConnectServer
+                | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };

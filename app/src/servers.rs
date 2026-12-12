@@ -44,6 +44,16 @@ impl ServerStore {
         true
     }
 
+    pub fn rename(&mut self, uri: &str, name: &str) {
+        let name = name.trim();
+        if name.is_empty() {
+            return;
+        }
+        if let Some(entry) = self.entries.iter_mut().find(|e| e.uri == uri) {
+            name.clone_into(&mut entry.name);
+        }
+    }
+
     pub fn forget(&mut self, uri: &str) {
         self.entries.retain(|e| e.uri != uri);
     }
@@ -96,6 +106,15 @@ mod tests {
         assert!(store.entries.first().is_some_and(|e| !e.uri.contains("pw")));
         store.forget("sftp://me@10.0.0.5/home");
         assert!(store.entries.is_empty());
+    }
+
+    #[test]
+    fn a_server_can_be_renamed_but_not_to_an_empty_name() {
+        let mut store = ServerStore::default();
+        store.remember("smb://nas/share");
+        store.rename("smb://nas/share", "  My NAS ");
+        store.rename("smb://nas/share", "   ");
+        assert_eq!(store.entries.first().map(|e| e.name.as_str()), Some("My NAS"));
     }
 
     #[test]

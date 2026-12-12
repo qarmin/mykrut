@@ -137,6 +137,12 @@ pub fn display_authority(uri: &str) -> String {
 }
 
 impl FileManager {
+    pub(crate) fn save_servers(&self) {
+        if let Err(e) = crate::servers::save(&self.servers) {
+            warn!(error = %e, "could not save the server list");
+        }
+    }
+
     fn mount_task(uri: String, password: Option<String>) -> Task<Msg> {
         Task::run(move || {
             let result = gio_mount(&uri, password.as_deref());
@@ -160,11 +166,8 @@ impl FileManager {
             }
             Msg::RemoteMountDone { uri, anonymous, result } => {
                 self.status_note = None;
-                if result.is_ok()
-                    && self.servers.remember(&uri)
-                    && let Err(e) = crate::servers::save(&self.servers)
-                {
-                    warn!(error = %e, "could not save the server list");
+                if result.is_ok() && self.servers.remember(&uri) {
+                    self.save_servers();
                 }
                 match (result, resolve_mounted(&uri)) {
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
@@ -182,8 +185,13 @@ impl FileManager {
             Msg::StartConnect => self.start_dialog(Dialog::ConnectServer, "sftp://".to_owned()),
             Msg::RemoveServer(uri) => {
                 self.servers.forget(&uri);
-                if let Err(e) = crate::servers::save(&self.servers) {
-                    warn!(error = %e, "could not save the server list");
+                self.dialog = None;
+                self.save_servers();
+            }
+            Msg::EditServer(uri) => {
+                let name = self.servers.entries.iter().find(|e| e.uri == uri).map(|e| e.name.clone());
+                if let Some(name) = name {
+                    self.start_dialog(Dialog::EditServer(uri), name);
                 }
             }
             Msg::RemotePassword(uri, password) => return Self::mount_task(uri, Some(password)),

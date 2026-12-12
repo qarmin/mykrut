@@ -153,6 +153,7 @@ pub enum Msg {
     RemoteOpen(String),
     StartConnect,
     RemoveServer(String),
+    EditServer(String),
     RemotePassword(String, String),
     RemoteMountDone {
         uri: String,
@@ -199,6 +200,7 @@ pub enum Dialog {
     Compress(Vec<PathBuf>),
     ExtractPassword { archives: Vec<PathBuf>, retry: bool },
     ConnectServer,
+    EditServer(String),
     MissingBookmark(PathBuf),
     UnlockDevice { index: usize, retry: bool },
 }
