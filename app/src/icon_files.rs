@@ -44,6 +44,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-refresh", include_bytes!("../assets/icons/refresh.svg")),
     ("m-rename", include_bytes!("../assets/icons/rename.svg")),
     ("m-search", include_bytes!("../assets/icons/search.svg")),
+    ("m-server", include_bytes!("../assets/icons/server.svg")),
     ("m-settings", include_bytes!("../assets/icons/settings.svg")),
     ("m-symlink-emblem", include_bytes!("../assets/icons/symlink-emblem.svg")),
     ("m-text", include_bytes!("../assets/icons/text.svg")),
@@ -70,6 +71,7 @@ pub const FILES: &[(&str, &[u8])] = &[
         "c-disk-removable",
         include_bytes!("../assets/icons/color/disk-removable.svg"),
     ),
+    ("c-server", include_bytes!("../assets/icons/color/server.svg")),
     ("c-executable", include_bytes!("../assets/icons/color/executable.svg")),
     (
         "c-file-generic",
