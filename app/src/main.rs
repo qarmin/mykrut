@@ -10,6 +10,7 @@ mod format_util;
 mod grid_view;
 mod icon_files;
 mod icons;
+mod file_actions;
 mod fs_atomic;
 mod list_view;
 mod listing;
