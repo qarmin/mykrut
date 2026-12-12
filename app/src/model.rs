@@ -2,151 +2,22 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use mykrut_core::{Conflict, FileEntry};
+use mykrut_core::FileEntry;
 use tracing::warn;
-use zelazo_app::{Inbox, Key, Modifiers, Task};
+use zelazo_app::{Inbox, Modifiers, Task};
 use zelazo_raster_cpu::SharedAssets;
 
 use crate::listing::SortKey;
-use crate::menu::Action;
-use crate::nav::Nav;
-use crate::props::{Counts, Properties};
+use crate::props::Properties;
 use crate::places::{Place, standard_places};
 use crate::tab::{Tab, ViewMode};
 use crate::settings_ui::thumb_size_from_index;
 use crate::undo::UndoOp;
-use crate::thumbs::{Ready, Thumbs};
-use crate::transfer::{ClipboardJob, ProgressView, Summary, Transfer};
+use crate::thumbs::Thumbs;
+use crate::transfer::{ClipboardJob, Transfer};
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum Msg {
-    Go(PathBuf),
-    Back,
-    Forward,
-    Up,
-    Home,
-    Refresh,
-    Listed {
-        tab: u64,
-        token: u64,
-        result: Result<Arc<Vec<FileEntry>>, String>,
-    },
-    ShowHidden(bool),
-    SortBy(SortKey),
-    RowDown {
-        row: usize,
-        modifiers: Modifiers,
-        clicks: u8,
-    },
-    BackgroundDown,
-    OpenMenu(f32, f32, Option<usize>),
-    CloseMenu,
-    MenuPick(usize),
-    PathEdited(String),
-    PathSubmit(String),
-    Shortcut(Key, Modifiers, Nav),
-    StartNewFolder,
-    StartRename,
-    DialogInput(String),
-    DialogOk,
-    DialogCancel,
-    Finished(Result<String, String>),
-    SelectAll,
-    Copy,
-    Cut,
-    Paste,
-    PasteText(Option<String>),
-    AskDelete,
-    TransferProgress(ProgressView),
-    TransferConflict(PathBuf),
-    TransferDone(Summary),
-    ConflictAnswer(Conflict, bool),
-    TransferCancel,
-    TransferPause,
-    TrashSelected,
-    EditPath,
-    RestoreSelected,
-    EmptyTrash,
-    NewTab,
-    CloseTab(usize),
-    SelectTab(usize),
-    CycleTab(bool),
-    ToggleView,
-    ToggleSplit,
-    ShowOpenWith,
-    CloseOpenWith,
-    OpenWithPick(usize),
-    OpenWithDefault(bool),
-    OpenWithCommand(String),
-    OpenWithRun,
-    Activate(usize, Box<Self>),
-    ToOtherPane(bool),
-    GridScrolled(f64),
-    ThumbReady {
-        path: PathBuf,
-        ready: Option<Ready>,
-    },
-    ThumbTick,
-    Zoom(i32),
-    ShowProperties,
-    CloseProperties,
-    PropsCount(Counts, bool),
-    DropFiles(Vec<PathBuf>),
-    Undo,
-    Redo,
-    UndoDone {
-        op: UndoOp,
-        undone: bool,
-        error: Option<String>,
-    },
-    Done {
-        note: String,
-        op: Option<UndoOp>,
-    },
-    StartBulkRename,
-    Extract,
-    StartCompress,
-    OpenSettings,
-    CloseSettings,
-    SetDarkTheme(bool),
-    SetThumbSize(u8),
-    SetItemSize(u32),
-    ApplyTheme,
-    AddBookmark,
-    RemoveBookmark(PathBuf),
-    OpenInNewTab,
-    SearchOpen,
-    SearchClose,
-    SearchEdited(String),
-    SearchStart {
-        tab: u64,
-        generation: u64,
-    },
-    SearchBatch {
-        tab: u64,
-        generation: u64,
-        hits: Vec<FileEntry>,
-    },
-    SearchDone {
-        tab: u64,
-        generation: u64,
-    },
-}
+pub use crate::msg::{Dialog, MenuState, Msg};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Dialog {
-    NewFolder,
-    Rename(PathBuf),
-    ConfirmDelete(Vec<PathBuf>),
-    BulkRename(Vec<PathBuf>),
-    Compress(Vec<PathBuf>),
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct MenuState {
-    pub at: (f32, f32),
-    pub actions: Vec<Action>,
-}
 
 pub struct FileManager {
     pub places: Vec<Place>,

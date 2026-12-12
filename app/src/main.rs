@@ -14,6 +14,7 @@ mod listing;
 mod logging;
 mod menu;
 mod model;
+mod msg;
 mod nav;
 mod openwith;
 mod places;

@@ -1,0 +1,143 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use mykrut_core::{Conflict, FileEntry};
+use zelazo_app::{Key, Modifiers};
+
+use crate::listing::SortKey;
+use crate::menu::Action;
+use crate::nav::Nav;
+use crate::props::Counts;
+use crate::thumbs::Ready;
+use crate::transfer::{ProgressView, Summary};
+use crate::undo::UndoOp;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Msg {
+    Go(PathBuf),
+    Back,
+    Forward,
+    Up,
+    Home,
+    Refresh,
+    Listed {
+        tab: u64,
+        token: u64,
+        result: Result<Arc<Vec<FileEntry>>, String>,
+    },
+    ShowHidden(bool),
+    SortBy(SortKey),
+    RowDown {
+        row: usize,
+        modifiers: Modifiers,
+        clicks: u8,
+    },
+    BackgroundDown,
+    OpenMenu(f32, f32, Option<usize>),
+    CloseMenu,
+    MenuPick(usize),
+    PathEdited(String),
+    PathSubmit(String),
+    Shortcut(Key, Modifiers, Nav),
+    StartNewFolder,
+    StartRename,
+    DialogInput(String),
+    DialogOk,
+    DialogCancel,
+    Finished(Result<String, String>),
+    SelectAll,
+    Copy,
+    Cut,
+    Paste,
+    PasteText(Option<String>),
+    AskDelete,
+    TransferProgress(ProgressView),
+    TransferConflict(PathBuf),
+    TransferDone(Summary),
+    ConflictAnswer(Conflict, bool),
+    TransferCancel,
+    TransferPause,
+    TrashSelected,
+    EditPath,
+    RestoreSelected,
+    EmptyTrash,
+    NewTab,
+    CloseTab(usize),
+    SelectTab(usize),
+    CycleTab(bool),
+    ToggleView,
+    ToggleSplit,
+    ShowOpenWith,
+    CloseOpenWith,
+    OpenWithPick(usize),
+    OpenWithDefault(bool),
+    OpenWithCommand(String),
+    OpenWithRun,
+    Activate(usize, Box<Self>),
+    ToOtherPane(bool),
+    GridScrolled(f64),
+    ThumbReady {
+        path: PathBuf,
+        ready: Option<Ready>,
+    },
+    ThumbTick,
+    Zoom(i32),
+    ShowProperties,
+    CloseProperties,
+    PropsCount(Counts, bool),
+    DropFiles(Vec<PathBuf>),
+    Undo,
+    Redo,
+    UndoDone {
+        op: UndoOp,
+        undone: bool,
+        error: Option<String>,
+    },
+    Done {
+        note: String,
+        op: Option<UndoOp>,
+    },
+    StartBulkRename,
+    Extract,
+    StartCompress,
+    OpenSettings,
+    CloseSettings,
+    SetDarkTheme(bool),
+    SetThumbSize(u8),
+    SetItemSize(u32),
+    ApplyTheme,
+    AddBookmark,
+    RemoveBookmark(PathBuf),
+    OpenInNewTab,
+    SearchOpen,
+    SearchClose,
+    SearchEdited(String),
+    SearchStart {
+        tab: u64,
+        generation: u64,
+    },
+    SearchBatch {
+        tab: u64,
+        generation: u64,
+        hits: Vec<FileEntry>,
+    },
+    SearchDone {
+        tab: u64,
+        generation: u64,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dialog {
+    NewFolder,
+    Rename(PathBuf),
+    ConfirmDelete(Vec<PathBuf>),
+    BulkRename(Vec<PathBuf>),
+    Compress(Vec<PathBuf>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MenuState {
+    pub at: (f32, f32),
+    pub actions: Vec<Action>,
+}
