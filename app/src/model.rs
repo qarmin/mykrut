@@ -79,6 +79,22 @@ pub enum Msg {
     ShowProperties,
     CloseProperties,
     PropsCount(Counts, bool),
+    SearchOpen,
+    SearchClose,
+    SearchEdited(String),
+    SearchStart {
+        tab: u64,
+        generation: u64,
+    },
+    SearchBatch {
+        tab: u64,
+        generation: u64,
+        hits: Vec<FileEntry>,
+    },
+    SearchDone {
+        tab: u64,
+        generation: u64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -263,8 +279,14 @@ impl FileManager {
         target.free_space = mykrut_core::disk_space::query(&target.current);
         match result {
             Ok(entries) => {
-                target.all = Arc::unwrap_or_clone(entries);
-                target.rebuild(hidden, key, descending);
+                let listing = Arc::unwrap_or_clone(entries);
+                match &mut target.search {
+                    Some(search) => search.stash = listing,
+                    None => {
+                        target.all = listing;
+                        target.rebuild(hidden, key, descending);
+                    }
+                }
             }
             Err(e) => {
                 warn!(error = %e, "listing failed");
@@ -437,6 +459,12 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
+            Msg::SearchOpen
+            | Msg::SearchClose
+            | Msg::SearchEdited(_)
+            | Msg::SearchStart { .. }
+            | Msg::SearchBatch { .. }
+            | Msg::SearchDone { .. } => return self.apply_search(msg),
             Msg::ShowProperties | Msg::CloseProperties | Msg::PropsCount(..) => return self.apply_props(&msg),
             other => return self.apply_transfer(other),
         }

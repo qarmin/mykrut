@@ -57,6 +57,8 @@ impl FileManager {
                 }
                 Task::none()
             }
+            (Key::Char('f'), true) => self.apply(Msg::SearchOpen),
+            (Key::Escape, _) if self.tab().search.is_some() => self.apply(Msg::SearchClose),
             (Key::Escape, _) => {
                 self.menu = None;
                 let tab = self.tab_mut();

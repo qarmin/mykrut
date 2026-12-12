@@ -18,13 +18,16 @@ pub(crate) fn isolate_cache() {
     ONCE.call_once(|| {
         let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
         // SAFETY: runs once before any harness is built; tests only read the variable afterwards.
-        unsafe { std::env::set_var("XDG_CACHE_HOME", cache) };
+        unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
+        // SAFETY: as above.
+        unsafe { std::env::set_var("XDG_CONFIG_HOME", cache.join("config")) };
     });
 }
 
 pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
     isolate_cache();
-    let app = FileManager::new(dir.to_path_buf());
+    let mut app = FileManager::new(dir.to_path_buf());
+    app.show_hidden = false;
     let inbox = app.inbox.clone();
     let shared = app.thumbs.shared.clone();
     let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(shared));

@@ -79,9 +79,8 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .style(Style { fill: Some(Token::new(color::BACKGROUND)), ..Style::default() })
-            .child(self.tab_strip(cx))
-            .child(self.toolbar(cx))
-            .child(separator("toolbar-rule"))
+            .with_children([self.tab_strip(cx), self.toolbar(cx), separator("toolbar-rule")])
+            .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
             .child(self.status_bar(cx))
             .on_shortcut(move |key, modifiers| {

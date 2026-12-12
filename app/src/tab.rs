@@ -8,6 +8,7 @@ use mykrut_core::{FileEntry, LocalFs};
 use zelazo_app::{Modifiers, Task};
 
 use crate::listing::{self, SortKey};
+use crate::search::Search;
 use crate::selection::Selection;
 use crate::model::Msg;
 use crate::view::ROW_HEIGHT;
@@ -59,6 +60,7 @@ pub struct Tab {
     pub free_space: Option<DiskSpace>,
     pub type_ahead: Option<TypeAhead>,
     pub mode: ViewMode,
+    pub search: Option<Search>,
 }
 
 impl Tab {
@@ -83,6 +85,7 @@ impl Tab {
             free_space: None,
             type_ahead: None,
             mode: ViewMode::List,
+            search: None,
         }
     }
 
@@ -119,6 +122,9 @@ impl Tab {
         }
         self.path_text = self.current.display().to_string();
         self.editing_path = false;
+        if let Some(search) = self.search.take() {
+            search.generation.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        }
         self.selected.clear();
         self.anchor = None;
         self.cursor = None;

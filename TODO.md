@@ -18,7 +18,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - List view: resizable and toggleable columns, rubber-band selection.
 - Two-pane split view with a resizable divider.
-- Search bar and results view.
 - Settings popup (theme dark/light, icon style, thumbnail size, auto refresh, hidden files).
 - Bulk rename dialog with template patterns (`crates/core/src/bulk_rename.rs`).
 - Root-mode warning banner and title suffix.

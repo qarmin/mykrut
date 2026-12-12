@@ -1876,6 +1876,7 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "walkdir",
  "zelazo-app",
  "zelazo-ir",
  "zelazo-protocol",

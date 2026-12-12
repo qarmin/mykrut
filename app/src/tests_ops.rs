@@ -16,6 +16,7 @@ fn wait_until(h: &mut Harness<FileManager>, what: &str, cond: impl Fn(&FileManag
             return;
         }
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        h.advance(30);
         std::thread::sleep(Duration::from_millis(10));
     }
 }
@@ -264,5 +265,44 @@ fn listing_reports_symlinks_and_sniffs_extensionless_files() {
     assert!(find("link-to-sub").is_dir() && find("link-to-sub").is_symlink);
     assert!(find("dangling").is_symlink);
     assert_eq!(find("noext").mime.as_deref(), Some("application/zip"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn search_finds_nested_files_and_close_restores_the_listing() {
+    let dir = fixture("search");
+    fs::create_dir_all(dir.join("sub/deeper")).unwrap();
+    fs::write(dir.join("sub/deeper/Needle.txt"), b"x").unwrap();
+    fs::write(dir.join("sub/other.txt"), b"x").unwrap();
+    fs::write(dir.join(".hidden-needle"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('f'), Modifiers::CTRL).unwrap();
+    h.settle();
+    h.send(Msg::SearchEdited("needle".to_owned()));
+    wait_until(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
+    });
+    let hit = h.app().tab().entry(0).unwrap();
+    assert_eq!(hit.name(), "sub/deeper/Needle.txt");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::SearchClose);
+    h.settle();
+    assert_eq!(h.app().tab().len(), 2);
+    assert!(h.app().tab().search.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_new_query_discards_results_of_the_old_one() {
+    let dir = fixture("search2");
+    fs::write(dir.join("alpha.txt"), b"x").unwrap();
+    fs::write(dir.join("beta.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("alpha".to_owned()));
+    h.send(Msg::SearchEdited("beta".to_owned()));
+    wait_until(&mut h, "search", |app| app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() >= 1);
+    let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    assert_eq!(names, ["beta.txt"]);
     fs::remove_dir_all(&dir).unwrap();
 }

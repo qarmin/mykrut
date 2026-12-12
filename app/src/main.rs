@@ -13,6 +13,7 @@ mod model;
 mod nav;
 mod places;
 mod props;
+mod search;
 mod selection;
 mod settings;
 mod tab;
