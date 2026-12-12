@@ -54,5 +54,4 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Docs
 
-- README: screenshot, build instructions for the new stack, feature list vs. what is done.
-- CLAUDE.md with the zelazo workflow and the rules used in this repo.
+- README: a current screenshot.
