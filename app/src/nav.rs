@@ -97,6 +97,7 @@ impl FileManager {
             (Key::Char(','), true) => self.apply(Msg::OpenSettings),
             (Key::Char('i'), true) => self.apply(Msg::ShowProperties),
             (Key::Char('l'), true) => self.apply(Msg::EditPath),
+            (Key::Char('d'), true) => self.apply(Msg::AddBookmark),
             (Key::F(3), _) => self.apply(Msg::ToggleSplit),
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),

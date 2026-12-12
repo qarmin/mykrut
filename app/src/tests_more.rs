@@ -122,3 +122,15 @@ fn opening_a_bookmark_of_a_deleted_folder_offers_to_remove_it() {
     assert!(h.app().dialog.is_none(), "an unbookmarked missing folder only shows the error");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn ctrl_d_bookmarks_the_current_folder() {
+    let dir = fixture("ctrl-d");
+    let mut h = harness(&dir);
+    h.settle();
+    h.press_key(zelazo::app::Key::Char('d'), zelazo::app::Modifiers::CTRL).unwrap();
+    h.settle();
+    assert_eq!(h.app().bookmarks.entries.len(), 1);
+    assert_eq!(h.app().bookmarks.entries[0].path, dir.display().to_string());
+    fs::remove_dir_all(&dir).unwrap();
+}
