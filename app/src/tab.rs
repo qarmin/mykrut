@@ -53,6 +53,8 @@ pub struct Tab {
     pub cursor: Option<usize>,
     pub reveal: u64,
     pub loading: bool,
+    /// Only the head of a big folder is in `all` so far.
+    pub partial: bool,
     pub error: Option<String>,
     pub path_text: String,
     pub editing_path: bool,
@@ -84,6 +86,7 @@ impl Tab {
             cursor: None,
             reveal: 0,
             loading: false,
+            partial: false,
             error: None,
             editing_path: false,
             listing_token: 0,
@@ -110,6 +113,7 @@ impl Tab {
     pub fn load(&mut self) -> Task<Msg> {
         self.listing_token += 1;
         self.loading = true;
+        self.partial = false;
         let (token, tab, path, inbox) = (self.listing_token, self.id, self.current.clone(), self.inbox.clone());
         Task::run(move || Msg::Listed {
             tab,
@@ -251,6 +255,9 @@ impl Tab {
             return error.clone();
         }
         if self.loading {
+            if self.partial {
+                return format!("Loading {} ({} items so far)...", self.current.display(), self.all.len());
+            }
             return format!("Loading {}...", self.current.display());
         }
         let folders = self.folders;

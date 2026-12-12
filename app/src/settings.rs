@@ -123,8 +123,22 @@ impl Default for PersistedSettings {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_CONFIG: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The XDG config home; tests give every test thread its own so parallel tests cannot see each other's settings.
+pub fn config_home() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = TEST_CONFIG.with(|c| c.borrow().clone()) {
+        return Some(dir);
+    }
+    dirs::config_dir()
+}
+
 fn settings_path() -> Option<PathBuf> {
-    let dir = dirs::config_dir()?.join("mykrut").join("data");
+    let dir = config_home()?.join("mykrut").join("data");
     Some(dir.join("settings.toml"))
 }
 

@@ -27,13 +27,18 @@ fn is_volatile(key: &str, text: &str) -> bool {
     date || key == "status-free" || key.ends_with("-usage")
 }
 
-fn summary(h: &mut Harness<FileManager>, root: &str) -> String {
+/// The trash lives under the process-wide XDG_DATA_HOME that parallel tests also fill, so its content is not stable.
+fn is_shared_trash(screen: &str, key: &str) -> bool {
+    screen == "trash" && (key.starts_with("t0-") || key.starts_with("files-") || key == "status")
+}
+
+fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
     let mut out = String::new();
     for node in h.tree().unwrap().nodes.iter().filter(|n| n.visible) {
         let key = node.key.as_str();
         let name = node.name.as_deref().unwrap_or("");
         let text = node.text.as_deref().unwrap_or("");
-        if is_volatile(key, text) {
+        if is_volatile(key, text) || is_shared_trash(screen, key) {
             continue;
         }
         let line = format!("{key} {:?} {name:?} {text:?}", node.role).replace(root, "<root>");
@@ -61,7 +66,7 @@ fn every_screen_matches_its_golden_tree() {
     for screen in ALL {
         let mut h = harness(&home);
         screens::find(screen.id).unwrap().show(&mut h, &home);
-        let actual = summary(&mut h, &root.display().to_string());
+        let actual = summary(&mut h, &root.display().to_string(), screen.id);
         let file = golden_dir().join(format!("{}.tree", screen.id));
         if update {
             std::fs::write(&file, &actual).unwrap();

@@ -24,6 +24,14 @@ pub(crate) fn isolate_cache() {
         // SAFETY: as above; keeps the trash of tests away from the real one.
         unsafe { std::env::set_var("XDG_DATA_HOME", cache.join("data")) };
     });
+    crate::settings::TEST_CONFIG.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.is_none() {
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            *c = Some(std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id())).join(format!("cfg{n}")));
+        }
+    });
 }
 
 pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {

@@ -185,6 +185,7 @@ impl FileManager {
             return Task::none();
         };
         target.all = entries.to_vec();
+        target.partial = true;
         target.rebuild(hidden, key, descending);
         self.pump_thumbnails()
     }
@@ -201,6 +202,7 @@ impl FileManager {
             return Task::none();
         };
         target.loading = false;
+        target.partial = false;
         target.free_space = free_space;
         match result {
             Ok(entries) => {
