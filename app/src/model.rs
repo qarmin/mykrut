@@ -24,6 +24,7 @@ pub use crate::msg::{Dialog, MenuState, Msg};
 
 pub struct FileManager {
     pub places: Vec<Place>,
+    pub root_usage: Option<f32>,
     pub tabs: Vec<Tab>,
     pub active: usize,
     pub next_tab_id: u64,
@@ -74,6 +75,7 @@ impl FileManager {
         }
         Self {
             places: standard_places(),
+            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
             tabs: vec![first],
             active: 0,
             next_tab_id: 1,

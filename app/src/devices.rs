@@ -112,11 +112,13 @@ fn gvfs_mounts(root: &std::path::Path) -> Vec<Device> {
     found
 }
 
+pub fn used_fraction(mount: &std::path::Path) -> Option<u32> {
+    disk_space::query(mount).filter(|s| s.total > 0).map(|s| (100 - (u128::from(s.free) * 100 / u128::from(s.total)).min(100)) as u32)
+}
+
 fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
     for d in &mut devices {
-        d.used_fraction = d.mount.as_deref().and_then(disk_space::query).filter(|s| s.total > 0).map(|s| {
-            (100 - (u128::from(s.free) * 100 / u128::from(s.total)).min(100)) as u32
-        });
+        d.used_fraction = d.mount.as_deref().and_then(used_fraction);
     }
     devices
 }

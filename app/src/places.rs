@@ -80,12 +80,13 @@ impl FileManager {
 
     pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
         let current = &self.tab().current;
-        let mut items: Vec<Element<Msg>> = self
-            .places
-            .iter()
-            .enumerate()
-            .map(|(i, p)| Self::place_button(cx, i, &p.name, p.icon, &p.path == current, Msg::Go(p.path.clone()), None))
-            .collect();
+        let mut items: Vec<Element<Msg>> = vec![muted("places-title", "Places")];
+        for (i, p) in self.places.iter().enumerate() {
+            items.push(Self::place_button(cx, i, &p.name, p.icon, &p.path == current, Msg::Go(p.path.clone()), None));
+            if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
+                items.push(progress_bar("root-usage", "Used space", fraction));
+            }
+        }
         if !self.bookmarks.entries.is_empty() {
             items.push(muted("bookmarks-title", "Bookmarks (right-click removes)"));
             for (i, b) in self.bookmarks.entries.iter().enumerate() {

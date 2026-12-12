@@ -258,3 +258,13 @@ fn dragging_the_sidebar_divider_resizes_the_sidebar() {
     h.save_png(std::path::Path::new("../tmp/sidebar.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn sidebar_shows_places_title_and_root_usage() {
+    let dir = fixture("places-title");
+    let mut h = harness(&dir);
+    h.settle();
+    h.rect("places-title").unwrap();
+    h.rect("root-usage").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
