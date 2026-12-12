@@ -20,6 +20,7 @@ zelazo-test.workspace = true
 zelazo-protocol.workspace = true
 zelazo-raster-cpu.workspace = true
 zelazo-svg.workspace = true
+zelazo-scene.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -30,6 +31,7 @@ toml.workspace = true
 lexical-sort.workspace = true
 libc.workspace = true
 tokio.workspace = true
+imagia.workspace = true
 
 [lints]
 workspace = true

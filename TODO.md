@@ -13,8 +13,9 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
+- Grid view: item size scrubber in the UI, Ctrl+wheel zoom (only Ctrl+plus/minus and Ctrl+G exist), symlink emblem, persisted per-tab mode.
+
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
-- Grid (gallery) view with thumbnails and the item size scrubber, Ctrl+wheel zoom.
 - List view: resizable and toggleable columns, rubber-band selection.
 - Two-pane split view with a resizable divider.
 - Search bar and results view.
@@ -41,7 +42,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Thumbnails and images (imagia)
 
-- Async thumbnail loading in the new UI: `generate_or_fail` on a worker pool, results into zelazo `SharedAssets`, memory budget (`thumb_mem_budget_mb`).
 - PDF (hayro), audio cover (lofty) and video (ffmpegthumbnailer) thumbnails already write through imagia; add tests with real files.
 - Use `imagia::Batch` to cap the total threads used by thumbnail generation.
 - Camera RAW and HEIC/AVIF previews: enable the `raw` feature and measure compile time and binary size.

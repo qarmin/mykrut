@@ -1,14 +1,24 @@
 use zelazo_app::{Key, Modifiers, Task};
 
 use crate::model::{FileManager, Msg};
-use crate::tab::Step;
+use crate::tab::{Step, ViewMode};
+
+/// What the view tells the keyboard handler about the visible list: a page of items and the items per row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nav {
+    pub page: usize,
+    pub cols: usize,
+}
 
 impl FileManager {
-    pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, page: usize) -> Task<Msg> {
+    pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
         if self.dialog.is_some() || self.transfer.is_some() {
             return Task::none();
         }
         let extend = modifiers.shift;
+        let page = nav.page;
+        let cols = nav.cols;
+        let grid = self.tab().mode == ViewMode::Grid;
         match (key, modifiers.ctrl) {
             (Key::Delete, _) if modifiers.shift => self.apply(Msg::AskDelete),
             (Key::Delete, false) => self.trash_selected(),
@@ -16,18 +26,23 @@ impl FileManager {
             (Key::F(5), _) => self.tab_mut().load(),
             (Key::Enter, false) => self.open_selected(),
             (Key::Backspace, false) => self.apply(Msg::Up),
-            (Key::Up, false) => self.step(Step::Up, extend),
-            (Key::Down, false) => self.step(Step::Down, extend),
-            (Key::Home, false) => self.step(Step::First, extend),
-            (Key::End, false) => self.step(Step::Last, extend),
-            (Key::PageUp, false) => self.step(Step::PageUp(page), extend),
-            (Key::PageDown, false) => self.step(Step::PageDown(page), extend),
+            (Key::Up, false) => self.step(Step::Up, extend, cols),
+            (Key::Down, false) => self.step(Step::Down, extend, cols),
+            (Key::Home, false) => self.step(Step::First, extend, cols),
+            (Key::End, false) => self.step(Step::Last, extend, cols),
+            (Key::PageUp, false) => self.step(Step::PageUp(page), extend, cols),
+            (Key::PageDown, false) => self.step(Step::PageDown(page), extend, cols),
+            (Key::Left, false) if grid => self.step(Step::Left, extend, cols),
+            (Key::Right, false) if grid => self.step(Step::Right, extend, cols),
+            (Key::Char('+' | '='), true) => self.apply(Msg::Zoom(16)),
+            (Key::Char('-'), true) => self.apply(Msg::Zoom(-16)),
+            (Key::Char('g'), true) => self.apply(Msg::ToggleView),
             (Key::Up, true) => {
-                self.tab_mut().move_cursor(Step::Up);
+                self.tab_mut().move_cursor(Step::Up, cols);
                 Task::none()
             }
             (Key::Down, true) => {
-                self.tab_mut().move_cursor(Step::Down);
+                self.tab_mut().move_cursor(Step::Down, cols);
                 Task::none()
             }
             (Key::Space, true) => {
@@ -62,8 +77,8 @@ impl FileManager {
         }
     }
 
-    fn step(&mut self, step: Step, extend: bool) -> Task<Msg> {
-        self.tab_mut().step(step, extend);
+    fn step(&mut self, step: Step, extend: bool, cols: usize) -> Task<Msg> {
+        self.tab_mut().step(step, extend, cols);
         Task::none()
     }
 }

@@ -13,10 +13,21 @@ pub(crate) fn fixture(name: &str) -> std::path::PathBuf {
     dir
 }
 
+pub(crate) fn isolate_cache() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
+        // SAFETY: runs once before any harness is built; tests only read the variable afterwards.
+        unsafe { std::env::set_var("XDG_CACHE_HOME", cache) };
+    });
+}
+
 pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
+    isolate_cache();
     let app = FileManager::new(dir.to_path_buf());
     let inbox = app.inbox.clone();
-    let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(zelazo_raster_cpu::SharedAssets::new()));
+    let shared = app.thumbs.shared.clone();
+    let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(shared));
     h.send(Msg::Refresh);
     h.settle();
     h

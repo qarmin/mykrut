@@ -55,6 +55,7 @@ fn build_filter() -> EnvFilter {
     for directive in explicit {
         match directive.parse() {
             Ok(parsed) => filter = filter.add_directive(parsed),
+            #[expect(clippy::print_stderr, reason = "tracing is not initialised yet")]
             Err(err) => eprintln!("ignoring invalid RUST_LOG directive {directive:?}: {err}"),
         }
     }

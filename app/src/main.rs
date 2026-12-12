@@ -2,6 +2,7 @@ mod actions;
 mod bookmarks;
 mod dialogs;
 mod format_util;
+mod grid_view;
 mod icon_files;
 mod icons;
 mod fs_atomic;
@@ -13,6 +14,7 @@ mod nav;
 mod places;
 mod settings;
 mod tab;
+mod thumbs;
 mod transfer;
 mod view;
 
@@ -21,6 +23,9 @@ mod tests;
 
 #[cfg(test)]
 mod tests_ops;
+
+#[cfg(test)]
+mod tests_grid;
 
 use std::path::PathBuf;
 
@@ -48,7 +53,7 @@ fn main() -> Result<()> {
     let app = FileManager::new(start_directory());
     let inbox = app.inbox.clone();
     let options = WindowOptions { title: "mykrut".to_owned(), ..WindowOptions::default() };
-    let shared = zelazo_raster_cpu::SharedAssets::new();
+    let shared = app.thumbs.shared.clone();
     run_app(app, options, |mut harness| {
         harness = harness.assets(icons::assets(shared));
         harness.runtime_mut().listen(&inbox);

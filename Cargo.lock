@@ -1865,6 +1865,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "dirs",
+ "imagia",
  "lexical-sort",
  "libc",
  "mykrut-core",
@@ -1878,6 +1879,7 @@ dependencies = [
  "zelazo-ir",
  "zelazo-protocol",
  "zelazo-raster-cpu",
+ "zelazo-scene",
  "zelazo-shell",
  "zelazo-svg",
  "zelazo-test",

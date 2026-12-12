@@ -24,6 +24,8 @@ pub enum ViewMode {
 pub enum Step {
     Up,
     Down,
+    Left,
+    Right,
     First,
     Last,
     PageUp(usize),
@@ -225,28 +227,31 @@ impl Tab {
         self.selected = self.entries.iter().map(|e| e.path.clone()).collect();
     }
 
-    pub fn target_row(&self, step: Step) -> Option<usize> {
+    /// `cols` is the number of items per grid row (1 in the list view).
+    pub fn target_row(&self, step: Step, cols: usize) -> Option<usize> {
         let last = self.entries.len().checked_sub(1)?;
+        let cols = cols.max(1);
         Some(match (step, self.cursor) {
-            (Step::First, _) => 0,
+            (Step::First | Step::Down | Step::PageDown(_) | Step::Right, None) | (Step::First, _) => 0,
             (Step::Last, _) => last,
-            (Step::Down | Step::PageDown(_), None) => 0,
-            (Step::Up | Step::PageUp(_), None) => last,
-            (Step::Up, Some(row)) => row.saturating_sub(1),
-            (Step::Down, Some(row)) => (row + 1).min(last),
+            (Step::Up | Step::PageUp(_) | Step::Left, None) => last,
+            (Step::Up, Some(row)) => row.saturating_sub(cols),
+            (Step::Down, Some(row)) => (row + cols).min(last),
+            (Step::Left, Some(row)) => row.saturating_sub(1),
+            (Step::Right, Some(row)) => (row + 1).min(last),
             (Step::PageUp(n), Some(row)) => row.saturating_sub(n),
             (Step::PageDown(n), Some(row)) => (row + n).min(last),
         })
     }
 
-    pub fn step(&mut self, step: Step, extend: bool) {
-        if let Some(row) = self.target_row(step) {
+    pub fn step(&mut self, step: Step, extend: bool, cols: usize) {
+        if let Some(row) = self.target_row(step, cols) {
             self.select_row_keyboard(row, extend);
         }
     }
 
-    pub fn move_cursor(&mut self, step: Step) {
-        if let Some(row) = self.target_row(step) {
+    pub fn move_cursor(&mut self, step: Step, cols: usize) {
+        if let Some(row) = self.target_row(step, cols) {
             self.cursor = Some(row);
             self.reveal += 1;
         }

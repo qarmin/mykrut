@@ -63,7 +63,7 @@ impl FileManager {
     pub(crate) fn transfer_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
         let verb = if transfer.op == Op::Copy { "Copying" } else { "Moving" };
         if let Some(existing) = &transfer.conflict {
-            let name = existing.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = existing.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let text = format!("\"{name}\" already exists in the destination.");
             let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
                 button(cx, key, label.to_owned()).secondary().on_press(Msg::ConflictAnswer(c, remember))
@@ -91,7 +91,7 @@ impl FileManager {
             return dialog(cx, "transfer", "File exists", [muted("conflict-text", text), buttons, all]);
         }
         let p = &transfer.progress;
-        let current = p.current.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let current = p.current.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let detail = format!(
             "{} of {} files, {} of {}",
             p.files_done,

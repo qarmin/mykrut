@@ -15,7 +15,7 @@ const KIND_WIDTH: f32 = 140.0;
 const ICON: u32 = 20;
 
 impl FileManager {
-    fn header_cell(&self, key: SortKey, layout: LayoutStyle) -> Element<Msg> {
+    fn header_cell(&self, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
         let arrow = match (self.sort_key == key, self.descending) {
             (true, true) => " v",
             (true, false) => " ^",
@@ -48,10 +48,10 @@ impl FileManager {
             "list-header",
             Space::Xs,
             [
-                self.header_cell(SortKey::Name, name_layout),
-                self.header_cell(SortKey::Size, fixed(SIZE_WIDTH)),
-                self.header_cell(SortKey::Modified, fixed(MODIFIED_WIDTH)),
-                self.header_cell(SortKey::Kind, fixed(KIND_WIDTH)),
+                self.header_cell(SortKey::Name, &name_layout),
+                self.header_cell(SortKey::Size, &fixed(SIZE_WIDTH)),
+                self.header_cell(SortKey::Modified, &fixed(MODIFIED_WIDTH)),
+                self.header_cell(SortKey::Kind, &fixed(KIND_WIDTH)),
             ],
         );
         let header = header.map_node(|mut n| {
@@ -75,7 +75,7 @@ impl FileManager {
         pane.child(header).child(fill(rows))
     }
 
-    fn trash_bar(&self, cx: &ViewCx) -> Element<Msg> {
+    pub(crate) fn trash_bar(&self, cx: &ViewCx) -> Element<Msg> {
         let can_restore = !self.tab().selected.is_empty();
         row(
             cx,

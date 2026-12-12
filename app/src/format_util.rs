@@ -11,12 +11,13 @@ pub fn human_size(bytes: u64) -> String {
         v /= 1024.0;
         i += 1;
     }
+    let unit = UNITS.get(i).copied().unwrap_or("B");
     if v >= 100.0 {
-        format!("{:.0} {}", v, UNITS[i])
+        format!("{v:.0} {unit}")
     } else if v >= 10.0 {
-        format!("{:.1} {}", v, UNITS[i])
+        format!("{v:.1} {unit}")
     } else {
-        format!("{:.2} {}", v, UNITS[i])
+        format!("{v:.2} {unit}")
     }
 }
 

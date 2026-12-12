@@ -1,13 +1,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use mykrut_core::{Conflict, FileEntry};
 use tracing::warn;
 use zelazo_app::{Inbox, Key, Modifiers, Task};
+use zelazo_raster_cpu::SharedAssets;
 
 use crate::listing::SortKey;
+use crate::nav::Nav;
 use crate::places::{Place, standard_places};
 use crate::tab::{Tab, ViewMode};
+use crate::thumbs::{Ready, Thumbs};
 use crate::transfer::{ClipboardJob, ProgressView, Summary, Transfer};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -36,7 +40,7 @@ pub enum Msg {
     MenuPick(usize),
     PathEdited(String),
     PathSubmit(String),
-    Shortcut(Key, Modifiers, usize),
+    Shortcut(Key, Modifiers, Nav),
     StartNewFolder,
     StartRename,
     DialogInput(String),
@@ -64,6 +68,13 @@ pub enum Msg {
     SelectTab(usize),
     CycleTab(bool),
     ToggleView,
+    GridScrolled(f64),
+    ThumbReady {
+        path: PathBuf,
+        ready: Option<Ready>,
+    },
+    ThumbTick,
+    Zoom(i32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,6 +106,8 @@ pub struct FileManager {
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
     pub transfer: Option<Transfer>,
+    pub thumbs: Thumbs,
+    pub item_size: u32,
 }
 
 impl FileManager {
@@ -116,16 +129,18 @@ impl FileManager {
             inbox: Inbox::new(),
             clipboard: None,
             transfer: None,
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb),
+            item_size: 128,
         }
     }
 
     pub fn tab(&self) -> &Tab {
-        self.tabs.get(self.active).unwrap_or_else(|| &self.tabs[0])
+        self.tabs.get(self.active).or_else(|| self.tabs.first()).expect("there is always a tab")
     }
 
     pub fn tab_mut(&mut self) -> &mut Tab {
         let index = if self.active < self.tabs.len() { self.active } else { 0 };
-        &mut self.tabs[index]
+        self.tabs.get_mut(index).expect("there is always a tab")
     }
 
     fn rebuild_all(&mut self) {
@@ -185,7 +200,7 @@ impl FileManager {
         }
     }
 
-    pub(crate) fn trash_selected(&mut self) -> Task<Msg> {
+    pub(crate) fn trash_selected(&self) -> Task<Msg> {
         let paths = self.tab().selected_paths();
         if paths.is_empty() {
             return Task::none();
@@ -234,10 +249,10 @@ impl FileManager {
         })
     }
 
-    fn listed(&mut self, tab: u64, token: u64, result: Result<Arc<Vec<FileEntry>>, String>) {
+    fn listed(&mut self, tab: u64, token: u64, result: Result<Arc<Vec<FileEntry>>, String>) -> Task<Msg> {
         let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
         let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
-            return;
+            return Task::none();
         };
         target.loading = false;
         target.free_space = mykrut_core::disk_space::query(&target.current);
@@ -252,6 +267,16 @@ impl FileManager {
                 target.entries.clear();
                 target.error = Some(e);
             }
+        }
+        self.pump_thumbnails()
+    }
+
+    pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
+        let index = self.active.min(self.tabs.len() - 1);
+        let Self { tabs, thumbs, .. } = self;
+        match tabs.get(index) {
+            Some(tab) if tab.mode == ViewMode::Grid => thumbs.pump(&tab.entries),
+            _ => Task::none(),
         }
     }
 
@@ -290,7 +315,7 @@ impl FileManager {
                 }
             }
             Msg::Refresh => return self.tab_mut().load(),
-            Msg::Listed { tab, token, result } => self.listed(tab, token, result),
+            Msg::Listed { tab, token, result } => return self.listed(tab, token, result),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();
@@ -358,7 +383,7 @@ impl FileManager {
                 self.error = Some(format!("Not a folder: {}", path.display()));
                 self.tab_mut().editing_path = false;
             }
-            Msg::Shortcut(key, modifiers, page) => return self.shortcut(key, modifiers, page),
+            Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
             Msg::StartRename => {
                 if let [entry] = self.tab().selected_entries().as_slice() {
@@ -397,6 +422,15 @@ impl FileManager {
                     ViewMode::List => ViewMode::Grid,
                     ViewMode::Grid => ViewMode::List,
                 };
+                return Task::batch([self.pump_thumbnails(), Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick)]);
+            }
+            Msg::GridScrolled(_) | Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::ThumbReady { path, ready } => {
+                self.thumbs.finished(path, ready);
+                return self.pump_thumbnails();
+            }
+            Msg::Zoom(delta) => {
+                self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
             other => return self.apply_transfer(other),
         }

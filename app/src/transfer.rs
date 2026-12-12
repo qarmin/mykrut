@@ -92,7 +92,7 @@ impl Transfer {
             pause: pause.clone(),
             answers,
         };
-        std::thread::spawn(move || work(job, &dest, &cancel, &pause, &replies, &inbox));
+        std::thread::spawn(move || work(&job, &dest, &cancel, &pause, &replies, &inbox));
         transfer
     }
 
@@ -116,7 +116,7 @@ impl Transfer {
 }
 
 fn work(
-    job: ClipboardJob,
+    job: &ClipboardJob,
     dest: &Path,
     cancel: &CancelFlag,
     pause: &PauseFlag,
