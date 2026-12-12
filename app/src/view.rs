@@ -14,7 +14,6 @@ pub const ROW_HEIGHT: f32 = 28.0;
 pub fn files_key(ti: usize) -> String {
     format!("files-{ti}")
 }
-const SIDEBAR_WIDTH: f32 = 200.0;
 const TOOL_ICON: u32 = 18;
 const MIN_PANE: f32 = 220.0;
 
@@ -66,14 +65,9 @@ impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let nav = self.nav_geometry(cx);
-        let body = Element::container("body")
-            .layout(LayoutStyle {
-                direction: cx.row_direction(),
-                gap: cx.space(Space::Xs),
-                align_items: Align::Stretch,
-                ..LayoutStyle::default()
-            })
-            .with_children([self.sidebar(cx), fill(self.panes(cx))]);
+        let body = split_view("body", Split::Horizontal, self.sidebar_px, self.sidebar(cx), self.panes(cx))
+            .limits(120.0, 500.0)
+            .on_resize(Msg::SidebarResize);
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
@@ -287,10 +281,6 @@ impl FileManager {
             .layout(LayoutStyle { direction: cx.row_direction(), align_items: Align::Center, ..LayoutStyle::default() })
             .on_pointer_down(|_| Msg::EditPath)
             .child(strip)
-    }
-
-    pub(crate) fn sidebar_width() -> f32 {
-        SIDEBAR_WIDTH
     }
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {

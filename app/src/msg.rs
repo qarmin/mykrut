@@ -69,6 +69,7 @@ pub enum Msg {
     ToggleView,
     ToggleSplit,
     SplitResize(f32),
+    SidebarResize(f32),
     DevicesTick,
     DevicesListed(Vec<crate::devices::Device>),
     OpenDevice(usize),

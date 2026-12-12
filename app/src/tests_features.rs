@@ -245,3 +245,17 @@ pub(crate) fn wait_idle(h: &mut zelazo_test::Harness<crate::model::FileManager>)
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
+
+#[test]
+fn dragging_the_sidebar_divider_resizes_the_sidebar() {
+    let dir = fixture("sidebar_divider");
+    let mut h = harness(&dir);
+    let before = h.app().sidebar_px;
+    h.drag("body-divider", "t0-files-pane").unwrap();
+    h.settle();
+    assert!(h.app().sidebar_px > before, "{before} -> {}", h.app().sidebar_px);
+    h.rect("t0-row-0-size").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/sidebar.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

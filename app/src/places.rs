@@ -101,7 +101,7 @@ impl FileManager {
             }
         }
         column(cx, "places", Space::Xs, items).map_node(|mut node| {
-            node.layout.size = fixed(Self::sidebar_width()).size;
+            node.layout.size = fixed(self.sidebar_px).size;
             node.layout.shrink = 0.0;
             node.layout.overflow_y = Overflow::Scroll;
             node

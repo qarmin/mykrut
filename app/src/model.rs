@@ -61,6 +61,7 @@ pub struct FileManager {
     pub split: Option<[usize; 2]>,
     /// Share of the files area taken by the left pane.
     pub split_ratio: f32,
+    pub sidebar_px: f32,
 }
 
 impl FileManager {
@@ -108,6 +109,7 @@ impl FileManager {
             open_with: None,
             split: None,
             split_ratio: 0.5,
+            sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
         }
     }
 
@@ -379,6 +381,10 @@ impl FileManager {
                 self.set_active(next);
             }
             Msg::ToggleSplit => return self.toggle_split(),
+            Msg::SidebarResize(px) => {
+                self.sidebar_px = px.clamp(120.0, 500.0);
+                self.persist();
+            }
             Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(0.1, 0.9),
             Msg::Activate(tab, inner) => {
                 if tab < self.tabs.len() {
@@ -444,6 +450,7 @@ impl FileManager {
         settings.grid_px = self.item_size;
         settings.auto_refresh = self.auto_refresh;
         settings.col_widths = self.col_widths;
+        settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.icon_style = u8::from(self.mono_icons);
         [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
