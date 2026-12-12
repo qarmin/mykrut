@@ -59,6 +59,7 @@ pub struct FileManager {
     pub watch: crate::watcher::Watch,
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
+    pub devices_watched: bool,
     pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
@@ -117,6 +118,7 @@ impl FileManager {
             watch: crate::watcher::Watch::default(),
             watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),
+            devices_watched: false,
             open_with: None,
             split: None,
             split_ratio: 0.5,
@@ -442,6 +444,8 @@ impl FileManager {
             | Msg::SearchDone { .. } => return self.apply_search(msg),
             Msg::SetAutoRefresh(_) | Msg::WatchChanged(_) | Msg::WatchRefresh => return self.apply_watch(msg),
             Msg::DevicesTick
+            | Msg::DevicesChanged
+            | Msg::EjectDevice(_)
             | Msg::DevicesListed(_)
             | Msg::OpenDevice(_)
             | Msg::UnmountDevice(_)

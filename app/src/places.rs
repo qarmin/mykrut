@@ -4,7 +4,7 @@ use zelazo::app::{Element, Space, Task, ViewCx};
 use zelazo::ir::{Overflow, TextAlign};
 use zelazo::widgets::{button, column, muted, progress_bar, row};
 
-use crate::devices::Device;
+use crate::devices::{Device, DeviceKind};
 use crate::icons;
 use crate::model::{FileManager, Msg};
 use crate::view::{fill, fixed};
@@ -90,11 +90,21 @@ impl FileManager {
         if d.mount.is_some() {
             line.push(Self::icon_button(
                 cx,
-                &format!("eject-{i}"),
+                &format!("unmount-{i}"),
                 "close",
                 "Unmount",
                 true,
                 Msg::UnmountDevice(i),
+            ));
+        }
+        if d.can_eject {
+            line.push(Self::icon_button(
+                cx,
+                &format!("eject-{i}"),
+                "eject",
+                "Eject",
+                true,
+                Msg::EjectDevice(i),
             ));
         }
         let mut items = vec![row(cx, &format!("device-{i}"), Space::Xs, line)];
@@ -141,11 +151,24 @@ impl FileManager {
                 ));
             }
         }
-        if !self.devices.is_empty() {
-            items.push(muted("devices-title", "Devices"));
-            for (i, d) in self.devices.iter().enumerate() {
-                items.push(Self::device_item(cx, i, d, current));
+        for (title_key, title, kinds) in [
+            ("computer-title", "Computer", [DeviceKind::Internal].as_slice()),
+            (
+                "devices-title",
+                "Devices",
+                [DeviceKind::Removable, DeviceKind::Network].as_slice(),
+            ),
+        ] {
+            let mut shown = self
+                .devices
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| kinds.contains(&d.kind))
+                .peekable();
+            if shown.peek().is_some() {
+                items.push(muted(title_key, title));
             }
+            items.extend(shown.map(|(i, d)| Self::device_item(cx, i, d, current)));
         }
         column(cx, "places", Space::Xs, items).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;

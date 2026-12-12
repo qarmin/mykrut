@@ -36,6 +36,7 @@ mod tab;
 mod tab_mgmt;
 mod thumbs;
 mod transfer;
+mod udisks;
 mod undo;
 mod view;
 mod watcher;
@@ -58,6 +59,8 @@ mod tests_features;
 mod tests_grid;
 #[cfg(test)]
 mod tests_screens;
+#[cfg(test)]
+mod tests_udisks;
 
 #[cfg(test)]
 mod perf;

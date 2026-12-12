@@ -77,6 +77,8 @@ pub enum Msg {
     SplitResize(f32),
     SidebarResize(f32),
     DevicesTick,
+    DevicesChanged,
+    EjectDevice(usize),
     DevicesListed(Vec<crate::devices::Device>),
     OpenDevice(usize),
     UnmountDevice(usize),

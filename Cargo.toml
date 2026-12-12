@@ -39,6 +39,8 @@ libc = "0.2"
 notify = "8"
 lexical-sort = "0.3"
 rayon = "1"
+zbus = "6"
+futures-lite = "2"
 
 [profile.release]
 opt-level = 3

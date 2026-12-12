@@ -1,0 +1,207 @@
+//! UDisks2 over the system bus: the list of filesystems from `GetManagedObjects`, mount, unmount, eject and a signal
+//! watcher that replaces polling. `list_from` is pure so the classification is tested without a bus.
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use futures_lite::StreamExt;
+use tracing::{debug, warn};
+use zbus::message::Type;
+use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, Variant};
+
+use crate::devices::{Device, DeviceKind};
+
+const SERVICE: &str = "org.freedesktop.UDisks2";
+const ROOT: &str = "/org/freedesktop/UDisks2";
+const BLOCK: &str = "org.freedesktop.UDisks2.Block";
+const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
+const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+const USER_MOUNTS: [&str; 3] = ["/media", "/run/media", "/mnt"];
+const INTERNAL_ESP_LIMIT: u64 = 2 << 30;
+
+pub type Props = HashMap<String, OwnedVariant>;
+pub type Interfaces = HashMap<String, Props>;
+pub type Objects = HashMap<String, Interfaces>;
+
+fn prop<T: TryFrom<OwnedVariant>>(props: &Props, name: &str) -> Option<T> {
+    props.get(name)?.try_clone().ok()?.try_into().ok()
+}
+
+fn text(props: &Props, name: &str) -> String {
+    prop::<String>(props, name).unwrap_or_default()
+}
+
+fn byte_string(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes.split(|&b| b == 0).next().unwrap_or_default()).into_owned()
+}
+
+fn mount_points(props: &Props) -> Vec<PathBuf> {
+    prop::<Vec<Vec<u8>>>(props, "MountPoints")
+        .unwrap_or_default()
+        .iter()
+        .map(|p| PathBuf::from(byte_string(p)))
+        .collect()
+}
+
+pub fn block_on<T>(future: impl std::future::Future<Output = T>) -> Result<T, String> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map(|runtime| runtime.block_on(future))
+        .map_err(|e| e.to_string())
+}
+
+pub async fn system_connection() -> Result<Connection, String> {
+    Connection::system()
+        .await
+        .map_err(|e| format!("cannot reach the system bus: {e}"))
+}
+
+/// Classifies the managed objects into the devices the sidebar shows; internal disks mounted in system places (`/`,
+/// `/boot`, `/home`) are left out because the sidebar already has the file system root.
+pub fn list_from(objects: &Objects) -> Vec<Device> {
+    let mut devices: Vec<Device> = objects
+        .iter()
+        .filter_map(|(path, interfaces)| device_of(path, interfaces, objects))
+        .collect();
+    devices.sort_by(|a, b| (a.kind, a.name.to_lowercase(), &a.device).cmp(&(b.kind, b.name.to_lowercase(), &b.device)));
+    devices
+}
+
+fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<Device> {
+    let block = interfaces.get(BLOCK)?;
+    let filesystem = interfaces.get(FILESYSTEM)?;
+    if prop::<bool>(block, "HintIgnore").unwrap_or(false) {
+        return None;
+    }
+    let drive_path = prop::<OwnedObjectPath>(block, "Drive")
+        .map(|p| p.as_str().to_owned())
+        .filter(|p| p != "/");
+    let drive = drive_path
+        .as_ref()
+        .and_then(|p| objects.get(p))
+        .and_then(|i| i.get(DRIVE));
+    let removable = drive.is_some_and(|d| prop::<bool>(d, "Removable").unwrap_or(false));
+    let mounts = mount_points(filesystem);
+    let mount = mounts.first().cloned();
+    let size = prop::<u64>(block, "Size").unwrap_or(0);
+    let system = prop::<bool>(block, "HintSystem").unwrap_or(true);
+    let user_mount = mount
+        .as_ref()
+        .is_some_and(|m| USER_MOUNTS.iter().any(|prefix| m.starts_with(prefix)));
+    let shown = match &mount {
+        Some(_) => user_mount,
+        None => removable || (!system && size > INTERNAL_ESP_LIMIT),
+    };
+    if !shown {
+        return None;
+    }
+    let device = byte_string(&prop::<Vec<u8>>(block, "Device").unwrap_or_default());
+    let label = text(block, "IdLabel");
+    let name = [label, text(block, "HintName"), drive.map_or_default(vendor_model)]
+        .into_iter()
+        .find(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| device.rsplit('/').next().unwrap_or(&device).to_owned());
+    Some(Device {
+        device,
+        object: Some(path.to_owned()),
+        drive: drive_path,
+        name,
+        mount,
+        size,
+        used_fraction: None,
+        kind: if removable {
+            DeviceKind::Removable
+        } else {
+            DeviceKind::Internal
+        },
+        can_eject: drive.is_some_and(|d| {
+            removable
+                && (prop::<bool>(d, "Ejectable").unwrap_or(false) || prop::<bool>(d, "CanPowerOff").unwrap_or(false))
+        }),
+    })
+}
+
+fn vendor_model(drive: &Props) -> String {
+    format!("{} {}", text(drive, "Vendor"), text(drive, "Model"))
+        .trim()
+        .to_owned()
+}
+
+pub async fn list(connection: &Connection) -> Result<Vec<Device>, String> {
+    let proxy = zbus::fdo::ObjectManagerProxy::builder(connection)
+        .destination(SERVICE)
+        .path(ROOT)
+        .build()
+        .await
+        .map_err(|e| format!("UDisks2: {e}"))?;
+    let managed = proxy.get_managed_objects().await.map_err(|e| format!("UDisks2: {e}"))?;
+    let objects: Objects = managed
+        .into_iter()
+        .map(|(path, interfaces)| {
+            let interfaces = interfaces
+                .into_iter()
+                .map(|(name, props)| (name.as_str().to_owned(), props))
+                .collect();
+            (path.as_str().to_owned(), interfaces)
+        })
+        .collect();
+    Ok(list_from(&objects))
+}
+
+async fn call(connection: &Connection, path: &str, interface: &str, method: &str) -> Result<zbus::Message, String> {
+    let options: HashMap<&str, Variant<'_>> = HashMap::new();
+    connection
+        .call_method(Some(SERVICE), path, Some(interface), method, &(options,))
+        .await
+        .map_err(|e| match e {
+            zbus::Error::MethodError(_, Some(text), _) => text,
+            other => other.to_string(),
+        })
+}
+
+pub async fn mount(connection: &Connection, block: &str) -> Result<PathBuf, String> {
+    let reply = call(connection, block, FILESYSTEM, "Mount").await?;
+    let path: String = reply.body().deserialize().map_err(|e| e.to_string())?;
+    Ok(PathBuf::from(path))
+}
+
+pub async fn unmount(connection: &Connection, block: &str) -> Result<(), String> {
+    call(connection, block, FILESYSTEM, "Unmount").await.map(|_| ())
+}
+
+/// Ejects the drive, or powers it off when it cannot eject (a USB stick); the caller unmounts its filesystems first.
+pub async fn eject(connection: &Connection, drive: &str) -> Result<(), String> {
+    match call(connection, drive, DRIVE, "Eject").await {
+        Ok(_) => Ok(()),
+        Err(_) => call(connection, drive, DRIVE, "PowerOff").await.map(|_| ()),
+    }
+}
+
+/// Waits for UDisks2 signals that can change the list (objects added or removed, mount points or media changed) and
+/// calls `changed` for each; returns when the bus connection ends.
+pub async fn watch(connection: &Connection, changed: &(dyn Fn() + Sync)) -> Result<(), String> {
+    let rule = MatchRule::builder()
+        .msg_type(Type::Signal)
+        .sender(SERVICE)
+        .path_namespace(ROOT)
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut signals = MessageStream::for_match_rule(rule, connection, None)
+        .await
+        .map_err(|e| e.to_string())?;
+    while let Some(signal) = signals.next().await {
+        match signal {
+            Ok(_) => changed(),
+            Err(e) => {
+                warn!(error = %e, "UDisks2 signal stream failed");
+                return Err(e.to_string());
+            }
+        }
+    }
+    debug!("UDisks2 signal stream ended");
+    Ok(())
+}
+
+pub const RECONNECT: Duration = Duration::from_secs(30);

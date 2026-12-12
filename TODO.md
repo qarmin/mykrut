@@ -24,7 +24,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Devices and remote
 
-- Devices currently come from `lsblk` polled every 3 s and `udisksctl mount/unmount` (src/devices.rs); replace with zbus UDisks2 signals (no polling, no external binaries) and add "Computer" section with internal disks.
+- UDisks2 is used over zbus (src/udisks.rs, signal watcher, no polling; tested against a fake service on a private dbus-daemon). Missing: encrypted (LUKS) unlock and mounting loop devices / disk images, ISO mount, a real-hardware check of eject vs power-off (only the fake service is tested), watching the gvfs directory works only if it exists at startup.
 - MTP: phones already mounted by gvfs show up in the Devices section and are browsed through the FUSE folder (no `mtp-rs`; mounting an unmounted phone is left to the desktop or `gio mount mtp://...`); detect unmounted MTP devices over USB and mount them from the sidebar.
 - Remote locations: ssh/sftp/smb/ftp/dav URIs typed in the location bar mount through `gio` (src/remote.rs); missing: a "Connect to server" entry in the sidebar and remembered servers.
 

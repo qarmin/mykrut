@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 use imagia::{ColorType, Image};
 use tracing::warn;
 
-use crate::devices::Device;
+use crate::devices::{Device, DeviceKind};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
@@ -90,6 +90,8 @@ pub fn devices() -> Vec<Device> {
         mount: Some(root.join("media").join(dir)),
         size,
         used_fraction: Some(used),
+        can_eject: true,
+        ..Device::default()
     };
     vec![
         mounted("USB_STICK", "USB_STICK (mock)", 16_000_000_000, 40),
@@ -99,7 +101,8 @@ pub fn devices() -> Vec<Device> {
             name: "Backup disk (mock, not mounted)".to_owned(),
             mount: None,
             size: 2_000_000_000_000,
-            used_fraction: None,
+            kind: DeviceKind::Internal,
+            ..Device::default()
         },
     ]
 }

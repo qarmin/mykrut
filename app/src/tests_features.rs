@@ -129,13 +129,15 @@ fn sample_devices(dir: &std::path::Path) -> Vec<crate::devices::Device> {
             mount: Some(dir.to_path_buf()),
             size: 8_000_000,
             used_fraction: Some(40),
+            can_eject: true,
+            ..Device::default()
         },
         Device {
             device: "/dev/sdc1".into(),
             name: "Spare".into(),
             mount: None,
             size: 500,
-            used_fraction: None,
+            ..Device::default()
         },
     ]
 }
@@ -151,6 +153,7 @@ fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
     h.click("place-2000").unwrap();
     h.settle();
     assert_eq!(h.app().tab().current, dir);
+    h.rect("unmount-0").unwrap();
     h.rect("eject-0").unwrap();
     h.rect("device-0-usage").unwrap();
     h.save_png(std::path::Path::new("../tmp/devices.png")).unwrap();
