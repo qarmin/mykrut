@@ -33,7 +33,12 @@ impl FileManager {
             [] => Task::none(),
             [row] => self.open_entry(*row),
             many => {
-                let files: Vec<PathBuf> = many.iter().filter_map(|r| self.tab().entry(*r)).filter(|e| !e.is_dir()).map(|e| e.path.clone()).collect();
+                let files: Vec<PathBuf> = many
+                    .iter()
+                    .filter_map(|r| self.tab().entry(*r))
+                    .filter(|e| !e.is_dir())
+                    .map(|e| e.path.clone())
+                    .collect();
                 if files.len() >= BULK_OPEN_CONFIRM_AT {
                     self.dialog = Some(Dialog::ConfirmOpen(files));
                 } else {
@@ -54,7 +59,10 @@ impl FileManager {
         Task::run(move || {
             let count = paths.len();
             match mykrut_core::move_to_trash(&paths) {
-                Ok(_) => Msg::Done { note: format!("{count} moved to trash"), op: Some(UndoOp::Trash { paths }) },
+                Ok(_) => Msg::Done {
+                    note: format!("{count} moved to trash"),
+                    op: Some(UndoOp::Trash { paths }),
+                },
                 Err(e) => Msg::Finished(Err(e.to_string())),
             }
         })
@@ -92,14 +100,20 @@ impl FileManager {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
             self.status_note = Some("Compressing...".to_owned());
             return Task::run(move || match crate::archive::compress(&dir, &name, &paths) {
-                Ok(path) => Msg::Done { note: "Archive created".to_owned(), op: Some(UndoOp::Create { path }) },
+                Ok(path) => Msg::Done {
+                    note: "Archive created".to_owned(),
+                    op: Some(UndoOp::Create { path }),
+                },
                 Err(e) => Msg::Finished(Err(e)),
             });
         }
         if let Dialog::BulkRename(paths) = dialog {
             let pattern = self.dialog_text.clone();
             return Task::run(move || match crate::bulk::apply(&paths, &pattern) {
-                Ok(ops) => Msg::Done { note: format!("Renamed {}", ops.len()), op: Some(UndoOp::Batch(ops)) },
+                Ok(ops) => Msg::Done {
+                    note: format!("Renamed {}", ops.len()),
+                    op: Some(UndoOp::Batch(ops)),
+                },
                 Err(e) => Msg::Finished(Err(e)),
             });
         }
@@ -122,11 +136,18 @@ impl FileManager {
             let result = match dialog {
                 Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
                     .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
-                Dialog::NewFile => create_file(&parent, &name)
-                    .map(|path| ("File created".to_owned(), Some(UndoOp::Create { path }))),
+                Dialog::NewFile => {
+                    create_file(&parent, &name).map(|path| ("File created".to_owned(), Some(UndoOp::Create { path })))
+                }
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
-                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) | Dialog::RemotePassword { .. } | Dialog::ExtractPassword { .. } | Dialog::ConfirmEmptyTrash | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
+                Dialog::ConfirmDelete(_)
+                | Dialog::BulkRename(_)
+                | Dialog::Compress(_)
+                | Dialog::RemotePassword { .. }
+                | Dialog::ExtractPassword { .. }
+                | Dialog::ConfirmEmptyTrash
+                | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },
@@ -148,12 +169,18 @@ impl FileManager {
                 match crate::archive::extract(archive, password.as_deref()) {
                     Ok(path) => ops.push(UndoOp::Create { path }),
                     Err(crate::archive::ExtractError::NeedsPassword) => {
-                        return Msg::ExtractNeedsPassword { archives: archives.iter().skip(i).cloned().collect(), retry: password.is_some() };
+                        return Msg::ExtractNeedsPassword {
+                            archives: archives.iter().skip(i).cloned().collect(),
+                            retry: password.is_some(),
+                        };
                     }
                     Err(crate::archive::ExtractError::Failed(e)) => return Msg::Finished(Err(e)),
                 }
             }
-            Msg::Done { note: format!("Extracted {}", ops.len()), op: Some(UndoOp::Batch(ops)) }
+            Msg::Done {
+                note: format!("Extracted {}", ops.len()),
+                op: Some(UndoOp::Batch(ops)),
+            }
         })
     }
 }

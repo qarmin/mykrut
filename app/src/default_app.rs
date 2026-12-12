@@ -281,7 +281,10 @@ fn parse_mimeapps_default(raw: &str, mime: &str) -> Option<String> {
 /// Display name of the default application for `path`, if one is configured and installed.
 pub fn default_app_name(path: &Path) -> Option<String> {
     let id = default_desktop_id(&mime_for(path)?)?;
-    application_dirs().into_iter().find_map(|dir| parse_desktop_entry(&dir.join(&id))).map(|e| e.name)
+    application_dirs()
+        .into_iter()
+        .find_map(|dir| parse_desktop_entry(&dir.join(&id)))
+        .map(|e| e.name)
 }
 
 fn application_dirs() -> Vec<PathBuf> {
@@ -316,8 +319,14 @@ mod tests {
     #[test]
     fn parses_default_applications_section() {
         let raw = "[Added Associations]\nfoo=bar.desktop\n[Default Applications]\ntext/plain=gedit.desktop;\nimage/jpeg=eog.desktop;feh.desktop;\n";
-        assert_eq!(parse_mimeapps_default(raw, "text/plain").as_deref(), Some("gedit.desktop"));
-        assert_eq!(parse_mimeapps_default(raw, "image/jpeg").as_deref(), Some("eog.desktop"));
+        assert_eq!(
+            parse_mimeapps_default(raw, "text/plain").as_deref(),
+            Some("gedit.desktop")
+        );
+        assert_eq!(
+            parse_mimeapps_default(raw, "image/jpeg").as_deref(),
+            Some("eog.desktop")
+        );
         assert_eq!(parse_mimeapps_default(raw, "foo"), None);
     }
 
@@ -325,10 +334,19 @@ mod tests {
     fn upsert_replaces_or_appends_without_touching_other_lines() {
         let raw = "[Default Applications]\na/b=x.desktop\n[Added Associations]\nk=v\n";
         let out = upsert_default_app(raw, "a/b", "y.desktop");
-        assert_eq!(out, "[Default Applications]\na/b=y.desktop\n[Added Associations]\nk=v\n");
+        assert_eq!(
+            out,
+            "[Default Applications]\na/b=y.desktop\n[Added Associations]\nk=v\n"
+        );
         let out = upsert_default_app(raw, "c/d", "z.desktop");
-        assert_eq!(out, "[Default Applications]\na/b=x.desktop\nc/d=z.desktop\n[Added Associations]\nk=v\n");
-        assert_eq!(upsert_default_app("", "c/d", "z.desktop"), "[Default Applications]\nc/d=z.desktop\n");
+        assert_eq!(
+            out,
+            "[Default Applications]\na/b=x.desktop\nc/d=z.desktop\n[Added Associations]\nk=v\n"
+        );
+        assert_eq!(
+            upsert_default_app("", "c/d", "z.desktop"),
+            "[Default Applications]\nc/d=z.desktop\n"
+        );
     }
 
     #[test]
@@ -343,9 +361,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mykrut-desktop-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shown = dir.join("a.desktop");
-        std::fs::write(&shown, "[Desktop Entry]\nType=Application\nName=Vim\nExec=vim %F\nMimeType=text/plain;\n").unwrap();
+        std::fs::write(
+            &shown,
+            "[Desktop Entry]\nType=Application\nName=Vim\nExec=vim %F\nMimeType=text/plain;\n",
+        )
+        .unwrap();
         let hidden = dir.join("b.desktop");
-        std::fs::write(&hidden, "[Desktop Entry]\nType=Application\nName=H\nExec=h\nNoDisplay=true\n").unwrap();
+        std::fs::write(
+            &hidden,
+            "[Desktop Entry]\nType=Application\nName=H\nExec=h\nNoDisplay=true\n",
+        )
+        .unwrap();
         let entry = parse_desktop_entry(&shown).unwrap();
         assert!(entry.show && entry.name == "Vim" && entry.mime_types == ["text/plain"]);
         assert!(!parse_desktop_entry(&hidden).unwrap().show);

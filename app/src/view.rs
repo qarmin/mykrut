@@ -1,11 +1,15 @@
 use zelazo_app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo_ir::tokens::color;
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token};
-use zelazo_widgets::{ElementExt, Split, split_view, button, checkbox, muted, row, separator, text_input, with_tooltip};
+use zelazo_ir::{
+    Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
+};
+use zelazo_widgets::{
+    ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip,
+};
 
 use crate::format_util::human_size;
-use crate::icons;
 use crate::grid_view::{cell_height, grid_key};
+use crate::icons;
 use crate::model::{FileManager, Msg};
 use crate::nav::Nav;
 use crate::tab::ViewMode;
@@ -27,14 +31,21 @@ fn tab_style(selected: bool) -> Style {
         fill: Some(Token::new(fill)),
         border,
         radius: Some(Token::new(zelazo_ir::tokens::radius::SM)),
-        foreground: Some(Token::new(if selected { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
+        foreground: Some(Token::new(if selected {
+            color::ON_SURFACE
+        } else {
+            color::ON_SURFACE_MUTED
+        })),
         ..Style::default()
     }
 }
 
 pub fn fixed(width: f32) -> LayoutStyle {
     LayoutStyle {
-        size: Size { width: Dimension::Px(width), height: Dimension::Auto },
+        size: Size {
+            width: Dimension::Px(width),
+            height: Dimension::Auto,
+        },
         shrink: 0.0,
         ..LayoutStyle::default()
     }
@@ -44,7 +55,10 @@ pub fn fill<Msg>(element: Element<Msg>) -> Element<Msg> {
     element.map_node(|mut node| {
         node.layout.grow = 1.0;
         node.layout.basis = Dimension::Px(0.0);
-        node.layout.min_size = Size { width: Dimension::Px(0.0), height: Dimension::Px(0.0) };
+        node.layout.min_size = Size {
+            width: Dimension::Px(0.0),
+            height: Dimension::Px(0.0),
+        };
         node
     })
 }
@@ -65,9 +79,15 @@ impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let nav = self.nav_geometry(cx);
-        let body = split_view("body", Split::Horizontal, self.sidebar_px, self.sidebar(cx), fill(self.panes(cx)))
-            .limits(120.0, 500.0)
-            .on_resize(Msg::SidebarResize);
+        let body = split_view(
+            "body",
+            Split::Horizontal,
+            self.sidebar_px,
+            self.sidebar(cx),
+            fill(self.panes(cx)),
+        )
+        .limits(120.0, 500.0)
+        .on_resize(Msg::SidebarResize);
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
@@ -75,7 +95,10 @@ impl FileManager {
                 padding: Edges::all(cx.space(Space::Sm)),
                 ..LayoutStyle::default()
             })
-            .style(Style { fill: Some(Token::new(color::BACKGROUND)), ..Style::default() })
+            .style(Style {
+                fill: Some(Token::new(color::BACKGROUND)),
+                ..Style::default()
+            })
             .with_children([self.tab_strip(cx), self.toolbar(cx), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
                 zelazo_widgets::error_text("root-warning", "Running as root: changes affect the whole system")
@@ -124,13 +147,21 @@ impl FileManager {
         match self.tab().mode {
             ViewMode::List => {
                 let viewport = cx.viewport(&files_key(self.active)).map_or(400.0, |s| s.height);
-                Nav { page: ((viewport / ROW_HEIGHT) as usize).saturating_sub(2).max(1), cols: 1 }
+                Nav {
+                    page: ((viewport / ROW_HEIGHT) as usize).saturating_sub(2).max(1),
+                    cols: 1,
+                }
             }
             ViewMode::Grid => {
                 let cols = self.grid_columns(cx, self.active);
                 let viewport = cx.viewport(&grid_key(self.active)).map_or(400.0, |s| s.height);
-                let rows = ((viewport / cell_height(self.item_size)) as usize).saturating_sub(1).max(1);
-                Nav { page: rows * cols, cols }
+                let rows = ((viewport / cell_height(self.item_size)) as usize)
+                    .saturating_sub(1)
+                    .max(1);
+                Nav {
+                    page: rows * cols,
+                    cols,
+                }
             }
         }
     }
@@ -150,16 +181,26 @@ impl FileManager {
             let title = self.tab_at(ti).current.display().to_string();
             let active = ti == self.active;
             let header = Element::text(format!("pane-{ti}-title"), title)
-                .layout(LayoutStyle { padding: Edges::symmetric(2.0, 6.0), ..LayoutStyle::default() })
+                .layout(LayoutStyle {
+                    padding: Edges::symmetric(2.0, 6.0),
+                    ..LayoutStyle::default()
+                })
                 .style(
                     Style {
-                        foreground: Some(Token::new(if active { color::ON_SURFACE } else { color::ON_SURFACE_MUTED })),
+                        foreground: Some(Token::new(if active {
+                            color::ON_SURFACE
+                        } else {
+                            color::ON_SURFACE_MUTED
+                        })),
                         ..Style::default()
                     }
                     .text_overflow(TextOverflow::Ellipsis),
                 );
             let body = Element::container(format!("pane-{ti}"))
-                .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    ..LayoutStyle::default()
+                })
                 .child(header)
                 .child(fill(self.files(cx, ti)));
             fill(body)
@@ -173,7 +214,10 @@ impl FileManager {
 
     pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
-        let mut node = button(cx, key, tip.to_owned()).ghost().disabled(!enabled).build::<Msg>();
+        let mut node = button(cx, key, tip.to_owned())
+            .ghost()
+            .disabled(!enabled)
+            .build::<Msg>();
         node = node.map_node(|mut n| {
             n.children.clear();
             n.layout.padding = Edges::all(6.0);
@@ -193,7 +237,10 @@ impl FileManager {
             let style = tab_style(selected);
             let mut label = Element::new(key.as_str(), Role::Tab)
                 .named(tab.title())
-                .state(State { selected, ..State::default() })
+                .state(State {
+                    selected,
+                    ..State::default()
+                })
                 .layout(LayoutStyle {
                     direction: FlexDirection::Row,
                     align_items: Align::Center,
@@ -208,7 +255,10 @@ impl FileManager {
             if many {
                 let close = Element::new(format!("{key}-close"), Role::Button)
                     .named("Close tab")
-                    .layout(LayoutStyle { padding: Edges::all(2.0), ..LayoutStyle::default() })
+                    .layout(LayoutStyle {
+                        padding: Edges::all(2.0),
+                        ..LayoutStyle::default()
+                    })
                     .child(icons::mono::<Msg>(format!("{key}-close-icon"), "close", 12))
                     .on_press(Msg::CloseTab(i));
                 label = label.child(close);
@@ -236,7 +286,14 @@ impl FileManager {
             Space::Xs,
             [
                 Self::icon_button(cx, "back", "back", "Back", !self.tab().back.is_empty(), Msg::Back),
-                Self::icon_button(cx, "forward", "forward", "Forward", !self.tab().forward.is_empty(), Msg::Forward),
+                Self::icon_button(
+                    cx,
+                    "forward",
+                    "forward",
+                    "Forward",
+                    !self.tab().forward.is_empty(),
+                    Msg::Forward,
+                ),
                 Self::icon_button(cx, "up", "up", "Up", self.tab().can_go_up(), Msg::Up),
                 Self::icon_button(cx, "home", "home", "Home", true, Msg::Home),
                 Self::icon_button(cx, "refresh", "refresh", "Refresh", true, Msg::Refresh),
@@ -244,7 +301,11 @@ impl FileManager {
                 Self::icon_button(
                     cx,
                     "view",
-                    if self.tab().mode == ViewMode::List { "view-grid-medium" } else { "view-list" },
+                    if self.tab().mode == ViewMode::List {
+                        "view-grid-medium"
+                    } else {
+                        "view-list"
+                    },
                     "Toggle grid view",
                     true,
                     Msg::ToggleView,
@@ -254,7 +315,14 @@ impl FileManager {
                 Self::icon_button(cx, "copy", "copy", "Copy", has_selection, Msg::Copy),
                 Self::icon_button(cx, "cut", "cut", "Cut", has_selection, Msg::Cut),
                 Self::icon_button(cx, "paste", "paste", "Paste", true, Msg::Paste),
-                Self::icon_button(cx, "trash", "delete", "Move to trash", has_selection, Msg::TrashSelected),
+                Self::icon_button(
+                    cx,
+                    "trash",
+                    "delete",
+                    "Move to trash",
+                    has_selection,
+                    Msg::TrashSelected,
+                ),
                 hidden,
             ],
         )
@@ -269,7 +337,11 @@ impl FileManager {
                 std::path::Component::RootDir => "/".to_owned(),
                 other => other.as_os_str().to_string_lossy().into_owned(),
             };
-            crumbs.push(button(cx, &format!("crumb-{i}"), label).ghost().on_press(Msg::Go(acc.clone())));
+            crumbs.push(
+                button(cx, &format!("crumb-{i}"), label)
+                    .ghost()
+                    .on_press(Msg::Go(acc.clone())),
+            );
         }
         let strip = row(cx, "crumb-strip", Space::Xs, crumbs).map_node(|mut n| {
             n.layout.overflow_x = Overflow::Clip;
@@ -278,17 +350,25 @@ impl FileManager {
             n
         });
         Element::container("breadcrumbs")
-            .layout(LayoutStyle { direction: cx.row_direction(), align_items: Align::Center, ..LayoutStyle::default() })
+            .layout(LayoutStyle {
+                direction: cx.row_direction(),
+                align_items: Align::Center,
+                ..LayoutStyle::default()
+            })
             .on_pointer_down(|_| Msg::EditPath)
             .child(strip)
     }
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let free = self
-            .tab()
-            .free_space
-            .map_or_else(String::new, |d| format!("{} free of {}", human_size(d.free), human_size(d.total)));
+        let free = self.tab().free_space.map_or_else(String::new, |d| {
+            format!("{} free of {}", human_size(d.free), human_size(d.total))
+        });
         let free = muted("status-free", free);
-        row(cx, "status-bar", Space::Md, [fill(muted("status", self.status())), free])
+        row(
+            cx,
+            "status-bar",
+            Space::Md,
+            [fill(muted("status", self.status())), free],
+        )
     }
 }

@@ -17,7 +17,11 @@ pub fn set_mono(mono: bool) {
 
 /// A file type icon in the style chosen in the settings.
 pub fn themed<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
-    if MONO.load(Ordering::Relaxed) { mono(key, name, size) } else { colored(key, name, size) }
+    if MONO.load(Ordering::Relaxed) {
+        mono(key, name, size)
+    } else {
+        colored(key, name, size)
+    }
 }
 
 pub type Assets = SharedAssets<SvgAssets>;
@@ -32,7 +36,11 @@ pub fn assets(shared: SharedAssets) -> Assets {
 
 fn fixed_square(size: u32) -> LayoutStyle {
     let px = Dimension::Px(size as f32);
-    LayoutStyle { size: Size { width: px, height: px }, shrink: 0.0, ..LayoutStyle::default() }
+    LayoutStyle {
+        size: Size { width: px, height: px },
+        shrink: 0.0,
+        ..LayoutStyle::default()
+    }
 }
 
 /// A monochrome toolbar icon, tinted with the text color.
@@ -55,10 +63,20 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> E
     }
     let badge = (size / 2).max(8);
     let emblem = themed(format!("{key}-link"), "symlink-emblem", badge).layout(LayoutStyle {
-        size: Size { width: Dimension::Px(badge as f32), height: Dimension::Px(badge as f32) },
+        size: Size {
+            width: Dimension::Px(badge as f32),
+            height: Dimension::Px(badge as f32),
+        },
         position: Position::Absolute,
-        inset: Edges { top: None, right: Some(0.0), bottom: Some(0.0), left: None },
+        inset: Edges {
+            top: None,
+            right: Some(0.0),
+            bottom: Some(0.0),
+            left: None,
+        },
         ..LayoutStyle::default()
     });
-    Element::container(format!("{key}-linkbox")).layout(fixed_square(size)).with_children([icon, emblem])
+    Element::container(format!("{key}-linkbox"))
+        .layout(fixed_square(size))
+        .with_children([icon, emblem])
 }

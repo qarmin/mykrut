@@ -109,7 +109,10 @@ pub enum Msg {
     },
     StartBulkRename,
     Extract,
-    ExtractNeedsPassword { archives: Vec<PathBuf>, retry: bool },
+    ExtractNeedsPassword {
+        archives: Vec<PathBuf>,
+        retry: bool,
+    },
     StartCompress,
     OpenSettings,
     CloseSettings,

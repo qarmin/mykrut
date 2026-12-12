@@ -79,7 +79,11 @@ fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
 fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
     use std::io::Read;
     let mut head = Vec::new();
-    std::fs::File::open(path).ok()?.take(1 << 20).read_to_end(&mut head).ok()?;
+    std::fs::File::open(path)
+        .ok()?
+        .take(1 << 20)
+        .read_to_end(&mut head)
+        .ok()?;
     let info = imagia::info(&head).ok()?;
     Some((info.width, info.height))
 }
@@ -112,7 +116,14 @@ fn image_rows(path: &Path) -> Vec<(String, String)> {
         };
         push("Camera make", exif.make());
         push("Camera model", exif.model());
-        push("Lens", exif.get(Tag { ifd: Ifd::Exif, id: 0xA434 }).map(|v| v.to_string()));
+        push(
+            "Lens",
+            exif.get(Tag {
+                ifd: Ifd::Exif,
+                id: 0xA434,
+            })
+            .map(|v| v.to_string()),
+        );
         push("Taken", exif.date_time_original());
         push("Exposure", exif.exposure_time().map(format_exposure));
         push("Aperture", exif.f_number().map(|f| format!("f/{f:.1}")));
@@ -212,14 +223,22 @@ mod exif_tests {
     fn exif_rows_come_from_imagia() {
         let image = Image::from_u8(16, 16, ColorType::Rgb, vec![120; 16 * 16 * 3]).unwrap();
         let jpeg = image
-            .encode(Encode::Jpeg { quality: 90, subsampling: Subsampling::S420 })
+            .encode(Encode::Jpeg {
+                quality: 90,
+                subsampling: Subsampling::S420,
+            })
             .unwrap();
-        let tagged = imagia::edit_exif(&jpeg, |exif| exif.set("Make", "ACME")).unwrap().into_owned();
+        let tagged = imagia::edit_exif(&jpeg, |exif| exif.set("Make", "ACME"))
+            .unwrap()
+            .into_owned();
         let path = std::env::temp_dir().join(format!("mykrut-exif-{}.jpg", std::process::id()));
         std::fs::write(&path, tagged).unwrap();
         let rows = image_rows(&path);
         let _ = std::fs::remove_file(&path);
-        assert!(rows.contains(&("Camera make".to_owned(), "ACME".to_owned())), "{rows:?}");
+        assert!(
+            rows.contains(&("Camera make".to_owned(), "ACME".to_owned())),
+            "{rows:?}"
+        );
         assert!(rows.iter().any(|(k, v)| k == "Dimensions" && v.contains("16")));
     }
 }

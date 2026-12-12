@@ -21,7 +21,12 @@ fn write_png(path: &Path, w: u32, h: u32, rgb: [u8; 3]) {
 fn grid_fixture(name: &str, images: usize) -> std::path::PathBuf {
     let dir = fixture(name);
     for i in 0..images {
-        write_png(&dir.join(format!("img{i:03}.png")), 640, 480, [(i * 20 % 255) as u8, 120, 200]);
+        write_png(
+            &dir.join(format!("img{i:03}.png")),
+            640,
+            480,
+            [(i * 20 % 255) as u8, 120, 200],
+        );
     }
     dir
 }
@@ -35,7 +40,11 @@ fn grid_mode_loads_thumbnails_and_draws_them() {
     loop {
         h.settle();
         let app = h.app();
-        let loaded = app.tab().entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count();
+        let loaded = app
+            .tab()
+            .entries()
+            .filter(|e| app.thumbs.ready(&e.path).is_some())
+            .count();
         if loaded == 6 {
             break;
         }
@@ -80,12 +89,19 @@ fn thumbnail_memory_is_kept_under_the_budget() {
     for path in &paths {
         thumbs.finished(
             path.clone(),
-            Some(crate::thumbs::Ready { source: "x".into(), width: 256, height: 256 }),
+            Some(crate::thumbs::Ready {
+                source: "x".into(),
+                width: 256,
+                height: 256,
+            }),
         );
     }
     assert!(thumbs.used_bytes() > 1024 * 1024);
     let _ = thumbs.pump(&[(0, h.app().tab())]);
-    assert!(thumbs.used_bytes() <= 1024 * 1024 + 256 * 256 * 4 * 200, "evicted far entries only");
+    assert!(
+        thumbs.used_bytes() <= 1024 * 1024 + 256 * 256 * 4 * 200,
+        "evicted far entries only"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -102,7 +118,11 @@ fn screenshot_grid() {
         std::thread::sleep(Duration::from_millis(20));
     }
     h.settle();
-    h.send(Msg::RowDown { row: 3, modifiers: Modifiers::NONE, clicks: 1 });
+    h.send(Msg::RowDown {
+        row: 3,
+        modifiers: Modifiers::NONE,
+        clicks: 1,
+    });
     h.settle();
     h.save_png(Path::new("../tmp/screenshot_grid.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -121,7 +141,11 @@ fn both_grid_panes_load_their_thumbnails() {
     loop {
         h.settle();
         let app = h.app();
-        let loaded: usize = app.tabs.iter().map(|t| t.entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count()).sum();
+        let loaded: usize = app
+            .tabs
+            .iter()
+            .map(|t| t.entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count())
+            .sum();
         if loaded == 7 {
             break;
         }

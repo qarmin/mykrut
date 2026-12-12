@@ -26,7 +26,9 @@ pub enum Action {
 impl Action {
     fn item(self, can_paste: bool, single: bool, all_archives: bool, default_app: Option<&str>) -> MenuItem {
         match self {
-            Self::Open => MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}"))),
+            Self::Open => {
+                MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}")))
+            }
             Self::OpenWith => MenuItem::new("Open with..."),
             Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
             Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
@@ -47,9 +49,29 @@ impl Action {
 }
 
 pub fn actions_for(on_row: bool) -> Vec<Action> {
-    use Action::{OpenWith, AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewFile, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    use Action::{
+        AddBookmark, BulkRename, Compress, Copy, Cut, Extract, NewFile, NewFolder, NewTab, Open, OpenWith, Paste,
+        Properties, Refresh, Rename, Trash,
+    };
     if on_row {
-        vec![Open, OpenWith, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, NewFile, Refresh, Properties]
+        vec![
+            Open,
+            OpenWith,
+            NewTab,
+            Rename,
+            BulkRename,
+            Extract,
+            Compress,
+            Trash,
+            Copy,
+            Cut,
+            Paste,
+            AddBookmark,
+            NewFolder,
+            NewFile,
+            Refresh,
+            Properties,
+        ]
     } else {
         vec![Paste, NewFolder, NewFile, Refresh]
     }
@@ -57,12 +79,18 @@ pub fn actions_for(on_row: bool) -> Vec<Action> {
 
 impl FileManager {
     pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
-        let Some(menu) = &self.menu else { return Element::container("no-menu") };
+        let Some(menu) = &self.menu else {
+            return Element::container("no-menu");
+        };
         let can_paste = self.clipboard.is_some();
         let single = self.tab().selected.len() == 1;
         let selected = self.tab().selected_entries();
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
-        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single, all_archives, menu.default_app.as_deref())).collect();
+        let items: Vec<MenuItem> = menu
+            .actions
+            .iter()
+            .map(|a| a.item(can_paste, single, all_archives, menu.default_app.as_deref()))
+            .collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
     }
 
@@ -95,6 +123,9 @@ mod tests {
     #[test]
     fn open_label_names_the_default_app() {
         assert_eq!(Action::Open.item(false, true, false, None).label, "Open");
-        assert_eq!(Action::Open.item(false, true, false, Some("Kate")).label, "Open with Kate");
+        assert_eq!(
+            Action::Open.item(false, true, false, Some("Kate")).label,
+            "Open with Kate"
+        );
     }
 }

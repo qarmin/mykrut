@@ -2,8 +2,8 @@ use mykrut_core::copy_progress::Op;
 use zelazo_app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
-use crate::undo::UndoOp;
 use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};
+use crate::undo::UndoOp;
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
     Task::run(|| match mykrut_core::trash_io::empty_trash() {
@@ -18,7 +18,11 @@ impl FileManager {
         if paths.is_empty() {
             return Task::none();
         }
-        self.status_note = Some(format!("{} {} item(s)", if op == Op::Copy { "Copied" } else { "Cut" }, paths.len()));
+        self.status_note = Some(format!(
+            "{} {} item(s)",
+            if op == Op::Copy { "Copied" } else { "Cut" },
+            paths.len()
+        ));
         let text = paths.iter().map(|p| path_to_uri(p)).collect::<Vec<_>>().join("\n");
         self.clipboard = Some(ClipboardJob { paths, op });
         if crate::mock::is_mock() {
@@ -65,7 +69,10 @@ impl FileManager {
                 }
             }
             Msg::DropFiles(paths) => {
-                if !paths.is_empty() && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) && self.transfer.is_none() {
+                if !paths.is_empty()
+                    && !paths.iter().any(|p| crate::mock::outside_sandbox(p))
+                    && self.transfer.is_none()
+                {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
@@ -87,7 +94,11 @@ impl FileManager {
                 return Task::run(move || {
                     let failed: Vec<String> = paths
                         .iter()
-                        .filter_map(|p| mykrut_core::trash_io::restore(p).err().map(|e| format!("{}: {e:#}", p.display())))
+                        .filter_map(|p| {
+                            mykrut_core::trash_io::restore(p)
+                                .err()
+                                .map(|e| format!("{}: {e:#}", p.display()))
+                        })
                         .collect();
                     match failed.first() {
                         Some(first) => Msg::Finished(Err(first.clone())),
@@ -134,7 +145,9 @@ impl FileManager {
                     self.record(if op == Op::Move {
                         UndoOp::Move { pairs: summary.dests }
                     } else {
-                        UndoOp::Copy { dests: summary.dests.iter().map(|(_, d)| d.clone()).collect() }
+                        UndoOp::Copy {
+                            dests: summary.dests.iter().map(|(_, d)| d.clone()).collect(),
+                        }
                     });
                 }
                 return self.reload_all();

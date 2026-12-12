@@ -6,10 +6,18 @@ use zelazo_widgets::{button, checkbox, dialog, label, muted, radio_group, row, s
 use crate::dialogs::dismissable;
 use crate::model::{FileManager, Msg};
 
-const THUMB_SIZES: [ThumbSize; 4] = [ThumbSize::Normal, ThumbSize::Large, ThumbSize::XLarge, ThumbSize::XxLarge];
+const THUMB_SIZES: [ThumbSize; 4] = [
+    ThumbSize::Normal,
+    ThumbSize::Large,
+    ThumbSize::XLarge,
+    ThumbSize::XxLarge,
+];
 
 pub fn thumb_size_from_index(index: u8) -> ThumbSize {
-    THUMB_SIZES.get(usize::from(index)).copied().unwrap_or(ThumbSize::XLarge)
+    THUMB_SIZES
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or(ThumbSize::XLarge)
 }
 
 pub fn theme_for(dark: bool) -> Theme {
@@ -60,9 +68,15 @@ impl FileManager {
     }
 
     pub(crate) fn settings_dialog(&self, cx: &ViewCx) -> Element<Msg> {
-        let theme = radio_group(cx, "set-theme", "Theme", ["Dark", "Light"], Some(usize::from(!self.dark_theme)))
-            .horizontal()
-            .on_select(|i| Msg::SetDarkTheme(i == 0));
+        let theme = radio_group(
+            cx,
+            "set-theme",
+            "Theme",
+            ["Dark", "Light"],
+            Some(usize::from(!self.dark_theme)),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetDarkTheme(i == 0));
         let thumbs = radio_group(
             cx,
             "set-thumbs",
@@ -77,13 +91,18 @@ impl FileManager {
             .on_change(|v| Msg::SetItemSize(v as u32));
         let hidden = checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden);
         let column = |i: usize, key: &str, name: &str| {
-            checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true)).on_toggle(move |v| Msg::SetColumn(i, v))
+            checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true))
+                .on_toggle(move |v| Msg::SetColumn(i, v))
         };
         let columns = row(
             cx,
             "set-columns",
             Space::Md,
-            [column(0, "set-col-size", "Size"), column(1, "set-col-modified", "Modified"), column(2, "set-col-kind", "Type")],
+            [
+                column(0, "set-col-size", "Size"),
+                column(1, "set-col-modified", "Modified"),
+                column(2, "set-col-kind", "Type"),
+            ],
         );
         let body = [
             label("set-theme-title", "Theme"),
@@ -94,12 +113,22 @@ impl FileManager {
             item,
             hidden,
             checkbox(cx, "set-mono-icons", "Monochrome file icons", self.mono_icons).on_toggle(Msg::SetMonoIcons),
-            checkbox(cx, "set-auto-refresh", "Refresh automatically when files change (experimental)", self.auto_refresh)
-                .on_toggle(Msg::SetAutoRefresh),
+            checkbox(
+                cx,
+                "set-auto-refresh",
+                "Refresh automatically when files change (experimental)",
+                self.auto_refresh,
+            )
+            .on_toggle(Msg::SetAutoRefresh),
             label("set-col-title", "List columns"),
             columns,
             muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
-            row(cx, "set-buttons", Space::Sm, [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)]),
+            row(
+                cx,
+                "set-buttons",
+                Space::Sm,
+                [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
+            ),
         ];
         dismissable(dialog(cx, "settings-dialog", "Settings", body), Msg::CloseSettings)
     }

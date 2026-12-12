@@ -55,7 +55,10 @@ fn rwx(mode: u32) -> String {
 fn owner_rows(path: &std::path::Path) -> Vec<(String, String)> {
     use std::os::unix::fs::MetadataExt;
     match std::fs::symlink_metadata(path) {
-        Ok(m) => vec![("Owner".to_owned(), format!("{}:{}", format_user(m.uid()), format_group(m.gid())))],
+        Ok(m) => vec![(
+            "Owner".to_owned(),
+            format!("{}:{}", format_user(m.uid()), format_group(m.gid())),
+        )],
         Err(_) => Vec::new(),
     }
 }
@@ -68,20 +71,41 @@ impl Properties {
         if let [entry] = entries {
             title = entry.name().to_owned();
             rows.push(("Type".to_owned(), kind_text(entry.mime.as_deref(), entry.is_dir())));
-            let parent = entry.path.parent().map_or_else(String::new, |p| p.display().to_string());
+            let parent = entry
+                .path
+                .parent()
+                .map_or_else(String::new, |p| p.display().to_string());
             rows.push(("Location".to_owned(), parent));
             if !entry.is_dir() {
-                rows.push(("Size".to_owned(), format!("{} ({} bytes)", human_size(entry.size), entry.size)));
+                rows.push((
+                    "Size".to_owned(),
+                    format!("{} ({} bytes)", human_size(entry.size), entry.size),
+                ));
             }
             rows.push(("Modified".to_owned(), human_mtime(entry.mtime)));
-            rows.push(("Permissions".to_owned(), format!("{} ({:03o})", rwx(entry.permissions.mode), entry.permissions.mode & 0o777)));
+            rows.push((
+                "Permissions".to_owned(),
+                format!(
+                    "{} ({:03o})",
+                    rwx(entry.permissions.mode),
+                    entry.permissions.mode & 0o777
+                ),
+            ));
             rows.extend(owner_rows(&entry.path));
-            let media = if entry.is_dir() { None } else { Some(probe(&entry.path, entry.mime.as_deref())) };
-            (media_title, media_rows) = media.map_or_else(|| (String::new(), Vec::new()), |m| (m.kind.label().to_owned(), m.rows));
+            let media = if entry.is_dir() {
+                None
+            } else {
+                Some(probe(&entry.path, entry.mime.as_deref()))
+            };
+            (media_title, media_rows) =
+                media.map_or_else(|| (String::new(), Vec::new()), |m| (m.kind.label().to_owned(), m.rows));
         } else {
             title = format!("{} items", entries.len());
             let files = entries.iter().filter(|e| !e.is_dir()).count();
-            rows.push(("Contents".to_owned(), format!("{} folders, {files} files", entries.len() - files)));
+            rows.push((
+                "Contents".to_owned(),
+                format!("{} folders, {files} files", entries.len() - files),
+            ));
             media_title = String::new();
             media_rows = Vec::new();
         }
@@ -90,13 +114,31 @@ impl Properties {
         let loose_files = entries.iter().filter(|e| !e.is_dir()).count() as u64;
         let counting = !dirs.is_empty() || entries.len() > 1;
         if counting {
-            spawn_count(dirs, Counts { files: loose_files, folders: 0, bytes: loose }, cancel.clone(), inbox.clone());
+            spawn_count(
+                dirs,
+                Counts {
+                    files: loose_files,
+                    folders: 0,
+                    bytes: loose,
+                },
+                cancel.clone(),
+                inbox.clone(),
+            );
         }
         let chmod = match entries {
             [entry] => Some((entry.path.clone(), entry.permissions.mode & 0o777)),
             _ => None,
         };
-        Self { title, rows, media_title, media_rows, counts: None, counting, chmod, cancel }
+        Self {
+            title,
+            rows,
+            media_title,
+            media_rows,
+            counts: None,
+            counting,
+            chmod,
+            cancel,
+        }
     }
 }
 
@@ -108,7 +150,11 @@ fn spawn_count(dirs: Vec<PathBuf>, base: Counts, cancel: CancelFlag, inbox: Inbo
             let live_inbox = inbox.clone();
             let stats = deep_count(dir, &cancel, move |s| {
                 live_inbox.send(Msg::PropsCount(
-                    Counts { files: before.files + s.files, folders: before.folders + s.folders, bytes: before.bytes + s.bytes },
+                    Counts {
+                        files: before.files + s.files,
+                        folders: before.folders + s.folders,
+                        bytes: before.bytes + s.bytes,
+                    },
                     false,
                 ));
             });
@@ -142,7 +188,9 @@ impl FileManager {
                 }
             }
             Msg::PropsApplyMode => {
-                let Some((path, mode)) = self.properties.take().and_then(|p| p.chmod.clone()) else { return Task::none() };
+                let Some((path, mode)) = self.properties.take().and_then(|p| p.chmod.clone()) else {
+                    return Task::none();
+                };
                 return Task::run(move || match mykrut_core::set_permissions(&path, mode) {
                     Ok(()) => Msg::Finished(Ok(format!("Permissions set to {mode:03o}"))),
                     Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
@@ -164,10 +212,13 @@ impl FileManager {
             .into_iter()
             .enumerate()
             .map(|(i, (who, base))| {
-                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)].into_iter().map(|(what, weight)| {
-                    let bit = base * weight;
-                    checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0).on_toggle(move |on| Msg::PropsMode(bit, on))
-                });
+                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)]
+                    .into_iter()
+                    .map(|(what, weight)| {
+                        let bit = base * weight;
+                        checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0)
+                            .on_toggle(move |on| Msg::PropsMode(bit, on))
+                    });
                 let mut cells = vec![muted(&format!("perm-{i}-who"), who)];
                 cells.extend(boxes);
                 row(cx, &format!("perm-{i}"), Space::Md, cells)
@@ -178,29 +229,61 @@ impl FileManager {
 
     pub(crate) fn properties_dialog(cx: &ViewCx, props: &Properties) -> Element<Msg> {
         let line = |key: String, name: &str, value: &str| {
-            row(cx, &key, Space::Md, [muted(&format!("{key}-name"), name.to_owned()), label(&format!("{key}-value"), value.to_owned())])
+            row(
+                cx,
+                &key,
+                Space::Md,
+                [
+                    muted(&format!("{key}-name"), name.to_owned()),
+                    label(&format!("{key}-value"), value.to_owned()),
+                ],
+            )
         };
-        let mut body: Vec<Element<Msg>> = props.rows.iter().enumerate().map(|(i, (n, v))| line(format!("prop-{i}"), n, v)).collect();
+        let mut body: Vec<Element<Msg>> = props
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(i, (n, v))| line(format!("prop-{i}"), n, v))
+            .collect();
         if let Some(c) = props.counts {
             let suffix = if props.counting { " (counting...)" } else { "" };
             body.push(line(
                 "prop-total".to_owned(),
                 "Total size",
-                &format!("{} in {} files, {} folders{suffix}", human_size(c.bytes), c.files, c.folders),
+                &format!(
+                    "{} in {} files, {} folders{suffix}",
+                    human_size(c.bytes),
+                    c.files,
+                    c.folders
+                ),
             ));
         } else if props.counting {
             body.push(line("prop-total".to_owned(), "Total size", "counting..."));
         }
         if !props.media_rows.is_empty() {
             body.push(muted("prop-media-title", props.media_title.clone()));
-            body.extend(props.media_rows.iter().enumerate().map(|(i, (n, v))| line(format!("media-{i}"), n, v)));
+            body.extend(
+                props
+                    .media_rows
+                    .iter()
+                    .enumerate()
+                    .map(|(i, (n, v))| line(format!("media-{i}"), n, v)),
+            );
         }
         if let Some((_, mode)) = &props.chmod {
             body.push(Self::permission_grid(cx, *mode));
         }
-        let mut buttons = vec![button(cx, "props-close", "Close").primary().on_press(Msg::CloseProperties)];
+        let mut buttons = vec![
+            button(cx, "props-close", "Close")
+                .primary()
+                .on_press(Msg::CloseProperties),
+        ];
         if props.chmod.is_some() {
-            buttons.push(button(cx, "props-chmod", "Apply permissions").secondary().on_press(Msg::PropsApplyMode));
+            buttons.push(
+                button(cx, "props-chmod", "Apply permissions")
+                    .secondary()
+                    .on_press(Msg::PropsApplyMode),
+            );
         }
         body.push(row(cx, "props-buttons", Space::Sm, buttons));
         crate::dialogs::dismissable(dialog(cx, "properties", &props.title, body), Msg::CloseProperties)

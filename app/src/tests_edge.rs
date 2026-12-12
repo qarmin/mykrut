@@ -53,7 +53,14 @@ fn a_deleted_current_folder_shows_an_error_and_up_recovers() {
 #[test]
 fn names_with_odd_characters_list_and_draw() {
     let dir = fixture("odd-names");
-    for name in ["tab\there.txt", "new\nline.txt", "za\u{17c}\u{f3}\u{142}\u{107}-\u{105}\u{119}.txt", "  spaces  ", "%20.txt", "very-long-".repeat(20).as_str()] {
+    for name in [
+        "tab\there.txt",
+        "new\nline.txt",
+        "za\u{17c}\u{f3}\u{142}\u{107}-\u{105}\u{119}.txt",
+        "  spaces  ",
+        "%20.txt",
+        "very-long-".repeat(20).as_str(),
+    ] {
         fs::write(dir.join(name), b"x").unwrap();
     }
     let mut h = harness(&dir);
@@ -99,7 +106,11 @@ fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
 /// The tests share one isolated trash, so the ones that empty or inspect it run one at a time.
 static TRASH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn wait_for(h: &mut zelazo_test::Harness<crate::model::FileManager>, what: &str, cond: impl Fn(&crate::model::FileManager) -> bool) {
+fn wait_for(
+    h: &mut zelazo_test::Harness<crate::model::FileManager>,
+    what: &str,
+    cond: impl Fn(&crate::model::FileManager) -> bool,
+) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
         h.settle();
@@ -120,19 +131,27 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     let file = dir.join("a.txt");
     h.click("t0-row-1").unwrap();
     h.send(Msg::TrashSelected);
-    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    wait_for(&mut h, "trash", |app| {
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+    });
     assert!(!file.exists());
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
     assert!(trash.join("a.txt").exists(), "{trash:?}");
 
     h.send(Msg::Undo);
-    wait_for(&mut h, "undo", |app| !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt"));
+    wait_for(&mut h, "undo", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt")
+    });
     assert_eq!(fs::read(&file).unwrap(), b"hello");
     h.send(Msg::Redo);
-    wait_for(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    wait_for(&mut h, "redo", |app| {
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+    });
 
     h.send(Msg::Go(trash));
-    wait_for(&mut h, "trash view", |app| app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt"));
+    wait_for(&mut h, "trash view", |app| {
+        app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt")
+    });
     h.rect("trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
@@ -170,7 +189,9 @@ fn unreachable_remote_location_asks_for_a_password_or_reports_a_missing_gio() {
     let dir = fixture("remote");
     let mut h = harness(&dir);
     h.send(Msg::PathSubmit("sftp://127.0.0.1:1/".to_owned()));
-    wait_for(&mut h, "remote answer", |app| app.dialog.is_some() || app.error.is_some());
+    wait_for(&mut h, "remote answer", |app| {
+        app.dialog.is_some() || app.error.is_some()
+    });
     if let Some(crate::model::Dialog::RemotePassword { retry, .. }) = &h.app().dialog {
         assert!(!retry);
         h.send(Msg::DialogInput("secret".to_owned()));
@@ -213,7 +234,9 @@ fn properties_dialog_edits_permissions() {
     h.click("perm-2-2").unwrap();
     h.click("perm-0-1").unwrap();
     h.click("props-chmod").unwrap();
-    wait_for(&mut h, "chmod", |_| fs::metadata(dir.join("a.txt")).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o746));
+    wait_for(&mut h, "chmod", |_| {
+        fs::metadata(dir.join("a.txt")).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o746)
+    });
     assert!(h.app().properties.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -225,7 +248,9 @@ fn emptying_the_trash_asks_first() {
     let mut h = harness(&dir);
     h.click("t0-row-1").unwrap();
     h.send(Msg::TrashSelected);
-    wait_for(&mut h, "trash", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
+    wait_for(&mut h, "trash", |app| {
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+    });
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
     assert!(trash.join("a.txt").exists());
     h.send(Msg::EmptyTrash);
@@ -268,12 +293,22 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
         Msg::StartCompress,
         Msg::StartBulkRename,
         Msg::EmptyTrash,
-        Msg::ExtractNeedsPassword { archives: vec![dir.join("a.7z")], retry: false },
-        Msg::ExtractNeedsPassword { archives: vec![dir.join("a.7z")], retry: true },
+        Msg::ExtractNeedsPassword {
+            archives: vec![dir.join("a.7z")],
+            retry: false,
+        },
+        Msg::ExtractNeedsPassword {
+            archives: vec![dir.join("a.7z")],
+            retry: true,
+        },
     ];
     for (i, opener) in openers.into_iter().enumerate() {
         if matches!(opener, Msg::StartRename) {
-            h.send(Msg::RowDown { row: 0, modifiers: zelazo_app::Modifiers::NONE, clicks: 1 });
+            h.send(Msg::RowDown {
+                row: 0,
+                modifiers: zelazo_app::Modifiers::NONE,
+                clicks: 1,
+            });
         } else {
             h.send(Msg::SelectAll);
         }
@@ -300,14 +335,29 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
         h.settle();
         assert!(h.app().menu.is_some(), "on_row={on_row}: menu not opened");
         assert!(h.rect("context-menu").is_ok(), "on_row={on_row}: menu not in the tree");
-        assert!(h.diagnostics().unwrap().is_empty(), "on_row={on_row}: {:?}", h.diagnostics());
+        assert!(
+            h.diagnostics().unwrap().is_empty(),
+            "on_row={on_row}: {:?}",
+            h.diagnostics()
+        );
         h.press_key(Key::Escape, zelazo_app::Modifiers::NONE).unwrap();
         h.settle();
         assert!(h.app().menu.is_none(), "on_row={on_row}: Escape did not close the menu");
     }
-    for action in [Action::OpenWith, Action::Properties, Action::Rename, Action::Compress, Action::NewFolder, Action::NewFile] {
+    for action in [
+        Action::OpenWith,
+        Action::Properties,
+        Action::Rename,
+        Action::Compress,
+        Action::NewFolder,
+        Action::NewFile,
+    ] {
         assert!(actions_for(true).contains(&action));
-        h.send(Msg::RowDown { row: 0, modifiers: zelazo_app::Modifiers::NONE, clicks: 1 });
+        h.send(Msg::RowDown {
+            row: 0,
+            modifiers: zelazo_app::Modifiers::NONE,
+            clicks: 1,
+        });
         h.settle();
         let index = actions_for(true).iter().position(|a| *a == action).unwrap();
         h.send(Msg::OpenMenu(120.0, 120.0, Some(0)));

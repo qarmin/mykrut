@@ -59,7 +59,10 @@ impl LocalFs {
             })
             .collect();
         if entries.len() <= SNIFF_LIMIT {
-            for entry in entries.iter_mut().filter(|e| e.mime.is_none() && e.file_type == FileType::Regular) {
+            for entry in entries
+                .iter_mut()
+                .filter(|e| e.mime.is_none() && e.file_type == FileType::Regular)
+            {
                 entry.mime = sniff(&entry.path);
             }
         }
@@ -68,7 +71,9 @@ impl LocalFs {
 
     /// Builds the entry of a single path (used by search results).
     pub fn entry_for(path: &Path) -> Result<FileEntry> {
-        let name = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let lstat = std::fs::symlink_metadata(path)?;
         let entry = Self::entry_from_metadata(path.to_path_buf(), name, lstat);
         Ok(entry)
@@ -76,12 +81,20 @@ impl LocalFs {
 
     fn entry_from_std_dirent(dent: &std::fs::DirEntry) -> Result<FileEntry> {
         let lstat = dent.metadata()?;
-        Ok(Self::entry_from_metadata(dent.path(), dent.file_name().to_string_lossy().into_owned(), lstat))
+        Ok(Self::entry_from_metadata(
+            dent.path(),
+            dent.file_name().to_string_lossy().into_owned(),
+            lstat,
+        ))
     }
 
     fn entry_from_metadata(path: std::path::PathBuf, display_name: String, lstat: std::fs::Metadata) -> FileEntry {
         let is_symlink = lstat.file_type().is_symlink();
-        let metadata = if is_symlink { std::fs::metadata(&path).unwrap_or(lstat) } else { lstat };
+        let metadata = if is_symlink {
+            std::fs::metadata(&path).unwrap_or(lstat)
+        } else {
+            lstat
+        };
         let file_type = if metadata.is_dir() {
             FileType::Directory
         } else if metadata.is_file() {
@@ -176,5 +189,8 @@ fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<String> {
 
 /// Extensionless files are recognised by their magic bytes (a file named "C" that is a zip is an archive).
 fn sniff(path: &Path) -> Option<String> {
-    infer::get_from_path(path).ok().flatten().map(|kind| kind.mime_type().to_string())
+    infer::get_from_path(path)
+        .ok()
+        .flatten()
+        .map(|kind| kind.mime_type().to_string())
 }

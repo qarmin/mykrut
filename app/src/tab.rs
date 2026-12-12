@@ -8,9 +8,9 @@ use mykrut_core::{FileEntry, LocalFs};
 use zelazo_app::{Modifiers, Task};
 
 use crate::listing::{self, SortKey};
+use crate::model::Msg;
 use crate::search::Search;
 use crate::selection::Selection;
-use crate::model::Msg;
 use crate::view::ROW_HEIGHT;
 
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(1000);
@@ -171,7 +171,12 @@ impl Tab {
         self.order = listing::arrange(&self.all, show_hidden, key, descending);
         self.folders = self.entries().filter(|e| e.is_dir()).count();
         if !self.selected.is_empty() {
-            let present: HashSet<&Path> = self.order.iter().filter_map(|&i| self.all.get(i as usize)).map(|e| e.path.as_path()).collect();
+            let present: HashSet<&Path> = self
+                .order
+                .iter()
+                .filter_map(|&i| self.all.get(i as usize))
+                .map(|e| e.path.as_path())
+                .collect();
             self.selected.retain(|p| present.contains(p));
         }
         self.anchor = None;
@@ -204,8 +209,11 @@ impl Tab {
         if self.selected.is_empty() {
             return Vec::new();
         }
-        let ordered: Vec<PathBuf> =
-            self.entries().filter(|e| self.selected.contains(&e.path)).map(|e| e.path.clone()).collect();
+        let ordered: Vec<PathBuf> = self
+            .entries()
+            .filter(|e| self.selected.contains(&e.path))
+            .map(|e| e.path.clone())
+            .collect();
         if ordered.len() == self.selected.len() {
             ordered
         } else {
@@ -231,15 +239,26 @@ impl Tab {
         let folders = self.folders;
         let files = self.len() - folders;
         let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-        let mut text = format!("{}, {}", plural(folders, "folder", "folders"), plural(files, "file", "files"));
+        let mut text = format!(
+            "{}, {}",
+            plural(folders, "folder", "folders"),
+            plural(files, "file", "files")
+        );
         if !self.selected.is_empty() {
-            text.push_str(&format!(" | {} selected ({})", self.selected.len(), crate::format_util::human_size(self.selected.bytes())));
+            text.push_str(&format!(
+                " | {} selected ({})",
+                self.selected.len(),
+                crate::format_util::human_size(self.selected.bytes())
+            ));
         }
         text
     }
 
     pub fn select_row(&mut self, row: usize, modifiers: Modifiers) {
-        let Some((path, bytes)) = self.entry(row).map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size })) else {
+        let Some((path, bytes)) = self
+            .entry(row)
+            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+        else {
             return;
         };
         self.cursor = Some(row);
@@ -277,7 +296,10 @@ impl Tab {
     }
 
     pub fn select_all(&mut self) {
-        let all: Vec<(PathBuf, u64)> = self.entries().map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size })).collect();
+        let all: Vec<(PathBuf, u64)> = self
+            .entries()
+            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+            .collect();
         self.selected.clear();
         for (p, b) in all {
             self.selected.insert(p, b);
@@ -319,16 +341,20 @@ impl Tab {
             .type_ahead
             .take()
             .filter(|t| now.duration_since(t.at) < TYPEAHEAD_RESET)
-            .unwrap_or(TypeAhead { buffer: String::new(), at: now });
+            .unwrap_or(TypeAhead {
+                buffer: String::new(),
+                at: now,
+            });
         state.buffer.extend(c.to_lowercase());
         state.at = now;
         let start = self.cursor.unwrap_or(0);
         let single = state.buffer.chars().count() == 1;
         let skip = usize::from(single && self.cursor.is_some());
         let len = self.len();
-        let found = (0..len)
-            .map(|offset| (start + skip + offset) % len.max(1))
-            .find(|&i| self.entry(i).is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer)));
+        let found = (0..len).map(|offset| (start + skip + offset) % len.max(1)).find(|&i| {
+            self.entry(i)
+                .is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer))
+        });
         self.type_ahead = Some(state);
         if let Some(row) = found {
             self.select_row_keyboard(row, false);
@@ -337,7 +363,12 @@ impl Tab {
 
     /// Scroll offset that brings `row` into a viewport of `height` currently scrolled to `scroll`.
     pub fn reveal_offset(row: usize, scroll: f64, height: f32) -> f64 {
-        Self::reveal_span(row as f64 * f64::from(ROW_HEIGHT), f64::from(ROW_HEIGHT), scroll, height)
+        Self::reveal_span(
+            row as f64 * f64::from(ROW_HEIGHT),
+            f64::from(ROW_HEIGHT),
+            scroll,
+            height,
+        )
     }
 
     pub fn reveal_span(top: f64, size: f64, scroll: f64, height: f32) -> f64 {

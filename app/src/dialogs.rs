@@ -1,5 +1,5 @@
-use mykrut_core::copy_progress::Op;
 use mykrut_core::Conflict;
+use mykrut_core::copy_progress::Op;
 use zelazo_app::{Element, Key, Space, ViewCx};
 use zelazo_widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input};
 
@@ -15,14 +15,26 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
 impl FileManager {
     fn confirm_view(cx: &ViewCx, title: &str, text: String, ok: &str, danger: bool) -> Element<Msg> {
         let ok_button = button(cx, "dialog-ok", ok.to_owned());
-        let ok_button = if danger { ok_button.danger() } else { ok_button.primary() };
+        let ok_button = if danger {
+            ok_button.danger()
+        } else {
+            ok_button.primary()
+        };
         let buttons = row(
             cx,
             "dialog-buttons",
             Space::Sm,
-            [button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel), ok_button.on_press(Msg::DialogOk)],
+            [
+                button(cx, "dialog-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
+                ok_button.on_press(Msg::DialogOk),
+            ],
         );
-        dismissable(dialog(cx, "dialog", title, [muted("dialog-text", text), buttons]), Msg::DialogCancel)
+        dismissable(
+            dialog(cx, "dialog", title, [muted("dialog-text", text), buttons]),
+            Msg::DialogCancel,
+        )
     }
 
     pub(crate) fn dialog(&self, cx: &ViewCx, dialog_kind: &Dialog) -> Element<Msg> {
@@ -32,10 +44,22 @@ impl FileManager {
                 return Self::confirm_view(cx, "Delete permanently", text, "Delete", true);
             }
             Dialog::ConfirmEmptyTrash => {
-                return Self::confirm_view(cx, "Empty trash", "Permanently delete everything in the trash?".to_owned(), "Empty trash", true);
+                return Self::confirm_view(
+                    cx,
+                    "Empty trash",
+                    "Permanently delete everything in the trash?".to_owned(),
+                    "Empty trash",
+                    true,
+                );
             }
             Dialog::ConfirmOpen(paths) => {
-                return Self::confirm_view(cx, "Open files", format!("Open {} files at once?", paths.len()), "Open", false);
+                return Self::confirm_view(
+                    cx,
+                    "Open files",
+                    format!("Open {} files at once?", paths.len()),
+                    "Open",
+                    false,
+                );
             }
             _ => {}
         }
@@ -48,7 +72,10 @@ impl FileManager {
                 return self.password_dialog(cx, &host, *retry, false);
             }
             Dialog::ExtractPassword { archives, retry } => {
-                let name = archives.first().and_then(|p| p.file_name()).map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let name = archives
+                    .first()
+                    .and_then(|p| p.file_name())
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 return self.password_dialog(cx, &name, *retry, true);
             }
             Dialog::NewFolder => "New folder",
@@ -65,7 +92,9 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
+                button(cx, "dialog-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
                 button(cx, "dialog-ok", "OK").primary().on_press(Msg::DialogOk),
             ],
         );
@@ -89,21 +118,32 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", if archive { "Extract" } else { "Connect" }).primary().on_press(Msg::DialogOk),
+                button(cx, "dialog-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
+                button(cx, "dialog-ok", if archive { "Extract" } else { "Connect" })
+                    .primary()
+                    .on_press(Msg::DialogOk),
             ],
         );
         let title = format!("Password for {host}");
-        dismissable(dialog(cx, "dialog", &title, [muted("dialog-hint", hint), field, buttons]), Msg::DialogCancel)
+        dismissable(
+            dialog(cx, "dialog", &title, [muted("dialog-hint", hint), field, buttons]),
+            Msg::DialogCancel,
+        )
     }
 
     pub(crate) fn transfer_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
         let verb = if transfer.op == Op::Copy { "Copying" } else { "Moving" };
         if let Some(existing) = &transfer.conflict {
-            let name = existing.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let name = existing
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
             let text = format!("\"{name}\" already exists in the destination.");
             let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
-                button(cx, key, label.to_owned()).secondary().on_press(Msg::ConflictAnswer(c, remember))
+                button(cx, key, label.to_owned())
+                    .secondary()
+                    .on_press(Msg::ConflictAnswer(c, remember))
             };
             let buttons = row(
                 cx,
@@ -122,13 +162,26 @@ impl FileManager {
                 [
                     choice("conflict-replace-all", "Replace all", Conflict::Overwrite, true),
                     choice("conflict-skip-all", "Skip all", Conflict::Skip, true),
-                    button(cx, "conflict-cancel", "Cancel").danger().on_press(Msg::TransferCancel),
+                    button(cx, "conflict-cancel", "Cancel")
+                        .danger()
+                        .on_press(Msg::TransferCancel),
                 ],
             );
-            return dismissable(dialog(cx, "transfer", "File exists", [muted("conflict-text", text), buttons, all]), Msg::TransferCancel);
+            return dismissable(
+                dialog(
+                    cx,
+                    "transfer",
+                    "File exists",
+                    [muted("conflict-text", text), buttons, all],
+                ),
+                Msg::TransferCancel,
+            );
         }
         let p = &transfer.progress;
-        let current = p.current.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let current = p
+            .current
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let detail = format!(
             "{} of {} files, {} of {}",
             p.files_done,
@@ -144,7 +197,9 @@ impl FileManager {
                 button(cx, "transfer-pause", if transfer.paused { "Resume" } else { "Pause" })
                     .secondary()
                     .on_press(Msg::TransferPause),
-                button(cx, "transfer-cancel", "Cancel").danger().on_press(Msg::TransferCancel),
+                button(cx, "transfer-cancel", "Cancel")
+                    .danger()
+                    .on_press(Msg::TransferCancel),
             ],
         );
         dismissable(
@@ -152,7 +207,12 @@ impl FileManager {
                 cx,
                 "transfer",
                 verb,
-                [muted("transfer-current", current), progress_bar("transfer-bar", verb, p.fraction()), muted("transfer-detail", detail), buttons],
+                [
+                    muted("transfer-current", current),
+                    progress_bar("transfer-bar", verb, p.fraction()),
+                    muted("transfer-detail", detail),
+                    buttons,
+                ],
             ),
             Msg::TransferCancel,
         )

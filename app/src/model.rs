@@ -8,19 +8,18 @@ use zelazo_app::{Inbox, Modifiers, Task};
 use zelazo_raster_cpu::SharedAssets;
 
 use crate::listing::SortKey;
-use crate::props::Properties;
 use crate::places::{Place, standard_places};
-use crate::tab::{Tab, ViewMode};
+use crate::props::Properties;
 use crate::settings_ui::thumb_size_from_index;
-use crate::undo::UndoOp;
+use crate::tab::{Tab, ViewMode};
 use crate::thumbs::Thumbs;
 use crate::transfer::{ClipboardJob, Transfer};
+use crate::undo::UndoOp;
 
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
 
 pub use crate::msg::{Dialog, MenuState, Msg};
-
 
 pub struct FileManager {
     pub places: Vec<Place>,
@@ -90,7 +89,8 @@ impl FileManager {
             inbox: Inbox::new(),
             clipboard: None,
             transfer: None,
-            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb).with_size(thumb_size_from_index(persisted.thumb_size)),
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
+                .with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -99,7 +99,11 @@ impl FileManager {
             settings_open: false,
             bookmarks: crate::bookmarks::load(),
             properties: None,
-            columns: [persisted.col_size_visible, persisted.col_modified_visible, persisted.col_kind_visible],
+            columns: [
+                persisted.col_size_visible,
+                persisted.col_modified_visible,
+                persisted.col_kind_visible,
+            ],
             col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
@@ -116,7 +120,10 @@ impl FileManager {
     }
 
     pub fn tab(&self) -> &Tab {
-        self.tabs.get(self.active).or_else(|| self.tabs.first()).expect("there is always a tab")
+        self.tabs
+            .get(self.active)
+            .or_else(|| self.tabs.first())
+            .expect("there is always a tab")
     }
 
     pub fn tab_at(&self, index: usize) -> &Tab {
@@ -187,8 +194,10 @@ impl FileManager {
             None => vec![self.active.min(self.tabs.len() - 1)],
         };
         let Self { tabs, thumbs, .. } = self;
-        let panes: Vec<(usize, &Tab)> =
-            shown.into_iter().filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t))).collect();
+        let panes: Vec<(usize, &Tab)> = shown
+            .into_iter()
+            .filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t)))
+            .collect();
         if panes.is_empty() {
             return Task::none();
         }
@@ -197,7 +206,11 @@ impl FileManager {
 
     fn set_active(&mut self, index: usize) {
         let active = self.active;
-        let slot = self.split.as_mut().filter(|p| !p.contains(&index)).and_then(|p| p.iter_mut().find(|t| **t == active));
+        let slot = self
+            .split
+            .as_mut()
+            .filter(|p| !p.contains(&index))
+            .and_then(|p| p.iter_mut().find(|t| **t == active));
         if let Some(slot) = slot {
             *slot = index;
         }
@@ -241,7 +254,14 @@ impl FileManager {
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         if matches!(
             msg,
-            Msg::Go(_) | Msg::Back | Msg::Forward | Msg::Up | Msg::Home | Msg::Refresh | Msg::NewTab | Msg::SelectTab(_)
+            Msg::Go(_)
+                | Msg::Back
+                | Msg::Forward
+                | Msg::Up
+                | Msg::Home
+                | Msg::Refresh
+                | Msg::NewTab
+                | Msg::SelectTab(_)
         ) {
             self.error = None;
         }
@@ -295,7 +315,11 @@ impl FileManager {
                     ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
                     _ => None,
                 };
-                self.menu = Some(MenuState { at: (x, y), actions: crate::menu::actions_for(row.is_some()), default_app });
+                self.menu = Some(MenuState {
+                    at: (x, y),
+                    actions: crate::menu::actions_for(row.is_some()),
+                    default_app,
+                });
             }
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
@@ -311,7 +335,9 @@ impl FileManager {
                 tab.path_text = tab.current.display().to_string();
                 return Task::focus("path");
             }
-            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned())),
+            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
+                return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
+            }
             Msg::PathSubmit(text) => {
                 let path = PathBuf::from(text.trim());
                 if path.is_dir() {
@@ -330,8 +356,13 @@ impl FileManager {
                 }
             }
             Msg::Extract => {
-                let archives: Vec<PathBuf> =
-                    self.tab().selected_entries().iter().filter(|e| crate::archive::is_archive_entry(e)).map(|e| e.path.clone()).collect();
+                let archives: Vec<PathBuf> = self
+                    .tab()
+                    .selected_entries()
+                    .iter()
+                    .filter(|e| crate::archive::is_archive_entry(e))
+                    .map(|e| e.path.clone())
+                    .collect();
                 return self.extract_task(archives, None);
             }
             Msg::ExtractNeedsPassword { archives, retry } => {
@@ -404,7 +435,10 @@ impl FileManager {
                     ViewMode::Grid => ViewMode::List,
                 };
                 self.persist();
-                return Task::batch([self.pump_thumbnails(), Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick)]);
+                return Task::batch([
+                    self.pump_thumbnails(),
+                    Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick),
+                ]);
             }
             Msg::GridScrolled(_) | Msg::ThumbTick => return self.pump_thumbnails(),
             Msg::ThumbReady { path, ready } => {
@@ -415,7 +449,14 @@ impl FileManager {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
-            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) | Msg::SetMonoIcons(_) | Msg::ResizeColumn(..) => {
+            Msg::OpenSettings
+            | Msg::CloseSettings
+            | Msg::SetDarkTheme(_)
+            | Msg::SetThumbSize(_)
+            | Msg::SetItemSize(_)
+            | Msg::SetColumn(..)
+            | Msg::SetMonoIcons(_)
+            | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
             Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
@@ -432,14 +473,20 @@ impl FileManager {
             | Msg::OpenDevice(_)
             | Msg::UnmountDevice(_)
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
-            Msg::RemoteOpen(_) | Msg::RemotePassword(..) | Msg::RemoteMountDone { .. } => return self.apply_remote(msg),
+            Msg::RemoteOpen(_) | Msg::RemotePassword(..) | Msg::RemoteMountDone { .. } => {
+                return self.apply_remote(msg);
+            }
             Msg::ShowOpenWith
             | Msg::CloseOpenWith
             | Msg::OpenWithPick(_)
             | Msg::OpenWithDefault(_)
             | Msg::OpenWithCommand(_)
             | Msg::OpenWithRun => return self.apply_open_with(msg),
-            Msg::ShowProperties | Msg::CloseProperties | Msg::PropsMode(..) | Msg::PropsApplyMode | Msg::PropsCount(..) => return self.apply_props(&msg),
+            Msg::ShowProperties
+            | Msg::CloseProperties
+            | Msg::PropsMode(..)
+            | Msg::PropsApplyMode
+            | Msg::PropsCount(..) => return self.apply_props(&msg),
             other => return self.apply_transfer(other),
         }
         Task::none()
@@ -457,11 +504,14 @@ impl FileManager {
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.icon_style = u8::from(self.mono_icons);
-        [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
+        [
+            settings.col_size_visible,
+            settings.col_modified_visible,
+            settings.col_kind_visible,
+        ] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
         if let Err(e) = crate::settings::save(&settings) {
             warn!(error = %e, "could not save settings");
         }
     }
 }
-

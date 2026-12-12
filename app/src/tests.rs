@@ -33,7 +33,10 @@ pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
     app.tab_mut().mode = crate::tab::ViewMode::List;
     let inbox = app.inbox.clone();
     let shared = app.thumbs.shared.clone();
-    let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(shared));
+    let mut h = Harness::new(app)
+        .size(900, 600)
+        .listen(&inbox)
+        .assets(crate::icons::assets(shared));
     h.send(Msg::Refresh);
     h.settle();
     h

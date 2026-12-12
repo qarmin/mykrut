@@ -18,7 +18,9 @@ pub fn outside_jail(path: &Path) -> bool {
 }
 
 fn sandbox(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("mykrut-explore-{name}-{}", std::process::id())).join("root");
+    let dir = std::env::temp_dir()
+        .join(format!("mykrut-explore-{name}-{}", std::process::id()))
+        .join("root");
     let _ = fs::remove_dir_all(dir.parent().unwrap_or(&dir));
     for sub in ["alpha", "beta/deeper", "gamma"] {
         fs::create_dir_all(dir.join(sub)).unwrap();
@@ -46,7 +48,11 @@ fn explore_seed_steps(seed: u64, steps: usize) {
         h.send(Msg::ToggleSplit);
     }
     h.settle();
-    let plan = Explore::new(seed).steps(steps).blind_percent(0).keep_going().max_seconds(60);
+    let plan = Explore::new(seed)
+        .steps(steps)
+        .blind_percent(0)
+        .keep_going()
+        .max_seconds(60);
     let report = h.explore(&plan).unwrap();
     JAIL.with(|j| *j.borrow_mut() = None);
     let problems = format!("{report:#?}");

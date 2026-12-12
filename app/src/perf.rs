@@ -39,7 +39,11 @@ fn large_directory() {
     println!("open + list + settle {:>6.1} ms", ms(t));
     let t = Instant::now();
     h.frame().unwrap();
-    println!("first frame        {:>8.1} ms  (rows built: {:?})", ms(t), h.stats().map(|s| s.nodes).ok());
+    println!(
+        "first frame        {:>8.1} ms  (rows built: {:?})",
+        ms(t),
+        h.stats().map(|s| s.nodes).ok()
+    );
     println!("rss                {:>8.1} MB (+{:.1})", rss_mb(), rss_mb() - rss0);
 
     let t = Instant::now();
@@ -47,7 +51,7 @@ fn large_directory() {
         h.send(Msg::SortBy(key));
         h.settle();
     }
-    println!("3x sort+settle     {:>8.1} ms", ms(t) );
+    println!("3x sort+settle     {:>8.1} ms", ms(t));
 
     let t = Instant::now();
     h.send(Msg::ShowHidden(true));
@@ -60,14 +64,20 @@ fn large_directory() {
         h.scroll("files-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
-    println!("scroll frame       {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "scroll frame       {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
 
     let t = Instant::now();
     for _ in 0..steps {
         h.press_key(Key::Down, Modifiers::NONE).unwrap();
         h.frame().unwrap();
     }
-    println!("key-down frame     {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "key-down frame     {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
 
     let t = Instant::now();
     h.send(Msg::SelectAll);
@@ -84,7 +94,10 @@ fn large_directory() {
         h.scroll("grid-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
-    println!("grid scroll frame  {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "grid scroll frame  {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
     h.send(Msg::ToggleView);
     h.settle();
     h.send(Msg::ToggleSplit);
@@ -95,7 +108,10 @@ fn large_directory() {
         h.scroll("files-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
-    println!("split scroll frame {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "split scroll frame {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
     println!("rss end            {:>8.1} MB", rss_mb());
 }
 
@@ -120,10 +136,19 @@ fn thumbnail_throughput() {
         let mut data = vec![0u8; (w * h * 3) as usize];
         for (n, px) in data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
             let (x, y) = ((n as u32 % w) as usize, (n as u32 / w) as usize);
-            px.copy_from_slice(&[((x + i * 7) % 256) as u8, ((y * 2 + i) % 256) as u8, ((x ^ y) % 256) as u8]);
+            px.copy_from_slice(&[
+                ((x + i * 7) % 256) as u8,
+                ((y * 2 + i) % 256) as u8,
+                ((x ^ y) % 256) as u8,
+            ]);
         }
         let image = Image::from_u8(w, h, ColorType::Rgb, data).unwrap();
-        let jpeg = image.encode(Encode::Jpeg { quality: 85, subsampling: Subsampling::S420 }).unwrap();
+        let jpeg = image
+            .encode(Encode::Jpeg {
+                quality: 85,
+                subsampling: Subsampling::S420,
+            })
+            .unwrap();
         std::fs::write(p, jpeg).unwrap();
     });
     println!("generated {count} jpegs {w}x{h} in {:.1} s", t.elapsed().as_secs_f64());
@@ -134,11 +159,26 @@ fn thumbnail_throughput() {
         let _ = std::fs::remove_dir_all(cache.join("mykrut"));
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
         let t = Instant::now();
-        let ok = pool.install(|| paths.par_iter().filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some()).count());
+        let ok = pool.install(|| {
+            paths
+                .par_iter()
+                .filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some())
+                .count()
+        });
         let secs = t.elapsed().as_secs_f64();
-        println!("thumbs 128px {label:>10}: {ok} in {secs:.2} s = {:.0}/s", ok as f64 / secs);
+        println!(
+            "thumbs 128px {label:>10}: {ok} in {secs:.2} s = {:.0}/s",
+            ok as f64 / secs
+        );
     }
     let t = Instant::now();
-    let ok = paths.iter().filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some()).count();
-    println!("cache hits {ok} serial: {:.1} ms ({:.0} us each)", ms(t), ms(t) * 1000.0 / ok as f64);
+    let ok = paths
+        .iter()
+        .filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some())
+        .count();
+    println!(
+        "cache hits {ok} serial: {:.1} ms ({:.0} us each)",
+        ms(t),
+        ms(t) * 1000.0 / ok as f64
+    );
 }

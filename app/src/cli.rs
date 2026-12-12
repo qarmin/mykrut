@@ -29,7 +29,11 @@ fn headless(dir: PathBuf, common: &Common) -> Harness<FileManager> {
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
     let (width, height) = common.size.unwrap_or((1100, 700));
     let theme = crate::settings_ui::theme_for(app.dark_theme);
-    let mut harness = Harness::new(app).theme(theme).size(width, height).listen(&inbox).assets(icons::assets(shared));
+    let mut harness = Harness::new(app)
+        .theme(theme)
+        .size(width, height)
+        .listen(&inbox)
+        .assets(icons::assets(shared));
     harness.send(Msg::Refresh);
     harness.settle();
     harness
@@ -67,7 +71,12 @@ pub fn run() -> Result<()> {
             };
             let inbox = app.inbox.clone();
             let shared = app.thumbs.shared.clone();
-            let options = WindowOptions { title: title.to_owned(), control, debug_overlay, ..common.window_options() };
+            let options = WindowOptions {
+                title: title.to_owned(),
+                control,
+                debug_overlay,
+                ..common.window_options()
+            };
             run_app(app, options, |mut harness| {
                 harness = harness.assets(icons::assets(shared));
                 harness.runtime_mut().listen(&inbox);

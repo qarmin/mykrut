@@ -22,7 +22,8 @@ pub fn root() -> Option<&'static Path> {
 }
 
 pub fn requested() -> bool {
-    std::env::args().skip(1).any(|a| a == "--mock") || std::env::var("MYKRUT_MOCK").is_ok_and(|v| !v.is_empty() && v != "0")
+    std::env::args().skip(1).any(|a| a == "--mock")
+        || std::env::var("MYKRUT_MOCK").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 /// True when real-world side effects at `path` must be refused.
@@ -32,6 +33,7 @@ pub fn outside_sandbox(path: &Path) -> bool {
 
 /// Must run before any other thread exists (it sets environment variables).
 pub fn enter() -> std::io::Result<PathBuf> {
+    sweep_stale(&std::env::temp_dir());
     let root = std::env::temp_dir().join(format!("mykrut-mock-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root)?;
@@ -57,6 +59,24 @@ pub fn enter() -> std::io::Result<PathBuf> {
     Ok(root)
 }
 
+/// Removes sandboxes left behind by killed runs (owner pid no longer alive).
+fn sweep_stale(temp: &Path) {
+    let Ok(entries) = std::fs::read_dir(temp) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(pid) = name
+            .to_str()
+            .and_then(|n| n.strip_prefix("mykrut-mock-"))
+            .and_then(|p| p.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        if !Path::new("/proc").join(pid.to_string()).exists() {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 pub fn cleanup() {
     if let Some(root) = root() {
         let _ = std::fs::remove_dir_all(root);
@@ -75,7 +95,13 @@ pub fn devices() -> Vec<Device> {
     vec![
         mounted("USB_STICK", "USB_STICK (mock)", 16_000_000_000, 40),
         mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 71),
-        Device { device: "mock:Backup".to_owned(), name: "Backup disk (mock, not mounted)".to_owned(), mount: None, size: 2_000_000_000_000, used_fraction: None },
+        Device {
+            device: "mock:Backup".to_owned(),
+            name: "Backup disk (mock, not mounted)".to_owned(),
+            mount: None,
+            size: 2_000_000_000_000,
+            used_fraction: None,
+        },
     ]
 }
 
@@ -87,7 +113,11 @@ fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn text_of(len: usize) -> Vec<u8> {
-    "The quick brown fox jumps over the lazy dog.\n".bytes().cycle().take(len).collect()
+    "The quick brown fox jumps over the lazy dog.\n"
+        .bytes()
+        .cycle()
+        .take(len)
+        .collect()
 }
 
 fn gradient(width: u32, height: u32, pattern: u32) -> Option<Image> {
@@ -111,15 +141,33 @@ fn gradient(width: u32, height: u32, pattern: u32) -> Option<Image> {
 }
 
 fn write_image(path: &Path, width: u32, height: u32, pattern: u32) -> std::io::Result<()> {
-    let bytes = gradient(width, height, pattern).and_then(|i| i.to_png().ok()).unwrap_or_default();
+    let bytes = gradient(width, height, pattern)
+        .and_then(|i| i.to_png().ok())
+        .unwrap_or_default();
     write(path, &bytes)
 }
 
 fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
-    for dir in ["Desktop", "Documents", "Downloads", "Music", "Videos", "Templates", "Public"] {
+    for dir in [
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Music",
+        "Videos",
+        "Templates",
+        "Public",
+    ] {
         std::fs::create_dir_all(home.join(dir))?;
     }
-    for dir in ["etc", "usr/share", "var/log", "tmp", "media/USB_STICK", "media/Phone/DCIM", "media/Backup"] {
+    for dir in [
+        "etc",
+        "usr/share",
+        "var/log",
+        "tmp",
+        "media/USB_STICK",
+        "media/Phone/DCIM",
+        "media/Backup",
+    ] {
         std::fs::create_dir_all(root.join(dir))?;
     }
     write(&root.join("etc/hostname"), b"mock\n")?;
@@ -128,10 +176,25 @@ fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     write_image(&root.join("media/Phone/DCIM/IMG_0002.png"), 640, 480, 1)?;
 
     let docs = home.join("Documents");
-    for (i, name) in ["notes.txt", "todo.md", "report.csv", "script.sh", "main.rs", "config.toml", "page.html", "data.json"].iter().enumerate() {
+    for (i, name) in [
+        "notes.txt",
+        "todo.md",
+        "report.csv",
+        "script.sh",
+        "main.rs",
+        "config.toml",
+        "page.html",
+        "data.json",
+    ]
+    .iter()
+    .enumerate()
+    {
         write(&docs.join(name), &text_of(200 + i * 3000))?;
     }
-    write(&docs.join("Zażółć gęślą jaźń - długa nazwa pliku z unicode 日本語 и кириллица.txt"), b"unicode\n")?;
+    write(
+        &docs.join("Zażółć gęślą jaźń - długa nazwa pliku z unicode 日本語 и кириллица.txt"),
+        b"unicode\n",
+    )?;
     write(&docs.join(format!("very long name {}.txt", "x".repeat(150))), b"long\n")?;
     write(&docs.join(".hidden_config"), b"hidden\n")?;
     std::fs::create_dir_all(docs.join(".hidden_dir"))?;
@@ -155,20 +218,40 @@ fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     let _ = std::os::unix::fs::symlink("/nonexistent/target", docs.join("broken-link"));
 
     let pictures = home.join("Pictures");
-    let sizes: [(u32, u32); 8] = [(1, 1), (16, 16), (320, 240), (240, 320), (1920, 1080), (1080, 1920), (3000, 600), (4000, 3000)];
+    let sizes: [(u32, u32); 8] = [
+        (1, 1),
+        (16, 16),
+        (320, 240),
+        (240, 320),
+        (1920, 1080),
+        (1080, 1920),
+        (3000, 600),
+        (4000, 3000),
+    ];
     for (i, (w, h)) in sizes.iter().enumerate() {
         write_image(&pictures.join(format!("gen_{w}x{h}.png")), *w, *h, i as u32)?;
     }
     write(&pictures.join("corrupt.png"), b"\x89PNG\r\n\x1a\nnot really a png")?;
     write(&pictures.join("truncated.jpg"), &[0xff, 0xd8, 0xff, 0xe0, 0, 16])?;
     for i in 0..60 {
-        write_image(&pictures.join("set").join(format!("img_{i:03}.png")), 200 + (i % 5) * 40, 150 + (i % 3) * 50, i)?;
+        write_image(
+            &pictures.join("set").join(format!("img_{i:03}.png")),
+            200 + (i % 5) * 40,
+            150 + (i % 3) * 50,
+            i,
+        )?;
     }
 
     let big = home.join("Downloads").join("big_folder");
     std::fs::create_dir_all(&big)?;
     for i in 0..5000 {
-        std::fs::write(big.join(format!("file_{i:05}.{}", ["txt", "log", "dat", "bin"].get(i % 4).copied().unwrap_or("txt"))), [b'x'; 16])?;
+        std::fs::write(
+            big.join(format!(
+                "file_{i:05}.{}",
+                ["txt", "log", "dat", "bin"].get(i % 4).copied().unwrap_or("txt")
+            )),
+            [b'x'; 16],
+        )?;
     }
     write(&home.join("Downloads/big.iso"), &vec![0u8; 8 * 1024 * 1024])?;
     write(&home.join("Downloads/archive_src/a.txt"), b"a\n")?;
@@ -182,11 +265,29 @@ fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         .arg("archive_src")
         .status();
 
-    let dirs_file: String = ["DESKTOP", "DOCUMENTS", "DOWNLOAD", "MUSIC", "PICTURES", "VIDEOS", "TEMPLATES", "PUBLICSHARE"]
-        .iter()
-        .zip(["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Templates", "Public"])
-        .map(|(key, dir)| format!("XDG_{key}_DIR=\"{}\"\n", home.join(dir).display()))
-        .collect();
+    let dirs_file: String = [
+        "DESKTOP",
+        "DOCUMENTS",
+        "DOWNLOAD",
+        "MUSIC",
+        "PICTURES",
+        "VIDEOS",
+        "TEMPLATES",
+        "PUBLICSHARE",
+    ]
+    .iter()
+    .zip([
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Music",
+        "Pictures",
+        "Videos",
+        "Templates",
+        "Public",
+    ])
+    .map(|(key, dir)| format!("XDG_{key}_DIR=\"{}\"\n", home.join(dir).display()))
+    .collect();
     write(&home.join(".config/user-dirs.dirs"), dirs_file.as_bytes())?;
     let trashed = home.join("trash-source");
     for name in ["old-report.txt", "deleted-photo.txt", "scratch.md"] {
@@ -205,4 +306,25 @@ fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         warn!(error = %e, "mock bookmarks failed");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sweep_removes_only_dead_pid_sandboxes() {
+        let temp = std::env::temp_dir().join(format!("mykrut-sweep-test-{}", std::process::id()));
+        let dead = temp.join("mykrut-mock-4294967290");
+        let alive = temp.join(format!("mykrut-mock-{}", std::process::id()));
+        let other = temp.join("unrelated");
+        for d in [&dead, &alive, &other] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        sweep_stale(&temp);
+        assert!(!dead.exists());
+        assert!(alive.exists());
+        assert!(other.exists());
+        let _ = std::fs::remove_dir_all(&temp);
+    }
 }

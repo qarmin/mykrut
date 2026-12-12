@@ -83,7 +83,11 @@ impl Thumbs {
             geometry: Arc::new(Mutex::new(HashMap::new())),
             slots: HashMap::new(),
             used_bytes: 0,
-            budget_bytes: if budget_mb == 0 { usize::MAX } else { budget_mb as usize * 1024 * 1024 },
+            budget_bytes: if budget_mb == 0 {
+                usize::MAX
+            } else {
+                budget_mb as usize * 1024 * 1024
+            },
             in_flight: 0,
             size: ThumbSize::Normal,
         }
@@ -95,7 +99,12 @@ impl Thumbs {
     }
 
     pub fn geometry(&self, tab_index: usize) -> Geometry {
-        self.geometry.lock().unwrap_or_else(PoisonError::into_inner).get(&tab_index).copied().unwrap_or_default()
+        self.geometry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&tab_index)
+            .copied()
+            .unwrap_or_default()
     }
 
     pub fn ready(&self, path: &Path) -> Option<&Ready> {
@@ -134,7 +143,11 @@ impl Thumbs {
             let from = visible.start.saturating_sub(MARGIN_ITEMS);
             let to = (visible.end + MARGIN_ITEMS).min(total);
             visible_first.extend((visible.start..visible.end).filter_map(|i| tab.entry(i)));
-            margins.extend((from..visible.start).chain(visible.end..to).filter_map(|i| tab.entry(i)));
+            margins.extend(
+                (from..visible.start)
+                    .chain(visible.end..to)
+                    .filter_map(|i| tab.entry(i)),
+            );
         }
         self.evict(&visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
         let mut jobs = Vec::new();

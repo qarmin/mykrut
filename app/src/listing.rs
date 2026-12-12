@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 
 use lexical_sort::natural_lexical_cmp;
-use rayon::slice::ParallelSliceMut;
 use mykrut_core::FileEntry;
+use rayon::slice::ParallelSliceMut;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortKey {
@@ -51,12 +51,18 @@ fn compare(a: &FileEntry, b: &FileEntry, key: SortKey, descending: bool) -> Orde
     };
     let primary = if descending { primary.reverse() } else { primary };
     let by_name = natural_lexical_cmp(a.name(), b.name());
-    primary.then(if descending && key == SortKey::Name { by_name.reverse() } else { by_name })
+    primary.then(if descending && key == SortKey::Name {
+        by_name.reverse()
+    } else {
+        by_name
+    })
 }
 
 /// Indices into `all` of the entries to show: directories first, then by the key, ties by natural name order.
 pub fn arrange(all: &[FileEntry], show_hidden: bool, key: SortKey, descending: bool) -> Vec<u32> {
-    let mut order: Vec<u32> = (0..all.len() as u32).filter(|&i| show_hidden || all.get(i as usize).is_some_and(|e| !e.is_hidden)).collect();
+    let mut order: Vec<u32> = (0..all.len() as u32)
+        .filter(|&i| show_hidden || all.get(i as usize).is_some_and(|e| !e.is_hidden))
+        .collect();
     order.par_sort_by(|&a, &b| match (all.get(a as usize), all.get(b as usize)) {
         (Some(x), Some(y)) => compare(x, y, key, descending),
         _ => Ordering::Equal,
@@ -74,7 +80,11 @@ mod tests {
     use super::*;
 
     fn names_of<'a>(v: &'a [FileEntry], order: &[u32]) -> Vec<&'a str> {
-        order.iter().filter_map(|&i| v.get(i as usize)).map(FileEntry::name).collect()
+        order
+            .iter()
+            .filter_map(|&i| v.get(i as usize))
+            .map(FileEntry::name)
+            .collect()
     }
 
     fn entry(name: &str, dir: bool, size: u64) -> FileEntry {

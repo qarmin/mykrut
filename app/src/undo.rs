@@ -8,13 +8,24 @@ use crate::model::{FileManager, Msg};
 /// A finished file operation that can be undone and redone.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UndoOp {
-    Rename { from: PathBuf, to: PathBuf },
+    Rename {
+        from: PathBuf,
+        to: PathBuf,
+    },
     /// A created item; undone by moving it to the trash.
-    Create { path: PathBuf },
-    Trash { paths: Vec<PathBuf> },
-    Move { pairs: Vec<(PathBuf, PathBuf)> },
+    Create {
+        path: PathBuf,
+    },
+    Trash {
+        paths: Vec<PathBuf>,
+    },
+    Move {
+        pairs: Vec<(PathBuf, PathBuf)>,
+    },
     /// Copies made at `dests`; undone by moving them to the trash.
-    Copy { dests: Vec<PathBuf> },
+    Copy {
+        dests: Vec<PathBuf>,
+    },
     Batch(Vec<Self>),
 }
 
@@ -69,24 +80,48 @@ impl FileManager {
     pub(crate) fn apply_undo(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::Undo => {
-                let Some(op) = self.undo_stack.pop() else { return Task::none() };
+                let Some(op) = self.undo_stack.pop() else {
+                    return Task::none();
+                };
                 return Task::run(move || match op.undo() {
-                    Ok(()) => Msg::UndoDone { op, undone: true, error: None },
-                    Err(e) => Msg::UndoDone { op, undone: true, error: Some(e) },
+                    Ok(()) => Msg::UndoDone {
+                        op,
+                        undone: true,
+                        error: None,
+                    },
+                    Err(e) => Msg::UndoDone {
+                        op,
+                        undone: true,
+                        error: Some(e),
+                    },
                 });
             }
             Msg::Redo => {
-                let Some(op) = self.redo_stack.pop() else { return Task::none() };
+                let Some(op) = self.redo_stack.pop() else {
+                    return Task::none();
+                };
                 return Task::run(move || match op.redo() {
-                    Ok(()) => Msg::UndoDone { op, undone: false, error: None },
-                    Err(e) => Msg::UndoDone { op, undone: false, error: Some(e) },
+                    Ok(()) => Msg::UndoDone {
+                        op,
+                        undone: false,
+                        error: None,
+                    },
+                    Err(e) => Msg::UndoDone {
+                        op,
+                        undone: false,
+                        error: Some(e),
+                    },
                 });
             }
             Msg::UndoDone { op, undone, error } => {
                 match error {
                     Some(e) => {
                         self.error = Some(e);
-                        if undone { self.undo_stack.push(op) } else { self.redo_stack.push(op) }
+                        if undone {
+                            self.undo_stack.push(op)
+                        } else {
+                            self.redo_stack.push(op)
+                        }
                     }
                     None if undone => {
                         self.status_note = Some("Undone".to_owned());

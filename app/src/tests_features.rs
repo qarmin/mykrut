@@ -33,7 +33,14 @@ fn f5_copies_the_selection_into_the_other_pane_folder() {
     h.send(Msg::SelectTab(0));
     h.settle();
     h.click("t0-row-1").unwrap();
-    h.press_key(Key::F(5), zelazo_app::Modifiers { shift: true, ..Default::default() }).unwrap();
+    h.press_key(
+        Key::F(5),
+        zelazo_app::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
     while !dir.join("sub/a.txt").exists() && std::time::Instant::now() < deadline {
         h.settle();
@@ -124,8 +131,20 @@ fn open_with_screenshot() {
 fn sample_devices(dir: &std::path::Path) -> Vec<crate::devices::Device> {
     use crate::devices::Device;
     vec![
-        Device { device: "/dev/sdb1".into(), name: "Stick".into(), mount: Some(dir.to_path_buf()), size: 8_000_000, used_fraction: Some(40) },
-        Device { device: "/dev/sdc1".into(), name: "Spare".into(), mount: None, size: 500, used_fraction: None },
+        Device {
+            device: "/dev/sdb1".into(),
+            name: "Stick".into(),
+            mount: Some(dir.to_path_buf()),
+            size: 8_000_000,
+            used_fraction: Some(40),
+        },
+        Device {
+            device: "/dev/sdc1".into(),
+            name: "Spare".into(),
+            mount: None,
+            size: 500,
+            used_fraction: None,
+        },
     ]
 }
 

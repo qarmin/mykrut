@@ -6,12 +6,12 @@ mod cli;
 mod default_app;
 mod devices;
 mod dialogs;
+mod file_actions;
 mod format_util;
+mod fs_atomic;
 mod grid_view;
 mod icon_files;
 mod icons;
-mod file_actions;
-mod fs_atomic;
 mod list_view;
 mod listing;
 mod logging;
@@ -42,13 +42,13 @@ mod tests;
 mod tests_ops;
 
 #[cfg(test)]
-mod tests_grid;
-#[cfg(test)]
 mod tests_edge;
 #[cfg(test)]
 mod tests_explore;
 #[cfg(test)]
 mod tests_features;
+#[cfg(test)]
+mod tests_grid;
 
 #[cfg(test)]
 mod perf;
@@ -62,6 +62,10 @@ fn main() -> Result<()> {
     }
     logging::init();
     let _panic_guard = logging::install_panic_hook();
-    info!(version = env!("CARGO_PKG_VERSION"), pid = std::process::id(), "mykrut starting");
+    info!(
+        version = env!("CARGO_PKG_VERSION"),
+        pid = std::process::id(),
+        "mykrut starting"
+    );
     cli::run()
 }

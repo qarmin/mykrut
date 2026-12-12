@@ -58,7 +58,11 @@ impl Watch {
 
 impl FileManager {
     pub(crate) fn sync_watch(&mut self) {
-        let wanted = if self.auto_refresh { self.tabs.iter().map(|t| t.current.clone()).collect() } else { BTreeSet::new() };
+        let wanted = if self.auto_refresh {
+            self.tabs.iter().map(|t| t.current.clone()).collect()
+        } else {
+            BTreeSet::new()
+        };
         self.watch.set(wanted, &self.inbox);
     }
 
@@ -81,7 +85,12 @@ impl FileManager {
                 if !self.auto_refresh {
                     return Task::none();
                 }
-                let tasks: Vec<_> = self.tabs.iter_mut().filter(|t| dirty.contains(&t.current) && t.search.is_none()).map(crate::tab::Tab::load).collect();
+                let tasks: Vec<_> = self
+                    .tabs
+                    .iter_mut()
+                    .filter(|t| dirty.contains(&t.current) && t.search.is_none())
+                    .map(crate::tab::Tab::load)
+                    .collect();
                 return Task::batch(tasks);
             }
             _ => {}

@@ -141,7 +141,8 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     }
 
     let dim = size.pixels();
-    let thumb = imagia::thumbnail_file(&canonical, dim, dim).with_context(|| format!("decode {}", canonical.display()))?;
+    let thumb =
+        imagia::thumbnail_file(&canonical, dim, dim).with_context(|| format!("decode {}", canonical.display()))?;
 
     // A thumbnail can only shrink: for images that already fit, hand back the original.
     if thumb.original_width <= dim && thumb.original_height <= dim {
@@ -336,7 +337,8 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         return Err(anyhow!("embedded picture is empty"));
     }
 
-    let image = imagia::decode(data).with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
+    let image =
+        imagia::decode(data).with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
     write_fitted(&image, size, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "audio thumbnail written");
@@ -397,7 +399,10 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 fn apply_film_strip(target: &Path) -> Result<()> {
     let decoded = imagia::decode_file(target)?;
     let (w, h) = (decoded.width(), decoded.height());
-    let mut img = Rgba8 { width: w, data: decoded.into_rgba8() };
+    let mut img = Rgba8 {
+        width: w,
+        data: decoded.into_rgba8(),
+    };
     if w < 24 || h < 24 {
         return Ok(()); // too small to make sense
     }

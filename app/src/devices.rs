@@ -27,7 +27,9 @@ fn unescape(value: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
-        let hex = (b == b'\\' && bytes.get(i + 1) == Some(&b'x')).then(|| value.get(i + 2..i + 4)).flatten();
+        let hex = (b == b'\\' && bytes.get(i + 1) == Some(&b'x'))
+            .then(|| value.get(i + 2..i + 4))
+            .flatten();
         match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
             Some(byte) => {
                 out.push(byte);
@@ -46,7 +48,12 @@ fn fields(line: &str) -> std::collections::HashMap<&str, String> {
     let mut map = std::collections::HashMap::new();
     let mut rest = line;
     while let Some((key, after)) = rest.split_once("=\"") {
-        let Some((value, next)) = after.split_once("\" ") .or_else(|| after.strip_suffix('"').map(|v| (v, ""))) else { break };
+        let Some((value, next)) = after
+            .split_once("\" ")
+            .or_else(|| after.strip_suffix('"').map(|v| (v, "")))
+        else {
+            break;
+        };
         map.insert(key.trim(), unescape(value));
         rest = next;
     }
@@ -76,11 +83,20 @@ pub fn parse_lsblk(text: &str) -> Vec<Device> {
         }
         let device = get("NAME").to_owned();
         let name = if get("LABEL").is_empty() {
-            mount.as_ref().and_then(|m| m.file_name()).map_or_else(|| device.rsplit('/').next().unwrap_or(&device).to_owned(), |n| n.to_string_lossy().into_owned())
+            mount.as_ref().and_then(|m| m.file_name()).map_or_else(
+                || device.rsplit('/').next().unwrap_or(&device).to_owned(),
+                |n| n.to_string_lossy().into_owned(),
+            )
         } else {
             get("LABEL").to_owned()
         };
-        devices.push(Device { device, name, mount, size: get("SIZE").parse().unwrap_or(0), used_fraction: None });
+        devices.push(Device {
+            device,
+            name,
+            mount,
+            size: get("SIZE").parse().unwrap_or(0),
+            used_fraction: None,
+        });
     }
     devices
 }
@@ -89,23 +105,47 @@ pub fn parse_lsblk(text: &str) -> Vec<Device> {
 fn gvfs_name(dir_name: &str) -> String {
     let (scheme, params) = dir_name.split_once(':').unwrap_or((dir_name, ""));
     let param = |key: &str| {
-        params.split(',').find_map(|p| p.strip_prefix(key)?.strip_prefix('=')).map(|v| v.replace('_', " "))
+        params
+            .split(',')
+            .find_map(|p| p.strip_prefix(key)?.strip_prefix('='))
+            .map(|v| v.replace('_', " "))
     };
     match scheme {
-        "smb-share" => format!("{} on {}", param("share").unwrap_or_default(), param("server").unwrap_or_default()),
-        "mtp" | "gphoto2" => format!("{} ({})", param("host").unwrap_or_else(|| dir_name.to_owned()), scheme.to_uppercase()),
-        other => format!("{} ({other})", param("host").or_else(|| param("server")).unwrap_or_else(|| dir_name.to_owned())),
+        "smb-share" => format!(
+            "{} on {}",
+            param("share").unwrap_or_default(),
+            param("server").unwrap_or_default()
+        ),
+        "mtp" | "gphoto2" => format!(
+            "{} ({})",
+            param("host").unwrap_or_else(|| dir_name.to_owned()),
+            scheme.to_uppercase()
+        ),
+        other => format!(
+            "{} ({other})",
+            param("host")
+                .or_else(|| param("server"))
+                .unwrap_or_else(|| dir_name.to_owned())
+        ),
     }
 }
 
 fn gvfs_mounts(root: &std::path::Path) -> Vec<Device> {
-    let Ok(read) = std::fs::read_dir(root) else { return Vec::new() };
+    let Ok(read) = std::fs::read_dir(root) else {
+        return Vec::new();
+    };
     let mut found: Vec<Device> = read
         .flatten()
         .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         .map(|entry| {
             let name = gvfs_name(&entry.file_name().to_string_lossy());
-            Device { device: format!("gvfs:{}", entry.path().display()), name, mount: Some(entry.path()), size: 0, used_fraction: None }
+            Device {
+                device: format!("gvfs:{}", entry.path().display()),
+                name,
+                mount: Some(entry.path()),
+                size: 0,
+                used_fraction: None,
+            }
         })
         .collect();
     found.sort_by(|a, b| a.name.cmp(&b.name));
@@ -113,7 +153,9 @@ fn gvfs_mounts(root: &std::path::Path) -> Vec<Device> {
 }
 
 pub fn used_fraction(mount: &std::path::Path) -> Option<u32> {
-    disk_space::query(mount).filter(|s| s.total > 0).map(|s| (100 - (u128::from(s.free) * 100 / u128::from(s.total)).min(100)) as u32)
+    disk_space::query(mount)
+        .filter(|s| s.total > 0)
+        .map(|s| (100 - (u128::from(s.free) * 100 / u128::from(s.total)).min(100)) as u32)
 }
 
 fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
@@ -135,7 +177,9 @@ fn list_devices() -> Vec<Device> {
 }
 
 fn list_block_devices() -> Vec<Device> {
-    let output = Command::new("lsblk").args(["-bpP", "-o", "NAME,LABEL,SIZE,FSTYPE,MOUNTPOINT,RM,HOTPLUG,TYPE"]).output();
+    let output = Command::new("lsblk")
+        .args(["-bpP", "-o", "NAME,LABEL,SIZE,FSTYPE,MOUNTPOINT,RM,HOTPLUG,TYPE"])
+        .output();
     match output {
         Ok(out) if out.status.success() => with_usage(parse_lsblk(&String::from_utf8_lossy(&out.stdout))),
         Ok(out) => {
@@ -153,12 +197,18 @@ fn udisks(verb: &str, device: &str) -> Result<String, String> {
     if crate::mock::is_mock() {
         return Err("MOCK mode: mounting devices is disabled".to_owned());
     }
-    let mut command = Command::new(if device.starts_with("gvfs:") { "gio" } else { "udisksctl" });
+    let mut command = Command::new(if device.starts_with("gvfs:") {
+        "gio"
+    } else {
+        "udisksctl"
+    });
     match device.strip_prefix("gvfs:") {
         Some(path) => command.args(["mount", "-u", path]),
         None => command.args([verb, "-b", device]),
     };
-    let out = command.output().map_err(|e| format!("cannot run {}: {e}", command.get_program().to_string_lossy()))?;
+    let out = command
+        .output()
+        .map_err(|e| format!("cannot run {}: {e}", command.get_program().to_string_lossy()))?;
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -183,7 +233,9 @@ impl FileManager {
             }
             Msg::DevicesListed(devices) => self.devices = devices,
             Msg::OpenDevice(index) => {
-                let Some(device) = self.devices.get(index).cloned() else { return Task::none() };
+                let Some(device) = self.devices.get(index).cloned() else {
+                    return Task::none();
+                };
                 if let Some(mount) = device.mount {
                     return self.tab_mut().navigate(mount, true);
                 }
@@ -200,7 +252,9 @@ impl FileManager {
                 };
             }
             Msg::UnmountDevice(index) => {
-                let Some(device) = self.devices.get(index).cloned() else { return Task::none() };
+                let Some(device) = self.devices.get(index).cloned() else {
+                    return Task::none();
+                };
                 return Task::run(move || match udisks("unmount", &device.device) {
                     Ok(_) => Msg::Finished(Ok(format!("Unmounted {}", device.name))),
                     Err(e) => Msg::Finished(Err(e)),
@@ -230,7 +284,10 @@ NAME="/dev/sda5" LABEL="" SIZE="900" FSTYPE="swap" MOUNTPOINT="[SWAP]" RM="0" HO
         let names: Vec<_> = devices.iter().map(|d| (d.name.as_str(), d.mount.is_some())).collect();
         assert_eq!(names, [("My Stick", true), ("sdc1", false), ("Data", true)]);
         assert_eq!(devices[0].size, 8_000_000);
-        assert_eq!(devices[0].mount.as_deref(), Some(std::path::Path::new("/run/media/u/My Stick")));
+        assert_eq!(
+            devices[0].mount.as_deref(),
+            Some(std::path::Path::new("/run/media/u/My Stick"))
+        );
     }
 
     #[test]
@@ -255,7 +312,10 @@ NAME="/dev/sda5" LABEL="" SIZE="900" FSTYPE="swap" MOUNTPOINT="[SWAP]" RM="0" HO
 
     #[test]
     fn mount_output_gives_the_path() {
-        assert_eq!(mounted_path("Mounted /dev/sdb1 at /run/media/u/X Y.\n"), Some(PathBuf::from("/run/media/u/X Y")));
+        assert_eq!(
+            mounted_path("Mounted /dev/sdb1 at /run/media/u/X Y.\n"),
+            Some(PathBuf::from("/run/media/u/X Y"))
+        );
         assert_eq!(mounted_path("nonsense"), None);
     }
 }

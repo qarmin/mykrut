@@ -9,7 +9,9 @@ use zelazo_app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
 
-const REMOTE_SCHEMES: [&str; 8] = ["ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://"];
+const REMOTE_SCHEMES: [&str; 8] = [
+    "ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://",
+];
 
 const GIO_MISSING: &str = "`gio` not found: install gvfs to browse network shares";
 
@@ -44,7 +46,12 @@ fn parse_uri(uri: &str) -> Option<ParsedUri> {
     } else {
         (None, non_empty(path))
     };
-    Some(ParsedUri { scheme, host, share, subpath })
+    Some(ParsedUri {
+        scheme,
+        host,
+        share,
+        subpath,
+    })
 }
 
 /// The FUSE folder of an already mounted `uri` below `root`, including the sub-path of the URI.
@@ -56,9 +63,17 @@ fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
     };
     for entry in std::fs::read_dir(root).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().to_lowercase();
-        let share_matches = parsed.share.as_ref().is_none_or(|s| name.contains(&format!("share={}", s.to_lowercase())));
+        let share_matches = parsed
+            .share
+            .as_ref()
+            .is_none_or(|s| name.contains(&format!("share={}", s.to_lowercase())));
         if name.contains(&host_key) && share_matches {
-            return Some(parsed.subpath.as_deref().map_or_else(|| entry.path(), |sub| entry.path().join(sub)));
+            return Some(
+                parsed
+                    .subpath
+                    .as_deref()
+                    .map_or_else(|| entry.path(), |sub| entry.path().join(sub)),
+            );
         }
     }
     None
@@ -77,27 +92,44 @@ fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
     }
     let mut command = Command::new("gio");
     command.arg("mount");
-    command.stdin(if password.is_some() { Stdio::piped() } else { Stdio::null() });
+    command.stdin(if password.is_some() {
+        Stdio::piped()
+    } else {
+        Stdio::null()
+    });
     if password.is_none() {
         command.arg("-a");
     }
-    let mut child = command.arg(uri).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            GIO_MISSING.to_owned()
-        } else {
-            format!("gio: {e}")
-        }
-    })?;
+    let mut child = command
+        .arg(uri)
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                GIO_MISSING.to_owned()
+            } else {
+                format!("gio: {e}")
+            }
+        })?;
     if let (Some(password), Some(mut stdin)) = (password, child.stdin.take()) {
         let _ = stdin.write_all(format!("{password}\n\n").as_bytes());
     }
     let out = child.wait_with_output().map_err(|e| format!("gio: {e}"))?;
-    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_owned()) }
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+    }
 }
 
 pub fn display_authority(uri: &str) -> String {
     match parse_uri(uri) {
-        Some(ParsedUri { share: Some(share), host, .. }) => format!("{share} on {host}"),
+        Some(ParsedUri {
+            share: Some(share),
+            host,
+            ..
+        }) => format!("{share} on {host}"),
         Some(parsed) => parsed.host,
         None => uri.to_owned(),
     }
@@ -107,7 +139,11 @@ impl FileManager {
     fn mount_task(uri: String, password: Option<String>) -> Task<Msg> {
         Task::run(move || {
             let result = gio_mount(&uri, password.as_deref());
-            Msg::RemoteMountDone { uri, anonymous: password.is_none(), result }
+            Msg::RemoteMountDone {
+                uri,
+                anonymous: password.is_none(),
+                result,
+            }
         })
     }
 
@@ -127,7 +163,9 @@ impl FileManager {
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
                     (Ok(()), None) => self.error = Some(format!("Mounted, but no folder found for {uri}")),
                     (Err(e), _) if e == GIO_MISSING => self.error = Some(e),
-                    (Err(_), _) if anonymous => self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new()),
+                    (Err(_), _) if anonymous => {
+                        self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new())
+                    }
                     (Err(e), _) => {
                         self.error = Some(e);
                         self.start_dialog(Dialog::RemotePassword { uri, retry: true }, String::new());
@@ -147,16 +185,24 @@ mod tests {
 
     #[test]
     fn detects_remote_schemes() {
-        assert!(is_remote_uri("ssh://192.168.0.1") && is_remote_uri("smb://nas/share") && is_remote_uri(" sftp://u@h/d"));
+        assert!(
+            is_remote_uri("ssh://192.168.0.1") && is_remote_uri("smb://nas/share") && is_remote_uri(" sftp://u@h/d")
+        );
         assert!(!is_remote_uri("/home/user") && !is_remote_uri("trash:///"));
     }
 
     #[test]
     fn parses_sftp_and_smb() {
         let p = parse_uri("ssh://rafal@192.168.0.5:22/home/rafal/docs").unwrap();
-        assert_eq!((p.host.as_str(), p.share, p.subpath.as_deref()), ("192.168.0.5", None, Some("home/rafal/docs")));
+        assert_eq!(
+            (p.host.as_str(), p.share, p.subpath.as_deref()),
+            ("192.168.0.5", None, Some("home/rafal/docs"))
+        );
         let p = parse_uri("smb://nas/public/movies").unwrap();
-        assert_eq!((p.share.as_deref(), p.subpath.as_deref()), (Some("public"), Some("movies")));
+        assert_eq!(
+            (p.share.as_deref(), p.subpath.as_deref()),
+            (Some("public"), Some("movies"))
+        );
         let p = parse_uri("smb://server").unwrap();
         assert_eq!((p.share, p.subpath), (None, None));
         assert!(parse_uri("ssh:///nohost").is_none());
@@ -168,8 +214,14 @@ mod tests {
         let root = std::env::temp_dir().join(format!("mykrut-gvfs-{}", std::process::id()));
         std::fs::create_dir_all(root.join("sftp:host=10.0.0.5,user=me")).unwrap();
         std::fs::create_dir_all(root.join("smb-share:server=NAS,share=public")).unwrap();
-        assert_eq!(resolve_mounted_in(&root, "sftp://me@10.0.0.5/etc"), Some(root.join("sftp:host=10.0.0.5,user=me/etc")));
-        assert_eq!(resolve_mounted_in(&root, "smb://nas/public"), Some(root.join("smb-share:server=NAS,share=public")));
+        assert_eq!(
+            resolve_mounted_in(&root, "sftp://me@10.0.0.5/etc"),
+            Some(root.join("sftp:host=10.0.0.5,user=me/etc"))
+        );
+        assert_eq!(
+            resolve_mounted_in(&root, "smb://nas/public"),
+            Some(root.join("smb-share:server=NAS,share=public"))
+        );
         assert_eq!(resolve_mounted_in(&root, "smb://nas/other"), None);
         assert_eq!(resolve_mounted_in(&root, "sftp://elsewhere/"), None);
         std::fs::remove_dir_all(&root).unwrap();

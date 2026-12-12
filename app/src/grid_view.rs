@@ -1,14 +1,15 @@
 use zelazo_app::{Element, Space, ViewCx};
 use zelazo_ir::tokens::color;
 use zelazo_ir::{
-    Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Role, Size, State, Style, TextAlign, TextOverflow, Token,
+    Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Role, Size, State, Style, TextAlign, TextOverflow,
+    Token,
 };
 use zelazo_widgets::virtual_list;
 
 use crate::icons;
+use crate::list_view::pane_msg;
 use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
-use crate::list_view::pane_msg;
 use crate::view::fill;
 
 pub fn grid_key(ti: usize) -> String {
@@ -38,11 +39,13 @@ pub fn columns_for(width: f32, item_size: u32) -> usize {
 
 impl FileManager {
     pub(crate) fn item_for(&self, cx: &ViewCx, ti: usize) -> u32 {
-        cx.viewport(&grid_key(ti)).map_or(self.item_size, |s| fitted_item(s.width, self.item_size))
+        cx.viewport(&grid_key(ti))
+            .map_or(self.item_size, |s| fitted_item(s.width, self.item_size))
     }
 
     pub(crate) fn grid_columns(&self, cx: &ViewCx, ti: usize) -> usize {
-        cx.viewport(&grid_key(ti)).map_or(4, |s| columns_for(s.width, self.item_for(cx, ti)))
+        cx.viewport(&grid_key(ti))
+            .map_or(4, |s| columns_for(s.width, self.item_for(cx, ti)))
     }
 
     pub(crate) fn grid(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
@@ -57,17 +60,39 @@ impl FileManager {
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
         {
-            let mut geometry = self.thumbs.geometry.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            geometry.insert(ti, crate::thumbs::Geometry { cols, row_height: row_h, viewport_height: viewport_h, scroll_y });
+            let mut geometry = self
+                .thumbs
+                .geometry
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            geometry.insert(
+                ti,
+                crate::thumbs::Geometry {
+                    cols,
+                    row_height: row_h,
+                    viewport_height: viewport_h,
+                    scroll_y,
+                },
+            );
         }
         let mut list = virtual_list(cx, &key, "Files", total_rows, row_h);
         if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {
-            let y = Tab::reveal_span(row as f64 * f64::from(row_h), f64::from(row_h), scroll_y, viewport_h - 2.0);
+            let y = Tab::reveal_span(
+                row as f64 * f64::from(row_h),
+                f64::from(row_h),
+                scroll_y,
+                viewport_h - 2.0,
+            );
             list = list.scroll_to(tab.reveal, y);
         }
-        let rows = list.build(|r| self.grid_row(cx, ti, r, cols, item)).on_scroll(|_, y| Msg::GridScrolled(y));
+        let rows = list
+            .build(|r| self.grid_row(cx, ti, r, cols, item))
+            .on_scroll(|_, y| Msg::GridScrolled(y));
         let mut pane = Element::container(format!("{pre}files-pane"))
-            .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                ..LayoutStyle::default()
+            })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_files(crate::list_view::drop_message);
@@ -85,7 +110,10 @@ impl FileManager {
         Element::new(format!("t{ti}-gridline-{row}"), Role::Group)
             .layout(LayoutStyle {
                 direction: cx.row_direction(),
-                size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(cell_height(item)) },
+                size: Size {
+                    width: Dimension::Percent(100.0),
+                    height: Dimension::Px(cell_height(item)),
+                },
                 ..LayoutStyle::default()
             })
             .with_children(cells)
@@ -103,9 +131,15 @@ impl FileManager {
         let art: Element<Msg> = match self.thumbs.ready(&entry.path) {
             Some(ready) => {
                 let scale = (size as f32 / ready.width as f32).min(size as f32 / ready.height as f32);
-                let (w, h) = ((ready.width as f32 * scale).round().max(1.0), (ready.height as f32 * scale).round().max(1.0));
+                let (w, h) = (
+                    (ready.width as f32 * scale).round().max(1.0),
+                    (ready.height as f32 * scale).round().max(1.0),
+                );
                 Element::image(format!("{pre}cell-{index}-thumb"), ready.source.clone()).layout(LayoutStyle {
-                    size: Size { width: Dimension::Px(w), height: Dimension::Px(h) },
+                    size: Size {
+                        width: Dimension::Px(w),
+                        height: Dimension::Px(h),
+                    },
                     shrink: 0.0,
                     ..LayoutStyle::default()
                 })
@@ -113,19 +147,32 @@ impl FileManager {
             None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 6 / 10).max(16)),
         };
         let frame = Element::container(format!("{pre}cell-{index}-art")).layout(LayoutStyle {
-            size: Size { width: Dimension::Px(size as f32), height: Dimension::Px(size as f32) },
+            size: Size {
+                width: Dimension::Px(size as f32),
+                height: Dimension::Px(size as f32),
+            },
             justify: Justify::Center,
             align_items: Align::Center,
             shrink: 0.0,
             ..LayoutStyle::default()
         });
-        let label = Element::text(format!("{pre}cell-{index}-name"), crate::format_util::display_name(entry.name()).into_owned())
-            .layout(LayoutStyle {
-                size: Size { width: Dimension::Px(size as f32), height: Dimension::Px(LABEL_HEIGHT) },
-                shrink: 0.0,
-                ..LayoutStyle::default()
-            })
-            .style(Style::default().text_align(TextAlign::Center).text_overflow(TextOverflow::Ellipsis));
+        let label = Element::text(
+            format!("{pre}cell-{index}-name"),
+            crate::format_util::display_name(entry.name()).into_owned(),
+        )
+        .layout(LayoutStyle {
+            size: Size {
+                width: Dimension::Px(size as f32),
+                height: Dimension::Px(LABEL_HEIGHT),
+            },
+            shrink: 0.0,
+            ..LayoutStyle::default()
+        })
+        .style(
+            Style::default()
+                .text_align(TextAlign::Center)
+                .text_overflow(TextOverflow::Ellipsis),
+        );
         let base = if selected {
             color::SELECTION
         } else if tab.cursor == Some(index) {
@@ -137,18 +184,34 @@ impl FileManager {
         style.fill = Some(Token::new(base));
         Element::new(format!("{pre}cell-{index}"), Role::ListItem)
             .named(entry.name().to_owned())
-            .state(State { selected, ..State::default() })
+            .state(State {
+                selected,
+                ..State::default()
+            })
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 align_items: Align::Center,
                 gap: cx.space(Space::Xs),
                 padding: Edges::all(CELL_PAD),
-                size: Size { width: Dimension::Px(cell_width(size)), height: Dimension::Px(cell_height(size)) },
+                size: Size {
+                    width: Dimension::Px(cell_width(size)),
+                    height: Dimension::Px(cell_height(size)),
+                },
                 shrink: 0.0,
                 ..LayoutStyle::default()
             })
             .style(style)
-            .on_pointer_down(move |p| pane_msg(active, ti, Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks }))
+            .on_pointer_down(move |p| {
+                pane_msg(
+                    active,
+                    ti,
+                    Msg::RowDown {
+                        row: index,
+                        modifiers: p.modifiers,
+                        clicks: p.clicks,
+                    },
+                )
+            })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .child(frame.child(art))
             .child(label)

@@ -54,7 +54,11 @@ impl From<CopyOutcome> for Summary {
             succeeded: o.succeeded,
             skipped: o.skipped,
             cancelled: o.cancelled,
-            errors: o.errors.iter().map(|e| format!("{}: {}", e.path.display(), e.message)).collect(),
+            errors: o
+                .errors
+                .iter()
+                .map(|e| format!("{}: {}", e.path.display(), e.message))
+                .collect(),
             dests: o.dests,
         }
     }
@@ -129,7 +133,11 @@ fn work(
     let resolver = |existing: &Path| {
         // Pasting into the folder the items come from: the destination is the source itself.
         if sources.iter().any(|s| s == existing) {
-            return if op == Op::Copy { Conflict::KeepBoth } else { Conflict::Skip };
+            return if op == Op::Copy {
+                Conflict::KeepBoth
+            } else {
+                Conflict::Skip
+            };
         }
         if let Some(choice) = remembered {
             return choice;
@@ -197,7 +205,10 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
-        let hex = bytes.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
         match (b, hex) {
             (b'%', Some(value)) => {
                 out.push(value);

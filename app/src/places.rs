@@ -4,9 +4,9 @@ use zelazo_app::{Element, Space, Task, ViewCx};
 use zelazo_ir::{Dimension, FlexDirection, LayoutStyle, Overflow, Size, Style, TextOverflow};
 use zelazo_widgets::{button, column, muted, progress_bar, row};
 
+use crate::devices::Device;
 use crate::icons;
 use crate::model::{FileManager, Msg};
-use crate::devices::Device;
 use crate::view::{fill, fixed};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,18 +29,40 @@ pub fn standard_places() -> Vec<Place> {
     ];
     let mut places: Vec<Place> = candidates
         .into_iter()
-        .filter_map(|(name, path, icon)| Some(Place { name: name.to_owned(), path: path.filter(|p| p.is_dir())?, icon }))
+        .filter_map(|(name, path, icon)| {
+            Some(Place {
+                name: name.to_owned(),
+                path: path.filter(|p| p.is_dir())?,
+                icon,
+            })
+        })
         .collect();
     if let Some(trash) = mykrut_core::trash_io::trash_files_dir() {
-        places.push(Place { name: "Trash".to_owned(), path: trash, icon: "trash" });
+        places.push(Place {
+            name: "Trash".to_owned(),
+            path: trash,
+            icon: "trash",
+        });
     }
     let fs_root = crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from);
-    places.push(Place { name: "File System".to_owned(), path: fs_root, icon: "folder" });
+    places.push(Place {
+        name: "File System".to_owned(),
+        path: fs_root,
+        icon: "folder",
+    });
     places
 }
 
 impl FileManager {
-    fn place_button(cx: &ViewCx, index: usize, name: &str, icon: &str, active: bool, press: Msg, context: Option<Msg>) -> Element<Msg> {
+    fn place_button(
+        cx: &ViewCx,
+        index: usize,
+        name: &str,
+        icon: &str,
+        active: bool,
+        press: Msg,
+        context: Option<Msg>,
+    ) -> Element<Msg> {
         let key = format!("place-{index}");
         let mut b = button(cx, &key, name.to_owned());
         b = if active { b.secondary() } else { b.ghost() };
@@ -54,11 +76,17 @@ impl FileManager {
         let label = Element::text(format!("{key}-name"), name.to_owned())
             .layout(LayoutStyle {
                 shrink: 1.0,
-                min_size: Size { width: Dimension::Px(0.0), height: Dimension::Auto },
+                min_size: Size {
+                    width: Dimension::Px(0.0),
+                    height: Dimension::Auto,
+                },
                 ..LayoutStyle::default()
             })
             .style(Style::default().text_overflow(TextOverflow::Ellipsis));
-        let b = b.child(icons::themed(format!("{key}-icon"), icon, 18)).child(label).on_press(press);
+        let b = b
+            .child(icons::themed(format!("{key}-icon"), icon, 18))
+            .child(label)
+            .on_press(press);
         match context {
             Some(msg) => b.on_context_menu(move |_| msg.clone()),
             None => b,
@@ -67,14 +95,33 @@ impl FileManager {
 
     fn device_item(cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
         let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
-        let main = Self::place_button(cx, 2000 + i, &d.name, "disk-removable", active, Msg::OpenDevice(i), None);
+        let main = Self::place_button(
+            cx,
+            2000 + i,
+            &d.name,
+            "disk-removable",
+            active,
+            Msg::OpenDevice(i),
+            None,
+        );
         let mut line = vec![fill(main)];
         if d.mount.is_some() {
-            line.push(Self::icon_button(cx, &format!("eject-{i}"), "close", "Unmount", true, Msg::UnmountDevice(i)));
+            line.push(Self::icon_button(
+                cx,
+                &format!("eject-{i}"),
+                "close",
+                "Unmount",
+                true,
+                Msg::UnmountDevice(i),
+            ));
         }
         let mut items = vec![row(cx, &format!("device-{i}"), Space::Xs, line)];
         if let Some(percent) = d.used_fraction {
-            items.push(progress_bar(&format!("device-{i}-usage"), "Used space", percent as f32 / 100.0));
+            items.push(progress_bar(
+                &format!("device-{i}-usage"),
+                "Used space",
+                percent as f32 / 100.0,
+            ));
         }
         column(cx, &format!("device-{i}-box"), Space::Xs, items)
     }
@@ -83,7 +130,15 @@ impl FileManager {
         let current = &self.tab().current;
         let mut items: Vec<Element<Msg>> = vec![muted("places-title", "Places")];
         for (i, p) in self.places.iter().enumerate() {
-            items.push(Self::place_button(cx, i, &p.name, p.icon, &p.path == current, Msg::Go(p.path.clone()), None));
+            items.push(Self::place_button(
+                cx,
+                i,
+                &p.name,
+                p.icon,
+                &p.path == current,
+                Msg::Go(p.path.clone()),
+                None,
+            ));
             if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
                 items.push(progress_bar("root-usage", "Used space", fraction));
             }
@@ -93,7 +148,15 @@ impl FileManager {
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
                 let remove = Msg::RemoveBookmark(path.clone());
-                items.push(Self::place_button(cx, 1000 + i, &b.name, "folder", &path == current, Msg::Go(path.clone()), Some(remove)));
+                items.push(Self::place_button(
+                    cx,
+                    1000 + i,
+                    &b.name,
+                    "folder",
+                    &path == current,
+                    Msg::Go(path.clone()),
+                    Some(remove),
+                ));
             }
         }
         if !self.devices.is_empty() {
@@ -118,7 +181,9 @@ impl FileManager {
                     [entry] if entry.is_dir() => entry.path.clone(),
                     _ => tab.current.clone(),
                 };
-                let name = target.file_name().map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
+                let name = target
+                    .file_name()
+                    .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
                 self.bookmarks.upsert(&name, &target);
                 self.save_bookmarks();
                 self.status_note = Some(format!("Bookmarked {name}"));

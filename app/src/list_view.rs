@@ -1,5 +1,7 @@
 use zelazo_app::{Element, FileDrop, Space, ViewCx};
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token};
+use zelazo_ir::{
+    Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
+};
 use zelazo_widgets::{button, row, virtual_list};
 
 use crate::format_util::{display_name, human_mtime, human_size, kind_text};
@@ -7,7 +9,7 @@ use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
 use crate::tab::Tab;
-use crate::view::{ROW_HEIGHT, fill, fixed, files_key};
+use crate::view::{ROW_HEIGHT, files_key, fill, fixed};
 
 const GRAB_WIDTH: f32 = 6.0;
 const ICON: u32 = 20;
@@ -29,7 +31,13 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
 const MIN_NAME_WIDTH: f32 = 120.0;
 
 fn column_layout(width: f32) -> LayoutStyle {
-    LayoutStyle { padding: Edges { left: GRAB_WIDTH, ..Edges::all(0.0) }, ..fixed(width) }
+    LayoutStyle {
+        padding: Edges {
+            left: GRAB_WIDTH,
+            ..Edges::all(0.0)
+        },
+        ..fixed(width)
+    }
 }
 
 impl FileManager {
@@ -45,15 +53,29 @@ impl FileManager {
         let grab = Element::new(format!("{pre}grab-{column}"), Role::Group)
             .named("Resize column")
             .layout(LayoutStyle {
-                size: Size { width: Dimension::Px(GRAB_WIDTH), height: Dimension::Auto },
+                size: Size {
+                    width: Dimension::Px(GRAB_WIDTH),
+                    height: Dimension::Auto,
+                },
                 shrink: 0.0,
                 ..LayoutStyle::default()
             })
             .cursor(zelazo_ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, width - drag.dx));
-        let cell = fill(self.header_cell(pre, key, &LayoutStyle { grow: 1.0, ..LayoutStyle::default() }));
+        let cell = fill(self.header_cell(
+            pre,
+            key,
+            &LayoutStyle {
+                grow: 1.0,
+                ..LayoutStyle::default()
+            },
+        ));
         Element::container(format!("{pre}colhead-{column}"))
-            .layout(LayoutStyle { direction: FlexDirection::Row, align_items: Align::Stretch, ..fixed(width) })
+            .layout(LayoutStyle {
+                direction: FlexDirection::Row,
+                align_items: Align::Stretch,
+                ..fixed(width)
+            })
             .child(grab)
             .child(cell)
     }
@@ -66,7 +88,11 @@ impl FileManager {
         };
         let id = format!("{pre}sort-{}", key.index());
         let label = format!("{}{arrow}", key.label());
-        let basis = if layout.grow > 0.0 { Dimension::Px(0.0) } else { Dimension::Auto };
+        let basis = if layout.grow > 0.0 {
+            Dimension::Px(0.0)
+        } else {
+            Dimension::Auto
+        };
         Element::new(id.as_str(), Role::Button)
             .named(label.clone())
             .layout(LayoutStyle {
@@ -74,13 +100,23 @@ impl FileManager {
                 grow: layout.grow,
                 shrink: layout.shrink,
                 basis,
-                min_size: Size { width: if layout.grow > 0.0 { Dimension::Px(MIN_NAME_WIDTH) } else { Dimension::Auto }, height: Dimension::Auto },
+                min_size: Size {
+                    width: if layout.grow > 0.0 {
+                        Dimension::Px(MIN_NAME_WIDTH)
+                    } else {
+                        Dimension::Auto
+                    },
+                    height: Dimension::Auto,
+                },
                 direction: FlexDirection::Row,
                 align_items: Align::Center,
                 padding: Edges::symmetric(6.0, 0.0),
                 ..LayoutStyle::default()
             })
-            .style(Style { foreground: Some(Token::new(zelazo_ir::tokens::color::ON_SURFACE)), ..Style::default() })
+            .style(Style {
+                foreground: Some(Token::new(zelazo_ir::tokens::color::ON_SURFACE)),
+                ..Style::default()
+            })
             .child(Element::text(format!("{id}-label"), label))
             .on_press(Msg::SortBy(key))
     }
@@ -90,7 +126,10 @@ impl FileManager {
         let files_key = files_key(ti);
         let active = ti == self.active;
         let pre = format!("t{ti}-");
-        let name_layout = LayoutStyle { grow: 1.0, ..LayoutStyle::default() };
+        let name_layout = LayoutStyle {
+            grow: 1.0,
+            ..LayoutStyle::default()
+        };
         let [show_size, show_modified, show_kind] = self.visible_columns();
         let mut cells = vec![self.header_cell(&pre, SortKey::Name, &name_layout)];
         if show_size {
@@ -116,7 +155,11 @@ impl FileManager {
         }
         let rows = list.build(|i| self.file_row(cx, ti, i));
         let mut pane = Element::container(format!("{pre}files-pane"))
-            .layout(LayoutStyle { direction: FlexDirection::Column, overflow_x: Overflow::Clip, ..LayoutStyle::default() })
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                overflow_x: Overflow::Clip,
+                ..LayoutStyle::default()
+            })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_files(drop_message);
@@ -134,8 +177,14 @@ impl FileManager {
             Space::Sm,
             [
                 fill(zelazo_widgets::muted("trash-note", "Items in the trash")),
-                button(cx, "trash-restore", "Restore").secondary().disabled(!can_restore).build::<Msg>().on_press(Msg::RestoreSelected),
-                button(cx, "trash-empty", "Empty trash").danger().on_press(Msg::EmptyTrash),
+                button(cx, "trash-restore", "Restore")
+                    .secondary()
+                    .disabled(!can_restore)
+                    .build::<Msg>()
+                    .on_press(Msg::RestoreSelected),
+                button(cx, "trash-empty", "Empty trash")
+                    .danger()
+                    .on_press(Msg::EmptyTrash),
             ],
         )
     }
@@ -149,17 +198,31 @@ impl FileManager {
             return Element::container(format!("{pre}row-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
-        let size = if entry.is_dir() { String::new() } else { human_size(entry.size) };
+        let size = if entry.is_dir() {
+            String::new()
+        } else {
+            human_size(entry.size)
+        };
         let cell = |key: &str, text: String, layout: LayoutStyle| {
             Element::text(format!("{pre}row-{index}-{key}"), text)
-                .layout(LayoutStyle { align_items: Align::Center, ..layout })
+                .layout(LayoutStyle {
+                    align_items: Align::Center,
+                    ..layout
+                })
                 .style(Style::default().text_overflow(TextOverflow::Ellipsis))
         };
         let name = row(
             cx,
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
-            [icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON), fill(cell("name", display_name(entry.name()).into_owned(), LayoutStyle::default()))],
+            [
+                icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON),
+                fill(cell(
+                    "name",
+                    display_name(entry.name()).into_owned(),
+                    LayoutStyle::default(),
+                )),
+            ],
         )
         .map_node(|mut n| {
             n.layout.grow = 1.0;
@@ -170,14 +233,20 @@ impl FileManager {
         });
         let mut element = Element::new(format!("{pre}row-{index}"), Role::ListItem)
             .named(entry.name().to_owned())
-            .state(State { selected, ..State::default() })
+            .state(State {
+                selected,
+                ..State::default()
+            })
             .layout(LayoutStyle {
                 direction: cx.row_direction(),
                 align_items: Align::Center,
                 gap: cx.space(Space::Xs),
                 padding: Edges::symmetric(0.0, cx.space(Space::Sm)),
                 overflow_x: Overflow::Clip,
-                size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(ROW_HEIGHT) },
+                size: Size {
+                    width: Dimension::Percent(100.0),
+                    height: Dimension::Px(ROW_HEIGHT),
+                },
                 ..LayoutStyle::default()
             });
         let base = if selected {
@@ -187,13 +256,34 @@ impl FileManager {
         } else {
             zelazo_ir::tokens::color::SURFACE
         };
-        element = element.style(Style { fill: Some(Token::new(base)), ..Style::default() });
+        element = element.style(Style {
+            fill: Some(Token::new(base)),
+            ..Style::default()
+        });
         element
-            .on_pointer_down(move |p| pane_msg(active, ti, Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks }))
+            .on_pointer_down(move |p| {
+                pane_msg(
+                    active,
+                    ti,
+                    Msg::RowDown {
+                        row: index,
+                        modifiers: p.modifiers,
+                        clicks: p.clicks,
+                    },
+                )
+            })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
             .child(name)
             .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0]))))
-            .with_children(show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1]))))
-            .with_children(show_kind.then(|| cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), column_layout(self.col_widths[2]))))
+            .with_children(
+                show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1]))),
+            )
+            .with_children(show_kind.then(|| {
+                cell(
+                    "kind",
+                    kind_text(entry.mime.as_deref(), entry.is_dir()),
+                    column_layout(self.col_widths[2]),
+                )
+            }))
     }
 }

@@ -16,7 +16,13 @@ pub const DEFAULT_PATTERN: &str = "{name}_{3:idx}{ext.}";
 pub const PATTERN_HELP: &str = "{name} {ext} {ext.} {idx} {3:idx}";
 
 fn names_of(paths: &[PathBuf]) -> Vec<String> {
-    paths.iter().map(|p| p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned())).collect()
+    paths
+        .iter()
+        .map(|p| {
+            p.file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        })
+        .collect()
 }
 
 /// The new names for `paths`, or why the pattern cannot be applied.
@@ -51,7 +57,10 @@ pub fn apply(paths: &[PathBuf], pattern: &str) -> Result<Vec<UndoOp>, String> {
     for (tmp, to) in &staged {
         std::fs::rename(tmp, to).map_err(|e| format!("{}: {e}", to.display()))?;
     }
-    Ok(pairs.into_iter().map(|(from, to)| UndoOp::Rename { from, to }).collect())
+    Ok(pairs
+        .into_iter()
+        .map(|(from, to)| UndoOp::Rename { from, to })
+        .collect())
 }
 
 impl FileManager {
@@ -65,11 +74,20 @@ impl FileManager {
         match &preview {
             Ok(pairs) => {
                 for (i, (from, to)) in pairs.iter().take(PREVIEW_ROWS).enumerate() {
-                    let show = |p: &PathBuf| p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                    body.push(label(&format!("bulk-row-{i}"), format!("{} -> {}", show(from), show(to))));
+                    let show = |p: &PathBuf| {
+                        p.file_name()
+                            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                    };
+                    body.push(label(
+                        &format!("bulk-row-{i}"),
+                        format!("{} -> {}", show(from), show(to)),
+                    ));
                 }
                 if pairs.len() > PREVIEW_ROWS {
-                    body.push(muted("bulk-more", format!("... and {} more", pairs.len() - PREVIEW_ROWS)));
+                    body.push(muted(
+                        "bulk-more",
+                        format!("... and {} more", pairs.len() - PREVIEW_ROWS),
+                    ));
                 }
             }
             Err(e) => body.push(zelazo_widgets::error_text("bulk-error", e.clone())),
@@ -79,8 +97,13 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "dialog-cancel", "Cancel").ghost().on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", "Rename").primary().disabled(preview.is_err()).on_press(Msg::DialogOk),
+                button(cx, "dialog-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
+                button(cx, "dialog-ok", "Rename")
+                    .primary()
+                    .disabled(preview.is_err())
+                    .on_press(Msg::DialogOk),
             ],
         ));
         dismissable(dialog(cx, "dialog", "Bulk rename", body), Msg::DialogCancel)
