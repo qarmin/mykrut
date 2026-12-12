@@ -151,6 +151,27 @@ impl FileManager {
                 ));
             }
         }
+        items.push(muted("servers-title", "Servers"));
+        for (i, server) in self.servers.entries.iter().enumerate() {
+            items.push(Self::place_button(
+                cx,
+                1500 + i,
+                &server.name,
+                "disk-removable",
+                false,
+                Msg::RemoteOpen(server.uri.clone()),
+                Some(Msg::RemoveServer(server.uri.clone())),
+            ));
+        }
+        items.push(Self::place_button(
+            cx,
+            1499,
+            "Connect to server...",
+            "folder",
+            false,
+            Msg::StartConnect,
+            None,
+        ));
         for (title_key, title, kinds) in [
             ("computer-title", "Computer", [DeviceKind::Internal].as_slice()),
             (

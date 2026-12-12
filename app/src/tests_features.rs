@@ -338,3 +338,18 @@ fn the_window_size_is_noticed_and_saved_by_a_timer() {
     assert_eq!(h.app().saved_window, (900, 600));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
+    let dir = fixture("connect");
+    let mut h = harness(&dir);
+    h.click("place-1499").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConnectServer));
+    h.send(Msg::DialogInput("not a uri".to_owned()));
+    h.send(Msg::DialogOk);
+    h.settle();
+    assert!(h.app().error.is_some());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

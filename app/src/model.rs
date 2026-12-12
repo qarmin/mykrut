@@ -49,6 +49,7 @@ pub struct FileManager {
     pub thumb_size_index: u8,
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
+    pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
     /// Visibility of the Size, Modified and Type columns.
     pub columns: [bool; 3],
@@ -106,6 +107,7 @@ impl FileManager {
             thumb_size_index: persisted.thumb_size,
             settings_open: false,
             bookmarks: crate::bookmarks::load(),
+            servers: crate::servers::load(),
             properties: None,
             columns: [
                 persisted.col_size_visible,
@@ -460,7 +462,11 @@ impl FileManager {
             | Msg::OpenDevice(_)
             | Msg::UnmountDevice(_)
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
-            Msg::RemoteOpen(_) | Msg::RemotePassword(..) | Msg::RemoteMountDone { .. } => {
+            Msg::RemoteOpen(_)
+            | Msg::StartConnect
+            | Msg::RemoveServer(_)
+            | Msg::RemotePassword(..)
+            | Msg::RemoteMountDone { .. } => {
                 return self.apply_remote(msg);
             }
             Msg::ShowOpenWith

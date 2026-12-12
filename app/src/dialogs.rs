@@ -80,10 +80,16 @@ impl FileManager {
             }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
+            Dialog::ConnectServer => "Connect to server",
             Dialog::Compress(_) => "Compress to (.zip .7z .tar .tar.gz .tar.xz)",
             _ => "Rename",
         };
-        let field = text_input(cx, "dialog-name", "Name", self.dialog_text.clone())
+        let label = if *dialog_kind == Dialog::ConnectServer {
+            "Address"
+        } else {
+            "Name"
+        };
+        let field = text_input(cx, "dialog-name", label, self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);

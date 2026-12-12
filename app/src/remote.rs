@@ -5,6 +5,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use tracing::warn;
 use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
@@ -159,6 +160,12 @@ impl FileManager {
             }
             Msg::RemoteMountDone { uri, anonymous, result } => {
                 self.status_note = None;
+                if result.is_ok()
+                    && self.servers.remember(&uri)
+                    && let Err(e) = crate::servers::save(&self.servers)
+                {
+                    warn!(error = %e, "could not save the server list");
+                }
                 match (result, resolve_mounted(&uri)) {
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
                     (Ok(()), None) => self.error = Some(format!("Mounted, but no folder found for {uri}")),
@@ -170,6 +177,13 @@ impl FileManager {
                         self.error = Some(e);
                         self.start_dialog(Dialog::RemotePassword { uri, retry: true }, String::new());
                     }
+                }
+            }
+            Msg::StartConnect => self.start_dialog(Dialog::ConnectServer, "sftp://".to_owned()),
+            Msg::RemoveServer(uri) => {
+                self.servers.forget(&uri);
+                if let Err(e) = crate::servers::save(&self.servers) {
+                    warn!(error = %e, "could not save the server list");
                 }
             }
             Msg::RemotePassword(uri, password) => return Self::mount_task(uri, Some(password)),

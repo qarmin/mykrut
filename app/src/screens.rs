@@ -42,6 +42,7 @@ pub mod id {
     pub const OPEN_WITH: &str = "open-with";
     pub const CONFLICT: &str = "conflict";
     pub const PROGRESS: &str = "progress";
+    pub const CONNECT: &str = "connect";
 }
 
 pub struct Screen {
@@ -276,6 +277,14 @@ pub const ALL: &[Screen] = &[
         id: id::CONFLICT,
         about: "pasting a file that already exists in the destination",
         build: conflict,
+    },
+    Screen {
+        id: id::CONNECT,
+        about: "the connect to server dialog, with remembered servers in the sidebar",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::StartConnect);
+        },
     },
     Screen {
         id: id::PROGRESS,

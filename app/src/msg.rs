@@ -132,6 +132,8 @@ pub enum Msg {
     SetColumn(usize, bool),
     ResizeColumn(usize, f32),
     RemoteOpen(String),
+    StartConnect,
+    RemoveServer(String),
     RemotePassword(String, String),
     RemoteMountDone {
         uri: String,
@@ -177,6 +179,7 @@ pub enum Dialog {
     BulkRename(Vec<PathBuf>),
     Compress(Vec<PathBuf>),
     ExtractPassword { archives: Vec<PathBuf>, retry: bool },
+    ConnectServer,
 }
 
 #[derive(Clone, Debug, PartialEq)]

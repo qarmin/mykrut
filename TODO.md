@@ -24,7 +24,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - UDisks2 is used over zbus (src/udisks.rs, signal watcher, no polling; tested against a fake service on a private dbus-daemon). Missing: encrypted (LUKS) unlock and mounting loop devices / disk images, ISO mount, a real-hardware check of eject vs power-off (only the fake service is tested), watching the gvfs directory works only if it exists at startup.
 - MTP: phones already mounted by gvfs show up in the Devices section and are browsed through the FUSE folder (no `mtp-rs`; mounting an unmounted phone is left to the desktop or `gio mount mtp://...`); detect unmounted MTP devices over USB and mount them from the sidebar.
-- Remote locations: ssh/sftp/smb/ftp/dav URIs typed in the location bar mount through `gio` (src/remote.rs); missing: a "Connect to server" entry in the sidebar and remembered servers.
+- Remote locations: ssh/sftp/smb/ftp/dav URIs typed in the location bar or in the "Connect to server..." dialog mount through `gio` (src/remote.rs); successful ones are remembered without the password (src/servers.rs, sidebar "Servers", right-click forgets). Missing: editing a remembered server's name, a custom icon per scheme, bonjour/avahi discovery ("Network" browsing).
 
 ## Thumbnails and images (imagia)
 

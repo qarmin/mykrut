@@ -300,6 +300,12 @@ pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     }
     let _ = std::fs::remove_dir_all(&trashed);
 
+    let mut servers = crate::servers::ServerStore::default();
+    servers.remember("sftp://demo@example.org/home/demo");
+    servers.remember("smb://nas.local/public");
+    if let Err(e) = crate::servers::save(&servers) {
+        warn!(error = %e, "mock servers failed");
+    }
     let mut store = crate::bookmarks::BookmarkStore::default();
     store.upsert("Projects", &docs.join("projects"));
     store.upsert("Photos set", &pictures.join("set"));

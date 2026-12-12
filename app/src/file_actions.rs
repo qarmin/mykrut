@@ -95,6 +95,14 @@ impl FileManager {
             let password = std::mem::take(&mut self.dialog_text);
             return self.extract_task(archives, Some(password));
         }
+        if dialog == Dialog::ConnectServer {
+            let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
+            if !crate::remote::is_remote_uri(&uri) {
+                self.error = Some("Enter an address such as sftp://host, smb://host/share or ftp://host".to_owned());
+                return Task::none();
+            }
+            return self.apply_remote(Msg::RemoteOpen(uri));
+        }
         if let Dialog::RemotePassword { uri, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
             return self.apply_remote(Msg::RemotePassword(uri, password));
@@ -160,6 +168,7 @@ impl FileManager {
                 | Dialog::Compress(_)
                 | Dialog::RemotePassword { .. }
                 | Dialog::ExtractPassword { .. }
+                | Dialog::ConnectServer
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };

@@ -31,6 +31,7 @@ mod remote;
 mod screens;
 mod search;
 mod selection;
+mod servers;
 mod settings;
 mod settings_ui;
 mod tab;
