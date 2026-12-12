@@ -24,6 +24,7 @@ fn mock_mode_leaves_the_real_home_untouched_and_cleans_up() {
     assert!(png.exists());
     let tree_text = std::fs::read_to_string(&tree).unwrap();
     assert!(tree_text.contains("MOCK MODE"), "status bar must say MOCK");
+    assert!(tree_text.contains("Big folder"), "mock bookmarks must show in the sidebar");
     let leftovers: Vec<_> = std::fs::read_dir(&fake_home).unwrap().collect();
     assert!(leftovers.is_empty(), "real HOME was touched: {leftovers:?}");
     std::fs::remove_dir_all(&base).unwrap();

@@ -196,5 +196,13 @@ fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         }
     }
     let _ = std::fs::remove_dir_all(&trashed);
+
+    let mut store = crate::bookmarks::BookmarkStore::default();
+    store.upsert("Projects", &docs.join("projects"));
+    store.upsert("Photos set", &pictures.join("set"));
+    store.upsert("Big folder", &big);
+    if let Err(e) = crate::bookmarks::save(&store) {
+        warn!(error = %e, "mock bookmarks failed");
+    }
     Ok(())
 }

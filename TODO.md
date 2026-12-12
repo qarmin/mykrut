@@ -46,4 +46,4 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Mock mode
 
-- `--mock` / `just mock` is implemented as a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not a pure in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. Missing: an in-memory backend seam, fake bookmarks, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary test app/tests/mock_mode.rs exists because enter() sets env vars).
+- `--mock` / `just mock` is implemented as a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not a pure in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. Fake bookmarks are seeded. Missing: an in-memory backend seam, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary test app/tests/mock_mode.rs exists because enter() sets env vars).
