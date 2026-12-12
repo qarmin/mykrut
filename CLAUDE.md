@@ -18,6 +18,7 @@ Linux file manager in Rust on the zelazo GUI framework (git dependency) with ima
 - Keep files under about 500 lines, no hard-wrapped prose in docs, plain hyphens only, comments only for a non-obvious why.
 - The git history at commit `5d99965` has the old Slint implementation, the behavior reference for features not ported yet.
 - `app/src/screens.rs` is the registry of named states: `mykrut --screen ID --png FILE [--tree FILE]` (implies `--mock`, no window), `just shot ID`, `just shots`. A new UI state gets an id there; `tests_screens.rs` checks every id for diagnostics and unnamed clickable nodes and runs the explorer and a pose sweep on some.
+- `tests_golden.rs` compares a text summary of every screen with `app/tests/golden/<id>.tree`; after an intended UI change run `UPDATE_GOLDEN=1 cargo test -p mykrut golden`, read the diff with `git diff app/tests/golden` and look at `just shot ID`.
 - Mock mode (`--mock`, `just run-mock`) accepts `--latency MS` and `--fail-rate P` (`mock_chaos.rs`): delay and failure of listings and file operations, so loading and error states can be seen. It never touches real data (see `mock.rs` and `tests/mock_mode.rs`).
 
 ## Rules for agents (from zelazo docs/BEST_PRACTICES.md, adapted)

@@ -39,7 +39,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Testing and tooling
 
-- Golden screenshots (`UPDATE_GOLDEN=1` only after looking at the PNG); `--explore` and `--screen` for the window (`--gui`) are not wired, `--screen` renders headless only.
+- Golden trees of every screen are tested (`app/tests/golden/*.tree`, refresh with `UPDATE_GOLDEN=1` after looking at the PNG); pixel goldens are not kept in git (fonts differ). `--explore` and `--screen` for the window (`--gui`) are not wired, `--screen` renders headless only.
 - `explorer_many_seeds` (ignored) is the long exploration variant; `--screen` runs inside the explorer jail only in tests, per-screen explorer seeds beyond 4 screens are not run.
 
 ## Mock mode
