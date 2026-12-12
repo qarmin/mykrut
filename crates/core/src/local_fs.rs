@@ -43,7 +43,7 @@ impl LocalFs {
     /// Like [`Self::list_sync`], but when the folder holds more than `head` entries `on_head` first gets the first
     /// `head` of them as soon as they are read, so a huge or slow (network) folder can be shown while the rest is still
     /// being read. The return value is always the complete listing.
-    pub fn list_streaming(path: &Path, head: usize, on_head: impl FnOnce(Vec<FileEntry>)) -> Result<Vec<FileEntry>> {
+    pub fn list_streaming(path: &Path, head: usize, mut on_chunk: impl FnMut(Vec<FileEntry>)) -> Result<Vec<FileEntry>> {
         let mut dents = std::fs::read_dir(path)
             .with_context(|| format!("read_dir({})", path.display()))?
             .filter_map(|d| match d {
@@ -57,8 +57,15 @@ impl LocalFs {
         let mut entries = Self::stat_all(&first);
         let rest: Vec<std::fs::DirEntry> = dents.collect();
         if !rest.is_empty() {
-            on_head(entries.clone());
-            entries.extend(Self::stat_all(&rest));
+            on_chunk(entries.clone());
+            let mut chunks = rest.chunks(head.max(1) * CHUNK_FACTOR).peekable();
+            while let Some(chunk) = chunks.next() {
+                let stated = Self::stat_all(chunk);
+                if chunks.peek().is_some() {
+                    on_chunk(stated.clone());
+                }
+                entries.extend(stated);
+            }
         }
         if entries.len() <= SNIFF_LIMIT {
             for entry in entries
@@ -189,6 +196,8 @@ impl LocalFs {
 
 /// Above this many entries a listing does not read file headers to find the type of extensionless files.
 const SNIFF_LIMIT: usize = 5_000;
+/// Chunks after the head are this many times bigger than the head.
+const CHUNK_FACTOR: usize = 5;
 
 fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<String> {
     if ft == FileType::Directory {
@@ -228,10 +237,20 @@ mod tests {
     #[test]
     fn a_big_folder_reports_its_head_first_and_returns_everything() {
         let dir = folder_with(25);
-        let mut head = None;
-        let all = LocalFs::list_streaming(&dir, 10, |first| head = Some(first.len())).unwrap();
-        assert_eq!(head, Some(10));
+        let mut chunks = Vec::new();
+        let all = LocalFs::list_streaming(&dir, 10, |chunk| chunks.push(chunk.len())).unwrap();
+        assert_eq!(chunks, vec![10], "the head, then the last chunk is left to the final result");
         assert_eq!(all.len(), 25);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_huge_folder_reports_the_middle_chunks() {
+        let dir = folder_with(130);
+        let mut chunks = Vec::new();
+        let all = LocalFs::list_streaming(&dir, 10, |chunk| chunks.push(chunk.len())).unwrap();
+        assert_eq!(chunks, vec![10, 50, 50], "head, two middle chunks, the last 20 come with the result");
+        assert_eq!(all.len(), 130);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

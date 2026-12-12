@@ -174,8 +174,8 @@ impl FileManager {
         text
     }
 
-    /// The first entries of a big folder, while the rest is still being read; ignored once the listing is complete.
-    fn listed_head(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
+    /// The head and then the middle chunks of a big folder while the rest is still being read; ignored once the listing is complete.
+    fn listed_chunk(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
         let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
         let Some(target) = self
             .tabs
@@ -184,7 +184,11 @@ impl FileManager {
         else {
             return Task::none();
         };
-        target.all = entries.to_vec();
+        if target.partial {
+            target.all.extend_from_slice(entries);
+        } else {
+            target.all = entries.to_vec();
+        }
         target.partial = true;
         target.rebuild(hidden, key, descending);
         self.pump_thumbnails()
@@ -274,7 +278,7 @@ impl FileManager {
                 result,
                 free_space,
             } => return self.listed(tab, token, result, free_space),
-            Msg::ListedHead { tab, token, entries } => return self.listed_head(tab, token, &entries),
+            Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, &entries),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();

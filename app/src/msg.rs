@@ -26,7 +26,7 @@ pub enum Msg {
         result: Result<Arc<Vec<FileEntry>>, String>,
         free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
-    ListedHead {
+    ListedChunk {
         tab: u64,
         token: u64,
         entries: Arc<Vec<FileEntry>>,

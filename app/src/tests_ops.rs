@@ -249,7 +249,7 @@ fn the_head_of_a_big_listing_shows_while_loading_and_is_ignored_afterwards() {
     let mut h = harness(&dir);
     let entry = h.app().tab().entries().next().unwrap().clone();
     let (id, token) = (h.app().tab().id, h.app().tab().listing_token);
-    let head = |token| Msg::ListedHead {
+    let head = |token| Msg::ListedChunk {
         tab: id,
         token,
         entries: std::sync::Arc::new(vec![entry.clone()]),
@@ -268,6 +268,9 @@ fn the_head_of_a_big_listing_shows_while_loading_and_is_ignored_afterwards() {
     assert_eq!(h.app().tab().len(), 1);
     assert!(h.app().tab().loading, "the listing is still being read");
     assert!(h.app().status().contains("1 items so far"), "{}", h.app().status());
+    h.send(head(h.app().tab().listing_token));
+    h.settle();
+    assert_eq!(h.app().tab().len(), 2, "a further chunk is appended");
     fs::remove_dir_all(&dir).unwrap();
 }
 

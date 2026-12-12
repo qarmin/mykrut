@@ -120,11 +120,11 @@ impl Tab {
             token,
             result: crate::mock_chaos::gate("listing")
                 .and_then(|()| {
-                    LocalFs::list_streaming(&path, HEAD, |head| {
-                        inbox.send(Msg::ListedHead {
+                    LocalFs::list_streaming(&path, HEAD, |chunk| {
+                        inbox.send(Msg::ListedChunk {
                             tab,
                             token,
-                            entries: Arc::new(head),
+                            entries: Arc::new(chunk),
                         });
                     })
                     .map_err(|e| format!("{e:#}"))
