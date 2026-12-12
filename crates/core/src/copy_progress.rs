@@ -360,8 +360,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let parent = dest.parent().unwrap_or_else(|| Path::new("."));
                 let name = dest
                     .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default();
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 Ok(Some(unique_destination(parent, &name)))
             }
             Conflict::Overwrite => {

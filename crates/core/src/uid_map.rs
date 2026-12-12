@@ -24,8 +24,7 @@ fn parse_passwd_like(text: &str) -> HashMap<u32, String> {
 
 fn load(path: &str) -> HashMap<u32, String> {
     std::fs::read_to_string(path)
-        .map(|t| parse_passwd_like(&t))
-        .unwrap_or_default()
+        .map_or_else(|_| HashMap::new(), |t| parse_passwd_like(&t))
 }
 
 pub fn user_name(uid: u32) -> Option<String> {

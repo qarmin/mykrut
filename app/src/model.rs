@@ -4,10 +4,13 @@ use std::sync::Arc;
 
 use mykrut_core::{FileEntry, LocalFs};
 use tracing::warn;
-use zelazo_app::{Key, Modifiers, Task};
+use zelazo_app::{Inbox, Key, Modifiers, Task};
+use mykrut_core::Conflict;
 
 use crate::listing::{self, SortKey};
+use crate::nav::TypeAhead;
 use crate::places::{Place, standard_places};
+use crate::transfer::{ClipboardJob, ProgressView, Summary, Transfer};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
@@ -34,7 +37,7 @@ pub enum Msg {
     MenuPick(usize),
     PathEdited(String),
     PathSubmit(String),
-    Shortcut(Key, Modifiers),
+    Shortcut(Key, Modifiers, usize),
     StartNewFolder,
     StartRename,
     DialogInput(String),
@@ -42,12 +45,28 @@ pub enum Msg {
     DialogCancel,
     Finished(Result<String, String>),
     SelectAll,
+    Copy,
+    Cut,
+    Paste,
+    PasteText(Option<String>),
+    AskDelete,
+    TransferProgress(ProgressView),
+    TransferConflict(PathBuf),
+    TransferDone(Summary),
+    ConflictAnswer(Conflict, bool),
+    TransferCancel,
+    TransferPause,
+    TrashSelected,
+    EditPath,
+    RestoreSelected,
+    EmptyTrash,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dialog {
     NewFolder,
     Rename(PathBuf),
+    ConfirmDelete(Vec<PathBuf>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -76,6 +95,14 @@ pub struct FileManager {
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
     pub listing_token: u64,
+    pub inbox: Inbox<Msg>,
+    pub clipboard: Option<ClipboardJob>,
+    pub transfer: Option<Transfer>,
+    pub cursor: Option<usize>,
+    pub reveal: u64,
+    pub type_ahead: Option<TypeAhead>,
+    pub editing_path: bool,
+    pub free_space: Option<mykrut_core::disk_space::DiskSpace>,
 }
 
 impl FileManager {
@@ -101,10 +128,18 @@ impl FileManager {
             menu: None,
             status_note: None,
             listing_token: 0,
+            inbox: Inbox::new(),
+            clipboard: None,
+            transfer: None,
+            cursor: None,
+            reveal: 0,
+            type_ahead: None,
+            editing_path: false,
+            free_space: None,
         }
     }
 
-    fn load(&mut self) -> Task<Msg> {
+    pub(crate) fn load(&mut self) -> Task<Msg> {
         self.listing_token += 1;
         self.loading = true;
         let token = self.listing_token;
@@ -123,8 +158,10 @@ impl FileManager {
             self.current = path;
         }
         self.path_text = self.current.display().to_string();
+        self.editing_path = false;
         self.selected.clear();
         self.anchor = None;
+        self.cursor = None;
         self.menu = None;
         self.error = None;
         self.load()
@@ -136,10 +173,15 @@ impl FileManager {
         let present: HashSet<&PathBuf> = self.entries.iter().map(|e| &e.path).collect();
         self.selected.retain(|p| present.contains(p));
         self.anchor = None;
+        self.cursor = None;
     }
 
     pub fn selected_entries(&self) -> Vec<&FileEntry> {
         self.entries.iter().filter(|e| self.selected.contains(&e.path)).collect()
+    }
+
+    pub fn in_trash(&self) -> bool {
+        mykrut_core::trash_io::trash_files_dir().is_some_and(|t| self.current.starts_with(t))
     }
 
     pub fn can_go_up(&self) -> bool {
@@ -167,8 +209,9 @@ impl FileManager {
         text
     }
 
-    fn select_row(&mut self, row: usize, modifiers: Modifiers) {
+    pub(crate) fn select_row(&mut self, row: usize, modifiers: Modifiers) {
         let Some(entry) = self.entries.get(row) else { return };
+        self.cursor = Some(row);
         if modifiers.shift {
             let anchor = self.anchor.unwrap_or(row);
             let (lo, hi) = (anchor.min(row), anchor.max(row));
@@ -202,7 +245,7 @@ impl FileManager {
         Task::none()
     }
 
-    fn open_selected(&mut self) -> Task<Msg> {
+    pub(crate) fn open_selected(&mut self) -> Task<Msg> {
         let rows: Vec<usize> = self
             .entries
             .iter()
@@ -224,7 +267,7 @@ impl FileManager {
         }
     }
 
-    fn trash_selected(&mut self) -> Task<Msg> {
+    pub(crate) fn trash_selected(&mut self) -> Task<Msg> {
         let paths: Vec<PathBuf> = self.selected_entries().iter().map(|e| e.path.clone()).collect();
         if paths.is_empty() {
             return Task::none();
@@ -238,7 +281,7 @@ impl FileManager {
         })
     }
 
-    fn start_dialog(&mut self, dialog: Dialog, text: String) {
+    pub(crate) fn start_dialog(&mut self, dialog: Dialog, text: String) {
         self.menu = None;
         self.dialog = Some(dialog);
         self.dialog_text = text;
@@ -248,6 +291,15 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        if let Dialog::ConfirmDelete(paths) = dialog {
+            return Task::run(move || {
+                let count = paths.len();
+                match block_on(mykrut_core::delete_permanently(paths)) {
+                    Ok(_) => Msg::Finished(Ok(format!("{count} deleted"))),
+                    Err(e) => Msg::Finished(Err(e)),
+                }
+            });
+        }
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
             self.error = Some(e.to_string());
@@ -258,6 +310,7 @@ impl FileManager {
             let result = match dialog {
                 Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name)).map(|_| "Folder created".to_owned()),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name)).map(|_| "Renamed".to_owned()),
+                Dialog::ConfirmDelete(_) => Ok(String::new()),
             };
             Msg::Finished(result)
         })
@@ -291,6 +344,7 @@ impl FileManager {
             Msg::Refresh => return self.load(),
             Msg::Listed { token, result } if token == self.listing_token => {
                 self.loading = false;
+                self.free_space = mykrut_core::disk_space::query(&self.current);
                 match result {
                     Ok(entries) => {
                         self.all = Arc::unwrap_or_clone(entries);
@@ -340,6 +394,7 @@ impl FileManager {
                 self.menu = Some(MenuState { at: (x, y), on_row: row.is_some() });
             }
             Msg::CloseMenu => self.menu = None,
+            Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => {
                 let on_row = self.menu.as_ref().is_some_and(|m| m.on_row);
                 self.menu = None;
@@ -347,19 +402,29 @@ impl FileManager {
                     (true, 0) => self.open_selected(),
                     (true, 1) => self.apply(Msg::StartRename),
                     (true, 2) => self.trash_selected(),
-                    (true, 3) | (false, 0) => self.apply(Msg::StartNewFolder),
+                    (true, 3) => self.apply(Msg::Copy),
+                    (true, 4) => self.apply(Msg::Cut),
+                    (true, 5) => self.apply(Msg::Paste),
+                    (true, 6) | (false, 1) => self.apply(Msg::StartNewFolder),
+                    (false, 0) => self.apply(Msg::Paste),
                     _ => self.load(),
                 };
             }
             Msg::PathEdited(text) => self.path_text = text,
+            Msg::EditPath => {
+                self.editing_path = true;
+                self.path_text = self.current.display().to_string();
+                return Task::focus("path");
+            }
             Msg::PathSubmit(text) => {
                 let path = PathBuf::from(text.trim());
                 if path.is_dir() {
                     return self.navigate(path, true);
                 }
                 self.error = Some(format!("Not a folder: {}", path.display()));
+                self.editing_path = false;
             }
-            Msg::Shortcut(key, modifiers) => return self.shortcut(key, modifiers),
+            Msg::Shortcut(key, modifiers, page) => return self.shortcut(key, modifiers, page),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
             Msg::StartRename => {
                 if let [entry] = self.selected_entries().as_slice() {
@@ -380,27 +445,9 @@ impl FileManager {
             Msg::SelectAll => {
                 self.selected = self.entries.iter().map(|e| e.path.clone()).collect();
             }
+            other => return self.apply_transfer(other),
         }
         Task::none()
-    }
-
-    fn shortcut(&mut self, key: Key, modifiers: Modifiers) -> Task<Msg> {
-        match (key, modifiers.ctrl) {
-            (Key::Delete, false) => self.trash_selected(),
-            (Key::F(2), _) => self.apply(Msg::StartRename),
-            (Key::F(5), _) => self.load(),
-            (Key::Enter, false) => self.open_selected(),
-            (Key::Backspace, false) => self.apply(Msg::Up),
-            (Key::Escape, _) => {
-                self.menu = None;
-                self.selected.clear();
-                Task::none()
-            }
-            (Key::Char('a'), true) => self.apply(Msg::SelectAll),
-            (Key::Char('h'), true) => self.apply(Msg::ShowHidden(!self.show_hidden)),
-            (Key::Char('n'), true) if modifiers.shift => self.apply(Msg::StartNewFolder),
-            _ => Task::none(),
-        }
     }
 
     fn persist(&self) {

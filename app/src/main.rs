@@ -1,15 +1,25 @@
+mod actions;
 mod bookmarks;
+mod dialogs;
 mod format_util;
+mod icon_files;
+mod icons;
 mod fs_atomic;
+mod list_view;
 mod listing;
 mod logging;
 mod model;
+mod nav;
 mod places;
 mod settings;
+mod transfer;
 mod view;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_ops;
 
 use std::path::PathBuf;
 
@@ -35,8 +45,12 @@ fn main() -> Result<()> {
     info!(version = env!("CARGO_PKG_VERSION"), pid = std::process::id(), "mykrut starting");
 
     let app = FileManager::new(start_directory());
+    let inbox = app.inbox.clone();
     let options = WindowOptions { title: "mykrut".to_owned(), ..WindowOptions::default() };
+    let shared = zelazo_raster_cpu::SharedAssets::new();
     run_app(app, options, |mut harness| {
+        harness = harness.assets(icons::assets(shared));
+        harness.runtime_mut().listen(&inbox);
         harness.runtime_mut().send(Msg::Refresh);
         Server::new(harness)
     })?;

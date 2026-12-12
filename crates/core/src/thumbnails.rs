@@ -83,7 +83,7 @@ pub fn md5_hex(s: &str) -> String {
     let digest = h.finalize();
     let mut out = String::with_capacity(digest.len() * 2);
     for b in digest {
-        write!(out, "{b:02x}").unwrap();
+        let _ = write!(out, "{b:02x}");
     }
     out
 }

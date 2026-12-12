@@ -4,7 +4,7 @@ use zelazo_test::Harness;
 
 use crate::model::{FileManager, Msg};
 
-fn fixture(name: &str) -> std::path::PathBuf {
+pub(crate) fn fixture(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("mykrut-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("sub")).unwrap();
@@ -13,8 +13,10 @@ fn fixture(name: &str) -> std::path::PathBuf {
     dir
 }
 
-fn harness(dir: &std::path::Path) -> Harness<FileManager> {
-    let mut h = Harness::new(FileManager::new(dir.to_path_buf())).size(900, 600);
+pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
+    let app = FileManager::new(dir.to_path_buf());
+    let inbox = app.inbox.clone();
+    let mut h = Harness::new(app).size(900, 600).listen(&inbox).assets(crate::icons::assets(zelazo_raster_cpu::SharedAssets::new()));
     h.send(Msg::Refresh);
     h.settle();
     h

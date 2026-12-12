@@ -1,0 +1,134 @@
+use zelazo_app::{Element, Space, ViewCx};
+use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token};
+use zelazo_widgets::{button, row, virtual_list};
+
+use crate::format_util::{human_mtime, human_size, kind_text};
+use crate::icons;
+use crate::listing::SortKey;
+use crate::model::{FileManager, Msg};
+use crate::view::{FILES_KEY, ROW_HEIGHT, fill, fixed};
+
+const SIZE_WIDTH: f32 = 90.0;
+const MODIFIED_WIDTH: f32 = 150.0;
+const KIND_WIDTH: f32 = 140.0;
+const ICON: u32 = 20;
+
+impl FileManager {
+    fn header_cell(&self, key: SortKey, layout: LayoutStyle) -> Element<Msg> {
+        let arrow = match (self.sort_key == key, self.descending) {
+            (true, true) => " v",
+            (true, false) => " ^",
+            _ => "",
+        };
+        let id = format!("sort-{}", key.index());
+        let label = format!("{}{arrow}", key.label());
+        let basis = if layout.grow > 0.0 { Dimension::Px(0.0) } else { Dimension::Auto };
+        Element::new(id.as_str(), Role::Button)
+            .named(label.clone())
+            .layout(LayoutStyle {
+                size: layout.size,
+                grow: layout.grow,
+                shrink: layout.shrink,
+                basis,
+                direction: FlexDirection::Row,
+                align_items: Align::Center,
+                padding: Edges::symmetric(6.0, 0.0),
+                ..LayoutStyle::default()
+            })
+            .style(Style { foreground: Some(Token::new(zelazo_ir::tokens::color::ON_SURFACE)), ..Style::default() })
+            .child(Element::text(format!("{id}-label"), label))
+            .on_press(Msg::SortBy(key))
+    }
+
+    pub(crate) fn list(&self, cx: &ViewCx) -> Element<Msg> {
+        let name_layout = LayoutStyle { grow: 1.0, ..LayoutStyle::default() };
+        let header = row(
+            cx,
+            "list-header",
+            Space::Xs,
+            [
+                self.header_cell(SortKey::Name, name_layout),
+                self.header_cell(SortKey::Size, fixed(SIZE_WIDTH)),
+                self.header_cell(SortKey::Modified, fixed(MODIFIED_WIDTH)),
+                self.header_cell(SortKey::Kind, fixed(KIND_WIDTH)),
+            ],
+        );
+        let header = header.map_node(|mut n| {
+            n.layout.padding = Edges::symmetric(0.0, 9.0);
+            n
+        });
+        let mut list = virtual_list(cx, FILES_KEY, "Files", self.entries.len(), ROW_HEIGHT);
+        if let Some(row) = self.cursor.filter(|_| self.reveal > 0) {
+            let height = cx.viewport(FILES_KEY).map_or(400.0, |s| s.height - 2.0);
+            let y = Self::reveal_offset(row, cx.scroll(FILES_KEY).y, height);
+            list = list.scroll_to(self.reveal, y);
+        }
+        let rows = list.build(|i| self.file_row(cx, i));
+        let mut pane = Element::container("files-pane")
+            .layout(LayoutStyle { direction: FlexDirection::Column, ..LayoutStyle::default() })
+            .on_context_menu(|p| Msg::OpenMenu(p.x, p.y, None))
+            .on_pointer_down(|_| Msg::BackgroundDown);
+        if self.in_trash() {
+            pane = pane.child(self.trash_bar(cx));
+        }
+        pane.child(header).child(fill(rows))
+    }
+
+    fn trash_bar(&self, cx: &ViewCx) -> Element<Msg> {
+        let can_restore = !self.selected.is_empty();
+        row(
+            cx,
+            "trash-bar",
+            Space::Sm,
+            [
+                fill(zelazo_widgets::muted("trash-note", "Items in the trash")),
+                button(cx, "trash-restore", "Restore").secondary().disabled(!can_restore).build::<Msg>().on_press(Msg::RestoreSelected),
+                button(cx, "trash-empty", "Empty trash").danger().on_press(Msg::EmptyTrash),
+            ],
+        )
+    }
+
+    fn file_row(&self, cx: &ViewCx, index: usize) -> Element<Msg> {
+        let Some(entry) = self.entries.get(index) else {
+            return Element::container(format!("row-empty-{index}"));
+        };
+        let selected = self.selected.contains(&entry.path);
+        let size = if entry.is_dir() { String::new() } else { human_size(entry.size) };
+        let cell = |key: &str, text: String, layout: LayoutStyle| {
+            Element::text(format!("row-{index}-{key}"), text).layout(LayoutStyle { align_items: Align::Center, ..layout })
+        };
+        let name = row(
+            cx,
+            &format!("row-{index}-namebox"),
+            Space::Sm,
+            [icons::for_entry(format!("row-{index}-icon"), entry, ICON), fill(cell("name", entry.name().to_owned(), LayoutStyle::default()))],
+        )
+        .map_node(|mut n| {
+            n.layout.grow = 1.0;
+            n.layout.basis = Dimension::Px(0.0);
+            n.layout.align_items = Align::Center;
+            n
+        });
+        let mut element = Element::new(format!("row-{index}"), Role::ListItem)
+            .named(entry.name().to_owned())
+            .state(State { selected, ..State::default() })
+            .layout(LayoutStyle {
+                direction: cx.row_direction(),
+                align_items: Align::Center,
+                gap: cx.space(Space::Xs),
+                padding: Edges::symmetric(0.0, cx.space(Space::Sm)),
+                size: Size { width: Dimension::Percent(100.0), height: Dimension::Px(ROW_HEIGHT) },
+                ..LayoutStyle::default()
+            });
+        if self.cursor == Some(index) && !selected {
+            element = element.style(Style { fill: Some(Token::new(zelazo_ir::tokens::color::SURFACE_VARIANT)), ..Style::default() });
+        }
+        element
+            .on_pointer_down(move |p| Msg::RowDown { row: index, modifiers: p.modifiers, clicks: p.clicks })
+            .on_context_menu(move |p| Msg::OpenMenu(p.x, p.y, Some(index)))
+            .child(name)
+            .child(cell("size", size, fixed(SIZE_WIDTH)))
+            .child(cell("modified", human_mtime(entry.mtime), fixed(MODIFIED_WIDTH)))
+            .child(cell("kind", kind_text(entry.mime.as_deref(), entry.is_dir()), fixed(KIND_WIDTH)))
+    }
+}

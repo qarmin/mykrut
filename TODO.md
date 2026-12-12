@@ -4,7 +4,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Foundation and build
 
-- Drop the remaining `app/assets/icons` dead weight once icons are wired in (see Icons), or load them through zelazo's SVG support.
+- Icons: the grid view and a symlink emblem overlay (`symlink-emblem.svg`) still need wiring; view toggle icons (`view-*.svg`).
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
 - CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
 - Decide on `rust-version` (imagia needs 1.99) and clean unused workspace lints/deps.
@@ -13,32 +13,25 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Icons: SVG icons per file type and for the toolbar (monochrome and colored sets), using `icon_map` from core.
-- Breadcrumbs instead of the plain path field (keep the field for editing).
 - Places sidebar sections: Computer / Places / Devices / Bookmarks, with disk-usage bars.
 - Grid (gallery) view with thumbnails and the item size scrubber, Ctrl+wheel zoom.
-- List view: resizable and toggleable columns, rubber-band selection, keyboard navigation (arrows, Home/End, type-to-find), reveal of the selected row.
+- List view: resizable and toggleable columns, rubber-band selection.
 - Tab strip with per-tab history.
 - Two-pane split view with a resizable divider.
 - Search bar and results view.
 - Settings popup (theme dark/light, icon style, thumbnail size, auto refresh, hidden files).
 - Properties dialog (permissions, owner, deep directory size, media info, EXIF).
 - Bulk rename dialog with template patterns (`crates/core/src/bulk_rename.rs`).
-- Progress dialog for copy/move with pause, cancel and conflict resolution.
-- Trash bar (restore, empty trash) and the `trash:///` location.
 - Root-mode warning banner and title suffix.
-- Folder (background) context menu with paste, new file, properties; full file context menu (open with, copy, cut, compress, properties).
-- Status bar: item count, selection size, free disk space.
+- Context menus: new file, properties, open with, compress entries (copy, cut, paste, rename, trash exist).
 
 ## File operations (glue to port off Slint)
 
-- Copy / cut / paste with the progress engine from `crates/core/src/copy_progress.rs`.
-- System clipboard integration for file lists (copy paths between apps).
+- System clipboard: file lists are copied as `file://` URIs text; add the `x-special/gnome-copied-files` / `text/uri-list` MIME once zelazo exposes non-text clipboard.
 - Undo/redo for rename, create, trash, copy, move.
 - Drag and drop: internal between panes/tabs and from/to other applications (`Element::on_files`).
 - Archives: compress and extract (zip, tar, gz, xz, bz2, 7z, rar).
 - Open with: default application lookup, "open with" list, bulk-open confirmation.
-- Permanent delete with confirmation, create file, symlink handling.
 
 ## Devices and remote
 
