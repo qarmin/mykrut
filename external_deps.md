@@ -146,3 +146,8 @@ Doświadczenie z nimi jest wąskie, więc to tylko to, co faktycznie bolało.
 - **zbus 6.6** (UDisks2 w mykrut): API tylko asynchroniczne (brak `blocking`, który był w 5.x), więc każde wywołanie to `block_on` na krótkim runtime tokio z wątku zadania; wbudowany runtime zbus (`default-rt`) działa pod dowolnym executorem. Buildery (`Builder::address(..).name(..).serve_at(..)`) są teraz bezbłędne do `build()`, `OwnedValue` zmieniło nazwę na `OwnedVariant` (stare aliasy w `zbus::zvariant` są deprecated, ostrzeżenia). Dobre: `#[interface]` pozwala w 80 liniach postawić fałszywy serwis UDisks2 i przetestować klienta na prywatnym `dbus-daemon --session` bez dotykania prawdziwych urządzeń. `MessageStream` wymaga `futures-lite`/`futures-util` do `.next()` (brak re-eksportu `StreamExt`).
 
 - **zelazo (uzupelnienie).** `cx.size(key)` zwraca None do pierwszej klatki z layoutem (w testach najpierw `h.rect(..)`); `sweep_poses` z Pressed nawiguje po klikalnych elementach, wiec w testach tylko Hovered i Focused; brak protokolu payloadu dla drop-targetu (on_drop trafia do zrodla), wiec wewnetrzne DnD miedzy panelami wymaga wlasnego stanu; schowek tylko tekstowy.
+
+## Wewnetrzny drag and drop (zelazo fxes)
+
+- `on_drag` + `on_drop` na wezle zrodlowym wystarczaja do przeciagania zaznaczonych wierszy na drugi panel lub na folder (mykrut: `Msg::DragEnd`). Test: `Harness::drag(from, to)` dziala dobrze.
+- Brakuje: zdarzenia po stronie celu (enter/leave/drop z payloadem), wiec nie ma podswietlenia celu, a pozycje trzeba liczyc z geometrii (`Drop` ma x/y wzgledem wezla zrodlowego); brak ducha przeciaganego elementu; brak zrodla drag poza okno.
