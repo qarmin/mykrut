@@ -30,7 +30,11 @@ impl FileManager {
         if let Dialog::BulkRename(paths) = dialog_kind {
             return self.bulk_dialog(cx, paths);
         }
-        let title = if matches!(dialog_kind, Dialog::NewFolder) { "New folder" } else { "Rename" };
+        let title = match dialog_kind {
+            Dialog::NewFolder => "New folder",
+            Dialog::Compress(_) => "Compress to (.zip .7z .tar .tar.gz .tar.xz)",
+            _ => "Rename",
+        };
         let field = text_input(cx, "dialog-name", "Name", self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)

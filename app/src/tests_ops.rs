@@ -430,3 +430,24 @@ fn undo_reverts_rename_move_and_create() {
     assert!(h.app().error.is_none(), "{:?}", h.app().error);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn compress_and_extract_round_trip() {
+    let dir = fixture("archive");
+    fs::write(dir.join("one.txt"), b"one").unwrap();
+    for name in ["pack.zip", "pack.tar.gz"] {
+        let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")]).unwrap();
+        assert!(crate::archive::is_archive_path(&archive));
+        let out = crate::archive::extract(&archive).unwrap();
+        assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");
+    }
+    let folders = |app: &FileManager| app.tab().entries().filter(|e| e.is_dir()).count();
+    let mut h = harness(&dir);
+    let before = folders(h.app());
+    select_by_name(&mut h, "pack.zip");
+    h.send(Msg::Extract);
+    wait_until(&mut h, "extract", |app| !app.tab().loading && folders(app) == before + 1);
+    h.send(Msg::Undo);
+    wait_until(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
+    fs::remove_dir_all(&dir).unwrap();
+}

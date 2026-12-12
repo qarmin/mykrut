@@ -1,4 +1,5 @@
 mod actions;
+mod archive;
 mod bookmarks;
 mod bulk;
 mod dialogs;

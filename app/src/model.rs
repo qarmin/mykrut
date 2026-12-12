@@ -95,6 +95,8 @@ pub enum Msg {
         op: Option<UndoOp>,
     },
     StartBulkRename,
+    Extract,
+    StartCompress,
     OpenSettings,
     CloseSettings,
     SetDarkTheme(bool),
@@ -128,6 +130,7 @@ pub enum Dialog {
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
     BulkRename(Vec<PathBuf>),
+    Compress(Vec<PathBuf>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -287,6 +290,14 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        if let Dialog::Compress(paths) = dialog {
+            let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
+            self.status_note = Some("Compressing...".to_owned());
+            return Task::run(move || match crate::archive::compress(&dir, &name, &paths) {
+                Ok(path) => Msg::Done { note: "Archive created".to_owned(), op: Some(UndoOp::Create { path }) },
+                Err(e) => Msg::Finished(Err(e)),
+            });
+        }
         if let Dialog::BulkRename(paths) = dialog {
             let pattern = self.dialog_text.clone();
             return Task::run(move || match crate::bulk::apply(&paths, &pattern) {
@@ -315,7 +326,7 @@ impl FileManager {
                     .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
-                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) => Ok((String::new(), None)),
+                Dialog::ConfirmDelete(_) | Dialog::BulkRename(_) | Dialog::Compress(_) => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },
@@ -460,6 +471,34 @@ impl FileManager {
                 if let [entry] = self.tab().selected_entries().as_slice() {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
                     self.start_dialog(Dialog::Rename(path), name);
+                }
+            }
+            Msg::Extract => {
+                let archives: Vec<PathBuf> =
+                    self.tab().selected_entries().iter().filter(|e| crate::archive::is_archive_entry(e)).map(|e| e.path.clone()).collect();
+                if archives.is_empty() {
+                    return Task::none();
+                }
+                self.status_note = Some("Extracting...".to_owned());
+                return Task::run(move || {
+                    let mut ops = Vec::new();
+                    for archive in &archives {
+                        match crate::archive::extract(archive) {
+                            Ok(path) => ops.push(UndoOp::Create { path }),
+                            Err(e) => return Msg::Finished(Err(e)),
+                        }
+                    }
+                    Msg::Done { note: format!("Extracted {}", ops.len()), op: Some(UndoOp::Batch(ops)) }
+                });
+            }
+            Msg::StartCompress => {
+                let paths = self.tab().selected_paths();
+                if !paths.is_empty() {
+                    let name = match paths.as_slice() {
+                        [single] => crate::archive::default_archive_name(single),
+                        _ => "archive.zip".to_owned(),
+                    };
+                    self.start_dialog(Dialog::Compress(paths), name);
                 }
             }
             Msg::StartBulkRename => {

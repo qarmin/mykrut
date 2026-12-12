@@ -17,10 +17,12 @@ pub enum Action {
     AddBookmark,
     NewTab,
     BulkRename,
+    Extract,
+    Compress,
 }
 
 impl Action {
-    fn item(self, can_paste: bool, single: bool) -> MenuItem {
+    fn item(self, can_paste: bool, single: bool, all_archives: bool) -> MenuItem {
         match self {
             Self::Open => MenuItem::new("Open"),
             Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
@@ -33,15 +35,17 @@ impl Action {
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
             Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
+            Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
+            Self::Compress => MenuItem::new("Compress..."),
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
 }
 
 pub fn actions_for(on_row: bool) -> Vec<Action> {
-    use Action::{AddBookmark, BulkRename, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
+    use Action::{AddBookmark, BulkRename, Compress, Extract, Copy, Cut, NewFolder, NewTab, Open, Paste, Properties, Refresh, Rename, Trash};
     if on_row {
-        vec![Open, NewTab, Rename, BulkRename, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
+        vec![Open, NewTab, Rename, BulkRename, Extract, Compress, Trash, Copy, Cut, Paste, AddBookmark, NewFolder, Refresh, Properties]
     } else {
         vec![Paste, NewFolder, Refresh]
     }
@@ -52,7 +56,9 @@ impl FileManager {
         let Some(menu) = &self.menu else { return Element::container("no-menu") };
         let can_paste = self.clipboard.is_some();
         let single = self.tab().selected.len() == 1;
-        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single)).collect();
+        let selected = self.tab().selected_entries();
+        let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single, all_archives)).collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
     }
 
@@ -69,6 +75,8 @@ impl FileManager {
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
+            Action::Extract => self.apply(Msg::Extract),
+            Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
         }
     }
