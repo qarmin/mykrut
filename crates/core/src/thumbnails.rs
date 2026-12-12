@@ -207,6 +207,11 @@ const AUDIO_EXT: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "mp4a", "aac", "ogg", "opus", "wav", "wv", "ape", "aiff", "aif",
 ];
 
+/// Camera RAW files (imagia's `raw` feature reads their embedded preview); mime_guess does not know all of them.
+const RAW_EXT: &[&str] = &[
+    "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "mrw",
+];
+
 fn classify(src: &Path) -> Kind {
     let mime = mime_guess::from_path(src).first();
     if let Some(m) = mime.as_ref().map(|m| m.essence_str()) {
@@ -225,6 +230,9 @@ fn classify(src: &Path) -> Kind {
     }
     if let Some(ext) = src.extension().and_then(|e| e.to_str()) {
         let ext = ext.to_ascii_lowercase();
+        if RAW_EXT.contains(&ext.as_str()) {
+            return Kind::Image;
+        }
         if EXTRA_VIDEO_EXT.contains(&ext.as_str()) {
             return Kind::Video;
         }
@@ -683,6 +691,14 @@ mod tests {
         assert!(image.width() > 0 && image.height() > image.width(), "a portrait page stays portrait");
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_file(thumb);
+    }
+
+    #[test]
+    fn camera_raw_files_are_images() {
+        for name in ["IMG_0001.CR2", "DSC_1.nef", "a.dng", "b.ARW"] {
+            assert!(matches!(classify(Path::new(name)), Kind::Image), "{name}");
+        }
+        assert!(matches!(classify(Path::new("notes.txt")), Kind::Other));
     }
 
     #[test]

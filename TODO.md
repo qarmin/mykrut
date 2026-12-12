@@ -28,9 +28,9 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Thumbnails and images (imagia)
 
-- PDF (hayro), audio cover (lofty) and video (ffmpegthumbnailer) thumbnails already write through imagia; add tests with real files.
+- PDF (hayro, tested with a generated PDF) and audio cover (lofty, tested only for the no-cover error) thumbnails write through imagia; missing: a test with a real embedded cover and with ffmpegthumbnailer (external binary).
 - `imagia::Batch` was considered for the thumbnail jobs and not used: the in-flight cap in `thumbs.rs` already bounds threads and Batch would delay per-item results until a whole batch is done.
-- Camera RAW and HEIC/AVIF previews: enable the `raw` feature and measure compile time and binary size.
+- Camera RAW: imagia's `raw` feature is enabled (release build +0.7 MB, 38.9 -> 39.6 MB, +1 min compile) and RAW extensions are classified as images; missing: a test with a real RAW file (none available here), HEIC/AVIF (`avif` feature: measure first).
 
 ## Watching and performance
 

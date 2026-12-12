@@ -30,7 +30,7 @@ trash = "5"
 opener = "0.8"
 serde = { version = "1", features = ["derive"] }
 toml = "1.1"
-imagia = { version = "0.2.0", features = ["common", "resize", "catch-panics", "metadata"] }
+imagia = { version = "0.2.0", features = ["common", "resize", "catch-panics", "metadata", "raw"] }
 md-5 = "0.11"
 hayro = "0.7"
 lofty = "0.24"
