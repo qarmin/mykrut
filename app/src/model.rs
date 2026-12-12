@@ -284,7 +284,11 @@ impl FileManager {
                 if let (Some(row), true) = (row, outside) {
                     self.tab_mut().select_row(row, Modifiers::NONE);
                 }
-                self.menu = Some(MenuState { at: (x, y), actions: crate::menu::actions_for(row.is_some()) });
+                let default_app = match (self.tab().selected_entries().as_slice(), row) {
+                    ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
+                    _ => None,
+                };
+                self.menu = Some(MenuState { at: (x, y), actions: crate::menu::actions_for(row.is_some()), default_app });
             }
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),

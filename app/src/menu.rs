@@ -24,9 +24,9 @@ pub enum Action {
 }
 
 impl Action {
-    fn item(self, can_paste: bool, single: bool, all_archives: bool) -> MenuItem {
+    fn item(self, can_paste: bool, single: bool, all_archives: bool, default_app: Option<&str>) -> MenuItem {
         match self {
-            Self::Open => MenuItem::new("Open"),
+            Self::Open => MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}"))),
             Self::OpenWith => MenuItem::new("Open with..."),
             Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
             Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
@@ -62,7 +62,7 @@ impl FileManager {
         let single = self.tab().selected.len() == 1;
         let selected = self.tab().selected_entries();
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
-        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single, all_archives)).collect();
+        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(can_paste, single, all_archives, menu.default_app.as_deref())).collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
     }
 
@@ -85,5 +85,16 @@ impl FileManager {
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Action;
+
+    #[test]
+    fn open_label_names_the_default_app() {
+        assert_eq!(Action::Open.item(false, true, false, None).label, "Open");
+        assert_eq!(Action::Open.item(false, true, false, Some("Kate")).label, "Open with Kate");
     }
 }

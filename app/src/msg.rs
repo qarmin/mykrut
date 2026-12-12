@@ -168,4 +168,5 @@ pub enum Dialog {
 pub struct MenuState {
     pub at: (f32, f32),
     pub actions: Vec<Action>,
+    pub default_app: Option<String>,
 }

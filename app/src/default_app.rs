@@ -275,6 +275,12 @@ fn parse_mimeapps_default(raw: &str, mime: &str) -> Option<String> {
     None
 }
 
+/// Display name of the default application for `path`, if one is configured and installed.
+pub fn default_app_name(path: &Path) -> Option<String> {
+    let id = default_desktop_id(&mime_for(path)?)?;
+    application_dirs().into_iter().find_map(|dir| parse_desktop_entry(&dir.join(&id))).map(|e| e.name)
+}
+
 fn application_dirs() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     if let Some(p) = dirs::data_local_dir() {
