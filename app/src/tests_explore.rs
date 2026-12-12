@@ -42,7 +42,7 @@ fn explore_seed_steps(seed: u64, steps: usize) {
     if seed % 2 == 1 {
         h.send(Msg::ToggleView);
     }
-    if seed % 3 != 0 {
+    if !seed.is_multiple_of(3) {
         h.send(Msg::ToggleSplit);
     }
     h.settle();
@@ -73,7 +73,7 @@ fn explorer_finds_no_errors_on_seed_3() {
 #[test]
 #[ignore = "longer exploration over many seeds"]
 fn explorer_many_seeds() {
-    for seed in 100..140 {
+    for seed in 126..170 {
         explore_seed_steps(seed, 400);
     }
 }

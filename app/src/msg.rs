@@ -113,6 +113,7 @@ pub enum Msg {
     SetThumbSize(u8),
     SetItemSize(u32),
     SetColumn(usize, bool),
+    SetMonoIcons(bool),
     SetAutoRefresh(bool),
     WatchChanged(PathBuf),
     WatchRefresh,

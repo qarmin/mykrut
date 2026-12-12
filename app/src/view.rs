@@ -208,7 +208,7 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .style(style)
-                .child(icons::colored(format!("{key}-icon"), "folder", 16))
+                .child(icons::themed(format!("{key}-icon"), "folder", 16))
                 .child(Element::text(format!("{key}-label"), tab.title()))
                 .on_press(Msg::SelectTab(i));
             if many {

@@ -367,7 +367,7 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     h.send(Msg::Redo);
     wait_for(&mut h, "redo", |app| !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt"));
 
-    h.send(Msg::Go(trash.clone()));
+    h.send(Msg::Go(trash));
     wait_for(&mut h, "trash view", |app| app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt"));
     h.rect("trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
@@ -384,5 +384,19 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(fs::read(&file).unwrap(), b"hello");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn monochrome_icon_setting_redraws_without_diagnostics() {
+    let dir = fixture("mono");
+    let mut h = harness(&dir);
+    h.send(Msg::SetMonoIcons(true));
+    wait_idle(&mut h);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert!(h.app().mono_icons);
+    h.send(Msg::SetMonoIcons(false));
+    wait_idle(&mut h);
+    assert!(!h.app().mono_icons);
     fs::remove_dir_all(&dir).unwrap();
 }

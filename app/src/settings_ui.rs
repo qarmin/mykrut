@@ -33,6 +33,11 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
+            Msg::SetMonoIcons(mono) => {
+                self.mono_icons = *mono;
+                crate::icons::set_mono(*mono);
+                self.persist();
+            }
             Msg::SetColumn(index, visible) => {
                 if let Some(slot) = self.columns.get_mut(*index) {
                     *slot = *visible;
@@ -82,6 +87,7 @@ impl FileManager {
             label("set-item-title", "Grid item size"),
             item,
             hidden,
+            checkbox(cx, "set-mono-icons", "Monochrome file icons", self.mono_icons).on_toggle(Msg::SetMonoIcons),
             checkbox(cx, "set-auto-refresh", "Refresh automatically when files change (experimental)", self.auto_refresh)
                 .on_toggle(Msg::SetAutoRefresh),
             label("set-col-title", "List columns"),

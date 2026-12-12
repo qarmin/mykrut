@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use mykrut_core::{FileEntry, icon_for_entry};
 use zelazo_app::Element;
 use zelazo_ir::{Dimension, LayoutStyle, Size};
@@ -5,6 +7,18 @@ use zelazo_raster_cpu::SharedAssets;
 use zelazo_svg::{SvgAssets, SvgSource};
 
 use crate::icon_files::FILES;
+
+static MONO: AtomicBool = AtomicBool::new(false);
+
+/// Presentation setting shared by every icon call site (file rows, grid cells, sidebar).
+pub fn set_mono(mono: bool) {
+    MONO.store(mono, Ordering::Relaxed);
+}
+
+/// A file type icon in the style chosen in the settings.
+pub fn themed<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
+    if MONO.load(Ordering::Relaxed) { mono(key, name, size) } else { colored(key, name, size) }
+}
 
 pub type Assets = SharedAssets<SvgAssets>;
 
@@ -34,5 +48,5 @@ pub fn colored<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Ms
 }
 
 pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> Element<Msg> {
-    colored(key, icon_for_entry(entry), size)
+    themed(key, icon_for_entry(entry), size)
 }

@@ -57,7 +57,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .style(Style::default().text_overflow(TextOverflow::Ellipsis));
-        let b = b.child(icons::colored(format!("{key}-icon"), icon, 18)).child(label).on_press(press);
+        let b = b.child(icons::themed(format!("{key}-icon"), icon, 18)).child(label).on_press(press);
         match context {
             Some(msg) => b.on_context_menu(move |_| msg.clone()),
             None => b,

@@ -48,6 +48,7 @@ pub struct FileManager {
     pub columns: [bool; 3],
     pub is_root: bool,
     pub auto_refresh: bool,
+    pub mono_icons: bool,
     pub watch: crate::watcher::Watch,
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
@@ -61,6 +62,7 @@ pub struct FileManager {
 impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
+        crate::icons::set_mono(persisted.icon_style == 1);
         let mut first = Tab::new(0, start);
         if persisted.view_mode == 1 {
             first.mode = ViewMode::Grid;
@@ -94,6 +96,7 @@ impl FileManager {
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
+            mono_icons: persisted.icon_style == 1,
             watch: crate::watcher::Watch::default(),
             watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),
@@ -500,7 +503,7 @@ impl FileManager {
                 self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
-            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) => {
+            Msg::OpenSettings | Msg::CloseSettings | Msg::SetDarkTheme(_) | Msg::SetThumbSize(_) | Msg::SetItemSize(_) | Msg::SetColumn(..) | Msg::SetMonoIcons(_) => {
                 return self.apply_settings(&msg);
             }
             Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
@@ -538,6 +541,7 @@ impl FileManager {
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
         settings.auto_refresh = self.auto_refresh;
+        settings.icon_style = u8::from(self.mono_icons);
         [settings.col_size_visible, settings.col_modified_visible, settings.col_kind_visible] = self.columns;
         settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
         if let Err(e) = crate::settings::save(&settings) {
