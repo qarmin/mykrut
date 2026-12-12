@@ -226,7 +226,8 @@ impl Tab {
         }
         let folders = self.folders;
         let files = self.len() - folders;
-        let mut text = format!("{folders} folders, {files} files");
+        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let mut text = format!("{}, {}", plural(folders, "folder", "folders"), plural(files, "file", "files"));
         if !self.selected.is_empty() {
             text.push_str(&format!(" | {} selected ({})", self.selected.len(), crate::format_util::human_size(self.selected.bytes())));
         }
