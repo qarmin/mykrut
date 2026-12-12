@@ -26,10 +26,28 @@ pub struct OpenWith {
 impl OpenWith {
     fn new(paths: Vec<PathBuf>) -> Self {
         let mime = paths.first().and_then(|p| default_app::mime_for(p));
-        let apps = default_app::apps_for_mime(mime.as_deref());
+        let mut apps = default_app::apps_for_mime(mime.as_deref());
+        let custom = crate::settings::load().custom_commands;
+        apps.extend(custom.into_iter().map(|cmd| DesktopApp { id: String::new(), name: cmd.clone(), exec: cmd, recommended: false }));
         let default_id = mime.as_deref().and_then(default_app::default_desktop_id);
         let chosen = default_id.as_ref().and_then(|id| apps.iter().position(|a| &a.id == id)).or_else(|| (!apps.is_empty()).then_some(0));
         Self { paths, mime, apps, default_id, chosen, set_default: false, command: String::new() }
+    }
+}
+
+const MAX_CUSTOM_COMMANDS: usize = 8;
+
+fn push_recent(list: &mut Vec<String>, command: &str) {
+    list.retain(|c| c != command);
+    list.insert(0, command.to_owned());
+    list.truncate(MAX_CUSTOM_COMMANDS);
+}
+
+fn remember_command(command: &str) {
+    let mut settings = crate::settings::load();
+    push_recent(&mut settings.custom_commands, command);
+    if let Err(e) = crate::settings::save(&settings) {
+        warn!(error = %e, "could not save custom command");
     }
 }
 
@@ -75,7 +93,10 @@ impl FileManager {
                     self.error = Some(format!("Could not start the application: {e:#}"));
                     return Task::none();
                 }
-                let new_default = state.chosen.and_then(|i| state.apps.get(i)).filter(|_| state.set_default && state.command.trim().is_empty());
+                if !command.is_empty() {
+                    remember_command(command);
+                }
+                let new_default = state.chosen.and_then(|i| state.apps.get(i)).filter(|a| !a.id.is_empty() && state.set_default && command.is_empty());
                 let saved = match (new_default, state.mime.as_deref()) {
                     (Some(app), Some(mime)) => default_app::set_default(mime, &app.id),
                     _ => Ok(()),
@@ -130,5 +151,22 @@ impl FileManager {
             ],
         );
         dismissable(dialog(cx, "open-with", "Open with", [muted("ow-mime", subtitle), list, muted("ow-command-hint", "Or run a command (the files are appended):"), command, default_box, buttons]), Msg::CloseOpenWith)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn recent_commands_are_unique_and_bounded() {
+        let mut list = Vec::new();
+        for i in 0..12 {
+            push_recent(&mut list, &format!("cmd{i}"));
+        }
+        push_recent(&mut list, "cmd5");
+        assert_eq!(list.len(), MAX_CUSTOM_COMMANDS);
+        assert_eq!(list[0], "cmd5");
+        assert_eq!(list.iter().filter(|c| *c == "cmd5").count(), 1);
     }
 }

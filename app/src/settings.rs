@@ -61,6 +61,9 @@ pub struct PersistedSettings {
     /// folder with thousands of large images can't exhaust memory. 0 = no cap.
     #[serde(default = "default_thumb_mem_budget_mb")]
     pub thumb_mem_budget_mb: u32,
+    /// Commands typed in the "Open with" dialog, most recent first.
+    #[serde(default)]
+    pub custom_commands: Vec<String>,
 }
 
 pub fn default_col_widths() -> [f32; 3] {
@@ -115,6 +118,7 @@ impl Default for PersistedSettings {
             col_kind_visible: true,
             col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
+            custom_commands: Vec::new(),
         }
     }
 }
