@@ -118,6 +118,10 @@ impl Tab {
         if crate::tests_explore::outside_jail(&path) {
             return Task::none();
         }
+        if crate::mock::outside_sandbox(&path) {
+            self.error = Some("MOCK mode: cannot leave the sandbox".to_owned());
+            return Task::none();
+        }
         if record_history && path != self.current {
             self.back.push(std::mem::replace(&mut self.current, path));
             self.forward.clear();

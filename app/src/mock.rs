@@ -1,0 +1,200 @@
+//! Mock mode (`--mock`, `MYKRUT_MOCK=1`, `just mock`): the app runs on a throwaway sandbox tree and never touches real data.
+//! The sandbox lives under the system temp dir, HOME and all XDG dirs point into it (settings, bookmarks, trash, thumbnail
+//! cache), navigation outside it is refused, and everything that reaches outside the process (opener, device mounting,
+//! gio, the system clipboard, launching programs) is disabled. It is removed on exit and rebuilt on the next start.
+
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use imagia::{ColorType, Image};
+use tracing::warn;
+
+use crate::devices::Device;
+
+static ROOT: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn is_mock() -> bool {
+    ROOT.get().is_some()
+}
+
+pub fn root() -> Option<&'static Path> {
+    ROOT.get().map(PathBuf::as_path)
+}
+
+pub fn requested() -> bool {
+    std::env::args().skip(1).any(|a| a == "--mock") || std::env::var("MYKRUT_MOCK").is_ok_and(|v| !v.is_empty() && v != "0")
+}
+
+/// True when real-world side effects at `path` must be refused.
+pub fn outside_sandbox(path: &Path) -> bool {
+    root().is_some_and(|root| !path.starts_with(root))
+}
+
+/// Must run before any other thread exists (it sets environment variables).
+pub fn enter() -> std::io::Result<PathBuf> {
+    let root = std::env::temp_dir().join(format!("mykrut-mock-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root)?;
+    let home = root.join("home").join("user");
+    for (name, sub) in [
+        ("HOME", ""),
+        ("XDG_CONFIG_HOME", ".config"),
+        ("XDG_DATA_HOME", ".local/share"),
+        ("XDG_CACHE_HOME", ".cache"),
+        ("XDG_STATE_HOME", ".local/state"),
+    ] {
+        let dir = home.join(sub);
+        std::fs::create_dir_all(&dir)?;
+        // SAFETY: called first thing in main, before any thread is spawned.
+        unsafe { std::env::set_var(name, &dir) };
+    }
+    // SAFETY: same as above.
+    unsafe { std::env::remove_var("XDG_RUNTIME_DIR") };
+    if let Err(e) = populate(&root, &home) {
+        warn!(error = %e, "mock sample tree incomplete");
+    }
+    let _ = ROOT.set(root.clone());
+    Ok(root)
+}
+
+pub fn cleanup() {
+    if let Some(root) = root() {
+        let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+pub fn devices() -> Vec<Device> {
+    let Some(root) = root() else { return Vec::new() };
+    let mounted = |dir: &str, name: &str, size: u64, used: u32| Device {
+        device: format!("mock:{dir}"),
+        name: name.to_owned(),
+        mount: Some(root.join("media").join(dir)),
+        size,
+        used_fraction: Some(used),
+    };
+    vec![
+        mounted("USB_STICK", "USB_STICK (mock)", 16_000_000_000, 40),
+        mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 71),
+        Device { device: "mock:Backup".to_owned(), name: "Backup disk (mock, not mounted)".to_owned(), mount: None, size: 2_000_000_000_000, used_fraction: None },
+    ]
+}
+
+fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, bytes)
+}
+
+fn text_of(len: usize) -> Vec<u8> {
+    "The quick brown fox jumps over the lazy dog.\n".bytes().cycle().take(len).collect()
+}
+
+fn gradient(width: u32, height: u32, pattern: u32) -> Option<Image> {
+    let mut data = Vec::with_capacity((width * height * 3) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let (fx, fy) = (x * 255 / width.max(1), y * 255 / height.max(1));
+            let px = match pattern % 4 {
+                0 => [fx as u8, fy as u8, 128],
+                1 => [255 - fx as u8, (fx ^ fy) as u8, fy as u8],
+                2 => {
+                    let on = ((x / 16) + (y / 16)) % 2 == 0;
+                    if on { [230, 230, 60] } else { [40, 60, 160] }
+                }
+                _ => [fy as u8, 200 - (fy / 2) as u8, fx as u8],
+            };
+            data.extend_from_slice(&px);
+        }
+    }
+    Image::from_u8(width, height, ColorType::Rgb, data).ok()
+}
+
+fn write_image(path: &Path, width: u32, height: u32, pattern: u32) -> std::io::Result<()> {
+    let bytes = gradient(width, height, pattern).and_then(|i| i.to_png().ok()).unwrap_or_default();
+    write(path, &bytes)
+}
+
+fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
+    for dir in ["Desktop", "Documents", "Downloads", "Music", "Videos", "Templates", "Public"] {
+        std::fs::create_dir_all(home.join(dir))?;
+    }
+    for dir in ["etc", "usr/share", "var/log", "tmp", "media/USB_STICK", "media/Phone/DCIM", "media/Backup"] {
+        std::fs::create_dir_all(root.join(dir))?;
+    }
+    write(&root.join("etc/hostname"), b"mock\n")?;
+    write(&root.join("media/USB_STICK/readme.txt"), &text_of(300))?;
+    write(&root.join("media/Phone/DCIM/IMG_0001.png"), &[])?;
+    write_image(&root.join("media/Phone/DCIM/IMG_0002.png"), 640, 480, 1)?;
+
+    let docs = home.join("Documents");
+    for (i, name) in ["notes.txt", "todo.md", "report.csv", "script.sh", "main.rs", "config.toml", "page.html", "data.json"].iter().enumerate() {
+        write(&docs.join(name), &text_of(200 + i * 3000))?;
+    }
+    write(&docs.join("Zażółć gęślą jaźń - długa nazwa pliku z unicode 日本語 и кириллица.txt"), b"unicode\n")?;
+    write(&docs.join(format!("very long name {}.txt", "x".repeat(150))), b"long\n")?;
+    write(&docs.join(".hidden_config"), b"hidden\n")?;
+    std::fs::create_dir_all(docs.join(".hidden_dir"))?;
+    write(&docs.join("empty.txt"), b"")?;
+    write(&docs.join("paper.pdf"), b"%PDF-1.4 mock\n")?;
+    write(&docs.join("song.mp3"), &[0; 2048])?;
+    write(&docs.join("clip.mp4"), &[0; 4096])?;
+    write(&docs.join("conflict.txt"), b"documents version\n")?;
+    write(&home.join("Desktop/conflict.txt"), b"desktop version, longer content\n")?;
+    write(&home.join("Desktop/new-name.txt"), &text_of(500))?;
+    for level in ["a/b/c/d/e", "projects/alpha/src", "projects/beta/docs"] {
+        write(&docs.join(level).join("deep.txt"), b"deep\n")?;
+    }
+    let readonly = docs.join("readonly.txt");
+    write(&readonly, b"read only\n")?;
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&readonly, std::fs::Permissions::from_mode(0o444))?;
+    }
+    let _ = std::os::unix::fs::symlink("notes.txt", docs.join("link-to-notes"));
+    let _ = std::os::unix::fs::symlink("/nonexistent/target", docs.join("broken-link"));
+
+    let pictures = home.join("Pictures");
+    let sizes: [(u32, u32); 8] = [(1, 1), (16, 16), (320, 240), (240, 320), (1920, 1080), (1080, 1920), (3000, 600), (4000, 3000)];
+    for (i, (w, h)) in sizes.iter().enumerate() {
+        write_image(&pictures.join(format!("gen_{w}x{h}.png")), *w, *h, i as u32)?;
+    }
+    write(&pictures.join("corrupt.png"), b"\x89PNG\r\n\x1a\nnot really a png")?;
+    write(&pictures.join("truncated.jpg"), &[0xff, 0xd8, 0xff, 0xe0, 0, 16])?;
+    for i in 0..60 {
+        write_image(&pictures.join("set").join(format!("img_{i:03}.png")), 200 + (i % 5) * 40, 150 + (i % 3) * 50, i)?;
+    }
+
+    let big = home.join("Downloads").join("big_folder");
+    std::fs::create_dir_all(&big)?;
+    for i in 0..5000 {
+        std::fs::write(big.join(format!("file_{i:05}.{}", ["txt", "log", "dat", "bin"].get(i % 4).copied().unwrap_or("txt"))), [b'x'; 16])?;
+    }
+    write(&home.join("Downloads/big.iso"), &vec![0u8; 8 * 1024 * 1024])?;
+    write(&home.join("Downloads/archive_src/a.txt"), b"a\n")?;
+    write(&home.join("Downloads/archive_src/b.txt"), b"b\n")?;
+    let archive = home.join("Downloads/sample.tar");
+    let _ = std::process::Command::new("tar")
+        .arg("-cf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(home.join("Downloads"))
+        .arg("archive_src")
+        .status();
+
+    let dirs_file: String = ["DESKTOP", "DOCUMENTS", "DOWNLOAD", "MUSIC", "PICTURES", "VIDEOS", "TEMPLATES", "PUBLICSHARE"]
+        .iter()
+        .zip(["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Templates", "Public"])
+        .map(|(key, dir)| format!("XDG_{key}_DIR=\"{}\"\n", home.join(dir).display()))
+        .collect();
+    write(&home.join(".config/user-dirs.dirs"), dirs_file.as_bytes())?;
+    let trashed = home.join("trash-source");
+    for name in ["old-report.txt", "deleted-photo.txt", "scratch.md"] {
+        write(&trashed.join(name), &text_of(1000))?;
+        if let Err(e) = mykrut_core::file_ops::move_to_trash([trashed.join(name)]) {
+            warn!(error = %e, "mock trash item failed");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&trashed);
+    Ok(())
+}

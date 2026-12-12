@@ -44,6 +44,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Screens registry (named states for `--screen`, as in the zelazo examples) and golden screenshots; `--png`, `--tree`, `--stdio`, `--mcp`, `--control` exist (src/cli.rs) but `--explore` does not.
 - Pose sweep runs (dialogs and context menus are covered by sweep tests in tests_edge.rs). (`Harness::explore` runs in `tests_explore.rs` inside a navigation jail; `explorer_many_seeds` is the long ignored variant.)
 
-## Mock mode (priority, requested by the user)
+## Mock mode
 
-- `just mock` / `--mock`: run the whole app on an in-memory fake filesystem (generated sample tree, imagia-generated images, fake trash, devices, bookmarks, settings), touching no real data. See the "USER PRIORITY REQUEST" entry in tmp/DO_UNTIL_PROGRESS.md for the full spec.
+- `--mock` / `just mock` is implemented as a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not a pure in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. Missing: an in-memory backend seam, fake bookmarks, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary test app/tests/mock_mode.rs exists because enter() sets env vars).

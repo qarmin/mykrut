@@ -39,6 +39,7 @@ Or with `just`:
 ```bash
 just run     # debug
 just runr    # release
+just mock    # safe sandbox on generated sample data, touches no real files (also: --mock, MYKRUT_MOCK=1; just mockr for release)
 ```
 
 ### Release binaries (Linux, portable)

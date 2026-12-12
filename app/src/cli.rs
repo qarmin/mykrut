@@ -9,11 +9,12 @@ use zelazo_test::Harness;
 use crate::icons;
 use crate::model::{FileManager, Msg};
 
-pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay]
+pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock]
   DIR           folder to open (default: home)
   --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
   --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
   --control SOCKET   the same protocol on a Unix socket, driving the window
+  --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
   F12 in the window shows frame times; --debug-overlay starts with it shown";
 
 fn start_directory(path: Option<PathBuf>) -> PathBuf {
@@ -40,6 +41,9 @@ pub fn run() -> Result<()> {
     let mut dir = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
+        if arg == "--mock" {
+            continue;
+        }
         if arg.starts_with("--") || arg == "-h" {
             if !common.take(&arg, &mut args).map_err(|e| anyhow!("{e}"))? {
                 return Err(anyhow!("unknown option {arg}\n{USAGE}"));
@@ -56,7 +60,11 @@ pub fn run() -> Result<()> {
     match common.mode().map_err(|e| anyhow!("{e}"))? {
         Mode::Window { control, debug_overlay } => {
             let app = FileManager::new(dir);
-            let title = if app.is_root { "mykrut (root)" } else { "mykrut" };
+            let title = match (crate::mock::is_mock(), app.is_root) {
+                (true, _) => "mykrut - MOCK MODE (no real data)",
+                (false, true) => "mykrut (root)",
+                (false, false) => "mykrut",
+            };
             let inbox = app.inbox.clone();
             let shared = app.thumbs.shared.clone();
             let options = WindowOptions { title: title.to_owned(), control, debug_overlay, ..common.window_options() };
@@ -76,5 +84,6 @@ pub fn run() -> Result<()> {
         Mode::Serve(how) => cli::serve(Server::new(headless(dir, &common)), how).map_err(|e| anyhow!("{e}"))?,
         Mode::Explore(_) => return Err(anyhow!("--explore is not supported yet")),
     }
+    crate::mock::cleanup();
     Ok(())
 }

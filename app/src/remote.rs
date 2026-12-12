@@ -72,6 +72,9 @@ fn resolve_mounted(uri: &str) -> Option<PathBuf> {
 
 /// Anonymous (`gio mount -a`) without a password, otherwise the password goes to the prompt on stdin.
 fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
+    if crate::mock::is_mock() {
+        return Err("MOCK mode: remote locations are disabled".to_owned());
+    }
     let mut command = Command::new("gio");
     command.arg("mount");
     command.stdin(if password.is_some() { Stdio::piped() } else { Stdio::null() });

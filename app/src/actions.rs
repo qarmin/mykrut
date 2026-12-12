@@ -21,6 +21,9 @@ impl FileManager {
         self.status_note = Some(format!("{} {} item(s)", if op == Op::Copy { "Copied" } else { "Cut" }, paths.len()));
         let text = paths.iter().map(|p| path_to_uri(p)).collect::<Vec<_>>().join("\n");
         self.clipboard = Some(ClipboardJob { paths, op });
+        if crate::mock::is_mock() {
+            return Task::none();
+        }
         Task::copy_to_clipboard(text)
     }
 
@@ -42,6 +45,9 @@ impl FileManager {
             self.begin_transfer(job);
             return Task::none();
         }
+        if crate::mock::is_mock() {
+            return Task::none();
+        }
         Task::read_clipboard(Msg::PasteText)
     }
 
@@ -59,7 +65,7 @@ impl FileManager {
                 }
             }
             Msg::DropFiles(paths) => {
-                if !paths.is_empty() && self.transfer.is_none() {
+                if !paths.is_empty() && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) && self.transfer.is_none() {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }

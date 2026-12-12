@@ -189,6 +189,9 @@ fn upsert_default_app(content: &str, mime: &str, id: &str) -> String {
 /// field codes. Unknown `%` codes are dropped. Spawns detached.
 pub fn launch(exec: &str, paths: &[PathBuf]) -> anyhow::Result<()> {
     use anyhow::{Context, anyhow};
+    if crate::mock::is_mock() {
+        return Err(anyhow!("MOCK mode: programs are not launched"));
+    }
     let argv = build_argv(exec, paths);
     let (program, args) = argv.split_first().ok_or_else(|| anyhow!("empty Exec line"))?;
     std::process::Command::new(program)

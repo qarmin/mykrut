@@ -16,6 +16,7 @@ mod list_view;
 mod listing;
 mod logging;
 mod menu;
+mod mock;
 mod model;
 mod msg;
 mod nav;
@@ -56,6 +57,9 @@ use anyhow::Result;
 use tracing::info;
 
 fn main() -> Result<()> {
+    if mock::requested() {
+        mock::enter()?;
+    }
     logging::init();
     let _panic_guard = logging::install_panic_hook();
     info!(version = env!("CARGO_PKG_VERSION"), pid = std::process::id(), "mykrut starting");

@@ -124,6 +124,9 @@ fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
 }
 
 fn list_devices() -> Vec<Device> {
+    if crate::mock::is_mock() {
+        return crate::mock::devices();
+    }
     // SAFETY: getuid has no preconditions and cannot fail.
     let uid = unsafe { libc::getuid() };
     let mut devices = list_block_devices();
@@ -147,6 +150,9 @@ fn list_block_devices() -> Vec<Device> {
 }
 
 fn udisks(verb: &str, device: &str) -> Result<String, String> {
+    if crate::mock::is_mock() {
+        return Err("MOCK mode: mounting devices is disabled".to_owned());
+    }
     let mut command = Command::new(if device.starts_with("gvfs:") { "gio" } else { "udisksctl" });
     match device.strip_prefix("gvfs:") {
         Some(path) => command.args(["mount", "-u", path]),

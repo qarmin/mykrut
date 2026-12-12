@@ -141,6 +141,9 @@ impl FileManager {
 
     pub fn status(&self) -> String {
         let mut text = self.tab().status();
+        if crate::mock::is_mock() {
+            text.insert_str(0, "MOCK MODE | ");
+        }
         if let Some(error) = &self.error {
             return error.clone();
         }

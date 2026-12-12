@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tracing::warn;
+use tracing::{info, warn};
 use zelazo_app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
@@ -169,6 +169,10 @@ fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
 }
 
 pub(crate) fn open_external(path: &Path) {
+    if crate::mock::is_mock() {
+        info!(path = %path.display(), "MOCK mode: not opening");
+        return;
+    }
     if let Err(e) = opener::open(path) {
         warn!(error = %e, path = %path.display(), "open failed");
     }

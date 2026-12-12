@@ -19,6 +19,13 @@ run *ARGS:
 runr *ARGS:
     RUST_LOG="${RUST_LOG:-info,mykrut_app=debug,mykrut_core=debug}" cargo run --release --bin mykrut -- {{ARGS}}
 
+# sandboxed run on generated sample data, touches nothing real
+mock *ARGS:
+    RUST_LOG="${RUST_LOG:-info,mykrut_app=debug,mykrut_core=debug}" cargo run --bin mykrut -- --mock {{ARGS}}
+
+mockr *ARGS:
+    RUST_LOG="${RUST_LOG:-info,mykrut_app=debug,mykrut_core=debug}" cargo run --release --bin mykrut -- --mock {{ARGS}}
+
 run-trace *ARGS:
     RUST_LOG="trace,wgpu_core=info,wgpu_hal=info,naga=info,winit=info" cargo run --bin mykrut -- {{ARGS}}
 

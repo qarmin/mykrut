@@ -34,7 +34,8 @@ pub fn standard_places() -> Vec<Place> {
     if let Some(trash) = mykrut_core::trash_io::trash_files_dir() {
         places.push(Place { name: "Trash".to_owned(), path: trash, icon: "trash" });
     }
-    places.push(Place { name: "File System".to_owned(), path: PathBuf::from("/"), icon: "folder" });
+    let fs_root = crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    places.push(Place { name: "File System".to_owned(), path: fs_root, icon: "folder" });
     places
 }
 
