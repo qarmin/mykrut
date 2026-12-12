@@ -7,3 +7,4 @@ ___*
 *.gz
 feature-comparison.md
 binaries/
+tmp/

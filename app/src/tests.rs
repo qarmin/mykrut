@@ -1,0 +1,54 @@
+use std::fs;
+
+use zelazo_test::Harness;
+
+use crate::model::{FileManager, Msg};
+
+fn fixture(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("mykrut-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    fs::write(dir.join("a.txt"), b"hello").unwrap();
+    fs::write(dir.join(".hidden"), b"").unwrap();
+    dir
+}
+
+fn harness(dir: &std::path::Path) -> Harness<FileManager> {
+    let mut h = Harness::new(FileManager::new(dir.to_path_buf())).size(900, 600);
+    h.send(Msg::Refresh);
+    h.settle();
+    h
+}
+
+#[test]
+fn lists_a_directory_without_hidden_files_and_draws_without_diagnostics() {
+    let dir = fixture("list");
+    let mut h = harness(&dir);
+    let names: Vec<_> = h.app().entries.iter().map(|e| e.name().to_owned()).collect();
+    assert_eq!(names, ["sub", "a.txt"]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn double_click_enters_a_folder_and_up_returns() {
+    let dir = fixture("nav");
+    let mut h = harness(&dir);
+    h.click_times("row-0", 2).unwrap();
+    h.settle();
+    assert_eq!(h.app().current, dir.join("sub"));
+    h.send(Msg::Up);
+    h.settle();
+    assert_eq!(h.app().current, dir);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn hidden_toggle_shows_dotfiles() {
+    let dir = fixture("hidden");
+    let mut h = harness(&dir);
+    h.send(Msg::ShowHidden(true));
+    h.settle();
+    assert_eq!(h.app().entries.len(), 3);
+    fs::remove_dir_all(&dir).unwrap();
+}

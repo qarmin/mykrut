@@ -31,6 +31,44 @@ impl LocalFs {
         Ok(entries)
     }
 
+    /// Blocking listing for worker threads that have no async runtime.
+    pub fn list_sync(path: &Path) -> Result<Vec<FileEntry>> {
+        let mut entries = Vec::new();
+        for dent in std::fs::read_dir(path).with_context(|| format!("read_dir({})", path.display()))? {
+            let dent = dent?;
+            match Self::entry_from_path(dent.path(), dent.file_name().to_string_lossy().into_owned()) {
+                Ok(e) => entries.push(e),
+                Err(err) => warn!(?err, path = %dent.path().display(), "skip entry"),
+            }
+        }
+        Ok(entries)
+    }
+
+    fn entry_from_path(path: std::path::PathBuf, display_name: String) -> Result<FileEntry> {
+        let metadata = std::fs::metadata(&path).or_else(|_| std::fs::symlink_metadata(&path))?;
+        let is_symlink = std::fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink());
+        let file_type = if metadata.is_dir() {
+            FileType::Directory
+        } else if metadata.is_file() {
+            FileType::Regular
+        } else if is_symlink {
+            FileType::Symlink
+        } else {
+            FileType::Special
+        };
+        Ok(FileEntry {
+            permissions: Self::extract_permissions(&metadata),
+            size: metadata.len(),
+            mtime: metadata.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+            mime: mime_for(&path, file_type),
+            is_hidden: display_name.starts_with('.'),
+            path,
+            display_name,
+            file_type,
+            is_symlink,
+        })
+    }
+
     async fn entry_from_dirent(dent: &tokio::fs::DirEntry) -> Result<FileEntry> {
         let path = dent.path();
         let display_name = dent.file_name().to_string_lossy().into_owned();

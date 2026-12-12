@@ -1,7 +1,7 @@
 //! Pure-Rust media metadata probing for the Properties dialog.
 //!
 //! Cheap, header-only reads:
-//! * **Image** — pixel dimensions (`image::image_dimensions`) + a curated set of
+//! * **Image** — pixel dimensions (`imagia::info`) + a curated set of
 //!   EXIF tags (`kamadak-exif`).
 //! * **Audio / Video** — tags + stream properties via `lofty` (covers the common
 //!   containers it supports; MP4-family video yields duration/tags too).
@@ -76,9 +76,17 @@ fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
     MediaKind::None
 }
 
+fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    use std::io::Read;
+    let mut head = Vec::new();
+    std::fs::File::open(path).ok()?.take(1 << 20).read_to_end(&mut head).ok()?;
+    let info = imagia::info(&head).ok()?;
+    Some((info.width, info.height))
+}
+
 fn image_rows(path: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
-    if let Ok((w, h)) = image::image_dimensions(path) {
+    if let Some((w, h)) = image_dimensions(path) {
         rows.push(("Dimensions".to_string(), format!("{w} × {h}")));
     }
     if let Ok(file) = std::fs::File::open(path) {

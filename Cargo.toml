@@ -4,19 +4,18 @@ resolver = "3"
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.95.0"
+rust-version = "1.99"
 version = "0.1.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
-slint = { version = "1.8", default-features = false, features = [
-    "std",
-    "backend-default",
-    "renderer-femtovg",
-    "renderer-software",
-    "compat-1-2",
-] }
-slint-build = "1.8"
+zelazo-app = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-ir = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-shell = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-theme = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-widgets = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-test = { git = "https://github.com/qarmin/zelazo", branch = "master" }
+zelazo-protocol = { git = "https://github.com/qarmin/zelazo", branch = "master" }
 anyhow = "1"
 thiserror = "2"
 tracing = "0.1"
@@ -29,7 +28,6 @@ tokio = { version = "1", features = [
     "process",
     "time",
 ] }
-notify = "8"
 walkdir = "2"
 jwalk = "0.8"
 dirs = "6"
@@ -38,17 +36,12 @@ trash = "5"
 opener = "0.8"
 serde = { version = "1", features = ["derive"] }
 toml = "1.1"
-image = { version = "0.25.7", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif", "tiff"] }
+imagia = { version = "0.2.0", features = ["common", "resize", "catch-panics"] }
 md-5 = "0.11"
-rayon = "1"
 hayro = "0.7"
 lofty = "0.24"
 kamadak-exif = "0.6"
 infer = "0.19"
-arboard = "3"
-zbus = { version = "5", default-features = false, features = ["tokio"] }
-futures-util = { version = "0.3", default-features = false }
-mtp-rs = "0.21"
 libc = "0.2"
 lexical-sort = "0.3"
 

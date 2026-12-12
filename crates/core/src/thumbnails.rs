@@ -12,14 +12,14 @@
 //! The URI is `file://<absolute path>` per spec.
 //!
 //! We deliberately keep this synchronous + Send-friendly so callers can run it
-//! on a rayon thread pool. Anything Slint-aware lives in the app crate.
+//! on a rayon thread pool. Anything UI-aware lives in the app crate.
 
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Context, Result, anyhow};
-use image::ImageDecoder;
+use imagia::{ColorType, Image};
 use md5::{Digest, Md5};
 use tracing::{debug, warn};
 
@@ -140,48 +140,22 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         return Ok(target);
     }
 
-    // Decode through the lower-level decoder API so we can read the EXIF
-    // orientation tag and bake the rotation/flip into the pixels. `.decode()`
-    // alone ignores orientation, which makes phone JPEGs (almost always stored
-    // landscape with an orientation flag) show up rotated on their side.
-    let reader = image::ImageReader::open(&canonical)
-        .with_context(|| format!("open {}", canonical.display()))?
-        .with_guessed_format()
-        .with_context(|| format!("format-detect {}", canonical.display()))?;
-    let mut decoder = reader
-        .into_decoder()
-        .with_context(|| format!("decoder {}", canonical.display()))?;
-
     let dim = size.pixels();
+    let thumb = imagia::thumbnail_file(&canonical, dim, dim).with_context(|| format!("decode {}", canonical.display()))?;
 
-    // The image is no bigger than the thumbnail would be: a thumbnail can only
-    // shrink, so it'd be a wasteful copy. Record a marker and hand back the
-    // original so callers load it directly (cheap — it's a small image).
-    let (w, h) = decoder.dimensions();
-    if w <= dim && h <= dim {
+    // A thumbnail can only shrink: for images that already fit, hand back the original.
+    if thumb.original_width <= dim && thumb.original_height <= dim {
         if let Err(err) = mark_too_small(&canonical, size) {
             warn!(?err, src = %canonical.display(), "could not write too-small marker");
         }
-        debug!(src = %canonical.display(), w, h, "image smaller than thumbnail; using original");
+        debug!(src = %canonical.display(), "image smaller than thumbnail; using original");
         return Ok(canonical);
     }
 
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
-
-    let orientation = decoder
-        .orientation()
-        .unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut img =
-        image::DynamicImage::from_decoder(decoder).with_context(|| format!("decode {}", canonical.display()))?;
-    img.apply_orientation(orientation);
-
-    let thumb = img.thumbnail(dim, dim);
-    thumb
-        .to_rgba8()
-        .save(&target)
-        .with_context(|| format!("save {}", target.display()))?;
+    write_png(&thumb.image, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "thumbnail written");
     Ok(target)
@@ -317,10 +291,7 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     for px in &rgba {
         buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
     }
-    let img = image::RgbaImage::from_raw(w, h, buf).ok_or_else(|| anyhow!("rgba buffer size mismatch"))?;
-    let dim = size.pixels();
-    let thumb = image::DynamicImage::ImageRgba8(img).thumbnail(dim, dim);
-    thumb.to_rgba8().save(&target)?;
+    write_fitted(&Image::from_u8(w, h, ColorType::Rgba, buf)?, size, &target)?;
     debug!(target = %target.display(), "pdf thumbnail written");
     Ok(target)
 }
@@ -365,17 +336,8 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         return Err(anyhow!("embedded picture is empty"));
     }
 
-    // The embedded picture is a normal image blob (JPEG/PNG/…). Hand it
-    // straight to the `image` crate's auto-detect decoder so we don't depend
-    // on the picture's declared MIME being accurate.
-    let img = image::load_from_memory(data)
-        .with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
-    let dim = size.pixels();
-    let thumb = img.thumbnail(dim, dim);
-    thumb
-        .to_rgba8()
-        .save(&target)
-        .with_context(|| format!("save {}", target.display()))?;
+    let image = imagia::decode(data).with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
+    write_fitted(&image, size, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "audio thumbnail written");
     Ok(target)
@@ -433,9 +395,9 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 /// "sprocket holes". Mirrors the Nemo / GNOME-Files convention so users
 /// can tell videos apart from images at a glance.
 fn apply_film_strip(target: &Path) -> Result<()> {
-    let mut img = image::open(target)?.to_rgba8();
-    let w = img.width();
-    let h = img.height();
+    let decoded = imagia::decode_file(target)?;
+    let (w, h) = (decoded.width(), decoded.height());
+    let mut img = Rgba8 { width: w, data: decoded.into_rgba8() };
     if w < 24 || h < 24 {
         return Ok(()); // too small to make sense
     }
@@ -458,8 +420,8 @@ fn apply_film_strip(target: &Path) -> Result<()> {
     let holes = ((10.0_f32 * aspect.powf(0.3)).round() as u32).clamp(4, 20);
     let hole_pad_x = (strip_w - hole_w) / 2;
 
-    let black = image::Rgba([0, 0, 0, 255]);
-    let hole_color = image::Rgba([230, 230, 230, 255]);
+    let black = [0, 0, 0, 255];
+    let hole_color = [230, 230, 230, 255];
 
     // Left + right solid black bars.
     for y in 0..h {
@@ -484,8 +446,33 @@ fn apply_film_strip(target: &Path) -> Result<()> {
         }
     }
 
-    img.save(target)?;
-    Ok(())
+    let (h, data) = (h, img.data);
+    write_png(&Image::from_u8(w, h, ColorType::Rgba, data)?, target)
+}
+
+struct Rgba8 {
+    width: u32,
+    data: Vec<u8>,
+}
+
+impl Rgba8 {
+    fn put_pixel(&mut self, x: u32, y: u32, px: [u8; 4]) {
+        let i = (y as usize * self.width as usize + x as usize) * 4;
+        if let Some(slot) = self.data.get_mut(i..i + 4) {
+            slot.copy_from_slice(&px);
+        }
+    }
+}
+
+fn write_png(image: &Image, target: &Path) -> Result<()> {
+    let bytes = image.to_png()?;
+    std::fs::write(target, bytes).with_context(|| format!("save {}", target.display()))
+}
+
+/// Downsizes to fit `size` (never enlarges) and writes a PNG.
+fn write_fitted(image: &Image, size: ThumbSize, target: &Path) -> Result<()> {
+    let dim = size.pixels();
+    write_png(&image.resize_to_fit(dim, dim, imagia::ops::Filter::Lanczos3)?, target)
 }
 
 fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
@@ -553,6 +540,12 @@ mod tests {
         p
     }
 
+    fn save_solid(path: &Path, w: u32, h: u32, px: [u8; 4]) {
+        let data = px.repeat((w * h) as usize);
+        let image = Image::from_u8(w, h, ColorType::Rgba, data).unwrap();
+        fs::write(path, image.to_png().unwrap()).unwrap();
+    }
+
     #[test]
     fn md5_is_stable() {
         assert_eq!(md5_hex("file:///abc"), md5_hex("file:///abc"));
@@ -586,9 +579,7 @@ mod tests {
         let dir = root.join("x-large");
         fs::create_dir_all(&dir).unwrap();
         let src = dir.join("fm-test-incache.png");
-        image::RgbaImage::from_pixel(200, 200, image::Rgba([10, 20, 30, 255]))
-            .save(&src)
-            .unwrap();
+        save_solid(&src, 200, 200, [10, 20, 30, 255]);
 
         let out = generate_or_fail(&src, ThumbSize::XLarge, "fm-test");
         assert_eq!(out.as_deref(), Some(src.as_path()));
@@ -603,8 +594,7 @@ mod tests {
 
         // Bigger than the 128 px thumbnail so it's actually downscaled (a
         // sub-128 px image would take the "too small, use original" path).
-        let img = image::RgbaImage::from_pixel(300, 200, image::Rgba([200, 50, 50, 255]));
-        img.save(&src).unwrap();
+        save_solid(&src, 300, 200, [200, 50, 50, 255]);
 
         let result = generate_image(&src, ThumbSize::Normal);
         assert!(result.is_ok(), "thumbnail generation failed: {result:?}");
@@ -615,7 +605,7 @@ mod tests {
             std::fs::canonicalize(&src).unwrap(),
             "should be a cached thumbnail, not the original"
         );
-        let opened = image::ImageReader::open(&thumb).unwrap().decode().unwrap();
+        let opened = imagia::decode_file(&thumb).unwrap();
         assert!(opened.width() <= 128 && opened.height() <= 128);
 
         // Re-generate: should hit the cache (mtime ≥ source).
@@ -633,9 +623,7 @@ mod tests {
         let src = dir.join("tiny.png");
         // 20×20 is well under any thumbnail size, so a thumbnail would be a
         // pointless copy.
-        image::RgbaImage::from_pixel(20, 20, image::Rgba([1, 2, 3, 255]))
-            .save(&src)
-            .unwrap();
+        save_solid(&src, 20, 20, [1, 2, 3, 255]);
         let canonical = std::fs::canonicalize(&src).unwrap();
         let mtime = std::fs::metadata(&canonical).unwrap().modified().unwrap();
 
