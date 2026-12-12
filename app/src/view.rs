@@ -1,8 +1,6 @@
 use zelazo::app::{App, Element, Key, Space, Task, ViewCx};
 use zelazo::ir::tokens::color;
-use zelazo::ir::{
-    Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
-};
+use zelazo::ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token};
 use zelazo::widgets::{
     ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip,
 };
@@ -178,24 +176,7 @@ impl FileManager {
             return self.files(cx, self.active);
         };
         let panes = pair.map(|ti| {
-            let title = self.tab_at(ti).current.display().to_string();
-            let active = ti == self.active;
-            let header = Element::text(format!("pane-{ti}-title"), title)
-                .layout(LayoutStyle {
-                    padding: Edges::symmetric(2.0, 6.0),
-                    ..LayoutStyle::default()
-                })
-                .style(
-                    Style {
-                        foreground: Some(Token::new(if active {
-                            color::ON_SURFACE
-                        } else {
-                            color::ON_SURFACE_MUTED
-                        })),
-                        ..Style::default()
-                    }
-                    .text_overflow(TextOverflow::Ellipsis),
-                );
+            let header = self.pane_bar(cx, ti);
             let body = Element::container(format!("pane-{ti}"))
                 .layout(LayoutStyle {
                     direction: FlexDirection::Column,
@@ -276,7 +257,7 @@ impl FileManager {
                 .on_input(Msg::PathEdited)
                 .on_submit(|text| Msg::PathSubmit(text.to_owned()))
         } else {
-            self.breadcrumbs(cx)
+            self.breadcrumbs(cx, self.active, "")
         };
         let hidden = checkbox(cx, "hidden", "Hidden", self.show_hidden).on_toggle(Msg::ShowHidden);
         let has_selection = !self.tab().selected.is_empty();
@@ -326,37 +307,6 @@ impl FileManager {
                 hidden,
             ],
         )
-    }
-
-    fn breadcrumbs(&self, cx: &ViewCx) -> Element<Msg> {
-        let mut crumbs: Vec<Element<Msg>> = Vec::new();
-        let mut acc = std::path::PathBuf::new();
-        for (i, component) in self.tab().current.components().enumerate() {
-            acc.push(component);
-            let label = match component {
-                std::path::Component::RootDir => "/".to_owned(),
-                other => other.as_os_str().to_string_lossy().into_owned(),
-            };
-            crumbs.push(
-                button(cx, &format!("crumb-{i}"), label)
-                    .ghost()
-                    .on_press(Msg::Go(acc.clone())),
-            );
-        }
-        let strip = row(cx, "crumb-strip", Space::Xs, crumbs).map_node(|mut n| {
-            n.layout.overflow_x = Overflow::Clip;
-            n.layout.grow = 1.0;
-            n.layout.basis = Dimension::Px(0.0);
-            n
-        });
-        Element::container("breadcrumbs")
-            .layout(LayoutStyle {
-                direction: cx.row_direction(),
-                align_items: Align::Center,
-                ..LayoutStyle::default()
-            })
-            .on_pointer_down(|_| Msg::EditPath)
-            .child(strip)
     }
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {

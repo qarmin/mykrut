@@ -302,3 +302,25 @@ fn alt_shortcuts_navigate_like_a_browser() {
     assert_eq!(h.app().tab().current, dirs::home_dir().unwrap());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
+    let dir = fixture("pane-bar");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    h.settle();
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("t1-back").unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1, "a click in the other pane activates it");
+    assert_eq!(h.app().tab().current, dir);
+    assert_eq!(h.app().tabs.first().map(|t| t.current.clone()), Some(dir.clone()));
+    h.click("t1-up").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.parent().unwrap());
+    h.save_png(std::path::Path::new("../tmp/pane_bar.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

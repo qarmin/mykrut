@@ -13,7 +13,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Grid view: Ctrl+wheel zoom (zelazo has no wheel-with-modifier event; the item size slider is in Settings and Ctrl+plus/minus work), persisted per-tab mode.
 
 - List view: rubber-band selection.
-- Split view: the sidebar and toolbar act on the active pane only (no per-pane toolbar or breadcrumbs).
+- Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); missing: per-pane view-mode toggle and a breadcrumb that keeps the end of a long path visible.
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)

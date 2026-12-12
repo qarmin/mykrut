@@ -23,6 +23,7 @@ mod model;
 mod msg;
 mod nav;
 mod openwith;
+mod pane_bar;
 mod placeholder;
 mod places;
 mod props;
