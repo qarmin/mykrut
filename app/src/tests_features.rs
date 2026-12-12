@@ -237,3 +237,70 @@ fn dragging_the_divider_resizes_the_panes() {
     h.save_png(std::path::Path::new("../tmp/split.png")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+fn wait_idle(h: &mut zelazo_test::Harness<crate::model::FileManager>) {
+    for _ in 0..10 {
+        h.settle();
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn navigating_to_a_missing_or_unreadable_folder_keeps_the_app_usable() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("edge");
+    let mut h = harness(&dir);
+    h.send(Msg::PathSubmit(dir.join("nope").display().to_string()));
+    wait_idle(&mut h);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let locked = dir.join("locked");
+    fs::create_dir(&locked).unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    h.send(Msg::Go(locked.clone()));
+    wait_idle(&mut h);
+    let readable = fs::read_dir(&locked).is_ok();
+    if !readable {
+        assert!(h.app().tab().error.is_some(), "no error shown for an unreadable folder");
+    }
+    h.send(Msg::Up);
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_deleted_current_folder_shows_an_error_and_up_recovers() {
+    let dir = fixture("edge-gone");
+    let inner = dir.join("sub");
+    let mut h = harness(&dir);
+    h.send(Msg::Go(inner.clone()));
+    wait_idle(&mut h);
+    fs::remove_dir_all(&inner).unwrap();
+    h.send(Msg::Refresh);
+    wait_idle(&mut h);
+    assert!(h.app().tab().error.is_some());
+    assert_eq!(h.app().tab().len(), 0);
+    h.send(Msg::Up);
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.app().tab().error.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn names_with_odd_characters_list_and_draw() {
+    let dir = fixture("odd-names");
+    for name in ["tab\there.txt", "new\nline.txt", "za\u{17c}\u{f3}\u{142}\u{107}-\u{105}\u{119}.txt", "  spaces  ", "%20.txt", "very-long-".repeat(20).as_str()] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    h.system_fonts_when_missing();
+    wait_idle(&mut h);
+    assert_eq!(h.app().tab().len(), 8);
+    h.frame().unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

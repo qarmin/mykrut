@@ -63,6 +63,15 @@ pub fn kind_text(mime: Option<&str>, is_dir: bool) -> String {
     }
 }
 
+/// Control characters (newline, tab, ...) in file names would wrap or break the single-line cells.
+pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.chars().any(char::is_control) {
+        std::borrow::Cow::Owned(name.chars().map(|c| if c.is_control() { '\u{FFFD}' } else { c }).collect())
+    } else {
+        std::borrow::Cow::Borrowed(name)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

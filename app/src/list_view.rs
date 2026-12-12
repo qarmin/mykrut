@@ -1,8 +1,8 @@
 use zelazo_app::{Element, FileDrop, Space, ViewCx};
-use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token};
+use zelazo_ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token};
 use zelazo_widgets::{button, row, virtual_list};
 
-use crate::format_util::{human_mtime, human_size, kind_text};
+use crate::format_util::{display_name, human_mtime, human_size, kind_text};
 use crate::icons;
 use crate::listing::SortKey;
 use crate::model::{FileManager, Msg};
@@ -126,13 +126,15 @@ impl FileManager {
         let selected = tab.selected.contains(&entry.path);
         let size = if entry.is_dir() { String::new() } else { human_size(entry.size) };
         let cell = |key: &str, text: String, layout: LayoutStyle| {
-            Element::text(format!("{pre}row-{index}-{key}"), text).layout(LayoutStyle { align_items: Align::Center, ..layout })
+            Element::text(format!("{pre}row-{index}-{key}"), text)
+                .layout(LayoutStyle { align_items: Align::Center, ..layout })
+                .style(Style::default().text_overflow(TextOverflow::Ellipsis))
         };
         let name = row(
             cx,
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
-            [icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON), fill(cell("name", entry.name().to_owned(), LayoutStyle::default()))],
+            [icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON), fill(cell("name", display_name(entry.name()).into_owned(), LayoutStyle::default()))],
         )
         .map_node(|mut n| {
             n.layout.grow = 1.0;

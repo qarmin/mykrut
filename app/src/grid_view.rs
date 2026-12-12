@@ -108,7 +108,7 @@ impl FileManager {
             shrink: 0.0,
             ..LayoutStyle::default()
         });
-        let label = Element::text(format!("{pre}cell-{index}-name"), entry.name().to_owned())
+        let label = Element::text(format!("{pre}cell-{index}-name"), crate::format_util::display_name(entry.name()).into_owned())
             .layout(LayoutStyle {
                 size: Size { width: Dimension::Px(size as f32), height: Dimension::Px(LABEL_HEIGHT) },
                 shrink: 0.0,
