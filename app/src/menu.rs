@@ -28,6 +28,8 @@ pub enum Action {
     EmptyTrash,
     MountImage,
     OpenLocation,
+    Restore,
+    DeletePermanently,
 }
 
 impl Action {
@@ -52,6 +54,8 @@ impl Action {
             Self::Compress => MenuItem::new("Compress..."),
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
             Self::OpenAsRoot => MenuItem::new("Open as root"),
+            Self::Restore => MenuItem::new("Restore"),
+            Self::DeletePermanently => MenuItem::new("Delete permanently...").shortcut("Shift+Del"),
             Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
             Self::MountImage => MenuItem::new("Mount disk image"),
             Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
@@ -62,10 +66,12 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, Cut, EmptyTrash, Extract, NewFile, NewFolder, NewTab, Open,
-        OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Trash,
+        AddBookmark, BulkRename, Compress, Copy, Cut, DeletePermanently, EmptyTrash, Extract, NewFile, NewFolder,
+        NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, Trash,
     };
-    if on_row {
+    if on_row && in_trash {
+        vec![Restore, DeletePermanently, Copy, Properties]
+    } else if on_row {
         vec![
             Open,
             OpenWith,
@@ -75,6 +81,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             Extract,
             Compress,
             Trash,
+            DeletePermanently,
             Copy,
             Cut,
             Paste,
@@ -126,6 +133,8 @@ impl FileManager {
             Action::OpenLocation => self.apply(Msg::OpenLocation),
             Action::Rename => self.apply(Msg::StartRename),
             Action::Trash => self.trash_selected(),
+            Action::Restore => self.apply(Msg::RestoreSelected),
+            Action::DeletePermanently => self.apply(Msg::AskDelete),
             Action::Copy => self.apply(Msg::Copy),
             Action::Cut => self.apply(Msg::Cut),
             Action::Paste => self.apply(Msg::Paste),

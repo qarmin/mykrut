@@ -62,10 +62,19 @@ fn rwx(mode: u32) -> String {
 fn owner_rows(path: &std::path::Path) -> Vec<(String, String)> {
     use std::os::unix::fs::MetadataExt;
     match std::fs::symlink_metadata(path) {
-        Ok(m) => vec![(
-            "Owner".to_owned(),
-            format!("{}:{}", format_user(m.uid()), format_group(m.gid())),
-        )],
+        Ok(m) => {
+            let mut rows = vec![(
+                "Owner".to_owned(),
+                format!("{}:{}", format_user(m.uid()), format_group(m.gid())),
+            )];
+            if let Ok(accessed) = m.accessed() {
+                rows.push(("Accessed".to_owned(), human_mtime(accessed)));
+            }
+            if let Ok(created) = m.created() {
+                rows.push(("Created".to_owned(), human_mtime(created)));
+            }
+            rows
+        }
         Err(_) => Vec::new(),
     }
 }
