@@ -1,5 +1,5 @@
 root Group "" ""
-tab-strip Group "" ""
+tab-strip TabList "" ""
 tab-0 Tab "set" ""
 tab-0-icon Image "" ""
 tab-0-label Label "" "set"

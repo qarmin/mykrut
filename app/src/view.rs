@@ -269,7 +269,12 @@ impl FileManager {
             items.push(label);
         }
         items.push(button(cx, "new-tab", "+").ghost().on_press(Msg::NewTab));
-        row(cx, "tab-strip", Space::Xs, items).on_scroll(|_, y| Msg::CycleTab(y > 0.0))
+        row(cx, "tab-strip", Space::Xs, items)
+            .map_node(|mut node| {
+                node.role = Role::TabList;
+                node
+            })
+            .on_scroll(|_, y| Msg::CycleTab(y > 0.0))
     }
 
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {

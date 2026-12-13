@@ -652,5 +652,6 @@ fn scrolling_over_the_tab_strip_cycles_the_tabs() {
     h.scroll("tab-strip", 0.0, 40.0).unwrap();
     h.settle();
     assert_eq!(h.app().active, 1);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
