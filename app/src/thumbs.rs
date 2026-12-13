@@ -1,8 +1,6 @@
 use std::{
     collections::HashMap,
-    ops::Range,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
 };
 
 use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
@@ -31,31 +29,8 @@ enum Slot {
     Failed,
 }
 
-/// Where the grid currently looks, written by the view and read when thumbnails are requested.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Geometry {
-    pub cols: usize,
-    pub row_height: f32,
-    pub viewport_height: f32,
-    pub scroll_y: f64,
-}
-
-impl Geometry {
-    pub fn visible_items(&self, total: usize) -> Range<usize> {
-        if self.cols == 0 || self.row_height <= 0.0 {
-            return 0..total.min(MARGIN_ITEMS);
-        }
-        let first_row = (self.scroll_y / f64::from(self.row_height)).floor().max(0.0) as usize;
-        let rows = (f64::from(self.viewport_height) / f64::from(self.row_height)).ceil() as usize + 1;
-        let start = first_row * self.cols;
-        start.min(total)..((first_row + rows) * self.cols).min(total)
-    }
-}
-
 pub struct Thumbs {
     pub shared: SharedAssets,
-    /// What each grid pane shows, by tab index; written by the view, read when thumbnails are pumped.
-    pub geometry: Arc<Mutex<HashMap<usize, Geometry>>>,
     slots: HashMap<PathBuf, Slot>,
     used_bytes: usize,
     budget_bytes: usize,
@@ -79,7 +54,6 @@ impl Thumbs {
     pub fn new(shared: SharedAssets, budget_mb: u32) -> Self {
         Self {
             shared,
-            geometry: Arc::new(Mutex::new(HashMap::new())),
             slots: HashMap::new(),
             used_bytes: 0,
             budget_bytes: if budget_mb == 0 {
@@ -95,15 +69,6 @@ impl Thumbs {
     pub fn with_size(mut self, size: ThumbSize) -> Self {
         self.size = size;
         self
-    }
-
-    pub fn geometry(&self, tab_index: usize) -> Geometry {
-        self.geometry
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(&tab_index)
-            .copied()
-            .unwrap_or_default()
     }
 
     pub fn ready(&self, path: &Path) -> Option<&Ready> {
@@ -134,9 +99,13 @@ impl Thumbs {
     pub fn pump(&mut self, panes: &[(usize, &Tab)]) -> Task<Msg> {
         let mut visible_first: Vec<&FileEntry> = Vec::new();
         let mut margins: Vec<&FileEntry> = Vec::new();
-        for (index, tab) in panes {
+        for (_, tab) in panes {
             let total = tab.len();
-            let visible = self.geometry(*index).visible_items(total);
+            let visible = if tab.visible.is_empty() {
+                0..total.min(MARGIN_ITEMS)
+            } else {
+                tab.visible.start.min(total)..tab.visible.end.min(total)
+            };
             let from = visible.start.saturating_sub(MARGIN_ITEMS);
             let to = (visible.end + MARGIN_ITEMS).min(total);
             visible_first.extend(visible.clone().filter_map(|i| tab.entry(i)));

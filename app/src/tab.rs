@@ -55,6 +55,8 @@ pub struct Tab {
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
+    /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
+    pub visible: std::ops::Range<usize>,
     pub loading: bool,
     /// Only the head of a big folder is in `all` so far.
     pub partial: bool,
@@ -88,6 +90,7 @@ impl Tab {
             anchor: None,
             cursor: None,
             reveal: 0,
+            visible: 0..0,
             loading: false,
             partial: false,
             error: None,

@@ -71,6 +71,24 @@ fn grid_keyboard_moves_by_rows_and_columns() {
 }
 
 #[test]
+fn scrolling_the_grid_moves_the_range_the_thumbnails_follow() {
+    let dir = grid_fixture("gridscroll", 200);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.tree().unwrap();
+    h.settle();
+    let first = h.app().tab().visible.clone();
+    assert!(!first.is_empty() && first.start == 0, "{first:?}");
+    h.scroll(crate::grid_view::grid_key(0).as_str(), 0.0, 4000.0).unwrap();
+    h.tree().unwrap();
+    h.settle();
+    let later = h.app().tab().visible.clone();
+    assert!(later.start > first.end, "{first:?} then {later:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn thumbnail_memory_is_kept_under_the_budget() {
     let dir = grid_fixture("budget", 12);
     let mut h = harness(&dir);

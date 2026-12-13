@@ -115,7 +115,10 @@ pub enum Msg {
     OpenWithRun,
     Activate(usize, Box<Self>),
     ToOtherPane(bool),
-    GridScrolled(f64),
+    GridVisible {
+        tab: usize,
+        range: std::ops::Range<usize>,
+    },
     ThumbReady {
         path: PathBuf,
         ready: Option<Ready>,

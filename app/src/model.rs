@@ -421,7 +421,13 @@ impl FileManager {
                     Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick),
                 ]);
             }
-            Msg::GridScrolled(_) | Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::GridVisible { tab, range } => {
+                if let Some(tab) = self.tabs.get_mut(tab) {
+                    tab.visible = range;
+                }
+                return self.pump_thumbnails();
+            }
+            Msg::ThumbTick => return self.pump_thumbnails(),
             Msg::ThumbReady { path, ready } => {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();
