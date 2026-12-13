@@ -157,6 +157,7 @@ impl FileManager {
     /// otherwise.
     pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
+        let over_tab = self.drop_tab.take();
         self.drop_target = None;
         self.band = None;
         if dragging {
@@ -171,6 +172,12 @@ impl FileManager {
             let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
             paths.first().is_some_and(|path| dev(path) == dev(dest))
         };
+        if let Some(tab) = over_tab.filter(|&tab| tab != self.active && tab < self.tabs.len()) {
+            let dest = self.tab_at(tab).current.clone();
+            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
+            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
+            return Task::none();
+        }
         if (0.0..=pane_w).contains(&at.0) {
             let band = Band {
                 origin: at,

@@ -59,6 +59,13 @@ pub enum Msg {
     },
     /// The button that began a rubber band on the background was released: the outline goes away.
     BandEnd,
+    /// Ctrl+0: the gallery items go back to their default size.
+    ZoomReset,
+    /// The pointer came onto (`over`) or left a tab label while files are dragged: releasing there sends them to it.
+    TabHover {
+        tab: usize,
+        over: bool,
+    },
     OpenMenu(f32, f32, Option<usize>),
     CloseMenu,
     MenuPick(usize),

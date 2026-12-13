@@ -171,6 +171,8 @@ fn ctrl_wheel_zoom_resizes_grid_items_between_the_limits() {
     assert_eq!(h.app().item_size, 256);
     h.pinch("t0-files-pane", 0.001).unwrap();
     assert_eq!(h.app().item_size, 64);
+    h.send(Msg::ZoomReset);
+    assert_eq!(h.app().item_size, crate::settings::DEFAULT_GRID_PX);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

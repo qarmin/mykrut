@@ -73,6 +73,7 @@ impl FileManager {
             (Key::Right, false) if grid => self.step(Step::Right, extend, cols),
             (Key::Char('+' | '='), true) => self.apply(Msg::Zoom(16)),
             (Key::Char('-'), true) => self.apply(Msg::Zoom(-16)),
+            (Key::Char('0'), true) => self.apply(Msg::ZoomReset),
             (Key::Char('g'), true) => self.apply(Msg::ToggleView),
             (Key::Up, true) => {
                 self.tab_mut().move_cursor(Step::Up, cols);

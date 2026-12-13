@@ -10,7 +10,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Gallery: cells keep a fixed width and share the free width of a line as gaps (`slot_width`), clicks in the gaps go to the background like in Nemo; Ctrl+wheel and the touchpad pinch resize the items (`on_pinch` on the pane, `Msg::ZoomBy`); missing: the same Ctrl+wheel zoom in the list view (row height), keyboard Ctrl+0 to reset the size.
+- Gallery: cells keep a fixed width and share the free width of a line as gaps (`slot_width`), clicks in the gaps go to the background like in Nemo; Ctrl+wheel and the touchpad pinch resize the items (`on_pinch` on the pane, `Msg::ZoomBy`); Ctrl+0 resets the size; missing: the same Ctrl+wheel zoom in the list view (row height).
 - Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
 - Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
@@ -19,7 +19,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - System clipboard: files go through `Task::copy_files_to_clipboard`; missing: a cut flag (`x-special/gnome-copied-files` with `cut`) so a cut in mykrut moves when pasted in another file manager.
 - Undo/redo of permanent delete (not undoable by design); undo of trash restores by original path and is untested against the real trash.
-- Drag and drop: dragging an already selected row (list or grid) onto the other pane moves it there (same device) or copies it (`Msg::DragEnd`, band.rs; an unselected row still starts the rubber band); dropping on a folder row moves it inside; tabs can be reordered by dragging them (`Msg::MoveTab`); a folder row under dragged files gets an accent border (`Msg::DropOver`, from `on_hover`); missing: dropping files on a tab, a drag ghost, and out to other applications (zelazo has no drag source; dropping files in from other applications works).
+- Drag and drop: dragging an already selected row (list or grid) onto the other pane moves it there (same device) or copies it (`Msg::DragEnd`, band.rs; an unselected row still starts the rubber band); dropping on a folder row moves it inside; tabs can be reordered by dragging them (`Msg::MoveTab`); a folder row under dragged files gets an accent border (`Msg::DropOver`, from `on_hover`); files dropped on a tab label go to that tab's folder (`Msg::TabHover`); missing: hover over a tab to switch to it while dragging, a drag ghost, and out to other applications (zelazo has no drag source; dropping files in from other applications works).
 
 ## Devices and remote
 

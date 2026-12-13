@@ -41,6 +41,8 @@ pub struct FileManager {
     pub drag_files: bool,
     /// The folder row (tab, row) the dragged files would land in.
     pub drop_target: Option<(usize, usize)>,
+    /// The tab label under the dragged files.
+    pub drop_tab: Option<usize>,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -106,6 +108,7 @@ impl FileManager {
             band_base: None,
             drag_files: false,
             drop_target: None,
+            drop_tab: None,
             error: None,
             inbox,
             clipboard: None,
@@ -293,6 +296,17 @@ impl FileManager {
                 }
             }
             Msg::BandEnd => self.band = None,
+            Msg::ZoomReset => {
+                self.item_size = crate::settings::DEFAULT_GRID_PX;
+                self.persist();
+            }
+            Msg::TabHover { tab, over } => {
+                if over && self.drag_files {
+                    self.drop_tab = Some(tab);
+                } else if self.drop_tab == Some(tab) {
+                    self.drop_tab = None;
+                }
+            }
             Msg::DropOver { tab, row, over } => {
                 if over && self.drag_files {
                     self.drop_target = Some((tab, row));

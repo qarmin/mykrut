@@ -276,3 +276,34 @@ fn the_outline_of_a_band_that_began_on_a_row_goes_away_when_the_button_is_releas
     assert!(h.app().band.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn files_dragged_onto_another_tab_go_to_its_folder() {
+    let dir = many("drag-tab", 3);
+    let dest = dir.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::Go(dest.clone()));
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    let file = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "f01.txt"))
+        .unwrap();
+    h.click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    let from = h.rect(format!("t0-row-{file}").as_str()).unwrap();
+    let tab = h.rect("tab-1").unwrap();
+    let onto = (tab.x + tab.width / 2.0, tab.y + tab.height / 2.0);
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(onto.0, onto.1).unwrap();
+    h.settle();
+    assert_eq!(h.app().drop_tab, Some(1));
+    h.release(Selector::Point(onto.0, onto.1)).unwrap();
+    crate::tests::wait_for(&mut h, "move", |app| {
+        app.transfer.is_none() && dest.join("f01.txt").exists()
+    });
+    assert!(!dir.join("f01.txt").exists());
+    assert_eq!(h.app().drop_tab, None);
+    fs::remove_dir_all(&dir).unwrap();
+}

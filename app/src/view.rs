@@ -234,7 +234,10 @@ impl FileManager {
         for (i, tab) in self.tabs.iter().enumerate() {
             let selected = i == self.active;
             let key = format!("tab-{i}");
-            let style = tab_style(selected);
+            let mut style = tab_style(selected);
+            if self.drop_tab == Some(i) && !selected {
+                style.border = Some(Token::new(zelazo::ir::tokens::color::ACCENT));
+            }
             let mut label = Element::new(key.as_str(), Role::Tab)
                 .named(tab.title())
                 .state(State {
@@ -251,7 +254,8 @@ impl FileManager {
                 .style(style)
                 .child(icons::themed(format!("{key}-icon"), "folder", 16))
                 .child(Element::text(format!("{key}-label"), tab.title()))
-                .on_press(Msg::SelectTab(i));
+                .on_press(Msg::SelectTab(i))
+                .on_hover(move |over| Msg::TabHover { tab: i, over });
             if many {
                 label = label
                     .on_drag(|_| Msg::Nop)

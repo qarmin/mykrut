@@ -81,8 +81,10 @@ fn default_thumb_size() -> u8 {
     2 // X-Large (512px) — matches the previous hard-coded value
 }
 
+pub const DEFAULT_GRID_PX: u32 = 128;
+
 fn default_grid_px() -> u32 {
-    128
+    DEFAULT_GRID_PX
 }
 
 fn default_sidebar_width() -> u32 {
