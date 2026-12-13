@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileType {

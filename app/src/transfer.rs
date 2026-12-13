@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::{
+    path::{Path, PathBuf},
+    sync::mpsc::{Receiver, Sender, channel},
+};
 
 use mykrut_core::copy_progress::{self, CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, Progress};
 use zelazo::app::Inbox;
@@ -230,15 +232,12 @@ fn percent_decode(s: &str) -> String {
             .get(i + 1..i + 3)
             .and_then(|h| std::str::from_utf8(h).ok())
             .and_then(|h| u8::from_str_radix(h, 16).ok());
-        match (b, hex) {
-            (b'%', Some(value)) => {
-                out.push(value);
-                i += 3;
-            }
-            _ => {
-                out.push(b);
-                i += 1;
-            }
+        if let (b'%', Some(value)) = (b, hex) {
+            out.push(value);
+            i += 3;
+        } else {
+            out.push(b);
+            i += 1;
         }
     }
     String::from_utf8_lossy(&out).into_owned()

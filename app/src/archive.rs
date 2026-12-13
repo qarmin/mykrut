@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use mykrut_core::{FileEntry, unique_destination};
 
@@ -75,8 +77,7 @@ pub enum ExtractError {
 }
 
 fn run_extract(mut command: Command, password: Option<&str>) -> Result<(), ExtractError> {
-    use std::io::Write;
-    use std::process::Stdio;
+    use std::{io::Write, process::Stdio};
     let name = command.get_program().to_string_lossy().into_owned();
     command
         .stdin(Stdio::piped())

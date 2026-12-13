@@ -2,8 +2,10 @@ use std::fs;
 
 use zelazo::app::Key;
 
-use crate::model::Msg;
-use crate::tests::{fixture, harness, wait_for};
+use crate::{
+    model::Msg,
+    tests::{fixture, harness, wait_for},
+};
 
 #[test]
 fn split_view_shows_two_panes_and_clicking_the_other_activates_it() {
@@ -423,12 +425,18 @@ fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     let mut h = harness(&dir);
     h.send(Msg::EditServer("smb://nas/share".to_owned()));
     h.settle();
-    assert_eq!(h.app().dialog, Some(crate::model::Dialog::EditServer("smb://nas/share".to_owned())));
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::EditServer("smb://nas/share".to_owned()))
+    );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::DialogInput("Office NAS".to_owned()));
     h.click("dialog-ok").unwrap();
     h.settle();
-    assert_eq!(h.app().servers.entries.first().map(|e| e.name.as_str()), Some("Office NAS"));
+    assert_eq!(
+        h.app().servers.entries.first().map(|e| e.name.as_str()),
+        Some("Office NAS")
+    );
     h.send(Msg::EditServer("smb://nas/share".to_owned()));
     h.settle();
     h.click("dialog-forget").unwrap();

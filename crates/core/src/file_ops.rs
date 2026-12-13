@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 use thiserror::Error;
 use tokio::fs;
@@ -209,12 +211,12 @@ pub fn unique_destination(dest_dir: &Path, src_name: &str) -> PathBuf {
             return p;
         }
     }
-    // Pathological fallback — caller will see the dest exists and bail.
+    // Pathological fallback - caller will see the dest exists and bail.
     direct
 }
 
 /// Is something already at `p`? Uses `symlink_metadata` (not `Path::exists`)
-/// so a *dangling* symlink also counts as occupied — otherwise we'd pick its
+/// so a *dangling* symlink also counts as occupied - otherwise we'd pick its
 /// name and a later `File::create`/`rename` would silently write *through* the
 /// link to wherever it points (possibly outside `dest_dir`).
 fn path_occupied(p: &Path) -> bool {

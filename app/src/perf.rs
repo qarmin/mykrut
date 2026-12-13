@@ -1,14 +1,11 @@
 //! Release-mode measurements on a huge directory: `PERF_DIR=... cargo test --release -p mykrut perf -- --ignored --nocapture`.
 #![expect(clippy::print_stdout, reason = "benchmark output")]
 
-use std::path::PathBuf;
-use std::time::Instant;
+use std::{path::PathBuf, time::Instant};
 
 use zelazo::app::{Key, Modifiers};
 
-use crate::listing::SortKey;
-use crate::model::Msg;
-use crate::tests::harness;
+use crate::{listing::SortKey, model::Msg, tests::harness};
 
 fn rss_mb() -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
@@ -117,6 +114,10 @@ fn large_directory() {
 
 #[test]
 #[ignore = "benchmark, writes tmp/perf_images"]
+#[expect(
+    clippy::many_single_char_names,
+    reason = "benchmark locals named after the measured quantities"
+)]
 fn thumbnail_throughput() {
     use imagia::{ColorType, Encode, Image, Subsampling};
     use mykrut_core::{ThumbSize, generate_or_fail};

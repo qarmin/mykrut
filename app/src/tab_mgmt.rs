@@ -1,8 +1,6 @@
 use zelazo::app::Task;
 
-use crate::model::FileManager;
-use crate::msg::Msg;
-use crate::tab::Tab;
+use crate::{model::FileManager, msg::Msg, tab::Tab};
 
 impl FileManager {
     pub(crate) fn set_active(&mut self, index: usize) {

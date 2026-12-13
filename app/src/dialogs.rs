@@ -1,11 +1,14 @@
-use mykrut_core::Conflict;
-use mykrut_core::copy_progress::Op;
-use zelazo::app::{Element, Key, Space, ViewCx};
-use zelazo::widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input};
+use mykrut_core::{Conflict, copy_progress::Op};
+use zelazo::{
+    app::{Element, Key, Space, ViewCx},
+    widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input},
+};
 
-use crate::format_util::human_size;
-use crate::model::{Dialog, FileManager, Msg};
-use crate::transfer::Transfer;
+use crate::{
+    format_util::human_size,
+    model::{Dialog, FileManager, Msg},
+    transfer::Transfer,
+};
 
 /// Escape anywhere inside the modal sends `msg`.
 pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {

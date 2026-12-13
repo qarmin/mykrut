@@ -1,14 +1,21 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Result, anyhow};
-use zelazo::protocol::Server;
-use zelazo::shell::cli::{self, Common, Mode};
-use zelazo::shell::{WindowOptions, run_app};
-use zelazo::test::Harness;
+use zelazo::{
+    protocol::Server,
+    shell::{
+        WindowOptions,
+        cli::{self, Common, Mode},
+        run_app,
+    },
+    test::Harness,
+};
 
-use crate::icons;
-use crate::model::{FileManager, Msg};
-use crate::{mock_chaos, screens};
+use crate::{
+    icons, mock_chaos,
+    model::{FileManager, Msg},
+    screens,
+};
 
 pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P]
   DIR           folder to open (default: home)

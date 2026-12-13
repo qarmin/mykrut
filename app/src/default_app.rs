@@ -1,7 +1,9 @@
 //! Installed-application lookup and launching for "Open with": .desktop parsing, mimeapps.list defaults.
 
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 pub fn mime_for(path: &Path) -> Option<String> {
     mime_guess::from_path(path).first().map(|m| m.essence_str().to_string())

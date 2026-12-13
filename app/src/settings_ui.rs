@@ -1,10 +1,14 @@
 use mykrut_core::ThumbSize;
-use zelazo::app::{Element, Space, Task, ViewCx};
-use zelazo::theme::Theme;
-use zelazo::widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider};
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    theme::Theme,
+    widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider},
+};
 
-use crate::dialogs::dismissable;
-use crate::model::{FileManager, Msg};
+use crate::{
+    dialogs::dismissable,
+    model::{FileManager, Msg},
+};
 
 const THUMB_SIZES: [ThumbSize; 4] = [
     ThumbSize::Normal,

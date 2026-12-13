@@ -1,6 +1,4 @@
-use std::collections::BTreeSet;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{collections::BTreeSet, path::PathBuf, time::Duration};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tracing::warn;

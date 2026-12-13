@@ -1,11 +1,14 @@
-use std::fs;
-use std::path::Path;
+use std::{fs, path::Path};
 
-use zelazo::app::{Key, Modifiers};
-use zelazo::test::Harness;
+use zelazo::{
+    app::{Key, Modifiers},
+    test::Harness,
+};
 
-use crate::model::{FileManager, Msg};
-use crate::tests::{fixture, harness, wait_for};
+use crate::{
+    model::{FileManager, Msg},
+    tests::{fixture, harness, wait_for},
+};
 
 fn select_by_name(h: &mut Harness<FileManager>, name: &str) {
     let row = h

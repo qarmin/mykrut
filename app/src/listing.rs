@@ -72,8 +72,7 @@ pub fn arrange(all: &[FileEntry], show_hidden: bool, key: SortKey, descending: b
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-    use std::time::SystemTime;
+    use std::{path::PathBuf, time::SystemTime};
 
     use mykrut_core::{FileType, Permissions};
 

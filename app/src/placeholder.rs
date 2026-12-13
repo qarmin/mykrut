@@ -1,9 +1,13 @@
-use zelazo::app::Element;
-use zelazo::ir::{Align, FlexDirection, Justify, LayoutStyle};
-use zelazo::widgets::{error_text, muted};
+use zelazo::{
+    app::Element,
+    ir::{Align, FlexDirection, Justify, LayoutStyle},
+    widgets::{error_text, muted},
+};
 
-use crate::model::{FileManager, Msg};
-use crate::view::fill;
+use crate::{
+    model::{FileManager, Msg},
+    view::fill,
+};
 
 impl FileManager {
     /// What a pane shows instead of its rows while there are none: the listing error, the loading note or the empty note.

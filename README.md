@@ -12,7 +12,7 @@ The design was heavily inspired by [Nemo](https://github.com/linuxmint/nemo), wh
 
 ## Features
 
-Implemented in the zelazo rewrite (see `TODO.md` for what is still missing):
+Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing):
 
 - Tabs with per-tab history, and a two-pane split view (F3) with a draggable divider; Shift+F5 / Shift+F6 copy or move the selection into the other pane
 - List view (toggleable columns) and grid view with asynchronous imagia thumbnails under a memory budget
@@ -24,7 +24,7 @@ Implemented in the zelazo rewrite (see `TODO.md` for what is still missing):
 - Dark and light theme, keyboard navigation with type-to-find
 - **No automatic folder watching by default** - this keeps the app lean in directories with thousands of files. An opt-in watcher (inotify) is in the settings dialog.
 
-Performance numbers (100k file folder, thumbnails) are in `docs/PERFORMANCE.md`; notes on external dependencies (mainly zelazo and imagia) from this port are in `external_deps.md` (Polish).
+Performance numbers (100k file folder, thumbnails) are in `docs/results/PERFORMANCE.md`; notes on external dependencies (mainly zelazo and imagia) from this port are in `docs/EXTERNAL_DEPS.md`.
 
 ## Build & run
 
@@ -59,3 +59,8 @@ GPL-3.0-only - see [LICENSE](LICENSE)
 ---
 
 > **Note:** this project was developed with AI assistance (Claude Code).
+
+## Documentation
+
+- [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md)

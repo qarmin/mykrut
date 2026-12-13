@@ -1,6 +1,6 @@
 //! Core types and filesystem operations for the file manager.
 //!
-//! No UI dependencies — this crate is pure logic, async I/O, and data model.
+//! No UI dependencies - this crate is pure logic, async I/O, and data model.
 
 pub mod bulk_rename;
 pub mod copy_progress;

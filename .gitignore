@@ -5,6 +5,7 @@ ___*
 *.png
 *.jpg
 *.gz
-feature-comparison.md
+docs/COMPARISONS.md
 binaries/
 tmp/
+core.[0-9]*

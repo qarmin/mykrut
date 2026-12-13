@@ -1,13 +1,14 @@
 //! Random exploration (zelazo::test::Explore) inside a jail: navigation outside the sandbox folder is refused so
 //! keys such as Delete and Backspace can never reach real files.
-use std::cell::RefCell;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::{
+    cell::RefCell,
+    fs,
+    path::{Path, PathBuf},
+};
 
 use zelazo::test::Explore;
 
-use crate::model::Msg;
-use crate::tests::harness;
+use crate::{model::Msg, tests::harness};
 
 thread_local! {
     static JAIL: RefCell<Option<PathBuf>> = const { RefCell::new(None) };

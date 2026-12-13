@@ -1,15 +1,14 @@
-use std::collections::HashMap;
-use std::ops::Range;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    collections::HashMap,
+    ops::Range,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
-use zelazo::app::Task;
-use zelazo::raster::SharedAssets;
-use zelazo::scene::Rgba8Image;
+use zelazo::{app::Task, raster::SharedAssets, scene::Rgba8Image};
 
-use crate::model::Msg;
-use crate::tab::Tab;
+use crate::{model::Msg, tab::Tab};
 
 /// Longest side of the pixels kept in memory; the on-disk cache may be larger.
 const MEMORY_THUMB_PX: u32 = 256;
@@ -140,7 +139,7 @@ impl Thumbs {
             let visible = self.geometry(*index).visible_items(total);
             let from = visible.start.saturating_sub(MARGIN_ITEMS);
             let to = (visible.end + MARGIN_ITEMS).min(total);
-            visible_first.extend((visible.start..visible.end).filter_map(|i| tab.entry(i)));
+            visible_first.extend(visible.clone().filter_map(|i| tab.entry(i)));
             margins.extend(
                 (from..visible.start)
                     .chain(visible.end..to)

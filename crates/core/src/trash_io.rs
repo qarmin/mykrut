@@ -5,8 +5,10 @@
 //! is detecting "this file is in the trash" + restoring it to its original
 //! location via the matching `.trashinfo` sidecar.
 
-use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime},
+};
 
 use anyhow::{Result, anyhow};
 use tracing::{info, warn};
@@ -88,7 +90,9 @@ fn parse_local_timestamp(stamp: &str) -> Option<SystemTime> {
     tm.tm_isdst = -1;
     // SAFETY: `tm` is a valid, initialised struct that mktime may normalise in place.
     let secs = unsafe { libc::mktime(&raw mut tm) };
-    u64::try_from(secs).ok().map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s))
+    u64::try_from(secs)
+        .ok()
+        .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s))
 }
 
 #[expect(
@@ -175,7 +179,7 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
         return Err(anyhow!("original parent gone: {}", parent.display()));
     }
     // `symlink_metadata` (not `exists`) so a dangling symlink at the original
-    // path is still treated as occupied — restoring over it would clobber.
+    // path is still treated as occupied - restoring over it would clobber.
     if std::fs::symlink_metadata(&orig).is_ok() {
         return Err(anyhow!("destination exists: {}", orig.display()));
     }

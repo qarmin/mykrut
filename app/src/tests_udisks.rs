@@ -7,17 +7,20 @@
     clippy::used_underscore_binding,
     reason = "zbus interface methods of a fake service"
 )]
-use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    io::{BufRead, BufReader},
+    process::{Child, Command, Stdio},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use zbus::{Connection, OwnedVariant, interface};
 
-use crate::devices::DeviceKind;
-use crate::udisks;
+use crate::{devices::DeviceKind, udisks};
 
 const DRIVE: &str = "/org/freedesktop/UDisks2/drives/Stick";
 const BLOCK: &str = "/org/freedesktop/UDisks2/block_devices/sdb1";
@@ -315,7 +318,11 @@ fn a_disk_image_is_attached_as_a_loop_device_and_mounted() {
         assert_eq!(path, std::path::PathBuf::from("/run/media/user/My Stick"));
     })
     .unwrap();
-    assert_eq!(image_seen.lock().unwrap().as_slice(), b"ISO9660", "the service got a usable file descriptor");
+    assert_eq!(
+        image_seen.lock().unwrap().as_slice(),
+        b"ISO9660",
+        "the service got a usable file descriptor"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -352,7 +359,9 @@ fn an_encrypted_volume_without_a_filesystem_is_listed_as_locked() {
 
 #[test]
 fn only_a_wrong_passphrase_is_reported_as_one() {
-    assert!(udisks::is_wrong_passphrase("Error unlocking /dev/sdc1: Failed to activate device: Operation not permitted"));
+    assert!(udisks::is_wrong_passphrase(
+        "Error unlocking /dev/sdc1: Failed to activate device: Operation not permitted"
+    ));
     assert!(!udisks::is_wrong_passphrase("Device is busy"));
 }
 

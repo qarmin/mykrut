@@ -1,10 +1,7 @@
-use std::backtrace::Backtrace;
-use std::sync::Once;
+use std::{backtrace::Backtrace, sync::Once};
 
 use tracing::error;
-use tracing_subscriber::EnvFilter;
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Log targets that belong to us. Everything else is a third-party crate.
 const OWN_CRATES: &[&str] = &["mykrut", "mykrut_core"];

@@ -1,5 +1,7 @@
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::{
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use zelazo::app::{Task, ViewCx};
 

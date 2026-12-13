@@ -1,8 +1,10 @@
 //! Launching things outside the process: a terminal in a folder, a root instance through pkexec and runnable
 //! executables. Every entry point refuses in mock mode.
 
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::{
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 use tracing::{error, info, warn};
 
@@ -105,8 +107,7 @@ pub fn open_as_root(dir: &Path) {
 /// A regular file with an executable bit that starts with the ELF magic or a shebang; the magic check keeps data files
 /// that merely carry the bit (FAT and NTFS mounts mark everything) from being run.
 pub fn is_runnable_executable(path: &Path) -> bool {
-    use std::io::Read;
-    use std::os::unix::fs::PermissionsExt;
+    use std::{io::Read, os::unix::fs::PermissionsExt};
 
     let Ok(meta) = std::fs::metadata(path) else {
         return false;
@@ -172,7 +173,10 @@ mod tests {
 
     #[test]
     fn the_custom_terminal_comes_first_and_empty_is_ignored() {
-        assert_eq!(terminal_candidates(Some(" kitty ")).first().map(String::as_str), Some("kitty"));
+        assert_eq!(
+            terminal_candidates(Some(" kitty ")).first().map(String::as_str),
+            Some("kitty")
+        );
         assert_eq!(
             terminal_candidates(Some("  ")).first().map(String::as_str),
             Some("x-terminal-emulator")

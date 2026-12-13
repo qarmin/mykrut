@@ -1,17 +1,20 @@
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
-use mykrut_core::disk_space::DiskSpace;
-use mykrut_core::{FileEntry, LocalFs};
+use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
 use zelazo::app::{Inbox, Modifiers, Task};
 
-use crate::listing::{self, SortKey};
-use crate::model::Msg;
-use crate::search::Search;
-use crate::selection::Selection;
-use crate::view::ROW_HEIGHT;
+use crate::{
+    listing::{self, SortKey},
+    model::Msg,
+    search::Search,
+    selection::Selection,
+    view::ROW_HEIGHT,
+};
 
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(1000);
 
@@ -260,7 +263,11 @@ impl Tab {
         }
         if self.loading {
             if self.partial {
-                return format!("Loading {} ({} items so far)...", self.current.display(), self.all.len());
+                return format!(
+                    "Loading {} ({} items so far)...",
+                    self.current.display(),
+                    self.all.len()
+                );
             }
             return format!("Loading {}...", self.current.display());
         }

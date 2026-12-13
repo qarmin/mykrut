@@ -1,16 +1,17 @@
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use mykrut_core::{Conflict, FileEntry};
 use zelazo::app::{Key, Modifiers};
 
-use crate::listing::SortKey;
-use crate::menu::Action;
-use crate::nav::Nav;
-use crate::props::Counts;
-use crate::thumbs::Ready;
-use crate::transfer::{ProgressView, Summary};
-use crate::undo::UndoOp;
+use crate::{
+    listing::SortKey,
+    menu::Action,
+    nav::Nav,
+    props::Counts,
+    thumbs::Ready,
+    transfer::{ProgressView, Summary},
+    undo::UndoOp,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
@@ -102,7 +103,10 @@ pub enum Msg {
     UnmountDevice(usize),
     DeviceMounted(Option<PathBuf>),
     MountImage,
-    UnlockNeedsPassword { index: usize, retry: bool },
+    UnlockNeedsPassword {
+        index: usize,
+        retry: bool,
+    },
     ShowOpenWith,
     CloseOpenWith,
     OpenWithPick(usize),

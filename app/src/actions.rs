@@ -1,9 +1,11 @@
 use mykrut_core::copy_progress::Op;
 use zelazo::app::Task;
 
-use crate::model::{Dialog, FileManager, Msg};
-use crate::transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text};
-use crate::undo::UndoOp;
+use crate::{
+    model::{Dialog, FileManager, Msg},
+    transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text},
+    undo::UndoOp,
+};
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
     Task::run(|| match mykrut_core::trash_io::empty_trash() {

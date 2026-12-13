@@ -1,8 +1,10 @@
 //! Mock mode delay profile (`--latency MS`, `--fail-rate P`): slow and failing answers so the loading and error states
 //! can be seen in the GUI. Only active in mock mode, so the real service is never slowed down or failed on purpose.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicU32, AtomicU64, Ordering},
+    time::Duration,
+};
 
 static LATENCY_MS: AtomicU64 = AtomicU64::new(0);
 static FAIL_PER_MILLE: AtomicU32 = AtomicU32::new(0);

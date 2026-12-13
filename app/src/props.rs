@@ -1,14 +1,21 @@
 use std::path::PathBuf;
 
-use mykrut_core::copy_progress::CancelFlag;
-use mykrut_core::media_meta::probe;
-use mykrut_core::uid_map::{format_group, format_user};
-use mykrut_core::{FileEntry, deep_count};
-use zelazo::app::{Element, Inbox, Space, Task, ViewCx};
-use zelazo::widgets::{button, checkbox, column, dialog_with_width, label, muted, row};
+use mykrut_core::{
+    FileEntry,
+    copy_progress::CancelFlag,
+    deep_count,
+    media_meta::probe,
+    uid_map::{format_group, format_user},
+};
+use zelazo::{
+    app::{Element, Inbox, Space, Task, ViewCx},
+    widgets::{button, checkbox, column, dialog_with_width, label, muted, row},
+};
 
-use crate::format_util::{human_mtime, human_size, kind_text};
-use crate::model::{FileManager, Msg};
+use crate::{
+    format_util::{human_mtime, human_size, kind_text},
+    model::{FileManager, Msg},
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {

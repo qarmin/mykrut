@@ -1,7 +1,9 @@
 use std::fs;
 
-use crate::model::Msg;
-use crate::tests::{fixture, harness, wait_for};
+use crate::{
+    model::Msg,
+    tests::{fixture, harness, wait_for},
+};
 
 #[test]
 fn the_mount_image_entry_appears_only_for_a_disk_image() {
@@ -29,8 +31,7 @@ fn the_mount_image_entry_appears_only_for_a_disk_image() {
 
 #[test]
 fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() {
-    use crate::devices::Device;
-    use crate::model::Dialog;
+    use crate::{devices::Device, model::Dialog};
     let dir = fixture("locked");
     let mut h = harness(&dir);
     let locked = Device {

@@ -1,14 +1,16 @@
 //! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
 
-use zelazo::app::{DragMove, Element, Task};
-use zelazo::ir::tokens::color;
-use zelazo::ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token};
-
-use crate::list_view::pane_msg;
 use mykrut_core::copy_progress::Op;
+use zelazo::{
+    app::{DragMove, Element, Task},
+    ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token, tokens::color},
+};
 
-use crate::model::{FileManager, Msg};
-use crate::transfer::ClipboardJob;
+use crate::{
+    list_view::pane_msg,
+    model::{FileManager, Msg},
+    transfer::ClipboardJob,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandLayout {

@@ -2,9 +2,11 @@ use std::fs;
 
 use zelazo::app::Key;
 
-use crate::model::Msg;
-use crate::tests::{fixture, harness, wait_for};
-use crate::tests_features::wait_idle;
+use crate::{
+    model::Msg,
+    tests::{fixture, harness, wait_for},
+    tests_features::wait_idle,
+};
 
 #[test]
 fn navigating_to_a_missing_or_unreadable_folder_keeps_the_app_usable() {

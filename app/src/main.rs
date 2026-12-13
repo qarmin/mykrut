@@ -15,7 +15,6 @@ mod icon_files;
 mod icons;
 mod list_view;
 mod listing;
-mod streaming;
 mod logging;
 mod menu;
 mod mock;
@@ -32,11 +31,12 @@ mod props;
 mod remote;
 mod screens;
 mod search;
-mod spawn;
 mod selection;
 mod servers;
 mod settings;
 mod settings_ui;
+mod spawn;
+mod streaming;
 mod tab;
 mod tab_mgmt;
 mod thumbs;
@@ -62,11 +62,11 @@ mod tests_explore;
 #[cfg(test)]
 mod tests_features;
 #[cfg(test)]
-mod tests_more;
-#[cfg(test)]
 mod tests_golden;
 #[cfg(test)]
 mod tests_grid;
+#[cfg(test)]
+mod tests_more;
 #[cfg(test)]
 mod tests_screens;
 #[cfg(test)]

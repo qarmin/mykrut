@@ -1,16 +1,17 @@
-use zelazo::app::{App, Element, Key, Space, Task, ViewCx};
-use zelazo::ir::tokens::color;
-use zelazo::ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token};
-use zelazo::widgets::{
-    ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip,
+use zelazo::{
+    app::{App, Element, Key, Space, Task, ViewCx},
+    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
+    widgets::{ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip},
 };
 
-use crate::format_util::human_size;
-use crate::grid_view::{cell_height, grid_key};
-use crate::icons;
-use crate::model::{FileManager, Msg};
-use crate::nav::Nav;
-use crate::tab::ViewMode;
+use crate::{
+    format_util::human_size,
+    grid_view::{cell_height, grid_key},
+    icons,
+    model::{FileManager, Msg},
+    nav::Nav,
+    tab::ViewMode,
+};
 
 pub const ROW_HEIGHT: f32 = 28.0;
 pub fn files_key(ti: usize) -> String {

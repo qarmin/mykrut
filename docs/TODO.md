@@ -40,8 +40,16 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Testing and tooling
 
 - Golden trees of every screen are tested (`app/tests/golden/*.tree`, refresh with `UPDATE_GOLDEN=1` after looking at the PNG); pixel goldens are not kept in git (fonts differ). `--explore` and `--screen` for the window (`--gui`) are not wired, `--screen` renders headless only.
-- `explorer_many_seeds` (ignored, `EXPLORE_SEED=n` runs one seed) is the long exploration variant; the full 126..170 run currently stops at a zelazo E-RENDER-003 partial-repaint pixel mismatch in the sidebar (also before the drag and drop work, see external_deps.md); `--screen` runs inside the explorer jail only in tests, per-screen explorer seeds beyond 4 screens are not run.
+- `explorer_many_seeds` (ignored, `EXPLORE_SEED=n` runs one seed) is the long exploration variant; the full 126..170 run currently stops at a zelazo E-RENDER-003 partial-repaint pixel mismatch in the sidebar (also before the drag and drop work, see docs/EXTERNAL_DEPS.md); `--screen` runs inside the explorer jail only in tests, per-screen explorer seeds beyond 4 screens are not run.
 
 ## Mock mode
 
 - `--mock` / `just run-mock` is a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not an in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. `--latency` and `--fail-rate` inject delay and failure into listings and file operations (mock_chaos.rs). Missing: an in-memory backend seam (service trait), `--scenario` replay, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary tests in app/tests/mock_mode.rs exist because enter() sets env vars).
+
+## Lints to fix gradually
+
+These clippy lints are set to `allow` in `Cargo.toml` because they fire in code that predates the lint set. Fix the sites, then delete the line from the list (counts are from the time of adoption).
+
+- `doc_markdown`: 10 sites
+- `format_push_string`: 6 sites
+- `derive_partial_eq_without_eq`: 4 sites

@@ -1,6 +1,4 @@
-use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
-use std::time::SystemTime;
+use std::{os::unix::fs::PermissionsExt, path::Path, time::SystemTime};
 
 use anyhow::{Context, Result};
 use rayon::prelude::*;

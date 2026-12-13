@@ -2,8 +2,10 @@ use std::fs;
 
 use zelazo::test::Selector;
 
-use crate::model::Msg;
-use crate::tests::{fixture, harness};
+use crate::{
+    model::Msg,
+    tests::{fixture, harness},
+};
 
 fn many(name: &str, n: usize) -> std::path::PathBuf {
     let dir = fixture(name);

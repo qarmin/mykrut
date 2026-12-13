@@ -3,8 +3,11 @@
 //! cache), navigation outside it is refused, and everything that reaches outside the process (opener, device mounting,
 //! gio, the system clipboard, launching programs) is disabled. It is removed on exit and rebuilt on the next start.
 
-use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::{
+    fmt::Write as _,
+    path::{Path, PathBuf},
+    sync::OnceLock,
+};
 
 use imagia::{ColorType, Image};
 use tracing::warn;
@@ -300,8 +303,10 @@ pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         "Templates",
         "Public",
     ])
-    .map(|(key, dir)| format!("XDG_{key}_DIR=\"{}\"\n", home.join(dir).display()))
-    .collect();
+    .fold(String::new(), |mut acc, (key, dir)| {
+        let _ = writeln!(acc, "XDG_{key}_DIR=\"{}\"", home.join(dir).display());
+        acc
+    });
     write(&home.join(".config/user-dirs.dirs"), dirs_file.as_bytes())?;
     let trashed = home.join("trash-source");
     for name in ["old-report.txt", "deleted-photo.txt", "scratch.md"] {

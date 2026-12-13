@@ -14,9 +14,11 @@
 //! We deliberately keep this synchronous + Send-friendly so callers can run it
 //! on a rayon thread pool. Anything UI-aware lives in the app crate.
 
-use std::fmt::Write;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::{
+    fmt::Write,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use anyhow::{Context, Result, anyhow};
 use imagia::{ColorType, Image};
@@ -59,7 +61,7 @@ pub fn cache_root() -> Option<PathBuf> {
 /// Such a file IS a thumbnail, so we must never generate a thumbnail for it:
 /// the generated PNG would be written right back into the cache tree, and a
 /// live folder watcher (when the user is browsing the cache itself) would then
-/// treat that brand-new file as another source to thumbnail — a never-ending
+/// treat that brand-new file as another source to thumbnail - a never-ending
 /// generate/list/generate loop. Callers display these files directly instead.
 pub fn is_in_thumbnail_cache(path: &Path) -> bool {
     let Some(root) = cache_root() else {
@@ -197,24 +199,24 @@ enum Kind {
     Other,
 }
 
-/// Extensions that mime_guess doesn't classify as `video/*` but ffmpegthumbnailer
+/// Extensions that `mime_guess` doesn't classify as `video/*` but ffmpegthumbnailer
 /// can still extract a frame from. Keep lowercase.
 const EXTRA_VIDEO_EXT: &[&str] = &["rmvb", "rm", "ts", "mts", "m2ts", "vob", "ogm", "divx", "f4v", "asf"];
 /// Audio extensions we try to pull embedded album art from. Anything lofty
-/// supports for picture frames (ID3v2 APIC, FLAC PICTURE, MP4 covr, Vorbis
-/// METADATA_BLOCK_PICTURE) works here.
+/// supports for picture frames (`ID3v2` APIC, FLAC PICTURE, MP4 covr, Vorbis
+/// `METADATA_BLOCK_PICTURE`) works here.
 const AUDIO_EXT: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "mp4a", "aac", "ogg", "opus", "wav", "wv", "ape", "aiff", "aif",
 ];
 
-/// Camera RAW files (imagia's `raw` feature reads their embedded preview); mime_guess does not know all of them.
+/// Camera RAW files (imagia's `raw` feature reads their embedded preview); `mime_guess` does not know all of them.
 const RAW_EXT: &[&str] = &[
     "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "mrw",
 ];
 
 fn classify(src: &Path) -> Kind {
     let mime = mime_guess::from_path(src).first();
-    if let Some(m) = mime.as_ref().map(|m| m.essence_str()) {
+    if let Some(m) = mime.as_ref().map(mime_guess::Mime::essence_str) {
         if m.starts_with("image/") {
             return Kind::Image;
         }
@@ -247,11 +249,13 @@ fn classify(src: &Path) -> Kind {
 pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     use std::sync::Arc;
 
-    use hayro::hayro_interpret::InterpreterSettings;
-    use hayro::hayro_interpret::font::FontQuery;
-    use hayro::hayro_syntax::Pdf;
-    use hayro::vello_cpu::color::palette::css::WHITE;
-    use hayro::{RenderCache, RenderSettings, render};
+    use hayro::{
+        RenderCache, RenderSettings,
+        hayro_interpret::{InterpreterSettings, font::FontQuery},
+        hayro_syntax::Pdf,
+        render,
+        vello_cpu::color::palette::css::WHITE,
+    };
 
     let bytes = std::fs::read(src)?;
     let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
@@ -307,12 +311,9 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 
 /// Extract embedded album art from an audio file via lofty and downsize to a
 /// thumbnail. Returns `Err` if the file has no pictures or lofty can't read
-/// it — caller marks as failed so we don't keep retrying.
+/// it - caller marks as failed so we don't keep retrying.
 pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
-    use lofty::file::TaggedFileExt;
-    use lofty::picture::Picture;
-    use lofty::probe::Probe;
-    use lofty::tag::Accessor;
+    use lofty::{file::TaggedFileExt, picture::Picture, probe::Probe};
 
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
@@ -333,10 +334,7 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     // Search through every tag block (ID3v2, MP4 ilst, Vorbis comments, etc.)
     // for the first picture frame. lofty exposes a flat .pictures() per tag,
     // and a file can carry several tags so we walk them all.
-    let picture: Option<&Picture> = tagged.tags().iter().find_map(|t| {
-        let _unused: &dyn Accessor = t; // ensure trait imported
-        t.pictures().first()
-    });
+    let picture: Option<&Picture> = tagged.tags().iter().find_map(|t| t.pictures().first());
     let Some(pic) = picture else {
         return Err(anyhow!("no embedded picture in audio file"));
     };
@@ -354,7 +352,7 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 }
 
 /// Spawn `ffmpegthumbnailer` (if installed) to extract a video frame.
-/// Returns `Err` if the tool is missing or fails — caller marks as failed.
+/// Returns `Err` if the tool is missing or fails - caller marks as failed.
 pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
@@ -420,8 +418,8 @@ fn apply_film_strip(target: &Path) -> Result<()> {
     let hole_w = (strip_w * 5 / 8).max(3);
     let hole_h = (h / 14).clamp(3, 14);
     // Hole count scales softly with aspect ratio. A linear h/w response
-    // crushes landscape frames (2:1 → 5 holes — reads as random dots) and
-    // overshoots tall portrait (2:1 → 20 — perfs touch each other). Using
+    // crushes landscape frames (2:1 → 5 holes - reads as random dots) and
+    // overshoots tall portrait (2:1 → 20 - perfs touch each other). Using
     // a fractional power flattens both extremes:
     //   square (h/w=1.0)        → 10
     //   16:9 landscape (≈0.56)  →  8
@@ -444,7 +442,7 @@ fn apply_film_strip(target: &Path) -> Result<()> {
         }
     }
 
-    // Sprocket holes — centred vertically in each (h / holes) band.
+    // Sprocket holes - centred vertically in each (h / holes) band.
     for i in 0..holes {
         let center_y = (h * (2 * i + 1)) / (2 * holes);
         let y0 = center_y.saturating_sub(hole_h / 2);
@@ -541,8 +539,10 @@ pub fn is_marked_failed(src: &Path, app_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     use super::*;
 
@@ -676,7 +676,11 @@ mod tests {
             out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
         }
         out.extend_from_slice(
-            format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes(),
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .as_bytes(),
         );
         out
     }
@@ -688,7 +692,10 @@ mod tests {
         fs::write(&src, tiny_pdf()).unwrap();
         let thumb = generate_pdf(&src, ThumbSize::Large).unwrap();
         let image = imagia::decode_file(&thumb).unwrap();
-        assert!(image.width() > 0 && image.height() > image.width(), "a portrait page stays portrait");
+        assert!(
+            image.width() > 0 && image.height() > image.width(),
+            "a portrait page stays portrait"
+        );
         let _ = fs::remove_dir_all(&dir);
         let _ = fs::remove_file(thumb);
     }
@@ -722,9 +729,11 @@ mod tests {
 
     #[test]
     fn an_audio_file_with_an_embedded_cover_gets_it_as_a_thumbnail() {
-        use lofty::config::WriteOptions;
-        use lofty::picture::{MimeType, Picture, PictureType};
-        use lofty::tag::{Tag, TagExt, TagType};
+        use lofty::{
+            config::WriteOptions,
+            picture::{MimeType, Picture, PictureType},
+            tag::{Tag, TagExt, TagType},
+        };
 
         let dir = tmp();
         let cover = dir.join("cover.png");

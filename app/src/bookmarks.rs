@@ -4,10 +4,10 @@
 //! ```toml
 //! [[bookmark]]
 //! name = "Code"
-//! path = "/home/rafal/code"
+//! path = "/home/user/code"
 //! ```
 //!
-//! Missing/malformed files load as empty — never panic on user data.
+//! Missing/malformed files load as empty - never panic on user data.
 
 use std::path::PathBuf;
 

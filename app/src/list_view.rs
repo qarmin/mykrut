@@ -1,16 +1,20 @@
-use zelazo::app::{Element, FileDrop, Space, ViewCx};
-use zelazo::ir::{
-    Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
+use zelazo::{
+    app::{Element, FileDrop, Space, ViewCx},
+    ir::{
+        Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
+    },
+    widgets::{button, row, virtual_list},
 };
-use zelazo::widgets::{button, row, virtual_list};
 
-use crate::band::BandLayout;
-use crate::format_util::{display_name, human_mtime, human_size, kind_text};
-use crate::icons;
-use crate::listing::SortKey;
-use crate::model::{FileManager, Msg};
-use crate::tab::Tab;
-use crate::view::{ROW_HEIGHT, files_key, fill, fixed};
+use crate::{
+    band::BandLayout,
+    format_util::{display_name, human_mtime, human_size, kind_text},
+    icons,
+    listing::SortKey,
+    model::{FileManager, Msg},
+    tab::Tab,
+    view::{ROW_HEIGHT, files_key, fill, fixed},
+};
 
 const GRAB_WIDTH: f32 = 6.0;
 const ICON: u32 = 20;

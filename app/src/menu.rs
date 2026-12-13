@@ -1,5 +1,7 @@
-use zelazo::app::{Element, Task, ViewCx};
-use zelazo::widgets::{MenuItem, context_menu};
+use zelazo::{
+    app::{Element, Task, ViewCx},
+    widgets::{MenuItem, context_menu},
+};
 
 use crate::model::{FileManager, Msg};
 
@@ -58,8 +60,8 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, Cut, EmptyTrash, Extract, NewFile, NewFolder, NewTab, Open, OpenAsRoot,
-        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Trash,
+        AddBookmark, BulkRename, Compress, Copy, Cut, EmptyTrash, Extract, NewFile, NewFolder, NewTab, Open,
+        OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Trash,
     };
     if on_row {
         vec![

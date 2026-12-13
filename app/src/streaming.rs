@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
-use mykrut_core::FileEntry;
-use mykrut_core::disk_space::DiskSpace;
+use mykrut_core::{FileEntry, disk_space::DiskSpace};
 use tracing::warn;
 use zelazo::app::Task;
 
@@ -51,12 +50,11 @@ impl FileManager {
         match result {
             Ok(entries) => {
                 let listing = Arc::unwrap_or_clone(entries);
-                match &mut target.search {
-                    Some(search) => search.stash = listing,
-                    None => {
-                        target.all = listing;
-                        target.rebuild(hidden, key, descending);
-                    }
+                if let Some(search) = &mut target.search {
+                    search.stash = listing;
+                } else {
+                    target.all = listing;
+                    target.rebuild(hidden, key, descending);
                 }
             }
             Err(e) => {

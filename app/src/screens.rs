@@ -1,15 +1,15 @@
 //! Registry of named application states (`mykrut --screen ID --png FILE`): every state worth looking at can be rendered
 //! without a window, on the mock sandbox tree, and is checked by the tests in `tests_screens.rs`.
 
-use std::path::Path;
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
-use zelazo::app::Modifiers;
-use zelazo::test::Harness;
-
-use crate::model::{FileManager, Msg};
-use crate::transfer::{ProgressView, Transfer};
 use mykrut_core::Op;
+use zelazo::{app::Modifiers, test::Harness};
+
+use crate::{
+    model::{FileManager, Msg},
+    transfer::{ProgressView, Transfer},
+};
 
 /// States that normally last a moment or need a failing service; set directly so a screenshot can show them.
 #[derive(Clone, Debug, PartialEq)]

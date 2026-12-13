@@ -1,16 +1,15 @@
 //! Pure-Rust media metadata probing for the Properties dialog.
 //!
 //! Cheap, header-only reads:
-//! * **Image** — pixel dimensions (`imagia::info`) + a curated set of
+//! * **Image** - pixel dimensions (`imagia::info`) + a curated set of
 //!   EXIF tags (`imagia::read_exif`).
-//! * **Audio / Video** — tags + stream properties via `lofty` (covers the common
+//! * **Audio / Video** - tags + stream properties via `lofty` (covers the common
 //!   containers it supports; MP4-family video yields duration/tags too).
 //!
 //! Anything we can't read leaves the row list empty, and the caller then hides
 //! the media section rather than showing a blank tab.
 
-use std::path::Path;
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MediaKind {
@@ -102,7 +101,7 @@ fn format_exposure(seconds: f64) -> String {
 fn image_rows(path: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
     if let Some((w, h)) = image_dimensions(path) {
-        rows.push(("Dimensions".to_string(), format!("{w} × {h}")));
+        rows.push(("Dimensions".to_string(), format!("{w} x {h}")));
     }
     let Ok(bytes) = imagia::read_file(path, EXIF_READ_LIMIT) else {
         return rows;
@@ -136,12 +135,14 @@ fn image_rows(path: &Path) -> Vec<(String, String)> {
 }
 
 fn tag_rows(path: &Path) -> Vec<(String, String)> {
-    use lofty::file::{AudioFile, TaggedFileExt};
-    use lofty::probe::Probe;
-    use lofty::tag::Accessor;
+    use lofty::{
+        file::{AudioFile, TaggedFileExt},
+        probe::Probe,
+        tag::Accessor,
+    };
 
     let mut rows = Vec::new();
-    let Ok(tagged) = Probe::open(path).and_then(|p| p.read()) else {
+    let Ok(tagged) = Probe::open(path).and_then(lofty::probe::Probe::read) else {
         return rows;
     };
 

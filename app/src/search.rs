@@ -1,14 +1,22 @@
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{Duration, Instant};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
 
 use mykrut_core::{FileEntry, LocalFs};
 use walkdir::WalkDir;
-use zelazo::app::{Element, Inbox, Space, Task, ViewCx};
-use zelazo::widgets::{ElementExt, button, muted, row, text_input};
+use zelazo::{
+    app::{Element, Inbox, Space, Task, ViewCx},
+    widgets::{ElementExt, button, muted, row, text_input},
+};
 
-use crate::model::{FileManager, Msg};
-use crate::view::fill;
+use crate::{
+    model::{FileManager, Msg},
+    view::fill,
+};
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 const MAX_RESULTS: usize = 5_000;

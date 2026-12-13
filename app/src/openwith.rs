@@ -1,14 +1,17 @@
 use std::path::PathBuf;
 
 use tracing::warn;
-use zelazo::app::{Element, Space, Task, ViewCx};
-use zelazo::ir::tokens::color;
-use zelazo::ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token};
-use zelazo::widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list};
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
+    widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list},
+};
 
-use crate::default_app::{self, DesktopApp};
-use crate::dialogs::dismissable;
-use crate::model::{FileManager, Msg};
+use crate::{
+    default_app::{self, DesktopApp},
+    dialogs::dismissable,
+    model::{FileManager, Msg},
+};
 
 const ROW_HEIGHT: f32 = 28.0;
 const LIST_HEIGHT: f32 = 240.0;

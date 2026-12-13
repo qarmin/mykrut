@@ -2,15 +2,19 @@
 //!
 //! API: caller passes a `CancelFlag` (cheap to clone, can be stored in UI state)
 //! and a closure that receives `Progress` snapshots. The closure runs on the
-//! worker thread — usually it just pushes to a channel that the UI drains.
+//! worker thread - usually it just pushes to a channel that the UI drains.
 //!
 //! For large operations a pre-scan computes total bytes + file count so the UI
 //! can display a real percentage. The pre-scan itself respects the cancel flag.
 
-use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::{
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant},
+};
 
 use tracing::{debug, info, warn};
 
@@ -116,7 +120,7 @@ pub struct CopyOutcome {
     pub dests: Vec<(PathBuf, PathBuf)>,
 }
 
-/// Throttle wrapper — only emits at most ~30 events per second so the channel
+/// Throttle wrapper - only emits at most ~30 events per second so the channel
 /// + UI thread don't drown in updates when copying tons of small files.
 struct ProgressEmitter<F> {
     inner: F,
@@ -128,7 +132,9 @@ impl<F: FnMut(Progress)> ProgressEmitter<F> {
     fn new(inner: F) -> Self {
         Self {
             inner,
-            last_emit: Instant::now() - Duration::from_secs(1),
+            last_emit: Instant::now()
+                .checked_sub(Duration::from_secs(1))
+                .unwrap_or_else(Instant::now),
             min_gap: Duration::from_millis(33),
         }
     }
@@ -143,10 +149,10 @@ impl<F: FnMut(Progress)> ProgressEmitter<F> {
 }
 
 /// Pre-scan: walk every source path recursively to compute totals.
-/// Returns (files_total, bytes_total). Respects `cancel`.
+/// Returns (`files_total`, `bytes_total`). Respects `cancel`.
 ///
 /// Unreadable entries (permission denied, races, etc.) are skipped and logged
-/// rather than aborting the scan — the totals are only used to drive the
+/// rather than aborting the scan - the totals are only used to drive the
 /// progress bar, and the copy phase reports per-item failures itself. A single
 /// unreadable sub-directory must not turn the whole copy into a no-op.
 pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
@@ -286,7 +292,7 @@ where
                 count += 1;
                 dests.push((src.clone(), final_dest));
             }
-            // Skipped on the user's request (conflict → Skip) — not an error.
+            // Skipped on the user's request (conflict → Skip) - not an error.
             Ok(None) => {}
             Err(err) => {
                 warn!(path = %src.display(), ?err, "skip");
@@ -564,7 +570,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         const EXDEV: i32 = 18;
         match std::fs::rename(src, dest) {
             Ok(()) => {
-                // Same-FS rename is instant — bump counts approximately.
+                // Same-FS rename is instant - bump counts approximately.
                 let meta = std::fs::symlink_metadata(dest)?;
                 if meta.is_dir() {
                     // Count files inside the moved dir for accurate totals.
@@ -594,7 +600,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 // Delete the source ONLY if the copy fully succeeded and was not
                 // cancelled. copy_entry now collects per-child errors instead of
                 // returning Err, so a grown error count means part of the tree
-                // failed to copy — removing the source would lose that data.
+                // failed to copy - removing the source would lose that data.
                 if self.cancel.is_cancelled() || self.errors.len() != errors_before {
                     warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
                     Ok(None)
@@ -633,8 +639,10 @@ fn remove_recursive(p: &Path) -> Result<(), std::io::Error> {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     use super::*;
 

@@ -1,14 +1,11 @@
 //! UDisks2 over the system bus: the list of filesystems from `GetManagedObjects`, mount, unmount, eject and a signal
 //! watcher that replaces polling. `list_from` is pure so the classification is tested without a bus.
 
-use std::collections::HashMap;
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use futures_lite::StreamExt;
 use tracing::{debug, warn};
-use zbus::message::Type;
-use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, Variant};
+use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, Variant, message::Type};
 
 use crate::devices::{Device, DeviceKind};
 
@@ -215,7 +212,11 @@ pub async fn unlock_and_mount(connection: &Connection, block: &str, passphrase: 
         .await
         .map_err(|e| {
             let text = describe(e);
-            if is_wrong_passphrase(&text) { WRONG_PASSPHRASE.to_owned() } else { text }
+            if is_wrong_passphrase(&text) {
+                WRONG_PASSPHRASE.to_owned()
+            } else {
+                text
+            }
         })?;
     let cleartext: OwnedObjectPath = reply.body().deserialize().map_err(|e| e.to_string())?;
     mount_with_retries(connection, cleartext.as_str()).await
@@ -226,7 +227,9 @@ pub const WRONG_PASSPHRASE: &str = "wrong passphrase";
 /// cryptsetup reports a wrong passphrase as EPERM ("Operation not permitted"), older versions say so in words.
 pub(crate) fn is_wrong_passphrase(text: &str) -> bool {
     let text = text.to_lowercase();
-    ["passphrase", "operation not permitted", "incorrect"].iter().any(|m| text.contains(m))
+    ["passphrase", "operation not permitted", "incorrect"]
+        .iter()
+        .any(|m| text.contains(m))
 }
 
 pub async fn unmount(connection: &Connection, block: &str) -> Result<(), String> {

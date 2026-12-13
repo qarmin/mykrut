@@ -1,14 +1,16 @@
-use std::collections::HashSet;
-use std::path::PathBuf;
+use std::{collections::HashSet, path::PathBuf};
 
-use mykrut_core::bulk_rename::render_batch;
-use mykrut_core::validate_name;
-use zelazo::app::{Element, Space, ViewCx};
-use zelazo::widgets::{ElementExt, button, dialog, label, muted, row, text_input};
+use mykrut_core::{bulk_rename::render_batch, validate_name};
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    widgets::{ElementExt, button, dialog, label, muted, row, text_input},
+};
 
-use crate::dialogs::dismissable;
-use crate::model::{FileManager, Msg};
-use crate::undo::UndoOp;
+use crate::{
+    dialogs::dismissable,
+    model::{FileManager, Msg},
+    undo::UndoOp,
+};
 
 const PREVIEW_ROWS: usize = 6;
 

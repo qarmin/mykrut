@@ -1,13 +1,17 @@
 use std::path::PathBuf;
 
-use zelazo::app::{Element, Space, Task, ViewCx};
-use zelazo::ir::{Overflow, TextAlign};
-use zelazo::widgets::{button, column, muted, progress_bar, row};
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    ir::{Overflow, TextAlign},
+    widgets::{button, column, muted, progress_bar, row},
+};
 
-use crate::devices::{Device, DeviceKind};
-use crate::icons;
-use crate::model::{FileManager, Msg};
-use crate::view::{fill, fixed};
+use crate::{
+    devices::{Device, DeviceKind},
+    icons,
+    model::{FileManager, Msg},
+    view::{fill, fixed},
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {

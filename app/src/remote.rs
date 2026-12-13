@@ -1,9 +1,11 @@
 //! Remote locations (ssh/sftp/smb/ftp/dav/nfs) through GVFS: `gio mount` the URI, then browse its FUSE directory under
 //! `/run/user/<uid>/gvfs`, which is an ordinary local folder for the rest of the app.
 
-use std::io::Write;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 use tracing::warn;
 use zelazo::app::Task;
@@ -189,7 +191,12 @@ impl FileManager {
                 self.save_servers();
             }
             Msg::EditServer(uri) => {
-                let name = self.servers.entries.iter().find(|e| e.uri == uri).map(|e| e.name.clone());
+                let name = self
+                    .servers
+                    .entries
+                    .iter()
+                    .find(|e| e.uri == uri)
+                    .map(|e| e.name.clone());
                 if let Some(name) = name {
                     self.start_dialog(Dialog::EditServer(uri), name);
                 }
@@ -215,10 +222,10 @@ mod tests {
 
     #[test]
     fn parses_sftp_and_smb() {
-        let p = parse_uri("ssh://rafal@192.168.0.5:22/home/rafal/docs").unwrap();
+        let p = parse_uri("ssh://user@192.168.0.5:22/home/user/docs").unwrap();
         assert_eq!(
             (p.host.as_str(), p.share, p.subpath.as_deref()),
-            ("192.168.0.5", None, Some("home/rafal/docs"))
+            ("192.168.0.5", None, Some("home/user/docs"))
         );
         let p = parse_uri("smb://nas/public/movies").unwrap();
         assert_eq!(

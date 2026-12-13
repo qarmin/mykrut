@@ -1,18 +1,21 @@
-use std::path::PathBuf;
-use std::time::Duration;
+use std::{path::PathBuf, time::Duration};
 
 use tracing::warn;
-use zelazo::app::{Inbox, Modifiers, Task};
-use zelazo::raster::SharedAssets;
+use zelazo::{
+    app::{Inbox, Modifiers, Task},
+    raster::SharedAssets,
+};
 
-use crate::listing::SortKey;
-use crate::places::{Place, standard_places};
-use crate::props::Properties;
-use crate::settings_ui::thumb_size_from_index;
-use crate::tab::{Tab, ViewMode};
-use crate::thumbs::Thumbs;
-use crate::transfer::{ClipboardJob, Transfer};
-use crate::undo::UndoOp;
+use crate::{
+    listing::SortKey,
+    places::{Place, standard_places},
+    props::Properties,
+    settings_ui::thumb_size_from_index,
+    tab::{Tab, ViewMode},
+    thumbs::Thumbs,
+    transfer::{ClipboardJob, Transfer},
+    undo::UndoOp,
+};
 
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
@@ -257,7 +260,9 @@ impl FileManager {
             Msg::Band { at, delta, layout } => {
                 if self.drag_files {
                     let count = self.tab().selected.len();
-                    self.status_note = Some(format!("Dragging {count} item(s): release on a folder or on the other pane"));
+                    self.status_note = Some(format!(
+                        "Dragging {count} item(s): release on a folder or on the other pane"
+                    ));
                 } else {
                     self.band_step(at, delta, layout);
                 }
@@ -282,7 +287,8 @@ impl FileManager {
                     _ => None,
                 };
                 let mut actions = crate::menu::actions_for(row.is_some(), self.tab().in_trash());
-                let image = matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
+                let image =
+                    matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
                 if row.is_some() && image {
                     actions.insert(1, crate::menu::Action::MountImage);
                 }
@@ -474,7 +480,9 @@ impl FileManager {
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..) => return self.apply_props(&msg),
-            Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => return self.apply_preview(msg),
+            Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => {
+                return self.apply_preview(msg);
+            }
             other => return self.apply_transfer(other),
         }
         Task::none()

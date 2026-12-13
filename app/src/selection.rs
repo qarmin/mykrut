@@ -1,5 +1,7 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 /// Selected paths with their sizes, so the status bar never has to scan the whole listing.
 #[derive(Debug, Default)]

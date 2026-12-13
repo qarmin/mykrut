@@ -1,16 +1,22 @@
 //! Quick preview (Space): a large image or the head of a text file in a dialog.
 
-use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::{
+    io::Read,
+    path::{Path, PathBuf},
+};
 
-use zelazo::app::{Element, Key, Space, Task, ViewCx};
-use zelazo::ir::{Dimension, LayoutStyle, Size};
-use zelazo::raster::SharedAssets;
-use zelazo::scene::Rgba8Image;
-use zelazo::widgets::{button, column, dialog_with_width, label, muted};
+use zelazo::{
+    app::{Element, Key, Space, Task, ViewCx},
+    ir::{Dimension, LayoutStyle, Size},
+    raster::SharedAssets,
+    scene::Rgba8Image,
+    widgets::{button, column, dialog_with_width, label, muted},
+};
 
-use crate::model::{FileManager, Msg};
-use crate::thumbs::Ready;
+use crate::{
+    model::{FileManager, Msg},
+    thumbs::Ready,
+};
 
 const ASSET: &str = "preview:current";
 const IMAGE_PX: u32 = 1280;
@@ -54,7 +60,14 @@ fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
             return Body::Unsupported;
         };
         let (width, height) = (image.width(), image.height());
-        let source = shared.replace(ASSET, Rgba8Image { width, height, data: image.into_rgba8() });
+        let source = shared.replace(
+            ASSET,
+            Rgba8Image {
+                width,
+                height,
+                data: image.into_rgba8(),
+            },
+        );
         return Body::Image(Ready { source, width, height });
     }
     let mut head = Vec::new();

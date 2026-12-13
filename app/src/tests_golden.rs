@@ -3,14 +3,18 @@
 //! antialiasing). Refresh deliberately with `UPDATE_GOLDEN=1 cargo test -p mykrut golden` after looking at the screen
 //! (`just shot ID`).
 
-use std::fmt::Write;
-use std::path::{Path, PathBuf};
+use std::{
+    fmt::Write,
+    path::{Path, PathBuf},
+};
 
 use zelazo::test::Harness;
 
-use crate::model::FileManager;
-use crate::screens::{self, ALL};
-use crate::tests::{harness, isolate_cache};
+use crate::{
+    model::FileManager,
+    screens::{self, ALL},
+    tests::{harness, isolate_cache},
+};
 
 fn golden_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden")

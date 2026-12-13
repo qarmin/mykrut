@@ -1,13 +1,17 @@
-use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::Duration;
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
 
 use mykrut_core::disk_space;
 use tracing::{info, warn};
 use zelazo::app::{Inbox, Task};
 
-use crate::model::{Dialog, FileManager, Msg};
-use crate::udisks;
+use crate::{
+    model::{Dialog, FileManager, Msg},
+    udisks,
+};
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 

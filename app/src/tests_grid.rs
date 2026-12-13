@@ -1,12 +1,13 @@
-use std::fs;
-use std::path::Path;
+use std::{fs, path::Path};
 
 use imagia::{ColorType, Image};
 use zelazo::app::{Key, Modifiers};
 
-use crate::model::Msg;
-use crate::tab::ViewMode;
-use crate::tests::{fixture, harness, wait_for};
+use crate::{
+    model::Msg,
+    tab::ViewMode,
+    tests::{fixture, harness, wait_for},
+};
 
 fn write_png(path: &Path, w: u32, h: u32, rgb: [u8; 3]) {
     let mut data = Vec::with_capacity((w * h * 4) as usize);

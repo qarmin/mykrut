@@ -1,11 +1,15 @@
 use std::path::{Path, PathBuf};
 
-use zelazo::ir::EventKind;
-use zelazo::test::{Explore, Pose, PoseSweep};
+use zelazo::{
+    ir::EventKind,
+    test::{Explore, Pose, PoseSweep},
+};
 
-use crate::screens::{self, ALL};
-use crate::tests::{harness, isolate_cache};
-use crate::tests_explore::set_jail;
+use crate::{
+    screens::{self, ALL},
+    tests::{harness, isolate_cache},
+    tests_explore::set_jail,
+};
 
 fn sandbox(name: &str) -> (PathBuf, PathBuf) {
     isolate_cache();

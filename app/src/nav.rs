@@ -1,7 +1,9 @@
 use zelazo::app::{Key, Modifiers, Task};
 
-use crate::model::{FileManager, Msg};
-use crate::tab::{Step, ViewMode};
+use crate::{
+    model::{FileManager, Msg},
+    tab::{Step, ViewMode},
+};
 
 /// What the view tells the keyboard handler about the visible list: a page of items and the items per row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

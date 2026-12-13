@@ -1,8 +1,6 @@
 //! Disk-free / total reporting via `statvfs(2)` on Unix.
 
-use std::ffi::CString;
-use std::os::unix::ffi::OsStrExt;
-use std::path::Path;
+use std::{ffi::CString, os::unix::ffi::OsStrExt, path::Path};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DiskSpace {
@@ -19,7 +17,7 @@ pub fn query(path: &Path) -> Option<DiskSpace> {
     let mut sv: libc::statvfs = unsafe { std::mem::zeroed() };
     // SAFETY: `cpath` is a valid NUL-terminated C string and `sv` is a valid,
     // writable `statvfs`; the return code is checked before any field is read.
-    let rc = unsafe { libc::statvfs(cpath.as_ptr(), &mut sv) };
+    let rc = unsafe { libc::statvfs(cpath.as_ptr(), &raw mut sv) };
     if rc != 0 {
         return None;
     }

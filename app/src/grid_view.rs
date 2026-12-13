@@ -1,17 +1,20 @@
-use zelazo::app::{Element, Space, ViewCx};
-use zelazo::ir::tokens::color;
-use zelazo::ir::{
-    Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style, TextAlign,
-    TextOverflow, Token,
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    ir::{
+        Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style, TextAlign,
+        TextOverflow, Token, tokens::color,
+    },
+    widgets::virtual_list,
 };
-use zelazo::widgets::virtual_list;
 
-use crate::band::BandLayout;
-use crate::icons;
-use crate::list_view::pane_msg;
-use crate::model::{FileManager, Msg};
-use crate::tab::Tab;
-use crate::view::fill;
+use crate::{
+    band::BandLayout,
+    icons,
+    list_view::pane_msg,
+    model::{FileManager, Msg},
+    tab::Tab,
+    view::fill,
+};
 
 pub fn grid_key(ti: usize) -> String {
     format!("grid-{ti}")

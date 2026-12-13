@@ -1,9 +1,13 @@
-use zelazo::app::{Element, Space, ViewCx};
-use zelazo::ir::{Align, Dimension, Edges, LayoutStyle, Overflow};
-use zelazo::widgets::{ElementExt, button, row, text_input};
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    ir::{Align, Dimension, Edges, LayoutStyle, Overflow},
+    widgets::{ElementExt, button, row, text_input},
+};
 
-use crate::list_view::pane_msg;
-use crate::model::{FileManager, Msg};
+use crate::{
+    list_view::pane_msg,
+    model::{FileManager, Msg},
+};
 
 /// Longer paths show `...` (a jump to the first hidden folder) and the last folders, so the end stays visible.
 const MAX_CRUMBS: usize = 8;

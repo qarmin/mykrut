@@ -2,8 +2,10 @@ use std::path::{Path, PathBuf};
 
 use zelazo::app::Task;
 
-use crate::model::{Dialog, FileManager, Msg};
-use crate::undo::UndoOp;
+use crate::{
+    model::{Dialog, FileManager, Msg},
+    undo::UndoOp,
+};
 
 const BULK_OPEN_CONFIRM_AT: usize = 5;
 

@@ -21,7 +21,7 @@ pub fn human_size(bytes: u64) -> String {
     }
 }
 
-/// Minimal "YYYY-MM-DD HH:MM" formatter — no chrono dep.
+/// Minimal "YYYY-MM-DD HH:MM" formatter - no chrono dep.
 /// Good enough for MVP; replace with `time` crate later if locale matters.
 pub fn human_mtime(t: SystemTime) -> String {
     let Ok(dur) = t.duration_since(UNIX_EPOCH) else {
