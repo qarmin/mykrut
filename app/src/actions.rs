@@ -3,7 +3,7 @@ use zelazo::app::Task;
 
 use crate::{
     model::{Dialog, FileManager, Msg},
-    transfer::{ClipboardJob, Transfer, parse_clipboard_paths, path_to_uri, summary_text},
+    transfer::{ClipboardJob, Transfer, summary_text},
     undo::UndoOp,
 };
 
@@ -25,12 +25,14 @@ impl FileManager {
             if op == Op::Copy { "Copied" } else { "Cut" },
             paths.len()
         ));
-        let text = paths.iter().map(|p| path_to_uri(p)).collect::<Vec<_>>().join("\n");
-        self.clipboard = Some(ClipboardJob { paths, op });
+        self.clipboard = Some(ClipboardJob {
+            paths: paths.clone(),
+            op,
+        });
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::copy_to_clipboard(text)
+        Task::copy_files_to_clipboard(paths)
     }
 
     fn begin_transfer(&mut self, job: ClipboardJob) {
@@ -54,7 +56,7 @@ impl FileManager {
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::read_clipboard(Msg::PasteText)
+        Task::read_clipboard_files(Msg::PasteFiles)
     }
 
     pub(crate) fn apply_transfer(&mut self, msg: Msg) -> Task<Msg> {
@@ -78,8 +80,8 @@ impl FileManager {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
-            Msg::PasteText(text) => {
-                let paths = text.map_or_else(Vec::new, |t| parse_clipboard_paths(&t));
+            Msg::PasteFiles(paths) => {
+                let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
                 if !paths.is_empty() && self.transfer.is_none() {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }

@@ -51,6 +51,8 @@ mod window_size;
 mod tests;
 
 #[cfg(test)]
+mod tests_clipboard;
+#[cfg(test)]
 mod tests_ops;
 
 #[cfg(test)]

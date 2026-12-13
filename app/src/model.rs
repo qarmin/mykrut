@@ -42,6 +42,7 @@ pub struct FileManager {
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
+    pub window_title: String,
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
@@ -102,6 +103,7 @@ impl FileManager {
             error: None,
             inbox,
             clipboard: None,
+            window_title: String::new(),
             transfer: None,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),

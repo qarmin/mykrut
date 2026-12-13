@@ -68,7 +68,7 @@ pub enum Msg {
     Copy,
     Cut,
     Paste,
-    PasteText(Option<String>),
+    PasteFiles(Vec<PathBuf>),
     AskDelete,
     TransferProgress(ProgressView),
     TransferConflict(PathBuf),

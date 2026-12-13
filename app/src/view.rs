@@ -66,7 +66,13 @@ impl App for FileManager {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
-        self.apply(msg)
+        let task = self.apply(msg);
+        let title = format!("{} - mykrut", self.tab().current.display());
+        if title == self.window_title {
+            return task;
+        }
+        self.window_title.clone_from(&title);
+        Task::batch([task, Task::set_title(title)])
     }
 
     fn view(&self, cx: &ViewCx) -> Element<Msg> {
