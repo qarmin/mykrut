@@ -116,6 +116,8 @@ pub fn run() -> Result<()> {
             let window = common.size.unwrap_or(app.saved_window);
             let options = WindowOptions {
                 title: title.to_owned(),
+                maximized: common.size.is_none() && app.saved_maximized,
+                maximized_report: Some(app.window_maximized.clone()),
                 control,
                 debug_overlay,
                 ..common.window_options()

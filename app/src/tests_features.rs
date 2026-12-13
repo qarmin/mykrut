@@ -445,3 +445,21 @@ fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     assert_eq!(h.app().dialog, None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_maximized_window_is_saved_as_a_flag_and_keeps_the_size_it_returns_to() {
+    let dir = fixture("window-maximized");
+    let mut h = harness(&dir);
+    h.rect("toolbar").unwrap();
+    h.send(Msg::WindowSizeTick);
+    h.settle();
+    let normal = h.app().saved_window;
+    h.app()
+        .window_maximized
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    h.send(Msg::WindowSizeTick);
+    h.settle();
+    assert!(h.app().saved_maximized);
+    assert_eq!(h.app().saved_window, normal);
+    fs::remove_dir_all(&dir).unwrap();
+}

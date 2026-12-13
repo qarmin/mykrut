@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, PoisonError, atomic::Ordering},
     time::Duration,
 };
 
@@ -23,12 +23,19 @@ impl FileManager {
 
     pub(crate) fn window_tick(&mut self) -> Task<Msg> {
         let seen = *self.window_seen.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(size) = seen.filter(|s| s.0 >= MIN.0 && s.1 >= MIN.1)
-            && size != self.saved_window
-        {
-            self.saved_window = size;
+        let maximized = self.window_maximized.load(Ordering::Relaxed);
+        // A maximized window is as big as the screen: the size to come back to is the one before.
+        let size = seen
+            .filter(|s| s.0 >= MIN.0 && s.1 >= MIN.1 && !maximized)
+            .filter(|size| *size != self.saved_window);
+        if size.is_some() || maximized != self.saved_maximized {
             let mut settings = crate::settings::load();
-            settings.window_size = size;
+            if let Some(size) = size {
+                self.saved_window = size;
+                settings.window_size = size;
+            }
+            self.saved_maximized = maximized;
+            settings.window_maximized = maximized;
             if let Err(e) = crate::settings::save(&settings) {
                 tracing::warn!(error = %e, "could not save the window size");
             }

@@ -38,6 +38,9 @@ pub struct PersistedSettings {
     pub auto_refresh: bool,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
+    /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
+    #[serde(default)]
+    pub window_maximized: bool,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u32,
     /// Generated-thumbnail resolution: 0=Normal 1=Large 2=X-Large 3=XX-Large.
@@ -110,6 +113,7 @@ impl Default for PersistedSettings {
             sort_order: 0,
             auto_refresh: false,
             window_size: default_window_size(),
+            window_maximized: false,
             sidebar_width: default_sidebar_width(),
             thumb_size: default_thumb_size(),
             icon_style: 0,

@@ -67,6 +67,9 @@ pub struct FileManager {
     pub devices_watched: bool,
     pub window_seen: crate::window_size::Seen,
     pub saved_window: (u32, u32),
+    /// Kept up to date by the window; saved with the size by the window timer.
+    pub window_maximized: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub saved_maximized: bool,
     pub open_with: Option<crate::openwith::OpenWith>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
@@ -133,6 +136,8 @@ impl FileManager {
             devices_watched: false,
             window_seen: crate::window_size::Seen::default(),
             saved_window: persisted.window_size,
+            window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
+            saved_maximized: persisted.window_maximized,
             open_with: None,
             split: None,
             split_ratio: 0.5,
