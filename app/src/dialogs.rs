@@ -15,6 +15,8 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
 }
 
+const ARCHIVE_FORMATS_HINT: &str = "The extension picks the format: .zip .7z .tar .tar.gz .tar.xz";
+
 #[derive(Clone, Copy)]
 enum PasswordKind {
     Archive,
@@ -105,7 +107,7 @@ impl FileManager {
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
             Dialog::ConnectServer => "Connect to server",
-            Dialog::Compress(_) => "Compress to (.zip .7z .tar .tar.gz .tar.xz)",
+            Dialog::Compress(_) => "Compress",
             _ => "Rename",
         };
         let label = if *dialog_kind == Dialog::ConnectServer {
@@ -128,7 +130,12 @@ impl FileManager {
                 button(cx, "dialog-ok", "OK").primary().on_press(Msg::DialogOk),
             ],
         );
-        dismissable(dialog(cx, "dialog", title, [field, buttons]), Msg::DialogCancel)
+        let body = if matches!(dialog_kind, Dialog::Compress(_)) {
+            vec![muted("dialog-hint", ARCHIVE_FORMATS_HINT), field, buttons]
+        } else {
+            vec![field, buttons]
+        };
+        dismissable(dialog(cx, "dialog", title, body), Msg::DialogCancel)
     }
 
     fn edit_server_view(&self, cx: &ViewCx, uri: &str) -> Element<Msg> {
@@ -195,9 +202,9 @@ impl FileManager {
                 .on_press(Msg::DialogOk),
             ],
         );
-        let title = format!("Password for {host}");
+        let hint = if host.is_empty() { hint.to_owned() } else { format!("{host}: {hint}") };
         dismissable(
-            dialog(cx, "dialog", &title, [muted("dialog-hint", hint), field, buttons]),
+            dialog(cx, "dialog", "Password required", [muted("dialog-hint", hint), field, buttons]),
             Msg::DialogCancel,
         )
     }
