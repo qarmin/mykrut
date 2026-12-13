@@ -113,7 +113,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Thousands of images in a folder | partial, thumbnails render slowly | yes, lazy, only visible items, bounded in-flight jobs; numbers in [`results/PERFORMANCE.md`](results/PERFORMANCE.md) |
 | Quick preview | no, needs the Sushi-style extension | yes, Space: image, head of a text file, first PDF page, a video frame; arrows step |
 | Properties | yes, tabs for basic, permissions, open with | yes, one dialog with deep directory size counting; permissions editing not yet |
-| Media metadata | partial, image size in a column | yes, image and audio details |
+| Media metadata | partial, image size in a column | yes, in Properties: image size and EXIF tags, audio and video tags and duration (lofty) |
 
 ## Search
 

@@ -1434,8 +1434,6 @@ checksum = "65b27460c2c92b037f3f94c538ed9a3342f3fdf923606781629ccb35f82d042a"
 [[package]]
 name = "imagia"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "334385ac0d4b20acc503cc940e2b9d0e67d6ec439915d9550c37dcbbfca0f7c9"
 dependencies = [
  "atomig",
  "bitflags 2.13.2",
@@ -4870,7 +4868,6 @@ dependencies = [
 [[package]]
 name = "zelazo"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "zelazo-app",
  "zelazo-ir",
@@ -4888,7 +4885,6 @@ dependencies = [
 [[package]]
 name = "zelazo-app"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde",
@@ -4901,7 +4897,6 @@ dependencies = [
 [[package]]
 name = "zelazo-behavior"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "unicode-segmentation",
  "zelazo-ir",
@@ -4910,7 +4905,6 @@ dependencies = [
 [[package]]
 name = "zelazo-gpu"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "bytemuck",
  "etagere",
@@ -4931,7 +4925,6 @@ dependencies = [
 [[package]]
 name = "zelazo-ir"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde",
@@ -4942,7 +4935,6 @@ dependencies = [
 [[package]]
 name = "zelazo-layout"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde",
@@ -4953,7 +4945,6 @@ dependencies = [
 [[package]]
 name = "zelazo-protocol"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "base64",
  "serde",
@@ -4970,7 +4961,6 @@ dependencies = [
 [[package]]
 name = "zelazo-raster-cpu"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "imagia",
  "rustc-hash 2.1.4",
@@ -4987,7 +4977,6 @@ dependencies = [
 [[package]]
 name = "zelazo-scene"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde",
@@ -5002,7 +4991,6 @@ dependencies = [
 [[package]]
 name = "zelazo-shell"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "arboard",
  "log",
@@ -5027,7 +5015,6 @@ dependencies = [
 [[package]]
 name = "zelazo-svg"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "resvg",
  "thiserror 2.0.21",
@@ -5038,7 +5025,6 @@ dependencies = [
 [[package]]
 name = "zelazo-test"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "rustc-hash 2.1.4",
  "serde",
@@ -5058,7 +5044,6 @@ dependencies = [
 [[package]]
 name = "zelazo-text"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "fontique",
  "harfrust",
@@ -5076,7 +5061,6 @@ dependencies = [
 [[package]]
 name = "zelazo-text-core"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "ropey",
  "unicode-segmentation",
@@ -5085,7 +5069,6 @@ dependencies = [
 [[package]]
 name = "zelazo-theme"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "serde",
  "serde_json",
@@ -5098,7 +5081,6 @@ dependencies = [
 [[package]]
 name = "zelazo-video"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -5107,7 +5089,6 @@ dependencies = [
 [[package]]
 name = "zelazo-widgets"
 version = "0.1.0"
-source = "git+https://github.com/qarmin/zelazo?branch=fxes#9efe71bcd2b6976fac08e260c303156d584a49fa"
 dependencies = [
  "serde",
  "serde_json",
