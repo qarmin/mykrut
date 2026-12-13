@@ -51,6 +51,12 @@ pub enum Msg {
         layout: crate::band::BandLayout,
         pane_w: f32,
     },
+    /// The pointer came onto (`over`) or left a folder row of tab `tab` while files are dragged.
+    DropOver {
+        tab: usize,
+        row: usize,
+        over: bool,
+    },
     OpenMenu(f32, f32, Option<usize>),
     CloseMenu,
     MenuPick(usize),

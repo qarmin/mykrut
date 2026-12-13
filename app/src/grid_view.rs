@@ -198,7 +198,11 @@ impl FileManager {
         };
         let mut style = Style::default().text_align(TextAlign::Center);
         style.fill = Some(Token::new(base));
-        Element::new(format!("{pre}cell-{index}"), Role::ListItem)
+        if entry.is_dir() && self.drop_target == Some((ti, index)) {
+            style.border = Some(Token::new(color::ACCENT));
+        }
+        let landing_hover = entry.is_dir();
+        let cell = Element::new(format!("{pre}cell-{index}"), Role::ListItem)
             .named(entry.name().to_owned())
             .state(State {
                 selected,
@@ -238,6 +242,15 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(frame.child(art))
-            .child(label)
+            .child(label);
+        if landing_hover {
+            cell.on_hover(move |over| Msg::DropOver {
+                tab: ti,
+                row: index,
+                over,
+            })
+        } else {
+            cell
+        }
     }
 }

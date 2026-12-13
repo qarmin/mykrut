@@ -288,10 +288,19 @@ impl FileManager {
         } else {
             zelazo::ir::tokens::color::SURFACE
         };
+        let landing = entry.is_dir() && self.drop_target == Some((ti, index));
         element = element.style(Style {
             fill: Some(Token::new(base)),
+            border: landing.then(|| Token::new(zelazo::ir::tokens::color::ACCENT)),
             ..Style::default()
         });
+        if entry.is_dir() {
+            element = element.on_hover(move |over| Msg::DropOver {
+                tab: ti,
+                row: index,
+                over,
+            });
+        }
         element
             .on_pointer_down(move |p| {
                 pane_msg(

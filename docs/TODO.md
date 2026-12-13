@@ -18,7 +18,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 - System clipboard: files go through `Task::copy_files_to_clipboard`; missing: a cut flag (`x-special/gnome-copied-files` with `cut`) so a cut in mykrut moves when pasted in another file manager.
 - Undo/redo of permanent delete (not undoable by design); undo of trash restores by original path and is untested against the real trash.
-- Drag and drop: dragging an already selected row (list or grid) onto the other pane moves it there (same device) or copies it (`Msg::DragEnd`, band.rs; an unselected row still starts the rubber band); dropping on a folder row moves it inside; tabs can be reordered by dragging them (`Msg::MoveTab`); missing: dropping files on a tab, a drag ghost/hint, and out to other applications (zelazo has no drag source; dropping files in from other applications works).
+- Drag and drop: dragging an already selected row (list or grid) onto the other pane moves it there (same device) or copies it (`Msg::DragEnd`, band.rs; an unselected row still starts the rubber band); dropping on a folder row moves it inside; tabs can be reordered by dragging them (`Msg::MoveTab`); a folder row under dragged files gets an accent border (`Msg::DropOver`, from `on_hover`); missing: dropping files on a tab, a drag ghost, and out to other applications (zelazo has no drag source; dropping files in from other applications works).
 
 ## Devices and remote
 

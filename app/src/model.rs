@@ -39,6 +39,8 @@ pub struct FileManager {
     pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
     pub drag_files: bool,
+    /// The folder row (tab, row) the dragged files would land in.
+    pub drop_target: Option<(usize, usize)>,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -103,6 +105,7 @@ impl FileManager {
             band: None,
             band_base: None,
             drag_files: false,
+            drop_target: None,
             error: None,
             inbox,
             clipboard: None,
@@ -289,10 +292,18 @@ impl FileManager {
                     self.band_step(at, delta, layout);
                 }
             }
+            Msg::DropOver { tab, row, over } => {
+                if over && self.drag_files {
+                    self.drop_target = Some((tab, row));
+                } else if self.drop_target == Some((tab, row)) {
+                    self.drop_target = None;
+                }
+            }
             Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
             Msg::BackgroundDown => {
                 self.menu = None;
                 self.drag_files = false;
+                self.drop_target = None;
                 self.begin_press(false);
                 self.tab_mut().selected.clear();
             }

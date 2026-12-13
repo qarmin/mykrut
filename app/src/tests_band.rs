@@ -183,3 +183,34 @@ fn dragging_selected_rows_says_what_is_being_dragged() {
     assert!(!h.app().status().contains("Dragging"), "{}", h.app().status());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_under_dragged_files_is_marked_as_the_target_until_they_leave_or_land() {
+    let dir = many("drag-target", 3);
+    fs::create_dir_all(dir.join("aaa-dest")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let folder = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "aaa-dest"))
+        .unwrap();
+    let file = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "f01.txt"))
+        .unwrap();
+    h.click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    let from = h.rect(format!("t0-row-{file}").as_str()).unwrap();
+    let onto = h.rect(format!("t0-row-{folder}").as_str()).unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(onto.x + 40.0, onto.y + 5.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().drop_target, Some((0, folder)));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.drag_to(from.x + 40.0, from.y + 5.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().drop_target, None);
+    h.drag_to(onto.x + 40.0, onto.y + 5.0).unwrap();
+    h.release(Selector::Point(onto.x + 40.0, onto.y + 5.0)).unwrap();
+    h.settle();
+    assert_eq!(h.app().drop_target, None);
+    fs::remove_dir_all(&dir).unwrap();
+}
