@@ -250,11 +250,11 @@ pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     use std::sync::Arc;
 
     use hayro::{
-        RenderCache, RenderSettings,
+        PixmapSettings, RenderCache, RenderSettings,
         hayro_interpret::{InterpreterSettings, font::FontQuery},
         hayro_syntax::Pdf,
         render,
-        vello_cpu::color::palette::css::WHITE,
+        vello_cpu::{color::palette::css::WHITE, peniko::ImageAlphaType},
     };
 
     let bytes = std::fs::read(src)?;
@@ -270,18 +270,20 @@ pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
         }),
         ..Default::default()
     };
-    let rs = RenderSettings {
+    let pixmap_settings = PixmapSettings {
         x_scale: scale,
         y_scale: scale,
         bg_color: WHITE,
-        ..Default::default()
     };
-    let pixmap = render(first_page, &RenderCache::new(), &interp, &rs);
-    let (w, h) = (pixmap.width() as u32, pixmap.height() as u32);
-    let mut buf = Vec::with_capacity((w * h * 4) as usize);
-    for px in &pixmap.take_unpremultiplied() {
-        buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
-    }
+    let pixmap = render(
+        first_page,
+        &RenderCache::new(),
+        &interp,
+        &RenderSettings::default(),
+        &pixmap_settings,
+    );
+    let (w, h) = (u32::from(pixmap.width()), u32::from(pixmap.height()));
+    let buf = pixmap.take_rgba8(ImageAlphaType::Alpha);
     Ok(Image::from_u8(w, h, ColorType::Rgba, buf)?)
 }
 
