@@ -206,16 +206,10 @@ impl FileManager {
 
     pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
-        let mut node = button(cx, key, tip.to_owned())
+        let node = button(cx, key, tip.to_owned())
             .ghost()
             .disabled(!enabled)
-            .build::<Msg>();
-        node = node.map_node(|mut n| {
-            n.children.clear();
-            n.layout.padding = Edges::all(6.0);
-            n
-        });
-        let node = node.child(glyph);
+            .icon_only::<Msg>(glyph);
         let node = if enabled { node.on_press(msg) } else { node };
         with_tooltip(cx, &format!("{key}-tip"), node, tip.to_owned())
     }

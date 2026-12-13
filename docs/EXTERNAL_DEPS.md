@@ -6,11 +6,9 @@ State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (n
 
 ### Priorities
 
-1. **Icon-only button.** `Button::with_icon` always adds a label and a gap, so toolbar buttons and the tab close button clear the children through `map_node` and insert a glyph. Proposal: `button(..).icon_only(icon)` with the name as the accessible name and tooltip.
-2. **A visible-range event from `virtual_list`** (`on_visible(|range| Msg)`). To load thumbnails only for visible items, the view writes the geometry into an `Arc<Mutex<..>>` (a side effect in `view`) and `on_scroll` sends a message that reads it. Resizing the window without scrolling does not refresh the range.
-3. **A virtualised grid (`virtual_grid`)** with `scroll_to` by index. Now: a `virtual_list` of rows of N cells, N from `cx.viewport(..).width`, with manual recalculation of arrow key moves and scrolling.
-4. **`Task::stream` / an easier `Inbox`.** `Task::run` gives one message; progress and batches of results need an `Inbox` created before `run_app` and hooked in the `prepare` closure through `runtime_mut().listen(..)`. Not obvious from the documentation.
-5. **File clipboard and dragging out of the window.** `Platform` has only a text clipboard (`file://` is copied as text, so files cannot be pasted into another file manager: there is no `text/uri-list` and `x-special/gnome-copied-files`). There is no drag source outside the window (only `on_files` from outside).
+1. **`virtual_grid` widens its cells to share the row**, while a file manager wants fixed-width cells (the item size) with a column count from the width. mykrut keeps a `virtual_list` of rows of cells and uses `VirtualList::of_items` (made public on the zelazo branch `mykrut-support`) for `on_visible`; arrow keys, scrolling and the rubber band are still computed by hand. A `fixed_cell_width` mode of `virtual_grid` would remove that.
+4. **Not checked since `Task::stream` landed:** whether copy progress and the chunks of a listing (now an `Inbox` created before `run_app`) can use it instead.
+5. **Dragging files out of the window.** There is no drag source outside the window (only `on_files` from outside). The file clipboard (`Task::copy_files_to_clipboard`) is used, but it has no cut/copy flag, so a cut is remembered inside the application only.
 6. **A table for a file manager**: `table` has no icons in cells, no multi-row selection, no custom virtualised rows and no real column resize event. Built by hand from `virtual_list` plus a custom header (sorting with an arrow, a resize handle).
 7. **`tabs` as a "bar only" variant with a close button and icons.** The widget wraps the content in a panel with padding; a custom bar (`Role::Tab`) was written.
 8. **Internal drag and drop on the target side.** `on_drag` plus `on_drop` on the source node are enough to move selected rows to the other pane or a folder (`Msg::DragEnd`), but target events (enter, leave, drop with a payload) are missing, so there is no target highlight and positions must be computed from geometry (`Drop` has x/y relative to the source node). There is no drag ghost. `on_drop` without `on_drag` on the same node never receives the event (an empty `on_drag` must be added), and the documentation says nothing about it.
@@ -25,7 +23,7 @@ State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (n
 - **The default highlight of a selected `ListItem` in the dark theme** (`surface-selected`) was almost invisible, so `color::SELECTION` had to be given explicitly. Not rechecked on `fxes`.
 - **Keys are global in the window.** Two panes with the same list forced `t{n}-` prefixes in every row and cell key. An `Element::scope(prefix)` (automatic prefixing of descendants) would help.
 - **`split_view` has no minimum size derived from the content**: a too narrow pane gives overflow diagnostics, `MIN_PANE` was chosen by hand and `Overflow::Clip` added.
-- **No `Task::set_title`** (the window title cannot show the current path) and no window position and maximise events.
+- **No window position and maximise events** (the window title is set with `Task::set_title`).
 - **`insert_child`**: a conditional bar (search) forced building the root's children from a list; `with_children(Option<Element>)` works because `Option` is an `IntoIterator`, but one has to think of it.
 - **Layout shortcuts**: a simple "stretch and clip" needed a custom `fill()` helper (grow=1, basis=0, min_size=0). Missing: `.grow()`, `.width(px)`, `.padding(x)` on `Element` and `Element::text(..).ellipsis()`; `LayoutStyle`, `Edges` and `Size<Dimension>` are verbose.
 - **Ctrl+plus**: `Key::Char('+')` needs a manual match of `'='` as well.
