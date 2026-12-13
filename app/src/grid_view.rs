@@ -21,13 +21,21 @@ pub fn grid_key(ti: usize) -> String {
 }
 const CELL_PAD: f32 = 8.0;
 const LABEL_HEIGHT: f32 = 34.0;
+/// Empty space above and below a cell, so a click between two rows lands on the background.
+const ROW_GAP: f32 = 4.0;
 
 pub fn cell_width(item_size: u32) -> f32 {
     item_size as f32 + 2.0 * CELL_PAD
 }
 
-pub fn cell_height(item_size: u32) -> f32 {
+/// The height of what a cell shows and answers clicks on.
+fn cell_box_height(item_size: u32) -> f32 {
     item_size as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD
+}
+
+/// The height of a line of cells: a cell and the gap above and below it.
+pub fn cell_height(item_size: u32) -> f32 {
+    cell_box_height(item_size) + 2.0 * ROW_GAP
 }
 
 /// The item size, shrunk when even one column of it would not fit in a pane `width` pixels wide.
@@ -41,7 +49,17 @@ pub fn columns_for(width: f32, item_size: u32) -> usize {
     ((width - 2.0) / cell_width(item_size)).floor().max(1.0) as usize
 }
 
+/// The width of a column: the cells keep their width and share what is left of the line as gaps between them.
+pub fn slot_width(width: f32, cols: usize, item_size: u32) -> f32 {
+    ((width - 2.0) / cols.max(1) as f32).max(cell_width(item_size))
+}
+
 impl FileManager {
+    fn slot_for(cx: &ViewCx, ti: usize, cols: usize, item: u32) -> f32 {
+        cx.viewport(&grid_key(ti))
+            .map_or(cell_width(item), |s| slot_width(s.width, cols, item))
+    }
+
     pub(crate) fn item_for(&self, cx: &ViewCx, ti: usize) -> u32 {
         cx.viewport(&grid_key(ti))
             .map_or(self.item_size, |s| fitted_item(s.width, self.item_size))
@@ -76,6 +94,7 @@ impl FileManager {
         let layout = BandLayout::Grid {
             cols,
             cell_w: cell_width(item),
+            slot_w: Self::slot_for(cx, ti, cols, item),
             cell_h: row_h,
         };
         let mut rows = list
@@ -117,6 +136,7 @@ impl FileManager {
         Element::new(format!("t{ti}-gridline-{row}"), Role::Group)
             .layout(LayoutStyle {
                 direction: cx.row_direction(),
+                align_items: Align::Center,
                 size: Size {
                     width: Dimension::Percent(100.0),
                     height: Dimension::Px(cell_height(item)),
@@ -136,13 +156,16 @@ impl FileManager {
         };
         let selected = tab.selected.contains(&entry.path);
         let cols = self.grid_columns(cx, ti);
+        let slot = Self::slot_for(cx, ti, cols, item);
+        let gap = slot - cell_width(item);
         let layout = BandLayout::Grid {
             cols,
             cell_w: cell_width(item),
+            slot_w: slot,
             cell_h: cell_height(item),
         };
-        let cell_x = (index % cols) as f32 * cell_width(item);
-        let cell_y = (index / cols) as f32 * cell_height(item);
+        let cell_x = (index % cols) as f32 * slot + gap / 2.0;
+        let cell_y = (index / cols) as f32 * cell_height(item) + (cell_height(item) - cell_box_height(item)) / 2.0;
         let size = item;
         let art: Element<Msg> = match self.thumbs.ready(&entry.path) {
             Some(ready) => {
@@ -213,9 +236,10 @@ impl FileManager {
                 align_items: Align::Center,
                 gap: cx.space(Space::Xs),
                 padding: Edges::all(CELL_PAD),
+                margin: Edges::symmetric(0.0, gap / 2.0),
                 size: Size {
                     width: Dimension::Px(cell_width(size)),
-                    height: Dimension::Px(cell_height(size)),
+                    height: Dimension::Px(cell_box_height(size)),
                 },
                 shrink: 0.0,
                 ..LayoutStyle::default()

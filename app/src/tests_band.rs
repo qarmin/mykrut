@@ -95,10 +95,38 @@ fn the_empty_area_of_the_grid_does_not_light_up_under_the_pointer() {
     h.settle();
     h.hover(Selector::Point(5.0, 5.0)).unwrap();
     h.settle();
+    let (first, second) = (h.rect("t0-cell-0").unwrap(), h.rect("t0-cell-1").unwrap());
+    let gap = ((first.x + first.width + second.x) / 2.0, first.y + 20.0);
+    assert!(
+        second.x - (first.x + first.width) > 1.0,
+        "the cells leave a gap between them"
+    );
     h.assert_no_visual_change(|h| {
-        h.hover(Selector::Point(880.0, 300.0)).unwrap();
+        h.hover(Selector::Point(gap.0, gap.1)).unwrap();
         h.settle();
     });
+}
+
+#[test]
+fn a_click_in_the_gap_between_cells_clears_the_selection_and_cells_keep_their_width() {
+    let dir = many("gap-click", 12);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.click("t0-cell-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().selected.len(), 1);
+    let (first, second) = (h.rect("t0-cell-0").unwrap(), h.rect("t0-cell-1").unwrap());
+    assert!((first.width - second.width).abs() < 0.01);
+    h.click(Selector::Point(
+        (first.x + first.width + second.x) / 2.0,
+        first.y + 20.0,
+    ))
+    .unwrap();
+    h.settle();
+    assert!(h.app().tab().selected.is_empty());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

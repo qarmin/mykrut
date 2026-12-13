@@ -14,8 +14,16 @@ use crate::{
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandLayout {
-    List { row_h: f32 },
-    Grid { cols: usize, cell_w: f32, cell_h: f32 },
+    List {
+        row_h: f32,
+    },
+    /// `slot_w` is the width of a column: a cell of `cell_w` is centered in it, the rest is the gap between cells.
+    Grid {
+        cols: usize,
+        cell_w: f32,
+        slot_w: f32,
+        cell_h: f32,
+    },
 }
 
 /// The rectangle in content coordinates of the scrolled list, from where the press began to the pointer.
@@ -46,19 +54,23 @@ impl Band {
                 let last = ((y1 / row_h).floor() as usize).min(len.saturating_sub(1));
                 (first..=last).filter(|&i| i < len).collect()
             }
-            BandLayout::Grid { cols, cell_w, cell_h } => {
-                if x1 < 0.0 {
-                    return Vec::new();
-                }
+            BandLayout::Grid {
+                cols,
+                cell_w,
+                slot_w,
+                cell_h,
+            } => {
                 let cols = cols.max(1);
-                let (c0, c1) = (
-                    (x0.max(0.0) / cell_w).floor() as usize,
-                    ((x1 / cell_w).floor() as usize).min(cols - 1),
-                );
+                let touched_cols: Vec<usize> = (0..cols)
+                    .filter(|&col| {
+                        let left = col as f32 * slot_w + (slot_w - cell_w) / 2.0;
+                        x1 >= left && x0 <= left + cell_w
+                    })
+                    .collect();
                 let (r0, r1) = ((y0 / cell_h).floor() as usize, (y1 / cell_h).floor() as usize);
                 let mut hits = Vec::new();
                 for row in r0..=r1.min(len / cols) {
-                    for col in c0..=c1 {
+                    for &col in &touched_cols {
                         let index = row * cols + col;
                         if index < len {
                             hits.push(index);
@@ -247,9 +259,23 @@ mod tests {
         let layout = BandLayout::Grid {
             cols: 4,
             cell_w: 100.0,
+            slot_w: 100.0,
             cell_h: 100.0,
         };
         assert_eq!(band(layout, (150.0, 150.0), (250.0, 250.0)).hits(20), [5, 6, 9, 10]);
         assert_eq!(band(layout, (50.0, 50.0), (950.0, 50.0)).hits(3), [0, 1, 2]);
+    }
+
+    #[test]
+    fn a_grid_band_in_the_gap_between_cells_selects_nothing() {
+        let layout = BandLayout::Grid {
+            cols: 3,
+            cell_w: 100.0,
+            slot_w: 160.0,
+            cell_h: 100.0,
+        };
+        // Cells span 30..130, 190..290 and 350..450.
+        assert_eq!(band(layout, (135.0, 10.0), (185.0, 50.0)).hits(9), Vec::<usize>::new());
+        assert_eq!(band(layout, (120.0, 10.0), (200.0, 50.0)).hits(9), [0, 1]);
     }
 }
