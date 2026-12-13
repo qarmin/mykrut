@@ -7,7 +7,8 @@ use mykrut_core::Op;
 use zelazo::{app::Modifiers, test::Harness};
 
 use crate::{
-    model::{FileManager, Msg},
+    model::{Dialog, FileManager, Msg},
+    network::{NetworkHost, NetworkState},
     transfer::{ProgressView, Transfer},
 };
 
@@ -17,6 +18,7 @@ pub enum Preview {
     Loading,
     Error(String),
     Transfer(ProgressView),
+    Network(Vec<NetworkHost>),
 }
 
 pub mod id {
@@ -37,6 +39,7 @@ pub mod id {
     pub const BULK_RENAME: &str = "bulk-rename";
     pub const COMPRESS: &str = "compress";
     pub const PASSWORD: &str = "password";
+    pub const NETWORK: &str = "network";
     pub const UNLOCK: &str = "unlock";
     pub const PROPERTIES: &str = "properties";
     pub const SETTINGS: &str = "settings";
@@ -239,6 +242,23 @@ pub const ALL: &[Screen] = &[
         },
     },
     Screen {
+        id: id::NETWORK,
+        about: "the network dialog with announced servers",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::Network(vec![
+                NetworkHost {
+                    name: "Media server (smb)".to_owned(),
+                    uri: "smb://media.local/".to_owned(),
+                },
+                NetworkHost {
+                    name: "Raspberry Pi (sftp)".to_owned(),
+                    uri: "sftp://pi.local/".to_owned(),
+                },
+            ])));
+        },
+    },
+    Screen {
         id: id::PASSWORD,
         about: "the password prompt for an encrypted archive",
         build: |h, home| {
@@ -326,6 +346,7 @@ impl FileManager {
                 tab.clear_listing();
                 tab.error = Some(text);
             }
+            Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Transfer(progress) => self.transfer = Some(Transfer::preview(Op::Copy, progress)),
         }
     }

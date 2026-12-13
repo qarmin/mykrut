@@ -12,6 +12,10 @@ use crate::{
     transfer::ClipboardJob,
 };
 
+const GHOST_OFFSET: f32 = 14.0;
+const GHOST_PAD_X: f32 = 8.0;
+const GHOST_PAD_Y: f32 = 3.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandLayout {
     List {
@@ -148,7 +152,40 @@ pub fn outline(band: &Band) -> Element<Msg> {
         })
 }
 
+/// A label with the number of dragged items next to the pointer, a child of the scrolling list like the outline.
+pub fn ghost(at: (f32, f32), count: usize) -> Element<Msg> {
+    let text = if count == 1 {
+        "1 item".to_owned()
+    } else {
+        format!("{count} items")
+    };
+    Element::container("drag-ghost")
+        .layout(LayoutStyle {
+            position: Position::Absolute,
+            inset: Edges {
+                top: Some(at.1 + GHOST_OFFSET),
+                left: Some(at.0 + GHOST_OFFSET),
+                right: None,
+                bottom: None,
+            },
+            padding: Edges::symmetric(GHOST_PAD_Y, GHOST_PAD_X),
+            ..LayoutStyle::default()
+        })
+        .style(Style {
+            fill: Some(Token::new(color::SURFACE_VARIANT)),
+            border: Some(Token::new(color::ACCENT)),
+            ..Style::default()
+        })
+        .child(Element::text("drag-ghost-label", text))
+}
+
 impl FileManager {
+    /// The ghost of the files being dragged out of pane `ti`, when they are.
+    pub(crate) fn drag_ghost_for(&self, ti: usize) -> Option<Element<Msg>> {
+        let at = self.drag_ghost.filter(|_| self.drag_files && ti == self.active)?;
+        Some(ghost(at, self.tab_at(ti).selected.len()))
+    }
+
     pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
         cx.size(&format!("t{ti}-files-pane")).map_or(0.0, |s| s.width)
     }

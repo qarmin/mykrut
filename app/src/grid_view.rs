@@ -101,6 +101,9 @@ impl FileManager {
         let mut rows = list
             .build(|r| self.grid_row(cx, ti, r, cols, item))
             .on_visible(move |range| Msg::GridVisible { tab: ti, range });
+        if let Some(ghost) = self.drag_ghost_for(ti) {
+            rows = rows.child(ghost);
+        }
         if let Some(band) = self.band.filter(|_| active) {
             rows = rows.child(crate::band::outline(&band));
         }

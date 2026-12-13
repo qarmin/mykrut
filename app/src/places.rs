@@ -171,6 +171,15 @@ impl FileManager {
         }
         items.push(Self::place_button(
             cx,
+            1498,
+            "Network",
+            "server",
+            false,
+            Msg::StartNetwork,
+            None,
+        ));
+        items.push(Self::place_button(
+            cx,
             1499,
             "Connect to server...",
             "server",

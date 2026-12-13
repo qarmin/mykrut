@@ -176,3 +176,21 @@ fn ctrl_wheel_zoom_resizes_grid_items_between_the_limits() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn ctrl_wheel_zoom_resizes_list_rows_between_the_limits() {
+    let dir = grid_fixture("row-pinch", 6);
+    let mut h = harness(&dir);
+    h.pinch("t0-files-pane", 1.25).unwrap();
+    h.settle();
+    assert_eq!(h.app().row_px, 35.0);
+    h.pinch("t0-files-pane", 100.0).unwrap();
+    assert_eq!(h.app().row_px, crate::view::ROW_HEIGHT_RANGE.1);
+    h.pinch("t0-files-pane", 0.001).unwrap();
+    assert_eq!(h.app().row_px, crate::view::ROW_HEIGHT_RANGE.0);
+    h.send(Msg::ZoomReset);
+    assert_eq!(h.app().row_px, crate::view::ROW_HEIGHT);
+    assert_eq!(h.app().item_size, crate::settings::DEFAULT_GRID_PX);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

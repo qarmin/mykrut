@@ -9,9 +9,31 @@ use crate::{
     model::{FileManager, Msg},
 };
 
-/// Longer paths show `...` (a jump to the first hidden folder) and the last folders, so the end stays visible.
+/// Longer paths show `...` (a jump to the first hidden folder) and the last folders, so the end stays visible. These
+/// counts hold until the strip has been laid out once and its real width is known.
 const MAX_CRUMBS: usize = 8;
 const MAX_PANE_CRUMBS: usize = 3;
+/// Estimated width of a crumb: its characters plus the button padding and the gap to the next one.
+const CRUMB_CHAR_PX: f32 = 7.5;
+const CRUMB_PAD_PX: f32 = 24.0;
+const MORE_CRUMB_PX: f32 = 48.0;
+
+/// How many of the last `labels` fit in `width`, leaving room for `...` when some are hidden; at least one.
+fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
+    let cost = |chars: usize| chars as f32 * CRUMB_CHAR_PX + CRUMB_PAD_PX;
+    let mut used = 0.0;
+    let mut fit = 0;
+    for (taken, chars) in labels.iter().rev().enumerate() {
+        let hidden_after = labels.len() - taken - 1;
+        let reserve = if hidden_after > 0 { MORE_CRUMB_PX } else { 0.0 };
+        if used + cost(*chars) + reserve > width {
+            break;
+        }
+        used += cost(*chars);
+        fit = taken + 1;
+    }
+    fit.max(1)
+}
 
 impl FileManager {
     /// Breadcrumbs of tab `ti`; `pre` is empty for the window toolbar and `t{ti}-` for a pane in split view.
@@ -20,7 +42,14 @@ impl FileManager {
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
         let mut acc = std::path::PathBuf::new();
         let components: Vec<_> = self.tab_at(ti).current.components().collect();
-        let max = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
+        let fallback = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
+        let max = cx.size(&format!("{pre}crumb-strip")).map_or(fallback, |strip| {
+            let chars: Vec<usize> = components
+                .iter()
+                .map(|c| c.as_os_str().to_string_lossy().chars().count())
+                .collect();
+            crumbs_that_fit(&chars, strip.width)
+        });
         let hidden = components.len().saturating_sub(max);
         for (i, component) in components.into_iter().enumerate() {
             acc.push(component);
@@ -109,5 +138,18 @@ impl FileManager {
             n.layout.overflow_x = Overflow::Clip;
             n
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::crumbs_that_fit;
+
+    #[test]
+    fn as_many_crumbs_as_the_width_allows_with_room_for_the_ellipsis() {
+        let chars = [1, 4, 8, 8, 6];
+        assert_eq!(crumbs_that_fit(&chars, 2000.0), 5);
+        assert_eq!(crumbs_that_fit(&chars, 210.0), 2);
+        assert_eq!(crumbs_that_fit(&chars, 1.0), 1);
     }
 }

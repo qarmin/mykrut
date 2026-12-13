@@ -16,7 +16,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | List view | yes, columns chosen in preferences, resizable | yes, Name always, Size / Modified / Type toggleable, resizable, header click sorts |
 | Grid / icon view | yes, icons with captions, several caption modes | yes, fixed-width cells, free width shared as gaps, clicks in the gaps hit the background |
 | Compact view | yes | no |
-| Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | partial, grid only: Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; list view has fixed row height |
+| Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |
 | View and sort memory | yes, per folder (metadata in the folder) | partial, sort per folder (settings file), view mode per tab |
 | Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, global |
 | Icon theme | yes, GTK icon theme | partial, bundled SVG icon set, two styles; no system icon theme lookup |
@@ -101,7 +101,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Drag between panes, tabs, folders | yes | yes, onto the other pane, a folder row (accent border), a tab label |
 | Drop from other applications | yes | yes, files dropped in are copied into the folder |
 | Drag out to other applications | yes | no, the toolkit has no drag source |
-| Drag ghost, spring-loaded folders | yes | no |
+| Drag ghost, spring-loaded folders | yes | partial, a label with the item count follows the pointer; folders and tabs do not open by hovering |
 
 ## Thumbnails and preview
 
@@ -132,7 +132,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Disk images | partial, through an extension | yes, "Mount disk image" attaches read-only |
 | MTP phones | yes, gvfs | partial, only when gvfs already mounted them; no unmounted detection |
 | Network locations | yes, gvfs: smb, sftp, ftp, dav | yes, through `gio`, "Connect to server...", remembered without the password |
-| Network discovery | yes, "Network" in the sidebar | no |
+| Network discovery | yes, "Network" in the sidebar | partial, "Network" entry lists services found by `avahi-browse` (needs avahi-utils); no browsing of hosts' shares before connecting |
 | Free space | yes | yes, status bar and sidebar usage bars |
 
 ## Configuration and behaviour

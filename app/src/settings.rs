@@ -24,6 +24,9 @@ pub struct PersistedSettings {
     /// Grid item size in pixels (64..=256).
     #[serde(default = "default_grid_px")]
     pub grid_px: u32,
+    /// Row height of the list view in logical pixels.
+    #[serde(default = "default_list_row_px")]
+    pub list_row_px: f32,
     /// 0=name, 1=size, 2=mtime, 3=kind
     #[serde(default)]
     pub sort_key: u8,
@@ -89,6 +92,10 @@ fn default_thumb_size() -> u8 {
 
 pub const DEFAULT_GRID_PX: u32 = 128;
 
+fn default_list_row_px() -> f32 {
+    crate::view::ROW_HEIGHT
+}
+
 fn default_grid_px() -> u32 {
     DEFAULT_GRID_PX
 }
@@ -123,6 +130,7 @@ impl Default for PersistedSettings {
             item_size: default_item_size(),
             show_hidden: false,
             grid_px: default_grid_px(),
+            list_row_px: default_list_row_px(),
             sort_key: 0,
             sort_order: 0,
             folder_sorts: std::collections::BTreeMap::new(),

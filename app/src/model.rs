@@ -15,6 +15,7 @@ use crate::{
     thumbs::Thumbs,
     transfer::{ClipboardJob, Transfer},
     undo::UndoOp,
+    view::{ROW_HEIGHT, ROW_HEIGHT_RANGE},
 };
 
 pub const MIN_COLUMN: f32 = 50.0;
@@ -44,6 +45,8 @@ pub struct FileManager {
     pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
     pub drag_files: bool,
+    /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
+    pub drag_ghost: Option<(f32, f32)>,
     /// The folder row (tab, row) the dragged files would land in.
     pub drop_target: Option<(usize, usize)>,
     /// The tab label under the dragged files.
@@ -55,6 +58,7 @@ pub struct FileManager {
     pub transfer: Option<Transfer>,
     pub thumbs: Thumbs,
     pub item_size: u32,
+    pub row_px: f32,
     pub undo_stack: Vec<UndoOp>,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
@@ -88,6 +92,12 @@ pub struct FileManager {
 }
 
 impl FileManager {
+    fn zoom_rows(&mut self, scale: f32) {
+        self.row_px = (self.row_px * scale)
+            .round()
+            .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+    }
+
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
         crate::icons::set_mono(persisted.icon_style == 1);
@@ -117,6 +127,7 @@ impl FileManager {
             band: None,
             band_base: None,
             drag_files: false,
+            drag_ghost: None,
             drop_target: None,
             drop_tab: None,
             error: None,
@@ -127,6 +138,7 @@ impl FileManager {
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),
+            row_px: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
@@ -290,12 +302,14 @@ impl FileManager {
                 self.tab_mut().select_row(row, modifiers);
                 self.begin_press(modifiers.ctrl);
                 self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
+                self.drag_ghost = None;
                 if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
                     return self.open_entry(row);
                 }
             }
             Msg::Band { at, delta, layout } => {
                 if self.drag_files {
+                    self.drag_ghost = Some(at);
                     let count = self.tab().selected.len();
                     self.status_note = Some(format!(
                         "Dragging {count} item(s): release on a folder or on the other pane"
@@ -306,7 +320,10 @@ impl FileManager {
             }
             Msg::BandEnd => self.band = None,
             Msg::ZoomReset => {
-                self.item_size = crate::settings::DEFAULT_GRID_PX;
+                match self.tab().mode {
+                    ViewMode::List => self.row_px = ROW_HEIGHT,
+                    ViewMode::Grid => self.item_size = crate::settings::DEFAULT_GRID_PX,
+                }
                 self.persist();
             }
             Msg::TabHover { tab, over } => {
@@ -494,11 +511,19 @@ impl FileManager {
                 return self.pump_thumbnails();
             }
             Msg::Zoom(delta) => {
-                self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
+                match self.tab().mode {
+                    ViewMode::List => self.zoom_rows(1.0 + delta as f32 / 128.0),
+                    ViewMode::Grid => self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32,
+                }
                 self.persist();
             }
             Msg::ZoomBy(scale) => {
-                self.item_size = (self.item_size as f32 * scale).round().clamp(64.0, 256.0) as u32;
+                match self.tab().mode {
+                    ViewMode::List => self.zoom_rows(scale),
+                    ViewMode::Grid => {
+                        self.item_size = (self.item_size as f32 * scale).round().clamp(64.0, 256.0) as u32;
+                    }
+                }
                 self.persist();
             }
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
@@ -532,6 +557,9 @@ impl FileManager {
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
             Msg::RemoteOpen(_)
             | Msg::StartConnect
+            | Msg::StartNetwork
+            | Msg::NetworkScanned(_)
+            | Msg::NetworkOpen(_)
             | Msg::RemoveServer(_)
             | Msg::EditServer(_)
             | Msg::RemotePassword(..)
@@ -569,6 +597,7 @@ impl FileManager {
         settings.dark_theme = self.dark_theme;
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
+        settings.list_row_px = self.row_px;
         settings.auto_refresh = self.auto_refresh;
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;

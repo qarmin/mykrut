@@ -10,7 +10,10 @@ use std::{
 use tracing::warn;
 use zelazo::app::Task;
 
-use crate::model::{Dialog, FileManager, Msg};
+use crate::{
+    model::{Dialog, FileManager, Msg},
+    network::NetworkState,
+};
 
 const REMOTE_SCHEMES: [&str; 8] = [
     "ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://",
@@ -183,6 +186,28 @@ impl FileManager {
                         self.start_dialog(Dialog::RemotePassword { uri, retry: true }, String::new());
                     }
                 }
+            }
+            Msg::StartNetwork => {
+                self.start_dialog(Dialog::Network(NetworkState::Scanning), String::new());
+                return Task::run(|| {
+                    Msg::NetworkScanned(if crate::mock::is_mock() {
+                        Err("Network browsing is off in mock mode.".to_owned())
+                    } else {
+                        crate::network::scan()
+                    })
+                });
+            }
+            Msg::NetworkScanned(result) => {
+                if matches!(self.dialog, Some(Dialog::Network(_))) {
+                    self.dialog = Some(Dialog::Network(match result {
+                        Ok(hosts) => NetworkState::Found(hosts),
+                        Err(why) => NetworkState::Failed(why),
+                    }));
+                }
+            }
+            Msg::NetworkOpen(uri) => {
+                self.dialog = None;
+                return self.apply_remote(Msg::RemoteOpen(uri));
             }
             Msg::StartConnect => self.start_dialog(Dialog::ConnectServer, "sftp://".to_owned()),
             Msg::RemoveServer(uri) => {

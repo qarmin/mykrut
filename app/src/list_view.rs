@@ -13,7 +13,7 @@ use crate::{
     listing::SortKey,
     model::{FileManager, Msg},
     tab::Tab,
-    view::{ROW_HEIGHT, files_key, fill, fixed},
+    view::{files_key, fill, fixed},
 };
 
 const GRAB_WIDTH: f32 = 6.0;
@@ -163,13 +163,16 @@ impl FileManager {
             n.layout.overflow_x = Overflow::Clip;
             n
         });
-        let mut list = virtual_list(cx, &files_key, "Files", tab.len(), ROW_HEIGHT);
+        let mut list = virtual_list(cx, &files_key, "Files", tab.len(), self.row_px);
         if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
             let height = cx.viewport(&files_key).map_or(400.0, |s| s.height - 2.0);
-            let y = Tab::reveal_offset(row, cx.scroll(&files_key).y, height);
+            let y = Tab::reveal_offset(row, self.row_px, cx.scroll(&files_key).y, height);
             list = list.scroll_to(tab.reveal, y);
         }
         let mut rows = list.build(|i| self.file_row(cx, ti, i));
+        if let Some(ghost) = self.drag_ghost_for(ti) {
+            rows = rows.child(ghost);
+        }
         if let Some(band) = self.band.filter(|_| active) {
             rows = rows.child(crate::band::outline(&band));
         }
@@ -188,11 +191,12 @@ impl FileManager {
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
+            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_drag(crate::band::drag_handler(
                 active,
                 ti,
                 origin,
-                BandLayout::List { row_h: ROW_HEIGHT },
+                BandLayout::List { row_h: self.row_px },
             ))
             .on_files(drop_message);
         if tab.in_trash() {
@@ -280,7 +284,7 @@ impl FileManager {
                 overflow_x: Overflow::Clip,
                 size: Size {
                     width: Dimension::Percent(100.0),
-                    height: Dimension::Px(ROW_HEIGHT),
+                    height: Dimension::Px(self.row_px),
                 },
                 ..LayoutStyle::default()
             });
@@ -320,14 +324,14 @@ impl FileManager {
             .on_drag(crate::band::drag_handler(
                 active,
                 ti,
-                (0.0, index as f32 * ROW_HEIGHT),
-                BandLayout::List { row_h: ROW_HEIGHT },
+                (0.0, index as f32 * self.row_px),
+                BandLayout::List { row_h: self.row_px },
             ))
             .on_drop(crate::band::drop_handler(
                 active,
                 ti,
-                (0.0, index as f32 * ROW_HEIGHT),
-                BandLayout::List { row_h: ROW_HEIGHT },
+                (0.0, index as f32 * self.row_px),
+                BandLayout::List { row_h: self.row_px },
                 Self::pane_width(cx, ti),
             ))
             .child(name)

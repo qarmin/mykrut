@@ -22,6 +22,7 @@ mod mock_chaos;
 mod model;
 mod msg;
 mod nav;
+mod network;
 mod openwith;
 mod pane_bar;
 mod placeholder;

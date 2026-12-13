@@ -186,6 +186,7 @@ impl FileManager {
                 | Dialog::ConnectServer
                 | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
+                | Dialog::Network(_)
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };
             match result {

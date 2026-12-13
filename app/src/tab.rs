@@ -14,7 +14,6 @@ use crate::{
     model::Msg,
     search::Search,
     selection::Selection,
-    view::ROW_HEIGHT,
 };
 
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(1000);
@@ -453,13 +452,8 @@ impl Tab {
     }
 
     /// Scroll offset that brings `row` into a viewport of `height` currently scrolled to `scroll`.
-    pub fn reveal_offset(row: usize, scroll: f64, height: f32) -> f64 {
-        Self::reveal_span(
-            row as f64 * f64::from(ROW_HEIGHT),
-            f64::from(ROW_HEIGHT),
-            scroll,
-            height,
-        )
+    pub fn reveal_offset(row: usize, row_h: f32, scroll: f64, height: f32) -> f64 {
+        Self::reveal_span(row as f64 * f64::from(row_h), f64::from(row_h), scroll, height)
     }
 
     pub fn reveal_span(top: f64, size: f64, scroll: f64, height: f32) -> f64 {
@@ -481,8 +475,8 @@ mod tests {
 
     #[test]
     fn reveal_scrolls_only_when_the_row_is_outside() {
-        assert_eq!(Tab::reveal_offset(1, 0.0, 280.0), 0.0);
-        assert_eq!(Tab::reveal_offset(20, 0.0, 280.0), 20.0 * 28.0 + 28.0 - 280.0);
-        assert_eq!(Tab::reveal_offset(2, 300.0, 280.0), 56.0);
+        assert_eq!(Tab::reveal_offset(1, 28.0, 0.0, 280.0), 0.0);
+        assert_eq!(Tab::reveal_offset(20, 28.0, 0.0, 280.0), 20.0 * 28.0 + 28.0 - 280.0);
+        assert_eq!(Tab::reveal_offset(2, 28.0, 300.0, 280.0), 56.0);
     }
 }

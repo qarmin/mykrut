@@ -62,6 +62,10 @@ pub enum Msg {
     /// Ctrl+0: the gallery items go back to their default size.
     ZoomReset,
     /// The pointer came onto (`over`) or left a tab label while files are dragged: releasing there sends them to it.
+    /// The "Network" entry of the sidebar: look for announced servers.
+    StartNetwork,
+    NetworkScanned(Result<Vec<crate::network::NetworkHost>, String>),
+    NetworkOpen(String),
     TabHover {
         tab: usize,
         over: bool,
@@ -233,6 +237,7 @@ pub enum Dialog {
     EditServer(String),
     MissingBookmark(PathBuf),
     UnlockDevice { index: usize, retry: bool },
+    Network(crate::network::NetworkState),
 }
 
 #[derive(Clone, Debug, PartialEq)]

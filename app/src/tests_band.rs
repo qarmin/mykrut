@@ -206,9 +206,15 @@ fn dragging_selected_rows_says_what_is_being_dragged() {
     h.drag_to(from.x + 60.0, from.y + 60.0).unwrap();
     h.settle();
     assert!(h.app().status().contains("Dragging 1 item"), "{}", h.app().status());
+    assert!(
+        h.rect("drag-ghost").is_ok_and(|r| r.x > from.x),
+        "the ghost follows the pointer"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.release("t0-row-1").unwrap();
     h.settle();
     assert!(!h.app().status().contains("Dragging"), "{}", h.app().status());
+    h.rect("drag-ghost").unwrap_err();
     fs::remove_dir_all(&dir).unwrap();
 }
 

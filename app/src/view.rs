@@ -14,6 +14,7 @@ use crate::{
 };
 
 pub const ROW_HEIGHT: f32 = 28.0;
+pub const ROW_HEIGHT_RANGE: (f32, f32) = (20.0, 56.0);
 pub fn files_key(ti: usize) -> String {
     format!("files-{ti}")
 }
@@ -157,7 +158,7 @@ impl FileManager {
             ViewMode::List => {
                 let viewport = cx.viewport(&files_key(self.active)).map_or(400.0, |s| s.height);
                 Nav {
-                    page: ((viewport / ROW_HEIGHT) as usize).saturating_sub(2).max(1),
+                    page: ((viewport / self.row_px) as usize).saturating_sub(2).max(1),
                     cols: 1,
                 }
             }

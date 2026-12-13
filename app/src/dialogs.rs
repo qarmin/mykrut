@@ -100,6 +100,7 @@ impl FileManager {
                     true,
                 );
             }
+            Dialog::Network(state) => return Self::network_view(cx, state),
             Dialog::ConfirmOpen(paths) => {
                 return Self::confirm_view(
                     cx,

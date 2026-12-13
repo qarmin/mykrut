@@ -132,3 +132,28 @@ fn right_clicking_the_trash_entry_asks_to_empty_the_trash() {
     assert!(matches!(h.app().dialog, Some(Dialog::ConfirmEmptyTrash)));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_network_dialog_lists_the_announced_servers() {
+    use crate::network::{NetworkHost, NetworkState};
+    let dir = fixture("network");
+    let mut h = harness(&dir);
+    h.send(Msg::StartNetwork);
+    h.settle();
+    assert!(matches!(h.app().dialog, Some(Dialog::Network(_))));
+    wait_for(&mut h, "scan", |app| {
+        !matches!(app.dialog, Some(Dialog::Network(NetworkState::Scanning)))
+    });
+    let hosts = vec![NetworkHost {
+        name: "NAS (smb)".to_owned(),
+        uri: "smb://nas.local/".to_owned(),
+    }];
+    h.send(Msg::NetworkScanned(Ok(hosts)));
+    h.settle();
+    h.rect("network-host-0").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-cancel").unwrap();
+    h.settle();
+    assert!(h.app().dialog.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
