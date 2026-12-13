@@ -10,7 +10,7 @@ use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
 use zelazo::app::{Modifiers, Task};
 
 use crate::{
-    listing::{self, SortKey},
+    listing::{self, Sort},
     model::Msg,
     search::Search,
     selection::Selection,
@@ -56,6 +56,8 @@ pub struct Tab {
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
+    /// How this folder is ordered: its own choice, else the default.
+    pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
     pub locate: Option<PathBuf>,
     /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
@@ -91,6 +93,7 @@ impl Tab {
             anchor: None,
             cursor: None,
             reveal: 0,
+            sort: Sort::default(),
             locate: None,
             visible: 0..0,
             loading: false,
@@ -200,8 +203,8 @@ impl Tab {
         }
     }
 
-    pub fn rebuild(&mut self, show_hidden: bool, key: SortKey, descending: bool) {
-        self.order = listing::arrange(&self.all, show_hidden, key, descending);
+    pub fn rebuild(&mut self, show_hidden: bool) {
+        self.order = listing::arrange(&self.all, show_hidden, self.sort.key, self.sort.descending);
         self.folders = self.entries().filter(|e| e.is_dir()).count();
         if !self.selected.is_empty() {
             let present: HashSet<&Path> = self

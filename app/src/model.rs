@@ -7,7 +7,7 @@ use zelazo::{
 };
 
 use crate::{
-    listing::SortKey,
+    listing::Sort,
     places::{Place, standard_places},
     props::Properties,
     settings_ui::thumb_size_from_index,
@@ -29,8 +29,10 @@ pub struct FileManager {
     pub active: usize,
     pub next_tab_id: u64,
     pub show_hidden: bool,
-    pub sort_key: SortKey,
-    pub descending: bool,
+    /// The order of a folder with no choice of its own.
+    pub default_sort: Sort,
+    /// The order chosen for a folder by clicking a header there.
+    pub folder_sorts: std::collections::HashMap<std::path::PathBuf, Sort>,
     pub dialog: Option<Dialog>,
     pub dialog_text: String,
     pub menu: Option<MenuState>,
@@ -98,8 +100,12 @@ impl FileManager {
             active: 0,
             next_tab_id: 1,
             show_hidden: persisted.show_hidden,
-            sort_key: SortKey::from_index(persisted.sort_key),
-            descending: persisted.sort_order == 1,
+            default_sort: Sort::from_indexes(persisted.sort_key, persisted.sort_order),
+            folder_sorts: persisted
+                .folder_sorts
+                .iter()
+                .map(|(path, &(key, order))| (std::path::PathBuf::from(path), Sort::from_indexes(key, order)))
+                .collect(),
             dialog: None,
             dialog_text: String::new(),
             menu: None,
@@ -168,9 +174,9 @@ impl FileManager {
     }
 
     fn rebuild_all(&mut self) {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        let hidden = self.show_hidden;
         for tab in &mut self.tabs {
-            tab.rebuild(hidden, key, descending);
+            tab.rebuild(hidden);
         }
     }
 
@@ -263,13 +269,12 @@ impl FileManager {
                 self.persist();
             }
             Msg::SortBy(key) => {
-                if self.sort_key == key {
-                    self.descending = !self.descending;
-                } else {
-                    self.sort_key = key;
-                    self.descending = false;
-                }
-                self.rebuild_all();
+                let hidden = self.show_hidden;
+                let tab = self.tab_mut();
+                tab.sort = tab.sort.clicked(key);
+                tab.rebuild(hidden);
+                let (folder, sort) = (tab.current.clone(), tab.sort);
+                self.folder_sorts.insert(folder, sort);
                 self.persist();
             }
             Msg::RowDown { row, modifiers, clicks } => {
@@ -548,8 +553,12 @@ impl FileManager {
     pub(crate) fn persist(&self) {
         let mut settings = crate::settings::load();
         settings.show_hidden = self.show_hidden;
-        settings.sort_key = self.sort_key.index();
-        settings.sort_order = u8::from(self.descending);
+        (settings.sort_key, settings.sort_order) = self.default_sort.indexes();
+        settings.folder_sorts = self
+            .folder_sorts
+            .iter()
+            .map(|(path, sort)| (path.to_string_lossy().into_owned(), sort.indexes()))
+            .collect();
         settings.dark_theme = self.dark_theme;
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;

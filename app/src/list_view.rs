@@ -53,7 +53,7 @@ impl FileManager {
     }
 
     /// A fixed-width header whose left edge drags the column width.
-    fn sized_header(&self, pre: &str, column: usize, key: SortKey) -> Element<Msg> {
+    fn sized_header(&self, ti: usize, pre: &str, column: usize, key: SortKey) -> Element<Msg> {
         let width = self.col_widths.get(column).copied().unwrap_or(100.0);
         let grab = Element::new(format!("{pre}grab-{column}"), Role::Group)
             .named("Resize column")
@@ -68,6 +68,7 @@ impl FileManager {
             .cursor(zelazo::ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, width - drag.dx));
         let cell = fill(self.header_cell(
+            ti,
             pre,
             key,
             &LayoutStyle {
@@ -86,8 +87,9 @@ impl FileManager {
             .child(cell)
     }
 
-    fn header_cell(&self, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
-        let arrow = match (self.sort_key == key, self.descending) {
+    fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
+        let sort = self.tab_at(ti).sort;
+        let arrow = match (sort.key == key, sort.descending) {
             (true, true) => " v",
             (true, false) => " ^",
             _ => "",
@@ -132,7 +134,7 @@ impl FileManager {
                 Element::text(format!("{id}-label"), label)
                     .style(Style::default().text_overflow(TextOverflow::Ellipsis)),
             )
-            .on_press(Msg::SortBy(key))
+            .on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
     }
 
     pub(crate) fn list(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
@@ -145,15 +147,15 @@ impl FileManager {
             ..LayoutStyle::default()
         };
         let [show_size, show_modified, show_kind] = self.visible_columns();
-        let mut cells = vec![self.header_cell(&pre, SortKey::Name, &name_layout)];
+        let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
         if show_size {
-            cells.push(self.sized_header(&pre, 0, SortKey::Size));
+            cells.push(self.sized_header(ti, &pre, 0, SortKey::Size));
         }
         if show_modified {
-            cells.push(self.sized_header(&pre, 1, SortKey::Modified));
+            cells.push(self.sized_header(ti, &pre, 1, SortKey::Modified));
         }
         if show_kind {
-            cells.push(self.sized_header(&pre, 2, SortKey::Kind));
+            cells.push(self.sized_header(ti, &pre, 2, SortKey::Kind));
         }
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header.map_node(|mut n| {

@@ -12,6 +12,47 @@ pub enum SortKey {
     Kind,
 }
 
+/// How a folder is ordered: by what, and whether reversed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sort {
+    pub key: SortKey,
+    pub descending: bool,
+}
+
+impl Default for Sort {
+    fn default() -> Self {
+        Self {
+            key: SortKey::Name,
+            descending: false,
+        }
+    }
+}
+
+impl Sort {
+    /// What a click on the header of `key` does: the same key again reverses, another key starts ascending.
+    pub fn clicked(self, key: SortKey) -> Self {
+        if self.key == key {
+            Self {
+                descending: !self.descending,
+                ..self
+            }
+        } else {
+            Self { key, descending: false }
+        }
+    }
+
+    pub fn from_indexes(key: u8, order: u8) -> Self {
+        Self {
+            key: SortKey::from_index(key),
+            descending: order == 1,
+        }
+    }
+
+    pub fn indexes(self) -> (u8, u8) {
+        (self.key.index(), u8::from(self.descending))
+    }
+}
+
 impl SortKey {
     pub const ALL: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
 

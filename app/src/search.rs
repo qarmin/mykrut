@@ -97,13 +97,13 @@ impl FileManager {
     }
 
     pub(crate) fn close_search(&mut self) {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        let hidden = self.show_hidden;
         let tab = self.tab_mut();
         if let Some(search) = tab.search.take() {
             search.generation.fetch_add(1, Ordering::AcqRel);
             tab.all = search.stash;
             tab.selected.clear();
-            tab.rebuild(hidden, key, descending);
+            tab.rebuild(hidden);
         }
     }
 
@@ -112,7 +112,7 @@ impl FileManager {
             Msg::SearchOpen => return self.open_search(),
             Msg::SearchClose => self.close_search(),
             Msg::SearchEdited(text) => {
-                let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+                let hidden = self.show_hidden;
                 let tab = self.tab_mut();
                 let Some(search) = &mut tab.search else {
                     return Task::none();
@@ -121,7 +121,7 @@ impl FileManager {
                 let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
                 search.searching = !search.query.trim().is_empty();
                 tab.all.clear();
-                tab.rebuild(hidden, key, descending);
+                tab.rebuild(hidden);
                 let id = tab.id;
                 if search_is_empty(tab) {
                     return Task::none();
@@ -145,7 +145,7 @@ impl FileManager {
                 }
             }
             Msg::SearchBatch { tab, generation, hits } => {
-                let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+                let hidden = self.show_hidden;
                 if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab)
                     && t.search
                         .as_ref()
@@ -154,7 +154,7 @@ impl FileManager {
                     let mut hits = hits;
                     mykrut_core::trash_io::apply_deletion_times(&mut hits);
                     t.all.extend(hits);
-                    t.rebuild(hidden, key, descending);
+                    t.rebuild(hidden);
                 }
             }
             Msg::SearchDone { tab, generation } => {

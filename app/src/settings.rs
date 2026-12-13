@@ -30,6 +30,9 @@ pub struct PersistedSettings {
     /// 0=asc, 1=desc
     #[serde(default)]
     pub sort_order: u8,
+    /// Folders ordered differently from the default: path to (key, order) as `sort_key` and `sort_order`.
+    #[serde(default)]
+    pub folder_sorts: std::collections::BTreeMap<String, (u8, u8)>,
     /// EXPERIMENTAL: watch for filesystem changes in the current folder and
     /// reload automatically. Off by default - enabling it may cause extra CPU
     /// usage or missed events on some systems. Keeping it off is also what makes
@@ -113,6 +116,7 @@ impl Default for PersistedSettings {
             grid_px: default_grid_px(),
             sort_key: 0,
             sort_order: 0,
+            folder_sorts: std::collections::BTreeMap::new(),
             auto_refresh: false,
             window_size: default_window_size(),
             window_maximized: false,

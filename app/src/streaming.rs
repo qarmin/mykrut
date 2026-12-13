@@ -4,7 +4,10 @@ use mykrut_core::{FileEntry, disk_space::DiskSpace};
 use tracing::warn;
 use zelazo::app::Task;
 
-use crate::model::{Dialog, FileManager, Msg};
+use crate::{
+    listing::Sort,
+    model::{Dialog, FileManager, Msg},
+};
 
 impl FileManager {
     fn is_bookmarked(&self, path: &std::path::Path) -> bool {
@@ -14,7 +17,7 @@ impl FileManager {
 
     /// The head and then the middle chunks of a big folder while the rest is still being read; ignored once the listing is complete.
     pub(crate) fn listed_chunk(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        let hidden = self.show_hidden;
         let Some(target) = self
             .tabs
             .iter_mut()
@@ -28,7 +31,8 @@ impl FileManager {
             target.all = entries.to_vec();
         }
         target.partial = true;
-        target.rebuild(hidden, key, descending);
+        target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
+        target.rebuild(hidden);
         self.pump_thumbnails()
     }
 
@@ -39,7 +43,7 @@ impl FileManager {
         result: Result<Arc<Vec<FileEntry>>, String>,
         free_space: Option<DiskSpace>,
     ) -> Task<Msg> {
-        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        let hidden = self.show_hidden;
         let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
             return Task::none();
         };
@@ -54,7 +58,8 @@ impl FileManager {
                     search.stash = listing;
                 } else {
                     target.all = listing;
-                    target.rebuild(hidden, key, descending);
+                    target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
+                    target.rebuild(hidden);
                     target.select_located();
                 }
             }
@@ -71,4 +76,12 @@ impl FileManager {
         self.sync_watch();
         self.pump_thumbnails()
     }
+}
+
+fn sort_of(
+    folders: &std::collections::HashMap<std::path::PathBuf, Sort>,
+    default: Sort,
+    folder: &std::path::Path,
+) -> Sort {
+    folders.get(folder).copied().unwrap_or(default)
 }

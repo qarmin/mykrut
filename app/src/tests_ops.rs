@@ -674,3 +674,29 @@ fn the_context_menu_opens_where_the_pointer_is_in_the_window() {
     h.rect("context-menu").unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_sort_order_is_remembered_per_folder() {
+    let dir = fixture("sort_folder");
+    fs::create_dir_all(dir.join("other")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    h.send(Msg::SortBy(crate::listing::SortKey::Size));
+    h.send(Msg::SortBy(crate::listing::SortKey::Size));
+    h.settle();
+    let chosen = h.app().tab().sort;
+    assert_eq!(chosen.key, crate::listing::SortKey::Size);
+    assert!(chosen.descending);
+    h.send(Msg::Go(dir.join("other")));
+    wait_for(&mut h, "other folder", |app| {
+        app.tab().current.ends_with("other") && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().sort, crate::listing::Sort::default());
+    h.send(Msg::Go(dir.clone()));
+    wait_for(&mut h, "first folder", |app| {
+        app.tab().current == dir && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().sort, chosen);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
