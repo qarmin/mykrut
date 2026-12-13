@@ -383,3 +383,23 @@ fn search_in_the_trash_finds_deleted_files_with_their_deletion_time() {
     let _ = fs::remove_file(trash.parent().unwrap().join("info/a.txt.trashinfo"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_name_dialog_hints_at_a_hidden_or_unusable_name() {
+    let dir = fixture("name_hint");
+    let mut h = harness(&dir);
+    h.send(Msg::StartNewFolder);
+    h.settle();
+    h.rect("dialog-name-hint").unwrap_err();
+    h.send(Msg::DialogInput(".git".to_owned()));
+    h.settle();
+    h.rect("dialog-name-hint").unwrap();
+    h.send(Msg::DialogInput("a/b".to_owned()));
+    h.settle();
+    h.rect("dialog-name-hint").unwrap();
+    h.send(Msg::DialogInput("fine".to_owned()));
+    h.settle();
+    h.rect("dialog-name-hint").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

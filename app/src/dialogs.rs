@@ -17,6 +17,36 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
 
 const ARCHIVE_FORMATS_HINT: &str = "The extension picks the format: .zip .7z .tar .tar.gz .tar.xz";
 
+/// What is worth telling about a name being typed for a new or renamed item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NameHint {
+    Slash,
+    Reserved,
+    Hidden,
+}
+
+impl NameHint {
+    fn of(name: &str) -> Option<Self> {
+        if name.contains('/') {
+            Some(Self::Slash)
+        } else if name == "." || name == ".." {
+            Some(Self::Reserved)
+        } else if name.starts_with('.') {
+            Some(Self::Hidden)
+        } else {
+            None
+        }
+    }
+
+    fn text(self) -> &'static str {
+        match self {
+            Self::Slash => "A name cannot contain '/'.",
+            Self::Reserved => "'.' and '..' cannot be used as a name.",
+            Self::Hidden => "Names starting with a dot are hidden.",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum PasswordKind {
     Archive,
@@ -130,11 +160,12 @@ impl FileManager {
                 button(cx, "dialog-ok", "OK").primary().on_press(Msg::DialogOk),
             ],
         );
-        let body = if matches!(dialog_kind, Dialog::Compress(_)) {
-            vec![muted("dialog-hint", ARCHIVE_FORMATS_HINT), field, buttons]
-        } else {
-            vec![field, buttons]
-        };
+        let mut body = vec![field, buttons];
+        if matches!(dialog_kind, Dialog::Compress(_)) {
+            body.insert(0, muted("dialog-hint", ARCHIVE_FORMATS_HINT));
+        } else if let Some(hint) = NameHint::of(&self.dialog_text).filter(|_| *dialog_kind != Dialog::ConnectServer) {
+            body.insert(1, muted("dialog-name-hint", hint.text()));
+        }
         dismissable(dialog(cx, "dialog", title, body), Msg::DialogCancel)
     }
 
@@ -202,9 +233,18 @@ impl FileManager {
                 .on_press(Msg::DialogOk),
             ],
         );
-        let hint = if host.is_empty() { hint.to_owned() } else { format!("{host}: {hint}") };
+        let hint = if host.is_empty() {
+            hint.to_owned()
+        } else {
+            format!("{host}: {hint}")
+        };
         dismissable(
-            dialog(cx, "dialog", "Password required", [muted("dialog-hint", hint), field, buttons]),
+            dialog(
+                cx,
+                "dialog",
+                "Password required",
+                [muted("dialog-hint", hint), field, buttons],
+            ),
             Msg::DialogCancel,
         )
     }
@@ -292,5 +332,19 @@ impl FileManager {
             ),
             Msg::TransferCancel,
         )
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use super::NameHint;
+
+    #[test]
+    fn a_name_that_cannot_be_used_or_will_be_hidden_gets_a_hint() {
+        assert_eq!(NameHint::of("a/b"), Some(NameHint::Slash));
+        assert_eq!(NameHint::of(".."), Some(NameHint::Reserved));
+        assert_eq!(NameHint::of(".git"), Some(NameHint::Hidden));
+        assert_eq!(NameHint::of("notes.txt"), None);
+        assert_eq!(NameHint::of(""), None);
     }
 }
