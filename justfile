@@ -77,6 +77,12 @@ check:
 test:
     scripts/timed.sh test cargo test --workspace -- --nocapture
 
+# long explorer run over seeds FROM..TO in the background; log in tmp/logs/explore.txt, pid in tmp/explore.pid
+[group('test')]
+explore-bg from='126' to='170':
+    mkdir -p tmp/logs
+    EXPLORE_FROM={{from}} EXPLORE_TO={{to}} setsid nohup scripts/timed.sh explore cargo test --release -p mykrut explorer_many_seeds -- --ignored > tmp/logs/explore.txt 2>&1 & echo $! > tmp/explore.pid
+
 [group('fix')]
 fmt:
     cargo fmt --all
