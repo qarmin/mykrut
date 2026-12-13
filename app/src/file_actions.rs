@@ -121,12 +121,13 @@ impl FileManager {
         }
         if let Dialog::Compress(paths) = dialog {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
+            let password = std::mem::take(&mut self.compress_password);
             self.status_note = Some("Compressing...".to_owned());
             return Task::run(move || {
                 if let Err(e) = crate::mock_chaos::gate("compress") {
                     return Msg::Finished(Err(e));
                 }
-                match crate::archive::compress(&dir, &name, &paths) {
+                match crate::archive::compress(&dir, &name, &paths, Some(&password)) {
                     Ok(path) => Msg::Done {
                         note: "Archive created".to_owned(),
                         op: Some(UndoOp::Create { path }),

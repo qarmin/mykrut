@@ -76,6 +76,8 @@ pub enum Msg {
     StartNewFile,
     StartRename,
     DialogInput(String),
+    CompressFormat(crate::archive::ArchiveFormat),
+    CompressPassword(String),
     DialogOk,
     DialogCancel,
     Finished(Result<String, String>),

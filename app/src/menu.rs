@@ -5,6 +5,16 @@ use zelazo::{
 
 use crate::model::{FileManager, Msg};
 
+/// What the selection allows, for the enabled state and the wording of the entries.
+#[derive(Clone, Copy)]
+struct ItemContext {
+    can_paste: bool,
+    single: bool,
+    all_archives: bool,
+    /// How many items are selected when all of them are folders, else 0.
+    folders: usize,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Open,
@@ -30,10 +40,17 @@ pub enum Action {
     OpenLocation,
     Restore,
     DeletePermanently,
+    CopyPath,
 }
 
 impl Action {
-    fn item(self, can_paste: bool, single: bool, all_archives: bool, default_app: Option<&str>) -> MenuItem {
+    fn item(self, ctx: &ItemContext, default_app: Option<&str>) -> MenuItem {
+        let ItemContext {
+            can_paste,
+            single,
+            all_archives,
+            folders,
+        } = *ctx;
         match self {
             Self::Open => {
                 MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}")))
@@ -49,7 +66,13 @@ impl Action {
             Self::Refresh => MenuItem::new("Refresh"),
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
-            Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
+            Self::NewTab => MenuItem::new(if folders > 1 {
+                "Open in new tabs"
+            } else {
+                "Open in new tab"
+            })
+            .disabled(folders == 0),
+            Self::CopyPath => MenuItem::new(if single { "Copy path" } else { "Copy paths" }),
             Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
@@ -66,11 +89,12 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, Cut, DeletePermanently, EmptyTrash, Extract, NewFile, NewFolder,
-        NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, Trash,
+        AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract, NewFile,
+        NewFolder, NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore,
+        Trash,
     };
     if on_row && in_trash {
-        vec![Restore, DeletePermanently, Copy, Properties]
+        vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
     } else if on_row {
         vec![
             Open,
@@ -84,6 +108,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             DeletePermanently,
             Copy,
             Cut,
+            CopyPath,
             Paste,
             AddBookmark,
             NewFolder,
@@ -109,10 +134,16 @@ impl FileManager {
         let single = self.tab().selected.len() == 1;
         let selected = self.tab().selected_entries();
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let ctx = ItemContext {
+            can_paste,
+            single,
+            all_archives,
+            folders: self.selected_folders().len(),
+        };
         let items: Vec<MenuItem> = menu
             .actions
             .iter()
-            .map(|a| a.item(can_paste, single, all_archives, menu.default_app.as_deref()))
+            .map(|a| a.item(&ctx, menu.default_app.as_deref()))
             .collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
     }
@@ -126,6 +157,17 @@ impl FileManager {
         }
     }
 
+    fn copy_paths_as_text(&mut self) -> Task<Msg> {
+        self.menu = None;
+        let text: Vec<String> = self
+            .tab()
+            .selected_paths()
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect();
+        Task::copy_to_clipboard(text.join("\n"))
+    }
+
     pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
         match action {
             Action::Open => self.open_selected(),
@@ -137,6 +179,7 @@ impl FileManager {
             Action::DeletePermanently => self.apply(Msg::AskDelete),
             Action::Copy => self.apply(Msg::Copy),
             Action::Cut => self.apply(Msg::Cut),
+            Action::CopyPath => self.copy_paths_as_text(),
             Action::Paste => self.apply(Msg::Paste),
             Action::NewFolder => self.apply(Msg::StartNewFolder),
             Action::NewFile => self.apply(Msg::StartNewFile),
@@ -163,13 +206,36 @@ impl FileManager {
 
 #[cfg(test)]
 mod tests {
-    use super::Action;
+    use super::{Action, ItemContext};
 
     #[test]
     fn open_label_names_the_default_app() {
-        assert_eq!(Action::Open.item(false, true, false, None).label, "Open");
         assert_eq!(
-            Action::Open.item(false, true, false, Some("Kate")).label,
+            Action::Open
+                .item(
+                    &ItemContext {
+                        can_paste: false,
+                        single: true,
+                        all_archives: false,
+                        folders: 0
+                    },
+                    None
+                )
+                .label,
+            "Open"
+        );
+        assert_eq!(
+            Action::Open
+                .item(
+                    &ItemContext {
+                        can_paste: false,
+                        single: true,
+                        all_archives: false,
+                        folders: 0
+                    },
+                    Some("Kate")
+                )
+                .label,
             "Open with Kate"
         );
     }

@@ -49,20 +49,6 @@ fn stem_of(path: &Path) -> String {
     name
 }
 
-fn run(mut command: Command) -> Result<(), String> {
-    let name = command.get_program().to_string_lossy().into_owned();
-    let output = command
-        .output()
-        .map_err(|e| format!("{name} could not be started: {e}"))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        let text = String::from_utf8_lossy(&output.stderr);
-        let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed");
-        Err(format!("{name}: {first}"))
-    }
-}
-
 fn seven_zip() -> &'static str {
     if Command::new("7z").arg("--help").output().is_ok() {
         "7z"
@@ -133,34 +119,118 @@ pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, Extrac
     Ok(target)
 }
 
-/// Creates `name` (its extension picks the format) in `dir` from `items` (paths inside `dir`).
-pub fn compress(dir: &Path, name: &str, items: &[PathBuf]) -> Result<PathBuf, String> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArchiveFormat {
+    Zip,
+    SevenZ,
+    TarGz,
+    TarXz,
+    Tar,
+}
+
+impl ArchiveFormat {
+    pub const ALL: [Self; 5] = [Self::Zip, Self::SevenZ, Self::TarGz, Self::TarXz, Self::Tar];
+
+    pub const fn extension(self) -> &'static str {
+        match self {
+            Self::Zip => ".zip",
+            Self::SevenZ => ".7z",
+            Self::TarGz => ".tar.gz",
+            Self::TarXz => ".tar.xz",
+            Self::Tar => ".tar",
+        }
+    }
+
+    /// What the extension of `name` picks; a name without a known one makes a zip.
+    pub fn of_name(name: &str) -> Self {
+        let lower = name.to_lowercase();
+        if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
+            Self::TarGz
+        } else if lower.ends_with(".tar.xz") {
+            Self::TarXz
+        } else if lower.ends_with(".tar") {
+            Self::Tar
+        } else if lower.ends_with(".7z") {
+            Self::SevenZ
+        } else {
+            Self::Zip
+        }
+    }
+
+    pub const fn takes_password(self) -> bool {
+        matches!(self, Self::Zip | Self::SevenZ)
+    }
+
+    /// `name` with the extension of this format in place of the one it has.
+    pub fn rename(self, name: &str) -> String {
+        let base = stem_of(Path::new(name));
+        format!("{base}{}", self.extension())
+    }
+}
+
+/// Creates `name` (its extension picks the format) in `dir` from `items` (paths inside `dir`); `password` encrypts a
+/// zip or 7z archive and is ignored for the tar formats.
+pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str>) -> Result<PathBuf, String> {
     let target = unique_destination(dir, name);
     let target_name = target
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let lower = target_name.to_lowercase();
+    let format = ArchiveFormat::of_name(&target_name);
+    let password = password.filter(|p| !p.is_empty() && format.takes_password());
     let relative: Vec<&std::ffi::OsStr> = items.iter().filter_map(|p| p.file_name()).collect();
-    let mut command = if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
-        let mut c = Command::new("tar");
-        c.arg("-czf");
-        c
-    } else if lower.ends_with(".tar.xz") {
-        let mut c = Command::new("tar");
-        c.arg("-cJf");
-        c
-    } else if lower.ends_with(".tar") {
-        let mut c = Command::new("tar");
-        c.arg("-cf");
-        c
-    } else {
-        let mut c = Command::new(seven_zip());
-        c.arg("a").arg(if lower.ends_with(".7z") { "-t7z" } else { "-tzip" });
-        c
+    let mut command = match format {
+        ArchiveFormat::TarGz | ArchiveFormat::TarXz | ArchiveFormat::Tar => {
+            let mut c = Command::new("tar");
+            c.arg(match format {
+                ArchiveFormat::TarGz => "-czf",
+                ArchiveFormat::TarXz => "-cJf",
+                _ => "-cf",
+            });
+            c
+        }
+        ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
+            let mut c = Command::new(seven_zip());
+            c.arg("a").arg(if format == ArchiveFormat::SevenZ {
+                "-t7z"
+            } else {
+                "-tzip"
+            });
+            if password.is_some() {
+                // A bare -p makes 7z read the password (and its confirmation) from stdin, not from the process list.
+                c.arg("-p").arg(if format == ArchiveFormat::SevenZ {
+                    "-mhe=on"
+                } else {
+                    "-mem=AES256"
+                });
+            }
+            c
+        }
     };
     command.current_dir(dir).arg(&target_name).args(relative);
-    run(command)?;
+    run_with_input(command, password.map(|p| format!("{p}\n{p}\n")))?;
     Ok(target)
+}
+
+fn run_with_input(mut command: Command, input: Option<String>) -> Result<(), String> {
+    use std::{io::Write, process::Stdio};
+    let name = command.get_program().to_string_lossy().into_owned();
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command
+        .spawn()
+        .map_err(|e| format!("{name} could not be started: {e}"))?;
+    if let (Some(mut stdin), Some(input)) = (child.stdin.take(), input) {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&output.stderr);
+    let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed");
+    Err(format!("{name}: {first}"))
 }
 
 pub fn default_archive_name(path: &Path) -> String {

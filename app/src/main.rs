@@ -64,6 +64,8 @@ mod tests_explore;
 #[cfg(test)]
 mod tests_features;
 #[cfg(test)]
+mod tests_gaps;
+#[cfg(test)]
 mod tests_golden;
 #[cfg(test)]
 mod tests_grid;

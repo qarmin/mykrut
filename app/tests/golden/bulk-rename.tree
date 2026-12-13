@@ -253,7 +253,7 @@ t0-row-18-name Label "" "very long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 t0-row-18-size Label "" "5 B"
 t0-row-18-kind Label "" "text/plain"
 status-bar Group "" ""
-status Label "" "2 folders, 17 files | 3 selected (9.38 KB)"
+status Label "" "2 folders, 17 files | 3 files selected (9.38 KB)"
 dialog-backdrop Group "" ""
 dialog Dialog "Bulk rename" ""
 dialog-title Heading "" "Bulk rename"

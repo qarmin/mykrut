@@ -1,0 +1,134 @@
+use std::fs;
+
+use zelazo::app::Modifiers;
+
+use crate::{
+    archive::{ArchiveFormat, ExtractError},
+    menu::{Action, actions_for},
+    model::{Dialog, Msg},
+    tests::{fixture, harness, wait_for},
+};
+
+fn select_row(h: &mut zelazo::test::Harness<crate::model::FileManager>, name: &str, modifiers: Modifiers) {
+    wait_for(h, "listing", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == name)
+    });
+    let row = h.app().tab().entries().position(|e| e.name() == name).unwrap();
+    h.send(Msg::RowDown {
+        row,
+        modifiers,
+        clicks: 1,
+    });
+    h.settle();
+}
+
+#[test]
+fn copy_path_puts_the_selected_paths_on_the_text_clipboard() {
+    let dir = fixture("copy-path");
+    let mut h = harness(&dir);
+    select_row(&mut h, "a.txt", Modifiers::NONE);
+    let index = actions_for(true, false)
+        .iter()
+        .position(|a| *a == Action::CopyPath)
+        .unwrap();
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt");
+    h.send(Msg::OpenMenu(120.0, 120.0, row));
+    h.send(Msg::MenuPick(index));
+    h.settle();
+    assert_eq!(h.clipboard().as_deref(), Some(dir.join("a.txt").to_str().unwrap()));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn several_selected_folders_open_in_several_tabs() {
+    let dir = fixture("new-tabs");
+    fs::create_dir(dir.join("sub2")).unwrap();
+    let mut h = harness(&dir);
+    select_row(&mut h, "sub", Modifiers::NONE);
+    select_row(&mut h, "sub2", Modifiers::CTRL);
+    assert_eq!(h.app().selected_folders().len(), 2);
+    select_row(&mut h, "a.txt", Modifiers::CTRL);
+    assert!(h.app().selected_folders().is_empty());
+    select_row(&mut h, "a.txt", Modifiers::CTRL);
+    h.send(Msg::OpenInNewTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
+    let dir = fixture("zip-password");
+    let items = [dir.join("a.txt")];
+    let archive = crate::archive::compress(&dir, "secret.zip", &items, Some("pw")).unwrap();
+    assert!(matches!(
+        crate::archive::extract(&archive, None),
+        Err(ExtractError::NeedsPassword)
+    ));
+    let out = crate::archive::extract(&archive, Some("pw")).ok().unwrap();
+    assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hello");
+    let tarball = crate::archive::compress(&dir, "plain.tar.gz", &items, Some("ignored")).unwrap();
+    assert!(crate::archive::extract(&tarball, None).is_ok());
+
+    let mut h = harness(&dir);
+    select_row(&mut h, "a.txt", Modifiers::NONE);
+    h.send(Msg::StartCompress);
+    h.settle();
+    assert!(matches!(h.app().dialog, Some(Dialog::Compress(_))));
+    h.send(Msg::CompressFormat(ArchiveFormat::SevenZ));
+    h.settle();
+    assert_eq!(h.app().dialog_text, "a.txt.7z");
+    h.rect("compress-password").unwrap();
+    h.send(Msg::CompressFormat(ArchiveFormat::Tar));
+    h.settle();
+    h.rect("compress-password").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_status_bar_tells_files_from_folders_and_counts_what_a_folder_holds() {
+    let dir = fixture("status-summary");
+    fs::write(dir.join("sub").join("inner.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    select_row(&mut h, "sub", Modifiers::NONE);
+    assert!(
+        h.app().tab().status().ends_with("sub selected (containing 1 item)"),
+        "{}",
+        h.app().tab().status()
+    );
+    select_row(&mut h, "a.txt", Modifiers::CTRL);
+    assert!(
+        h.app()
+            .tab()
+            .status()
+            .ends_with("1 folder selected (containing 1 item), 1 file (5 B)"),
+        "{}",
+        h.app().tab().status()
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_grid_has_its_own_sort_buttons() {
+    let dir = fixture("grid-sort");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.click("t0-gridsort-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().sort.key, crate::listing::SortKey::Size);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn right_clicking_the_trash_entry_asks_to_empty_the_trash() {
+    let dir = fixture("trash-entry");
+    let mut h = harness(&dir);
+    let trash = h.app().places.iter().position(|p| p.icon == "trash").unwrap();
+    h.context_click(format!("place-{trash}").as_str()).unwrap();
+    h.settle();
+    assert!(matches!(h.app().dialog, Some(Dialog::ConfirmEmptyTrash)));
+    fs::remove_dir_all(&dir).unwrap();
+}

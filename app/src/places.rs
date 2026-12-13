@@ -13,6 +13,8 @@ use crate::{
     view::{fill, fixed},
 };
 
+const TRASH_ICON: &str = "trash";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
     pub name: String,
@@ -45,7 +47,7 @@ pub fn standard_places() -> Vec<Place> {
         places.push(Place {
             name: "Trash".to_owned(),
             path: trash,
-            icon: "trash",
+            icon: TRASH_ICON,
         });
     }
     let fs_root = crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from);
@@ -133,7 +135,7 @@ impl FileManager {
                 p.icon,
                 &p.path == current,
                 Msg::Go(p.path.clone()),
-                None,
+                (p.icon == TRASH_ICON).then_some(Msg::EmptyTrash),
             ));
             if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
                 items.push(progress_bar("root-usage", "Used space", fraction));
@@ -223,18 +225,27 @@ impl FileManager {
                 self.save_bookmarks();
             }
             Msg::OpenInNewTab => {
-                let target = match self.tab().selected_entries().as_slice() {
-                    [entry] if entry.is_dir() => Some(entry.path.clone()),
-                    _ => None,
-                };
-                if let Some(path) = target {
+                let folders = self.selected_folders();
+                let mut loads = Vec::new();
+                for path in folders {
                     self.new_tab();
-                    return self.tab_mut().navigate(path, false);
+                    loads.push(self.tab_mut().navigate(path, false));
                 }
+                return Task::batch(loads);
             }
             _ => {}
         }
         Task::none()
+    }
+
+    /// The selected items when every one of them is a folder, else none.
+    pub(crate) fn selected_folders(&self) -> Vec<PathBuf> {
+        let selected = self.tab().selected_entries();
+        if selected.iter().all(|e| e.is_dir()) {
+            selected.iter().map(|e| e.path.clone()).collect()
+        } else {
+            Vec::new()
+        }
     }
 
     fn save_bookmarks(&self) {

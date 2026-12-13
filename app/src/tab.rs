@@ -77,6 +77,7 @@ pub struct Tab {
 
 /// How many entries of a big folder are shown before the rest has been read.
 const HEAD: usize = 2000;
+const COUNTED_FOLDERS: usize = 20;
 
 impl Tab {
     pub fn new(id: u64, path: PathBuf) -> Self {
@@ -265,6 +266,46 @@ impl Tab {
         self.current.parent().is_some()
     }
 
+    /// What is selected, files apart from folders; folders also say how many items they hold, for up to
+    /// `COUNTED_FOLDERS` of them (each one is a directory read).
+    fn selection_summary(&self) -> Option<String> {
+        use crate::format_util::human_size;
+        let selected = self.selected_entries();
+        let (folders, files): (Vec<&FileEntry>, Vec<&FileEntry>) = selected.iter().partition(|e| e.is_dir());
+        if selected.is_empty() {
+            return None;
+        }
+        let bytes = human_size(self.selected.bytes());
+        let items_in = |dirs: &[&FileEntry]| {
+            (dirs.len() <= COUNTED_FOLDERS).then(|| {
+                let count: usize = dirs
+                    .iter()
+                    .map(|d| std::fs::read_dir(&d.path).map_or(0, std::iter::Iterator::count))
+                    .sum();
+                format!("containing {count} {}", if count == 1 { "item" } else { "items" })
+            })
+        };
+        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let text = match (folders.as_slice(), files.as_slice()) {
+            ([], [file]) => format!("{} selected ({bytes})", file.name()),
+            ([folder], []) => match items_in(&[folder]) {
+                Some(inside) => format!("{} selected ({inside})", folder.name()),
+                None => format!("{} selected", folder.name()),
+            },
+            (dirs, []) => {
+                let head = format!("{} selected", plural(dirs.len(), "folder", "folders"));
+                items_in(dirs).map_or(head.clone(), |inside| format!("{head} ({inside})"))
+            }
+            ([], many) => format!("{} selected ({bytes})", plural(many.len(), "file", "files")),
+            (dirs, many) => {
+                let head = format!("{} selected", plural(dirs.len(), "folder", "folders"));
+                let head = items_in(dirs).map_or(head.clone(), |inside| format!("{head} ({inside})"));
+                format!("{head}, {} ({bytes})", plural(many.len(), "file", "files"))
+            }
+        };
+        Some(text)
+    }
+
     pub fn status(&self) -> String {
         if let Some(error) = &self.error {
             return error.clone();
@@ -287,13 +328,8 @@ impl Tab {
             plural(folders, "folder", "folders"),
             plural(files, "file", "files")
         );
-        if !self.selected.is_empty() {
-            let _ = write!(
-                text,
-                " | {} selected ({})",
-                self.selected.len(),
-                crate::format_util::human_size(self.selected.bytes())
-            );
+        if let Some(summary) = self.selection_summary() {
+            let _ = write!(text, " | {summary}");
         }
         text
     }

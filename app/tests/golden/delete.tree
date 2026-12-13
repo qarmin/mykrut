@@ -253,7 +253,7 @@ t0-row-18-name Label "" "very long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 t0-row-18-size Label "" "5 B"
 t0-row-18-kind Label "" "text/plain"
 status-bar Group "" ""
-status Label "" "2 folders, 17 files | 2 selected (3.32 KB)"
+status Label "" "2 folders, 17 files | 2 files selected (3.32 KB)"
 dialog-backdrop Group "" ""
 dialog Dialog "Delete permanently" ""
 dialog-title Heading "" "Delete permanently"

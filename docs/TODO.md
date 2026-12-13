@@ -13,11 +13,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Gallery: cells keep a fixed width and share the free width of a line as gaps (`slot_width`), clicks in the gaps go to the background like in Nemo; Ctrl+wheel and the touchpad pinch resize the items (`on_pinch` on the pane, `Msg::ZoomBy`); Ctrl+0 resets the size; missing: the same Ctrl+wheel zoom in the list view (row height).
 - Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
 - Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).
-- Context menus (copy, cut, paste, rename, trash, delete permanently, restore in the trash, open with, compress exist); missing from the Slint version: "Copy path" (zelazo has no text clipboard, needs `Task::copy_text`), "Open in new tabs" for several selected folders, "Empty trash" in the sidebar menu of the trash entry.
-- Compress dialog: the format comes from the extension typed in the name (hint in the dialog); the Slint version had a format selector and an optional password for zip / 7z.
-- Grid view has no sort control (sorting is by the list headers only; the Slint version sorted both through the same state).
-- Status bar selection summary is "N selected (size)"; the Slint version told files and folders apart and counted direct items of selected folders (capped).
-- Split ratio of the two panes is not persisted (the Slint version saved `split-ratio`).
+- Context menus (copy, cut, paste, rename, trash, delete permanently, restore in the trash, open with, compress exist);; "Copy path" uses the text clipboard, "Open in new tabs" opens every selected folder, the trash entry of the sidebar has "Empty trash" on right click.
 
 ## File operations (glue to port off Slint)
 

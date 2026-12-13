@@ -5,6 +5,7 @@ use zelazo::{
 };
 
 use crate::{
+    archive::ArchiveFormat,
     format_util::human_size,
     model::{Dialog, FileManager, Msg},
     transfer::Transfer,
@@ -14,8 +15,6 @@ use crate::{
 pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
 }
-
-const ARCHIVE_FORMATS_HINT: &str = "The extension picks the format: .zip .7z .tar .tar.gz .tar.xz";
 
 /// What is worth telling about a name being typed for a new or renamed item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,7 +161,7 @@ impl FileManager {
         );
         let mut body = vec![field, buttons];
         if matches!(dialog_kind, Dialog::Compress(_)) {
-            body.insert(0, muted("dialog-hint", ARCHIVE_FORMATS_HINT));
+            body.splice(0..0, self.compress_options(cx));
         } else if let Some(hint) = NameHint::of(&self.dialog_text).filter(|_| *dialog_kind != Dialog::ConnectServer) {
             body.insert(1, muted("dialog-name-hint", hint.text()));
         }
@@ -197,6 +196,41 @@ impl FileManager {
             ),
             Msg::DialogCancel,
         )
+    }
+
+    fn compress_options(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
+        let chosen = ArchiveFormat::of_name(&self.dialog_text);
+        let formats = row(
+            cx,
+            "compress-formats",
+            Space::Xs,
+            ArchiveFormat::ALL.map(|format| {
+                let id = format!("compress-format{}", format.extension());
+                let label = format.extension().trim_start_matches('.');
+                let pick = button(cx, &id, label);
+                let pick = if format == chosen {
+                    pick.primary()
+                } else {
+                    pick.secondary()
+                };
+                pick.on_press(Msg::CompressFormat(format))
+            }),
+        );
+        let mut options = vec![formats];
+        if chosen.takes_password() {
+            options.push(
+                text_input(
+                    cx,
+                    "compress-password",
+                    "Password (optional)",
+                    self.compress_password.clone(),
+                )
+                .masked(true)
+                .build()
+                .on_input(Msg::CompressPassword),
+            );
+        }
+        options
     }
 
     fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {

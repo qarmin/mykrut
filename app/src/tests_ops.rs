@@ -563,7 +563,7 @@ fn compress_and_extract_round_trip() {
     let dir = fixture("archive");
     fs::write(dir.join("one.txt"), b"one").unwrap();
     for name in ["pack.zip", "pack.tar.gz"] {
-        let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")]).unwrap();
+        let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")], None).unwrap();
         assert!(crate::archive::is_archive_path(&archive));
         let out = crate::archive::extract(&archive, None).ok().unwrap();
         assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");

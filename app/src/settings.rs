@@ -46,6 +46,9 @@ pub struct PersistedSettings {
     pub window_maximized: bool,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u32,
+    /// Share of the width the left pane takes in the split view.
+    #[serde(default = "default_split_ratio")]
+    pub split_ratio: f32,
     /// Generated-thumbnail resolution: 0=Normal 1=Large 2=X-Large 3=XX-Large.
     #[serde(default = "default_thumb_size")]
     pub thumb_size: u8,
@@ -90,6 +93,12 @@ fn default_grid_px() -> u32 {
     DEFAULT_GRID_PX
 }
 
+pub const DEFAULT_SPLIT_RATIO: f32 = 0.5;
+
+fn default_split_ratio() -> f32 {
+    DEFAULT_SPLIT_RATIO
+}
+
 fn default_sidebar_width() -> u32 {
     220
 }
@@ -121,6 +130,7 @@ impl Default for PersistedSettings {
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),
+            split_ratio: default_split_ratio(),
             thumb_size: default_thumb_size(),
             icon_style: 0,
             col_size_visible: true,

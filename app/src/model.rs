@@ -22,6 +22,8 @@ pub const MAX_COLUMN: f32 = 400.0;
 
 pub use crate::msg::{Dialog, MenuState, Msg};
 
+const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
+
 pub struct FileManager {
     pub places: Vec<Place>,
     pub root_usage: Option<f32>,
@@ -35,6 +37,7 @@ pub struct FileManager {
     pub folder_sorts: std::collections::HashMap<std::path::PathBuf, Sort>,
     pub dialog: Option<Dialog>,
     pub dialog_text: String,
+    pub compress_password: String,
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
     pub band: Option<crate::band::Band>,
@@ -108,6 +111,7 @@ impl FileManager {
                 .collect(),
             dialog: None,
             dialog_text: String::new(),
+            compress_password: String::new(),
             menu: None,
             status_note: None,
             band: None,
@@ -152,7 +156,7 @@ impl FileManager {
             saved_maximized: persisted.window_maximized,
             open_with: None,
             split: None,
-            split_ratio: 0.5,
+            split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
         }
     }
@@ -409,6 +413,7 @@ impl FileManager {
                         [single] => crate::archive::default_archive_name(single),
                         _ => "archive.zip".to_owned(),
                     };
+                    self.compress_password.clear();
                     self.start_dialog(Dialog::Compress(paths), name);
                 }
             }
@@ -419,6 +424,8 @@ impl FileManager {
                 }
             }
             Msg::DialogInput(text) => self.dialog_text = text,
+            Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
+            Msg::CompressPassword(text) => self.compress_password = text,
             Msg::DialogOk => return self.confirm_dialog(),
             Msg::DialogCancel => self.dialog = None,
             Msg::Finished(result) => {
@@ -456,7 +463,7 @@ impl FileManager {
                 self.sidebar_px = px.clamp(120.0, 500.0);
                 self.persist();
             }
-            Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(0.1, 0.9),
+            Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             Msg::Activate(tab, inner) => {
                 if tab < self.tabs.len() {
                     self.set_active(tab);
@@ -565,6 +572,7 @@ impl FileManager {
         settings.auto_refresh = self.auto_refresh;
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
+        settings.split_ratio = self.split_ratio;
         settings.icon_style = u8::from(self.mono_icons);
         [
             settings.col_size_visible,
