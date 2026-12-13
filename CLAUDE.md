@@ -32,7 +32,7 @@ Linux file manager in Rust on the zelazo GUI framework (git dependency) with ima
 
 - `README.md` what it is and how to run it.
 - `docs/results/PERFORMANCE.md` measurements of the in-tree benchmarks and how to reproduce them.
-- `docs/COMPARISONS.md` feature comparison with cosmic-files; update the matrix when a feature lands.
+- `docs/COMPARISONS.md` feature matrix as a table, one column per compared file manager (Nemo, mykrut; cosmic-files to come); update the mykrut column when a feature lands.
 - `docs/EXTERNAL_DEPS.md` problems in zelazo, imagia and other dependencies, with workarounds.
 - `docs/TODO.md` open work only; delete an item when it is done.
 - `docs/DECISIONS.md` design decisions with the reason for each, non-goals and open questions; read before changing the design.

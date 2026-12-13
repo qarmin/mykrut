@@ -5,7 +5,6 @@ ___*
 *.png
 *.jpg
 *.gz
-docs/COMPARISONS.md
 binaries/
 tmp/
 core.[0-9]*
