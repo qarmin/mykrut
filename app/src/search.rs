@@ -9,7 +9,7 @@ use std::{
 use mykrut_core::{FileEntry, LocalFs};
 use walkdir::WalkDir;
 use zelazo::{
-    app::{Element, Inbox, Space, Task, ViewCx},
+    app::{Element, Space, Task, ViewCx},
     widgets::{ElementExt, button, muted, row, text_input},
 };
 
@@ -130,19 +130,17 @@ impl FileManager {
             }
             Msg::SearchStart { tab, generation } => {
                 let hidden = self.show_hidden;
-                let inbox = self.inbox.clone();
                 if let Some(t) = self.tabs.iter().find(|t| t.id == tab)
                     && let Some(search) = &t.search
                     && search.generation.load(Ordering::Acquire) == generation
                 {
-                    spawn_walk(
+                    return spawn_walk(
                         t.current.clone(),
                         search.query.trim().to_owned(),
                         hidden,
                         search.generation.clone(),
                         generation,
                         tab,
-                        inbox,
                     );
                 }
             }
@@ -212,16 +210,15 @@ fn spawn_walk(
     generation: Arc<AtomicU64>,
     mine: u64,
     tab: u64,
-    inbox: Inbox<Msg>,
-) {
-    std::thread::spawn(move || {
+) -> Task<Msg> {
+    Task::stream(move |sender| {
         walk(&root, &query, hidden, &generation, mine, &|hits| {
-            inbox.send(Msg::SearchBatch {
+            sender.send(Msg::SearchBatch {
                 tab,
                 generation: mine,
                 hits,
             });
         });
-        inbox.send(Msg::SearchDone { tab, generation: mine });
-    });
+        Msg::SearchDone { tab, generation: mine }
+    })
 }

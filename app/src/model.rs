@@ -80,7 +80,7 @@ impl FileManager {
         let persisted = crate::settings::load();
         crate::icons::set_mono(persisted.icon_style == 1);
         let inbox = Inbox::new();
-        let mut first = Tab::new(0, start, inbox.clone());
+        let mut first = Tab::new(0, start);
         if persisted.view_mode == 1 {
             first.mode = ViewMode::Grid;
         }

@@ -7,7 +7,6 @@ State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (n
 ### Priorities
 
 1. **`virtual_grid` widens its cells to share the row**, while a file manager wants fixed-width cells (the item size) with a column count from the width. mykrut keeps a `virtual_list` of rows of cells and uses `VirtualList::of_items` (made public on the zelazo branch `mykrut-support`) for `on_visible`; arrow keys, scrolling and the rubber band are still computed by hand. A `fixed_cell_width` mode of `virtual_grid` would remove that.
-4. **Not checked since `Task::stream` landed:** whether copy progress and the chunks of a listing (now an `Inbox` created before `run_app`) can use it instead.
 5. **Dragging files out of the window.** There is no drag source outside the window (only `on_files` from outside). The file clipboard (`Task::copy_files_to_clipboard`) is used, but it has no cut/copy flag, so a cut is remembered inside the application only.
 6. **A table for a file manager**: `table` has no icons in cells, no multi-row selection, no custom virtualised rows and no real column resize event. Built by hand from `virtual_list` plus a custom header (sorting with an arrow, a resize handle).
 7. **`tabs` as a "bar only" variant with a close button and icons.** The widget wraps the content in a panel with padding; a custom bar (`Role::Tab`) was written.

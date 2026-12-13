@@ -6,7 +6,7 @@ use std::{
 };
 
 use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
-use zelazo::app::{Inbox, Modifiers, Task};
+use zelazo::app::{Modifiers, Task};
 
 use crate::{
     listing::{self, SortKey},
@@ -68,16 +68,14 @@ pub struct Tab {
     pub type_ahead: Option<TypeAhead>,
     pub mode: ViewMode,
     pub search: Option<Search>,
-    inbox: Inbox<Msg>,
 }
 
 /// How many entries of a big folder are shown before the rest has been read.
 const HEAD: usize = 2000;
 
 impl Tab {
-    pub fn new(id: u64, path: PathBuf, inbox: Inbox<Msg>) -> Self {
+    pub fn new(id: u64, path: PathBuf) -> Self {
         Self {
-            inbox,
             id,
             path_text: path.display().to_string(),
             current: path,
@@ -105,7 +103,7 @@ impl Tab {
 
     /// A new tab on the same folder, without its listing.
     pub fn duplicate(&self, id: u64) -> Self {
-        let mut tab = Self::new(id, self.current.clone(), self.inbox.clone());
+        let mut tab = Self::new(id, self.current.clone());
         tab.mode = self.mode;
         tab
     }
@@ -120,15 +118,15 @@ impl Tab {
         self.listing_token += 1;
         self.loading = true;
         self.partial = false;
-        let (token, tab, path, inbox) = (self.listing_token, self.id, self.current.clone(), self.inbox.clone());
-        Task::run(move || Msg::Listed {
+        let (token, tab, path) = (self.listing_token, self.id, self.current.clone());
+        Task::stream(move |sender| Msg::Listed {
             tab,
             token,
             result: crate::mock_chaos::gate("listing")
                 .and_then(|()| {
                     LocalFs::list_streaming(&path, HEAD, |mut chunk| {
                         mykrut_core::trash_io::apply_deletion_times(&mut chunk);
-                        inbox.send(Msg::ListedChunk {
+                        sender.send(Msg::ListedChunk {
                             tab,
                             token,
                             entries: Arc::new(chunk),
