@@ -292,6 +292,7 @@ impl FileManager {
                     self.band_step(at, delta, layout);
                 }
             }
+            Msg::BandEnd => self.band = None,
             Msg::DropOver { tab, row, over } => {
                 if over && self.drag_files {
                     self.drop_target = Some((tab, row));

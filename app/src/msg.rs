@@ -57,6 +57,8 @@ pub enum Msg {
         row: usize,
         over: bool,
     },
+    /// The button that began a rubber band on the background was released: the outline goes away.
+    BandEnd,
     OpenMenu(f32, f32, Option<usize>),
     CloseMenu,
     MenuPick(usize),

@@ -10,7 +10,6 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## UI components (port from the old `.slint` files)
 
-- Bug: when the mouse button is released after a rubber band selection, the selection outline (`band::outline`) does not disappear; reproduce in a real window (`just run-mock`), check whether `Msg::DragEnd` / the pointer-up reaches the pane and `self.band` is cleared (the harness test `dragging_across_grid_cells_selects_a_block_and_draws_the_outline` may not cover a release outside the pane).
 - Gallery: cells keep a fixed width and share the free width of a line as gaps (`slot_width`), clicks in the gaps go to the background like in Nemo; Ctrl+wheel and the touchpad pinch resize the items (`on_pinch` on the pane, `Msg::ZoomBy`); missing: the same Ctrl+wheel zoom in the list view (row height), keyboard Ctrl+0 to reset the size.
 - Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
 - Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).

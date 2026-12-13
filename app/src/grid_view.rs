@@ -116,6 +116,7 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_drag(crate::band::drag_handler(active, ti, origin, layout))
             .on_files(crate::list_view::drop_message);

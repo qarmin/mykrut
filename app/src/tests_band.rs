@@ -242,3 +242,37 @@ fn a_folder_under_dragged_files_is_marked_as_the_target_until_they_leave_or_land
     assert_eq!(h.app().drop_target, None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_outline_of_a_band_goes_away_when_the_button_is_released() {
+    let dir = many("band-release", 3);
+    let mut h = harness(&dir);
+    h.settle();
+    let last = h.rect("t0-row-3").unwrap();
+    let first = h.rect("t0-row-1").unwrap();
+    h.press_down(Selector::Point(last.x + 100.0, last.y + 200.0)).unwrap();
+    h.drag_to(first.x + 100.0, first.y + 5.0).unwrap();
+    h.settle();
+    h.rect("band").unwrap();
+    h.release(Selector::Point(first.x + 100.0, first.y + 5.0)).unwrap();
+    h.settle();
+    h.rect("band").unwrap_err();
+    assert!(h.app().band.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_outline_of_a_band_that_began_on_a_row_goes_away_when_the_button_is_released() {
+    let dir = many("band-release-row", 20);
+    let mut h = harness(&dir);
+    h.settle();
+    let from = h.rect("t0-row-2").unwrap();
+    let to = h.rect("t0-row-5").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.settle();
+    h.release(Selector::Point(to.x + 40.0, to.y + 5.0)).unwrap();
+    h.settle();
+    assert!(h.app().band.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}

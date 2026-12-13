@@ -671,6 +671,6 @@ fn the_context_menu_opens_where_the_pointer_is_in_the_window() {
         "{at:?} vs {:?}",
         (x, y)
     );
-    assert!(h.rect("context-menu").is_ok());
+    h.rect("context-menu").unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 }
