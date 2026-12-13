@@ -1,0 +1,139 @@
+use mykrut_core::ThumbSize;
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    theme::Theme,
+    widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider},
+};
+
+use crate::{
+    dialogs::dismissable,
+    model::{FileManager, Msg},
+};
+
+const THUMB_SIZES: [ThumbSize; 4] = [
+    ThumbSize::Normal,
+    ThumbSize::Large,
+    ThumbSize::XLarge,
+    ThumbSize::XxLarge,
+];
+
+pub fn thumb_size_from_index(index: u8) -> ThumbSize {
+    THUMB_SIZES
+        .get(usize::from(index))
+        .copied()
+        .unwrap_or(ThumbSize::XLarge)
+}
+
+pub fn theme_for(dark: bool) -> Theme {
+    if dark { Theme::dark() } else { Theme::light() }
+}
+
+impl FileManager {
+    pub(crate) fn apply_settings(&mut self, msg: &Msg) -> Task<Msg> {
+        match msg {
+            Msg::OpenSettings => self.settings_open = true,
+            Msg::CloseSettings => self.settings_open = false,
+            Msg::SetDarkTheme(dark) => {
+                self.dark_theme = *dark;
+                self.persist();
+                return Task::set_theme(theme_for(*dark));
+            }
+            Msg::SetThumbSize(index) => {
+                self.thumb_size_index = *index;
+                self.thumbs.size = thumb_size_from_index(*index);
+                self.thumbs.clear();
+                self.persist();
+                return self.pump_thumbnails();
+            }
+            Msg::ResizeColumn(index, width) => {
+                if let Some(slot) = self.col_widths.get_mut(*index) {
+                    *slot = width.clamp(crate::model::MIN_COLUMN, crate::model::MAX_COLUMN);
+                    self.persist();
+                }
+            }
+            Msg::SetMonoIcons(mono) => {
+                self.mono_icons = *mono;
+                crate::icons::set_mono(*mono);
+                self.persist();
+            }
+            Msg::SetColumn(index, visible) => {
+                if let Some(slot) = self.columns.get_mut(*index) {
+                    *slot = *visible;
+                    self.persist();
+                }
+            }
+            Msg::SetItemSize(px) => {
+                self.item_size = (*px).clamp(64, 256);
+                self.persist();
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    pub(crate) fn settings_dialog(&self, cx: &ViewCx) -> Element<Msg> {
+        let theme = radio_group(
+            cx,
+            "set-theme",
+            "Theme",
+            ["Dark", "Light"],
+            Some(usize::from(!self.dark_theme)),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetDarkTheme(i == 0));
+        let thumbs = radio_group(
+            cx,
+            "set-thumbs",
+            "Thumbnail size",
+            ["128", "256", "512", "1024"],
+            Some(usize::from(self.thumb_size_index)),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetThumbSize(i as u8));
+        let item = slider("set-item", "Item size", f64::from(self.item_size), 64.0..=256.0)
+            .step(16.0)
+            .on_change(|v| Msg::SetItemSize(v as u32));
+        let hidden = checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden);
+        let column = |i: usize, key: &str, name: &str| {
+            checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true))
+                .on_toggle(move |v| Msg::SetColumn(i, v))
+        };
+        let columns = row(
+            cx,
+            "set-columns",
+            Space::Md,
+            [
+                column(0, "set-col-size", "Size"),
+                column(1, "set-col-modified", "Modified"),
+                column(2, "set-col-kind", "Type"),
+            ],
+        );
+        let body = [
+            label("set-theme-title", "Theme"),
+            theme,
+            label("set-thumb-title", "Thumbnail size (px)"),
+            thumbs,
+            label("set-item-title", "Grid item size"),
+            item,
+            hidden,
+            checkbox(cx, "set-mono-icons", "Monochrome file icons", self.mono_icons).on_toggle(Msg::SetMonoIcons),
+            checkbox(
+                cx,
+                "set-auto-refresh",
+                "Refresh automatically when files change (experimental)",
+                self.auto_refresh,
+            )
+            .on_toggle(Msg::SetAutoRefresh),
+            label("set-col-title", "List columns"),
+            columns,
+            muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
+            row(
+                cx,
+                "set-buttons",
+                Space::Sm,
+                [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
+            ),
+        ];
+        dismissable(dialog(cx, "settings-dialog", "Settings", body), Msg::CloseSettings)
+    }
+}

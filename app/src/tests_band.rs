@@ -1,0 +1,185 @@
+use std::fs;
+
+use zelazo::test::Selector;
+
+use crate::{
+    model::Msg,
+    tests::{fixture, harness},
+};
+
+fn many(name: &str, n: usize) -> std::path::PathBuf {
+    let dir = fixture(name);
+    for i in 0..n {
+        fs::write(dir.join(format!("f{i:02}.txt")), b"x").unwrap();
+    }
+    dir
+}
+
+fn names(h: &zelazo::test::Harness<crate::model::FileManager>) -> Vec<String> {
+    let app = h.app();
+    let mut v: Vec<String> = app
+        .tab()
+        .entries()
+        .filter(|e| app.tab().selected.contains(&e.path))
+        .map(|e| e.name().to_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn dragging_over_rows_selects_the_rows_in_between() {
+    let dir = many("band-list", 20);
+    let mut h = harness(&dir);
+    h.settle();
+    let from = h.rect("t0-row-2").unwrap();
+    let to = h.rect("t0-row-5").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.settle();
+    let selected = names(&h);
+    assert_eq!(selected.len(), 4, "{selected:?}");
+    h.save_png(std::path::Path::new("../tmp/band_list.png")).unwrap();
+}
+
+#[test]
+fn dragging_from_the_empty_area_below_the_rows_selects_upwards() {
+    let dir = many("band-empty", 3);
+    let mut h = harness(&dir);
+    h.settle();
+    let last = h.rect("t0-row-3").unwrap();
+    let first = h.rect("t0-row-1").unwrap();
+    h.press_down(Selector::Point(last.x + 100.0, last.y + 200.0)).unwrap();
+    h.drag_to(first.x + 100.0, first.y + 5.0).unwrap();
+    h.settle();
+    assert_eq!(names(&h), ["a.txt", "f00.txt", "f01.txt", "f02.txt"]);
+}
+
+#[test]
+fn ctrl_drag_keeps_the_earlier_selection() {
+    let dir = many("band-ctrl", 20);
+    let mut h = harness(&dir);
+    h.settle();
+    h.send(Msg::SelectAll);
+    h.send(Msg::RowDown {
+        row: 0,
+        modifiers: zelazo::app::Modifiers::CTRL,
+        clicks: 1,
+    });
+    h.settle();
+    assert_eq!(h.app().tab().selected.len(), 21);
+}
+
+#[test]
+fn dragging_across_grid_cells_selects_a_block_and_draws_the_outline() {
+    let dir = many("band-grid", 30);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    let a = h.rect("t0-cell-1").unwrap();
+    let b = h.rect("t0-cell-6").unwrap();
+    h.press_down(Selector::Point(a.x + 20.0, a.y + 20.0)).unwrap();
+    h.drag_to(b.x + 20.0, b.y + 20.0).unwrap();
+    h.settle();
+    let selected = names(&h);
+    assert!(selected.len() >= 4, "{selected:?}");
+    assert!(h.rect("band").is_ok(), "the band outline is drawn");
+    h.save_png(std::path::Path::new("../tmp/band_grid.png")).unwrap();
+}
+
+#[test]
+fn the_empty_area_of_the_grid_does_not_light_up_under_the_pointer() {
+    let dir = many("hover-grid", 40);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.hover(Selector::Point(5.0, 5.0)).unwrap();
+    h.settle();
+    h.assert_no_visual_change(|h| {
+        h.hover(Selector::Point(880.0, 300.0)).unwrap();
+        h.settle();
+    });
+}
+
+#[test]
+fn dragging_a_selected_row_onto_the_other_pane_moves_it_there() {
+    let dir = many("drag-files", 3);
+    let dest = dir.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dest.clone()))));
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    let row = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "f01.txt"))
+        .unwrap();
+    let key = format!("t0-row-{row}");
+    h.click(key.as_str()).unwrap();
+    h.settle();
+    h.drag(key.as_str(), "t1-files-pane").unwrap();
+    crate::tests::wait_for(&mut h, "move", |app| {
+        app.transfer.is_none() && dest.join("f01.txt").exists()
+    });
+    assert!(!dir.join("f01.txt").exists(), "same device: moved");
+    assert!(dir.join("f00.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_an_unselected_row_still_draws_a_band() {
+    let dir = many("drag-band", 6);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let from = h.rect("t0-row-1").unwrap();
+    let to = h.rect("t0-row-3").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.settle();
+    assert_eq!(names(&h).len(), 3);
+    assert!(h.app().transfer.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_a_selected_row_onto_a_folder_moves_it_inside() {
+    let dir = many("drag-folder", 3);
+    let dest = dir.join("aaa-dest");
+    fs::create_dir_all(&dest).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let row_of = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        (0..h.app().tab().len())
+            .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == name))
+            .unwrap()
+    };
+    let (file, folder) = (row_of(&h, "f01.txt"), row_of(&h, "aaa-dest"));
+    h.click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    h.drag(format!("t0-row-{file}").as_str(), format!("t0-row-{folder}").as_str())
+        .unwrap();
+    crate::tests::wait_for(&mut h, "move", |app| {
+        app.transfer.is_none() && dest.join("f01.txt").exists()
+    });
+    assert!(!dir.join("f01.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_selected_rows_says_what_is_being_dragged() {
+    let dir = many("drag-note", 3);
+    let mut h = harness(&dir);
+    h.settle();
+    h.click("t0-row-1").unwrap();
+    h.settle();
+    let from = h.rect("t0-row-1").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(from.x + 60.0, from.y + 60.0).unwrap();
+    h.settle();
+    assert!(h.app().status().contains("Dragging 1 item"), "{}", h.app().status());
+    h.release("t0-row-1").unwrap();
+    h.settle();
+    assert!(!h.app().status().contains("Dragging"), "{}", h.app().status());
+    fs::remove_dir_all(&dir).unwrap();
+}

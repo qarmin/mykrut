@@ -1,7 +1,7 @@
 //! Persisted user settings (theme, view mode, hidden toggle, sort).
 //!
 //! Lives at `$XDG_CONFIG_HOME/fm/data/settings.toml`. Missing / malformed file
-//! is treated as "use defaults" — we never panic on user data.
+//! is treated as "use defaults" - we never panic on user data.
 
 use std::path::PathBuf;
 
@@ -13,7 +13,7 @@ pub struct PersistedSettings {
     #[serde(default = "default_true")]
     pub dark_theme: bool,
     /// 0=list, 1=gallery. View mode is decoupled from element size since
-    /// v0.2 — old configs with values 1..4 are migrated to gallery+item_size.
+    /// v0.2 - old configs with values 1..4 are migrated to gallery+item_size.
     #[serde(default)]
     pub view_mode: u8,
     /// Discrete element-size step shared by list + gallery (1..=7, default 3).
@@ -21,6 +21,9 @@ pub struct PersistedSettings {
     pub item_size: u8,
     #[serde(default)]
     pub show_hidden: bool,
+    /// Grid item size in pixels (64..=256).
+    #[serde(default = "default_grid_px")]
+    pub grid_px: u32,
     /// 0=name, 1=size, 2=mtime, 3=kind
     #[serde(default)]
     pub sort_key: u8,
@@ -50,11 +53,21 @@ pub struct PersistedSettings {
     pub col_modified_visible: bool,
     #[serde(default = "default_true")]
     pub col_kind_visible: bool,
+    /// Widths in pixels of the Size, Modified and Type columns.
+    #[serde(default = "default_col_widths")]
+    pub col_widths: [f32; 3],
     /// Upper bound on RAM held by loaded thumbnails, in MiB. Once reached, more
     /// images simply stop loading (they fall back to the generic icon) so a
     /// folder with thousands of large images can't exhaust memory. 0 = no cap.
     #[serde(default = "default_thumb_mem_budget_mb")]
     pub thumb_mem_budget_mb: u32,
+    /// Commands typed in the "Open with" dialog, most recent first.
+    #[serde(default)]
+    pub custom_commands: Vec<String>,
+}
+
+pub fn default_col_widths() -> [f32; 3] {
+    [90.0, 150.0, 140.0]
 }
 
 fn default_thumb_mem_budget_mb() -> u32 {
@@ -63,6 +76,10 @@ fn default_thumb_mem_budget_mb() -> u32 {
 
 fn default_thumb_size() -> u8 {
     2 // X-Large (512px) — matches the previous hard-coded value
+}
+
+fn default_grid_px() -> u32 {
+    128
 }
 
 fn default_sidebar_width() -> u32 {
@@ -88,6 +105,7 @@ impl Default for PersistedSettings {
             view_mode: 0,
             item_size: default_item_size(),
             show_hidden: false,
+            grid_px: default_grid_px(),
             sort_key: 0,
             sort_order: 0,
             auto_refresh: false,
@@ -98,13 +116,29 @@ impl Default for PersistedSettings {
             col_size_visible: true,
             col_modified_visible: true,
             col_kind_visible: true,
+            col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
+            custom_commands: Vec::new(),
         }
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_CONFIG: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The XDG config home; tests give every test thread its own so parallel tests cannot see each other's settings.
+pub fn config_home() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = TEST_CONFIG.with(|c| c.borrow().clone()) {
+        return Some(dir);
+    }
+    dirs::config_dir()
+}
+
 fn settings_path() -> Option<PathBuf> {
-    let dir = dirs::config_dir()?.join("mykrut").join("data");
+    let dir = config_home()?.join("mykrut").join("data");
     Some(dir.join("settings.toml"))
 }
 

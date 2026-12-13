@@ -1,0 +1,254 @@
+//! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
+
+use mykrut_core::copy_progress::Op;
+use zelazo::{
+    app::{DragMove, Element, Task},
+    ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token, tokens::color},
+};
+
+use crate::{
+    list_view::pane_msg,
+    model::{FileManager, Msg},
+    transfer::ClipboardJob,
+};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BandLayout {
+    List { row_h: f32 },
+    Grid { cols: usize, cell_w: f32, cell_h: f32 },
+}
+
+/// The rectangle in content coordinates of the scrolled list, from where the press began to the pointer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Band {
+    pub origin: (f32, f32),
+    pub cur: (f32, f32),
+    pub layout: BandLayout,
+}
+
+impl Band {
+    pub fn rect(&self) -> (f32, f32, f32, f32) {
+        (
+            self.origin.0.min(self.cur.0),
+            self.origin.1.min(self.cur.1),
+            self.origin.0.max(self.cur.0),
+            self.origin.1.max(self.cur.1),
+        )
+    }
+
+    /// Indexes of the items the rectangle touches, in order.
+    pub fn hits(&self, len: usize) -> Vec<usize> {
+        let (x0, y0, x1, y1) = self.rect();
+        let (y0, y1) = (y0.max(0.0), y1.max(0.0));
+        match self.layout {
+            BandLayout::List { row_h } => {
+                let first = (y0 / row_h).floor() as usize;
+                let last = ((y1 / row_h).floor() as usize).min(len.saturating_sub(1));
+                (first..=last).filter(|&i| i < len).collect()
+            }
+            BandLayout::Grid { cols, cell_w, cell_h } => {
+                if x1 < 0.0 {
+                    return Vec::new();
+                }
+                let cols = cols.max(1);
+                let (c0, c1) = (
+                    (x0.max(0.0) / cell_w).floor() as usize,
+                    ((x1 / cell_w).floor() as usize).min(cols - 1),
+                );
+                let (r0, r1) = ((y0 / cell_h).floor() as usize, (y1 / cell_h).floor() as usize);
+                let mut hits = Vec::new();
+                for row in r0..=r1.min(len / cols) {
+                    for col in c0..=c1 {
+                        let index = row * cols + col;
+                        if index < len {
+                            hits.push(index);
+                        }
+                    }
+                }
+                hits
+            }
+        }
+    }
+}
+
+/// A drag of the pressed node, which sits at `origin` in the content, becomes a step of the band.
+pub fn drag_handler(
+    active: bool,
+    ti: usize,
+    origin: (f32, f32),
+    layout: BandLayout,
+) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
+    move |d| {
+        pane_msg(
+            active,
+            ti,
+            Msg::Band {
+                at: (origin.0 + d.x, origin.1 + d.y),
+                delta: (d.dx, d.dy),
+                layout,
+            },
+        )
+    }
+}
+
+/// The release of a drag of the node that sits at `origin` in the content of a pane `pane_w` wide.
+pub fn drop_handler(
+    active: bool,
+    ti: usize,
+    origin: (f32, f32),
+    layout: BandLayout,
+    pane_w: f32,
+) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
+    move |d| {
+        pane_msg(
+            active,
+            ti,
+            Msg::DragEnd {
+                at: (origin.0 + d.x, origin.1 + d.y),
+                layout,
+                pane_w,
+            },
+        )
+    }
+}
+
+/// The outline of the band, a child of the scrolling list so it moves with the content.
+pub fn outline(band: &Band) -> Element<Msg> {
+    let (x0, y0, x1, y1) = band.rect();
+    Element::container("band")
+        .layout(LayoutStyle {
+            position: Position::Absolute,
+            inset: Edges {
+                top: Some(y0 + BORDER_WIDTH),
+                left: Some(x0 + BORDER_WIDTH),
+                right: None,
+                bottom: None,
+            },
+            size: Size {
+                width: Dimension::Px((x1 - x0).max(1.0)),
+                height: Dimension::Px((y1 - y0).max(1.0)),
+            },
+            ..LayoutStyle::default()
+        })
+        .style(Style {
+            border: Some(Token::new(color::ACCENT)),
+            ..Style::default()
+        })
+}
+
+impl FileManager {
+    pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
+        cx.size(&format!("t{ti}-files-pane")).map_or(0.0, |s| s.width)
+    }
+
+    /// Selected files released over the other pane or over a folder go there: moved on the same device, copied
+    /// otherwise.
+    pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
+        let dragging = std::mem::take(&mut self.drag_files);
+        if dragging {
+            self.status_note = None;
+        }
+        if !dragging || pane_w <= 0.0 || self.transfer.is_some() {
+            return Task::none();
+        }
+        let paths = self.tab().selected_paths();
+        let moves_to = |dest: &std::path::Path| {
+            use std::os::unix::fs::MetadataExt;
+            let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
+            paths.first().is_some_and(|path| dev(path) == dev(dest))
+        };
+        if (0.0..=pane_w).contains(&at.0) {
+            let band = Band {
+                origin: at,
+                cur: at,
+                layout,
+            };
+            let folder = band
+                .hits(self.tab().len())
+                .first()
+                .and_then(|&i| self.tab().entry(i))
+                .filter(|e| e.is_dir() && !paths.contains(&e.path));
+            if let Some(folder) = folder {
+                let (dest, op) = (
+                    folder.path.clone(),
+                    if moves_to(&folder.path) { Op::Move } else { Op::Copy },
+                );
+                self.begin_transfer_to(ClipboardJob { paths, op }, dest);
+                return Task::none();
+            }
+            return Task::none();
+        }
+        match self.other_pane() {
+            Some(other) => {
+                let is_move = moves_to(&self.tab_at(other).current);
+                self.apply_transfer(Msg::ToOtherPane(is_move))
+            }
+            None => Task::none(),
+        }
+    }
+    pub(crate) fn begin_press(&mut self, ctrl: bool) {
+        self.band = None;
+        self.band_base = ctrl.then(|| self.tab().selected.to_vec());
+    }
+
+    pub(crate) fn band_step(&mut self, at: (f32, f32), delta: (f32, f32), layout: BandLayout) {
+        let band = self.band.get_or_insert(Band {
+            origin: (at.0 - delta.0, at.1 - delta.1),
+            cur: at,
+            layout,
+        });
+        band.cur = at;
+        band.layout = layout;
+        let band = *band;
+        let hits = band.hits(self.tab().len());
+        let base = self.band_base.clone().unwrap_or_default();
+        let tab = self.tab_mut();
+        tab.selected.clear();
+        for (path, bytes) in base {
+            tab.selected.insert(path, bytes);
+        }
+        let chosen: Vec<(std::path::PathBuf, u64)> = hits
+            .iter()
+            .filter_map(|&i| tab.entry(i))
+            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+            .collect();
+        for (path, bytes) in chosen {
+            tab.selected.insert(path, bytes);
+        }
+        tab.anchor = hits.first().copied();
+        tab.cursor = hits.last().copied();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn band(layout: BandLayout, a: (f32, f32), b: (f32, f32)) -> Band {
+        Band {
+            origin: a,
+            cur: b,
+            layout,
+        }
+    }
+
+    #[test]
+    fn list_band_selects_the_rows_it_touches_in_either_direction() {
+        let layout = BandLayout::List { row_h: 28.0 };
+        assert_eq!(band(layout, (5.0, 30.0), (9.0, 100.0)).hits(10), [1, 2, 3]);
+        assert_eq!(band(layout, (5.0, 100.0), (9.0, 30.0)).hits(10), [1, 2, 3]);
+        assert_eq!(band(layout, (0.0, 10.0), (0.0, 5000.0)).hits(4), [0, 1, 2, 3]);
+        assert_eq!(band(layout, (0.0, 400.0), (0.0, 500.0)).hits(4), Vec::<usize>::new());
+    }
+
+    #[test]
+    fn grid_band_selects_a_block_of_cells() {
+        let layout = BandLayout::Grid {
+            cols: 4,
+            cell_w: 100.0,
+            cell_h: 100.0,
+        };
+        assert_eq!(band(layout, (150.0, 150.0), (250.0, 250.0)).hits(20), [5, 6, 9, 10]);
+        assert_eq!(band(layout, (50.0, 50.0), (950.0, 50.0)).hits(3), [0, 1, 2]);
+    }
+}

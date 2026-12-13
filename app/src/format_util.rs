@@ -11,16 +11,17 @@ pub fn human_size(bytes: u64) -> String {
         v /= 1024.0;
         i += 1;
     }
+    let unit = UNITS.get(i).copied().unwrap_or("B");
     if v >= 100.0 {
-        format!("{:.0} {}", v, UNITS[i])
+        format!("{v:.0} {unit}")
     } else if v >= 10.0 {
-        format!("{:.1} {}", v, UNITS[i])
+        format!("{v:.1} {unit}")
     } else {
-        format!("{:.2} {}", v, UNITS[i])
+        format!("{v:.2} {unit}")
     }
 }
 
-/// Minimal "YYYY-MM-DD HH:MM" formatter — no chrono dep.
+/// Minimal "YYYY-MM-DD HH:MM" formatter - no chrono dep.
 /// Good enough for MVP; replace with `time` crate later if locale matters.
 pub fn human_mtime(t: SystemTime) -> String {
     let Ok(dur) = t.duration_since(UNIX_EPOCH) else {
@@ -59,6 +60,19 @@ pub fn kind_text(mime: Option<&str>, is_dir: bool) -> String {
     match mime {
         Some(m) => m.to_string(),
         None => "File".to_string(),
+    }
+}
+
+/// Control characters (newline, tab, ...) in file names would wrap or break the single-line cells.
+pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
+    if name.chars().any(char::is_control) {
+        std::borrow::Cow::Owned(
+            name.chars()
+                .map(|c| if c.is_control() { '\u{FFFD}' } else { c })
+                .collect(),
+        )
+    } else {
+        std::borrow::Cow::Borrowed(name)
     }
 }
 

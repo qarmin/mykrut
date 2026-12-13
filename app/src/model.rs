@@ -1,0 +1,513 @@
+use std::{path::PathBuf, time::Duration};
+
+use tracing::warn;
+use zelazo::{
+    app::{Inbox, Modifiers, Task},
+    raster::SharedAssets,
+};
+
+use crate::{
+    listing::SortKey,
+    places::{Place, standard_places},
+    props::Properties,
+    settings_ui::thumb_size_from_index,
+    tab::{Tab, ViewMode},
+    thumbs::Thumbs,
+    transfer::{ClipboardJob, Transfer},
+    undo::UndoOp,
+};
+
+pub const MIN_COLUMN: f32 = 50.0;
+pub const MAX_COLUMN: f32 = 400.0;
+
+pub use crate::msg::{Dialog, MenuState, Msg};
+
+pub struct FileManager {
+    pub places: Vec<Place>,
+    pub root_usage: Option<f32>,
+    pub tabs: Vec<Tab>,
+    pub active: usize,
+    pub next_tab_id: u64,
+    pub show_hidden: bool,
+    pub sort_key: SortKey,
+    pub descending: bool,
+    pub dialog: Option<Dialog>,
+    pub dialog_text: String,
+    pub menu: Option<MenuState>,
+    pub status_note: Option<String>,
+    pub band: Option<crate::band::Band>,
+    pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
+    /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
+    pub drag_files: bool,
+    pub error: Option<String>,
+    pub inbox: Inbox<Msg>,
+    pub clipboard: Option<ClipboardJob>,
+    pub transfer: Option<Transfer>,
+    pub thumbs: Thumbs,
+    pub item_size: u32,
+    pub undo_stack: Vec<UndoOp>,
+    pub redo_stack: Vec<UndoOp>,
+    pub dark_theme: bool,
+    pub thumb_size_index: u8,
+    pub settings_open: bool,
+    pub bookmarks: crate::bookmarks::BookmarkStore,
+    pub servers: crate::servers::ServerStore,
+    pub properties: Option<Properties>,
+    pub preview: Option<crate::preview::Preview>,
+    /// Visibility of the Size, Modified and Type columns.
+    pub columns: [bool; 3],
+    pub col_widths: [f32; 3],
+    pub is_root: bool,
+    pub auto_refresh: bool,
+    pub mono_icons: bool,
+    pub watch: crate::watcher::Watch,
+    pub watch_dirty: std::collections::BTreeSet<PathBuf>,
+    pub devices: Vec<crate::devices::Device>,
+    pub devices_watched: bool,
+    pub window_seen: crate::window_size::Seen,
+    pub saved_window: (u32, u32),
+    pub open_with: Option<crate::openwith::OpenWith>,
+    /// Tab indices shown in the left and right pane while split view is on.
+    pub split: Option<[usize; 2]>,
+    /// Share of the files area taken by the left pane.
+    pub split_ratio: f32,
+    pub sidebar_px: f32,
+}
+
+impl FileManager {
+    pub fn new(start: PathBuf) -> Self {
+        let persisted = crate::settings::load();
+        crate::icons::set_mono(persisted.icon_style == 1);
+        let inbox = Inbox::new();
+        let mut first = Tab::new(0, start, inbox.clone());
+        if persisted.view_mode == 1 {
+            first.mode = ViewMode::Grid;
+        }
+        Self {
+            places: standard_places(),
+            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
+            tabs: vec![first],
+            active: 0,
+            next_tab_id: 1,
+            show_hidden: persisted.show_hidden,
+            sort_key: SortKey::from_index(persisted.sort_key),
+            descending: persisted.sort_order == 1,
+            dialog: None,
+            dialog_text: String::new(),
+            menu: None,
+            status_note: None,
+            band: None,
+            band_base: None,
+            drag_files: false,
+            error: None,
+            inbox,
+            clipboard: None,
+            transfer: None,
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
+                .with_size(thumb_size_from_index(persisted.thumb_size)),
+            item_size: persisted.grid_px.clamp(64, 256),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            dark_theme: persisted.dark_theme,
+            thumb_size_index: persisted.thumb_size,
+            settings_open: false,
+            bookmarks: crate::bookmarks::load(),
+            servers: crate::servers::load(),
+            properties: None,
+            preview: None,
+            columns: [
+                persisted.col_size_visible,
+                persisted.col_modified_visible,
+                persisted.col_kind_visible,
+            ],
+            col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
+            // SAFETY: geteuid has no preconditions and cannot fail.
+            is_root: unsafe { libc::geteuid() } == 0,
+            auto_refresh: persisted.auto_refresh,
+            mono_icons: persisted.icon_style == 1,
+            watch: crate::watcher::Watch::default(),
+            watch_dirty: std::collections::BTreeSet::new(),
+            devices: Vec::new(),
+            devices_watched: false,
+            window_seen: crate::window_size::Seen::default(),
+            saved_window: persisted.window_size,
+            open_with: None,
+            split: None,
+            split_ratio: 0.5,
+            sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
+        }
+    }
+
+    pub fn tab(&self) -> &Tab {
+        self.tabs
+            .get(self.active)
+            .or_else(|| self.tabs.first())
+            .expect("there is always a tab")
+    }
+
+    pub fn tab_at(&self, index: usize) -> &Tab {
+        self.tabs.get(index).unwrap_or_else(|| self.tab())
+    }
+
+    pub fn tab_mut(&mut self) -> &mut Tab {
+        let index = if self.active < self.tabs.len() { self.active } else { 0 };
+        self.tabs.get_mut(index).expect("there is always a tab")
+    }
+
+    fn rebuild_all(&mut self) {
+        let (hidden, key, descending) = (self.show_hidden, self.sort_key, self.descending);
+        for tab in &mut self.tabs {
+            tab.rebuild(hidden, key, descending);
+        }
+    }
+
+    pub fn reload_all(&mut self) -> Task<Msg> {
+        Task::batch(self.tabs.iter_mut().map(Tab::load))
+    }
+
+    pub fn status(&self) -> String {
+        let mut text = self.tab().status();
+        if crate::mock::is_mock() {
+            text.insert_str(0, "MOCK MODE | ");
+        }
+        if let Some(error) = &self.error {
+            return error.clone();
+        }
+        if let Some(note) = &self.status_note {
+            text.push_str(&format!(" | {note}"));
+        }
+        text
+    }
+
+    pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
+        let shown: Vec<usize> = match self.split {
+            Some(pair) => pair.to_vec(),
+            None => vec![self.active.min(self.tabs.len() - 1)],
+        };
+        let Self { tabs, thumbs, .. } = self;
+        let panes: Vec<(usize, &Tab)> = shown
+            .into_iter()
+            .filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t)))
+            .collect();
+        if panes.is_empty() {
+            return Task::none();
+        }
+        thumbs.pump(&panes)
+    }
+
+    pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
+        if matches!(
+            msg,
+            Msg::Go(_)
+                | Msg::Back
+                | Msg::Forward
+                | Msg::Up
+                | Msg::Home
+                | Msg::Refresh
+                | Msg::NewTab
+                | Msg::SelectTab(_)
+        ) {
+            self.error = None;
+        }
+        match msg {
+            Msg::Go(path) => return self.tab_mut().navigate(path, true),
+            Msg::Back => return self.tab_mut().go_back(),
+            Msg::Forward => return self.tab_mut().go_forward(),
+            Msg::Up => return self.tab_mut().go_up(),
+            Msg::Home => {
+                if let Some(home) = dirs::home_dir() {
+                    return self.tab_mut().navigate(home, true);
+                }
+            }
+            Msg::Refresh => return self.tab_mut().load(),
+            Msg::Preview(preview) => self.preview(preview),
+            Msg::WindowSizeTick => return self.window_tick(),
+            Msg::Listed {
+                tab,
+                token,
+                result,
+                free_space,
+            } => return self.listed(tab, token, result, free_space),
+            Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, &entries),
+            Msg::ShowHidden(value) => {
+                self.show_hidden = value;
+                self.rebuild_all();
+                self.persist();
+            }
+            Msg::SortBy(key) => {
+                if self.sort_key == key {
+                    self.descending = !self.descending;
+                } else {
+                    self.sort_key = key;
+                    self.descending = false;
+                }
+                self.rebuild_all();
+                self.persist();
+            }
+            Msg::RowDown { row, modifiers, clicks } => {
+                self.menu = None;
+                let was_selected = self
+                    .tab()
+                    .entry(row)
+                    .is_some_and(|e| self.tab().selected.contains(&e.path));
+                self.tab_mut().select_row(row, modifiers);
+                self.begin_press(modifiers.ctrl);
+                self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
+                if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
+                    return self.open_entry(row);
+                }
+            }
+            Msg::Band { at, delta, layout } => {
+                if self.drag_files {
+                    let count = self.tab().selected.len();
+                    self.status_note = Some(format!(
+                        "Dragging {count} item(s): release on a folder or on the other pane"
+                    ));
+                } else {
+                    self.band_step(at, delta, layout);
+                }
+            }
+            Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
+            Msg::BackgroundDown => {
+                self.menu = None;
+                self.drag_files = false;
+                self.begin_press(false);
+                self.tab_mut().selected.clear();
+            }
+            Msg::OpenMenu(x, y, row) => {
+                let outside = row.is_some_and(|r| {
+                    let tab = self.tab();
+                    tab.entry(r).is_some_and(|e| !tab.selected.contains(&e.path))
+                });
+                if let (Some(row), true) = (row, outside) {
+                    self.tab_mut().select_row(row, Modifiers::NONE);
+                }
+                let default_app = match (self.tab().selected_entries().as_slice(), row) {
+                    ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
+                    _ => None,
+                };
+                let mut actions = crate::menu::actions_for(row.is_some(), self.tab().in_trash());
+                let image =
+                    matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
+                if row.is_some() && image {
+                    actions.insert(1, crate::menu::Action::MountImage);
+                }
+                self.menu = Some(MenuState {
+                    at: (x, y),
+                    actions,
+                    default_app,
+                });
+            }
+            Msg::CloseMenu => self.menu = None,
+            Msg::TrashSelected => return self.trash_selected(),
+            Msg::MenuPick(index) => {
+                let action = self.menu.as_ref().and_then(|m| m.actions.get(index).copied());
+                self.menu = None;
+                return action.map_or_else(Task::none, |a| self.run_action(a));
+            }
+            Msg::PathEdited(text) => self.tab_mut().path_text = text,
+            Msg::EditPath => {
+                let tab = self.tab_mut();
+                tab.editing_path = true;
+                tab.path_text = tab.current.display().to_string();
+                return Task::focus("path");
+            }
+            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
+                return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
+            }
+            Msg::PathSubmit(text) => {
+                let path = PathBuf::from(text.trim());
+                if path.is_dir() {
+                    return self.tab_mut().navigate(path, true);
+                }
+                self.error = Some(format!("Not a folder: {}", path.display()));
+                self.tab_mut().editing_path = false;
+            }
+            Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
+            Msg::StartNewFile => self.start_dialog(Dialog::NewFile, "New file.txt".to_owned()),
+            Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
+            Msg::StartRename => {
+                if let [entry] = self.tab().selected_entries().as_slice() {
+                    let (path, name) = (entry.path.clone(), entry.name().to_owned());
+                    self.start_dialog(Dialog::Rename(path), name);
+                }
+            }
+            Msg::Extract => {
+                let archives: Vec<PathBuf> = self
+                    .tab()
+                    .selected_entries()
+                    .iter()
+                    .filter(|e| crate::archive::is_archive_entry(e))
+                    .map(|e| e.path.clone())
+                    .collect();
+                return self.extract_task(archives, None);
+            }
+            Msg::ExtractNeedsPassword { archives, retry } => {
+                self.status_note = None;
+                self.start_dialog(Dialog::ExtractPassword { archives, retry }, String::new());
+            }
+            Msg::StartCompress => {
+                let paths = self.tab().selected_paths();
+                if !paths.is_empty() {
+                    let name = match paths.as_slice() {
+                        [single] => crate::archive::default_archive_name(single),
+                        _ => "archive.zip".to_owned(),
+                    };
+                    self.start_dialog(Dialog::Compress(paths), name);
+                }
+            }
+            Msg::StartBulkRename => {
+                let paths = self.tab().selected_paths();
+                if paths.len() >= 2 {
+                    self.start_dialog(Dialog::BulkRename(paths), crate::bulk::DEFAULT_PATTERN.to_owned());
+                }
+            }
+            Msg::DialogInput(text) => self.dialog_text = text,
+            Msg::DialogOk => return self.confirm_dialog(),
+            Msg::DialogCancel => self.dialog = None,
+            Msg::Finished(result) => {
+                match result {
+                    Ok(note) => self.status_note = Some(note),
+                    Err(e) => self.error = Some(e),
+                }
+                return self.reload_all();
+            }
+            Msg::SelectAll => self.tab_mut().select_all(),
+            Msg::NewTab => {
+                self.split = None;
+                self.new_tab();
+                return self.tab_mut().load();
+            }
+            Msg::CloseTab(index) => self.close_tab(index),
+            Msg::SelectTab(index) => {
+                if index < self.tabs.len() {
+                    self.set_active(index);
+                }
+            }
+            Msg::Nop => {}
+            Msg::MoveTab { from, to } => self.move_tab(from, to),
+            Msg::CycleTab(forward) => {
+                let n = self.tabs.len();
+                let next = match self.other_pane() {
+                    Some(other) => other,
+                    None if forward => (self.active + 1) % n,
+                    None => (self.active + n - 1) % n,
+                };
+                self.set_active(next);
+            }
+            Msg::ToggleSplit => return self.toggle_split(),
+            Msg::SidebarResize(px) => {
+                self.sidebar_px = px.clamp(120.0, 500.0);
+                self.persist();
+            }
+            Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(0.1, 0.9),
+            Msg::Activate(tab, inner) => {
+                if tab < self.tabs.len() {
+                    self.set_active(tab);
+                }
+                return self.apply(*inner);
+            }
+            Msg::ToggleView => {
+                let tab = self.tab_mut();
+                tab.mode = match tab.mode {
+                    ViewMode::List => ViewMode::Grid,
+                    ViewMode::Grid => ViewMode::List,
+                };
+                self.persist();
+                return Task::batch([
+                    self.pump_thumbnails(),
+                    Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick),
+                ]);
+            }
+            Msg::GridScrolled(_) | Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::ThumbReady { path, ready } => {
+                self.thumbs.finished(path, ready);
+                return self.pump_thumbnails();
+            }
+            Msg::Zoom(delta) => {
+                self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32;
+                self.persist();
+            }
+            Msg::ZoomBy(scale) => {
+                self.item_size = (self.item_size as f32 * scale).round().clamp(64.0, 256.0) as u32;
+                self.persist();
+            }
+            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
+            Msg::OpenSettings
+            | Msg::CloseSettings
+            | Msg::SetDarkTheme(_)
+            | Msg::SetThumbSize(_)
+            | Msg::SetItemSize(_)
+            | Msg::SetColumn(..)
+            | Msg::SetMonoIcons(_)
+            | Msg::ResizeColumn(..) => {
+                return self.apply_settings(&msg);
+            }
+            Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
+            Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
+            Msg::SearchOpen
+            | Msg::SearchClose
+            | Msg::SearchEdited(_)
+            | Msg::SearchStart { .. }
+            | Msg::SearchBatch { .. }
+            | Msg::SearchDone { .. } => return self.apply_search(msg),
+            Msg::SetAutoRefresh(_) | Msg::WatchChanged(_) | Msg::WatchRefresh => return self.apply_watch(msg),
+            Msg::DevicesTick
+            | Msg::DevicesChanged
+            | Msg::EjectDevice(_)
+            | Msg::DevicesListed(_)
+            | Msg::OpenDevice(_)
+            | Msg::UnmountDevice(_)
+            | Msg::MountImage
+            | Msg::UnlockNeedsPassword { .. }
+            | Msg::DeviceMounted(_) => return self.apply_devices(msg),
+            Msg::RemoteOpen(_)
+            | Msg::StartConnect
+            | Msg::RemoveServer(_)
+            | Msg::EditServer(_)
+            | Msg::RemotePassword(..)
+            | Msg::RemoteMountDone { .. } => {
+                return self.apply_remote(msg);
+            }
+            Msg::ShowOpenWith
+            | Msg::CloseOpenWith
+            | Msg::OpenWithPick(_)
+            | Msg::OpenWithDefault(_)
+            | Msg::OpenWithCommand(_)
+            | Msg::OpenWithRun => return self.apply_open_with(msg),
+            Msg::ShowProperties
+            | Msg::CloseProperties
+            | Msg::PropsMode(..)
+            | Msg::PropsApplyMode
+            | Msg::PropsCount(..) => return self.apply_props(&msg),
+            Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => {
+                return self.apply_preview(msg);
+            }
+            other => return self.apply_transfer(other),
+        }
+        Task::none()
+    }
+
+    pub(crate) fn persist(&self) {
+        let mut settings = crate::settings::load();
+        settings.show_hidden = self.show_hidden;
+        settings.sort_key = self.sort_key.index();
+        settings.sort_order = u8::from(self.descending);
+        settings.dark_theme = self.dark_theme;
+        settings.thumb_size = self.thumb_size_index;
+        settings.grid_px = self.item_size;
+        settings.auto_refresh = self.auto_refresh;
+        settings.col_widths = self.col_widths;
+        settings.sidebar_width = self.sidebar_px.round() as u32;
+        settings.icon_style = u8::from(self.mono_icons);
+        [
+            settings.col_size_visible,
+            settings.col_modified_visible,
+            settings.col_kind_visible,
+        ] = self.columns;
+        settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
+        if let Err(e) = crate::settings::save(&settings) {
+            warn!(error = %e, "could not save settings");
+        }
+    }
+}

@@ -5,7 +5,10 @@
 //! is detecting "this file is in the trash" + restoring it to its original
 //! location via the matching `.trashinfo` sidecar.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, SystemTime},
+};
 
 use anyhow::{Result, anyhow};
 use tracing::{info, warn};
@@ -50,6 +53,46 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
         }
     }
     Err(anyhow!("no Path= line in {}", info_path.display()))
+}
+
+/// The `DeletionDate=` of the `.trashinfo` sidecar of a trashed item (written in local time).
+pub fn deletion_time(trashed: &Path) -> Option<SystemTime> {
+    let name = trashed.file_name()?.to_string_lossy().into_owned();
+    let text = std::fs::read_to_string(trash_info_dir()?.join(format!("{name}.trashinfo"))).ok()?;
+    let stamp = text.lines().find_map(|l| l.strip_prefix("DeletionDate="))?;
+    parse_local_timestamp(stamp.trim())
+}
+
+/// Replaces the modification time of top-level trashed entries with the time they were deleted.
+pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
+    let Some(files) = trash_files_dir() else {
+        return;
+    };
+    for entry in entries.iter_mut().filter(|e| e.path.parent() == Some(files.as_path())) {
+        if let Some(time) = deletion_time(&entry.path) {
+            entry.mtime = time;
+        }
+    }
+}
+
+fn parse_local_timestamp(stamp: &str) -> Option<SystemTime> {
+    let (date, time) = stamp.split_once('T')?;
+    let mut d = date.split('-').map(|p| p.parse::<i32>().ok());
+    let mut t = time.split(':').map(|p| p.parse::<i32>().ok());
+    // SAFETY: `libc::tm` is plain old data, all-zero is a valid value.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    tm.tm_year = d.next()?? - 1900;
+    tm.tm_mon = d.next()?? - 1;
+    tm.tm_mday = d.next()??;
+    tm.tm_hour = t.next()??;
+    tm.tm_min = t.next()??;
+    tm.tm_sec = t.next().flatten().unwrap_or(0);
+    tm.tm_isdst = -1;
+    // SAFETY: `tm` is a valid, initialised struct that mktime may normalise in place.
+    let secs = unsafe { libc::mktime(&raw mut tm) };
+    u64::try_from(secs)
+        .ok()
+        .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s))
 }
 
 #[expect(
@@ -136,7 +179,7 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
         return Err(anyhow!("original parent gone: {}", parent.display()));
     }
     // `symlink_metadata` (not `exists`) so a dangling symlink at the original
-    // path is still treated as occupied — restoring over it would clobber.
+    // path is still treated as occupied - restoring over it would clobber.
     if std::fs::symlink_metadata(&orig).is_ok() {
         return Err(anyhow!("destination exists: {}", orig.display()));
     }
@@ -160,6 +203,14 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deletion_timestamps_parse_and_order() {
+        let a = parse_local_timestamp("2024-03-05T10:00:00").expect("valid");
+        let b = parse_local_timestamp("2024-03-05T10:00:30").expect("valid");
+        assert_eq!(b.duration_since(a).expect("later").as_secs(), 30);
+        assert!(parse_local_timestamp("garbage").is_none());
+    }
 
     #[test]
     fn url_decode_basic() {

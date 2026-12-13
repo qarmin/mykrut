@@ -1,0 +1,55 @@
+# TODO
+
+Only open work. Remove an item when it is done. The previous Slint implementation is in git history (commit `5d99965`), use it as the reference for behavior.
+
+## Foundation and build
+
+- `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
+- CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
+- Window size is restored at start (`prepare` closure of `run_app` sets the harness size) and saved by a 2 s timer from the size the view saw; missing: window position, maximized state (zelazo has no such events).
+
+## UI components (port from the old `.slint` files)
+
+- Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
+- Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); missing: video frame.
+- Context menus (copy, cut, paste, rename, trash, open with, compress exist).
+
+## File operations (glue to port off Slint)
+
+- System clipboard: file lists are copied as `file://` URIs text; add the `x-special/gnome-copied-files` / `text/uri-list` MIME once zelazo exposes non-text clipboard.
+- Undo/redo of permanent delete (not undoable by design); undo of trash restores by original path and is untested against the real trash.
+- Drag and drop: dragging an already selected row (list or grid) onto the other pane moves it there (same device) or copies it (`Msg::DragEnd`, band.rs; an unselected row still starts the rubber band); dropping on a folder row moves it inside; tabs can be reordered by dragging them (`Msg::MoveTab`); missing: dropping files on a tab, a drag ghost/hint, and out to other applications (zelazo has no drag source; dropping files in from other applications works).
+
+## Devices and remote
+
+- UDisks2 is used over zbus (src/udisks.rs, signal watcher, no polling; tested against a fake service on a private dbus-daemon). "Mount disk image" in the context menu of .iso/.img attaches a read-only loop device and mounts it (`udisks::mount_image`, tested against the fake service only). Encrypted (LUKS) volumes of removable drives show as locked and ask for the passphrase (`udisks::unlock_and_mount`, fake service only; internal encrypted partitions are hidden by the system hint, no re-lock). Missing: a real-hardware check of eject vs power-off (only the fake service is tested), watching the gvfs directory works only if it exists at startup.
+- MTP: phones already mounted by gvfs show up in the Devices section and are browsed through the FUSE folder (no `mtp-rs`; mounting an unmounted phone is left to the desktop or `gio mount mtp://...`); detect unmounted MTP devices over USB and mount them from the sidebar.
+- Remote locations: ssh/sftp/smb/ftp/dav URIs typed in the location bar or in the "Connect to server..." dialog mount through `gio` (src/remote.rs); successful ones are remembered without the password (src/servers.rs, sidebar "Servers", right-click opens a dialog to rename or forget). Ssh/sftp servers and the connect entry use a server icon, other schemes a globe (`servers::scheme_icon`). Missing: bonjour/avahi discovery ("Network" browsing).
+
+## Thumbnails and images (imagia)
+
+- PDF (hayro, tested with a generated PDF) and audio cover (lofty, tested with a generated mp3 carrying a PNG cover and without a cover) thumbnails write through imagia; missing: a test with ffmpegthumbnailer (external binary).
+- `imagia::Batch` was considered for the thumbnail jobs and not used: the in-flight cap in `thumbs.rs` already bounds threads and Batch would delay per-item results until a whole batch is done.
+- Camera RAW: imagia's `raw` feature is enabled (release build +0.7 MB, 38.9 -> 39.6 MB, +1 min compile) and RAW extensions are classified as images; missing: a test with a real RAW file (none available here), HEIC/AVIF (`avif` feature: measure first).
+
+## Watching and performance
+
+- Chunked listing: the first 2000 entries of a bigger folder are shown, then chunks of 10000 are appended while the rest is read (`LocalFs::list_streaming`, `Msg::ListedChunk`), the final result replaces them (it carries the sniffed MIME types); the status bar shows the count so far; missing: measuring on a real slow network folder.
+- UI stall watchdog equivalent (frame time overlay is available with F12 in zelazo).
+
+## Testing and tooling
+
+- Golden trees of every screen are tested (`app/tests/golden/*.tree`, refresh with `UPDATE_GOLDEN=1` after looking at the PNG); pixel goldens are not kept in git (fonts differ). `--explore` and `--screen` for the window (`--gui`) are not wired, `--screen` renders headless only.
+- `explorer_many_seeds` (ignored, `EXPLORE_SEED=n` runs one seed) is the long exploration variant; the full 126..170 run currently stops at a zelazo E-RENDER-003 partial-repaint pixel mismatch in the sidebar (also before the drag and drop work, see docs/EXTERNAL_DEPS.md); `--screen` runs inside the explorer jail only in tests, per-screen explorer seeds beyond 4 screens are not run.
+
+## Mock mode
+
+- `--mock` / `just run-mock` is a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not an in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. `--latency` and `--fail-rate` inject delay and failure into listings and file operations (mock_chaos.rs). Missing: an in-memory backend seam (service trait), `--scenario` replay, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary tests in app/tests/mock_mode.rs exist because enter() sets env vars).
+
+## Lints to fix gradually
+
+These clippy lints are set to `allow` in `Cargo.toml` because they fire in code that predates the lint set. Fix the sites, then delete the line from the list (counts are from the time of adoption).
+
+- `doc_markdown`: 10 sites
+- `format_push_string`: 6 sites
+- `derive_partial_eq_without_eq`: 4 sites

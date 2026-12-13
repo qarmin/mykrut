@@ -1,0 +1,447 @@
+use std::fs;
+
+use zelazo::app::Key;
+
+use crate::{
+    model::Msg,
+    tests::{fixture, harness, wait_for},
+};
+
+#[test]
+fn split_view_shows_two_panes_and_clicking_the_other_activates_it() {
+    let dir = fixture("split");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    assert_eq!(h.app().split, Some([0, 1]));
+    assert_eq!(h.app().active, 0);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.rect("t1-row-1").unwrap();
+    h.click("t1-row-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    assert_eq!(h.app().tab().selected_paths(), [dir.join("a.txt")]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn f5_copies_the_selection_into_the_other_pane_folder() {
+    let dir = fixture("split-copy");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    h.settle();
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    h.click("t0-row-1").unwrap();
+    h.press_key(
+        Key::F(5),
+        zelazo::app::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    wait_for(&mut h, "the copy", |_| dir.join("sub/a.txt").exists());
+    assert!(dir.join("sub/a.txt").exists());
+    assert!(dir.join("a.txt").exists());
+    assert_eq!(h.app().split, Some([0, 1]));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn closing_a_tab_leaves_split_view() {
+    let dir = fixture("split-close");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.send(Msg::CloseTab(1));
+    h.settle();
+    assert_eq!(h.app().split, None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/split.png for a visual check"]
+fn split_screenshot() {
+    let dir = fixture("split-shot");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.save_png(std::path::Path::new("../tmp/split.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn open_with_runs_a_typed_command_on_the_selection() {
+    let dir = fixture("openwith");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_some());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let copy = dir.join("copied.txt");
+    h.send(Msg::OpenWithCommand(format!("cp %f {}", copy.display())));
+    h.send(Msg::OpenWithRun);
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    wait_for(&mut h, "the command", |_| copy.exists());
+    assert_eq!(fs::read(&copy).unwrap(), b"hello");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn open_with_is_skipped_for_folders_and_closes_with_escape() {
+    let dir = fixture("openwith-dir");
+    let mut h = harness(&dir);
+    h.click("t0-row-0").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    assert!(h.app().open_with.is_some());
+    h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().open_with.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/open_with.png for a visual check"]
+fn open_with_screenshot() {
+    let dir = fixture("openwith-shot");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    h.save_png(std::path::Path::new("../tmp/open_with.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+fn sample_devices(dir: &std::path::Path) -> Vec<crate::devices::Device> {
+    use crate::devices::Device;
+    vec![
+        Device {
+            device: "/dev/sdb1".into(),
+            name: "Stick".into(),
+            mount: Some(dir.to_path_buf()),
+            size: 8_000_000,
+            used_fraction: Some(40),
+            can_eject: true,
+            ..Device::default()
+        },
+        Device {
+            device: "/dev/sdc1".into(),
+            name: "Spare".into(),
+            mount: None,
+            size: 500,
+            ..Device::default()
+        },
+    ]
+}
+
+#[test]
+fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
+    let dir = fixture("devices");
+    let other = fixture("devices-other");
+    let mut h = harness(&other);
+    h.send(Msg::DevicesListed(sample_devices(&dir)));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("place-2000").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.rect("unmount-0").unwrap();
+    h.rect("eject-0").unwrap();
+    h.rect("device-0-usage").unwrap();
+    h.save_png(std::path::Path::new("../tmp/devices.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&other).unwrap();
+}
+
+#[test]
+fn new_file_creates_an_empty_file_and_refuses_to_overwrite() {
+    let dir = fixture("newfile");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('n'), zelazo::app::Modifiers::CTRL).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::NewFile));
+    h.send(Msg::DialogInput("fresh.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "the new file", |_| dir.join("fresh.txt").exists());
+    assert_eq!(fs::read(dir.join("fresh.txt")).unwrap(), b"");
+    h.send(Msg::StartNewFile);
+    h.send(Msg::DialogInput("a.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    h.settle();
+    h.advance(100);
+    h.settle();
+    assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
+    assert!(h.app().error.is_some());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn hidden_columns_disappear_from_header_and_rows() {
+    let dir = fixture("columns");
+    let mut h = harness(&dir);
+    h.rect("t0-sort-1").unwrap();
+    h.rect("t0-row-0-kind").unwrap();
+    h.send(Msg::SetColumn(0, false));
+    h.send(Msg::SetColumn(2, false));
+    h.settle();
+    h.rect("t0-sort-1").unwrap_err();
+    h.rect("t0-row-0-size").unwrap_err();
+    h.rect("t0-row-0-kind").unwrap_err();
+    h.rect("t0-row-0-modified").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn auto_refresh_picks_up_new_files_only_when_enabled() {
+    let dir = fixture("watch");
+    let mut h = harness(&dir);
+    h.send(Msg::SetAutoRefresh(true));
+    h.send(Msg::Refresh);
+    h.settle();
+    fs::write(dir.join("new.txt"), b"x").unwrap();
+    wait_for(&mut h, "the watcher", |a| {
+        a.tab().entries().any(|e| e.name() == "new.txt")
+    });
+    assert!(h.app().tab().entries().any(|e| e.name() == "new.txt"));
+    h.send(Msg::SetAutoRefresh(false));
+    for _ in 0..20 {
+        h.settle();
+        h.advance(50);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    fs::write(dir.join("later.txt"), b"x").unwrap();
+    for _ in 0..20 {
+        h.settle();
+        h.advance(50);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert!(!h.app().tab().entries().any(|e| e.name() == "later.txt"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dragging_the_divider_resizes_the_panes() {
+    let dir = fixture("divider");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let before = h.rect("pane-0").unwrap();
+    h.drag("split-panes-divider", "t1-files-pane").unwrap();
+    h.settle();
+    let after = h.rect("pane-0").unwrap();
+    assert!(after.width > before.width, "{before:?} -> {after:?}");
+    assert!(h.app().split_ratio > 0.5);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/split.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+pub(crate) fn wait_idle(h: &mut zelazo::test::Harness<crate::model::FileManager>) {
+    for _ in 0..10 {
+        h.settle();
+        h.advance(30);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn dragging_the_sidebar_divider_resizes_the_sidebar() {
+    let dir = fixture("sidebar_divider");
+    let mut h = harness(&dir);
+    let before = h.app().sidebar_px;
+    h.drag("body-divider", "t0-files-pane").unwrap();
+    h.settle();
+    assert!(h.app().sidebar_px > before, "{before} -> {}", h.app().sidebar_px);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.save_png(std::path::Path::new("../tmp/sidebar.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn sidebar_shows_places_title_and_root_usage() {
+    let dir = fixture("places-title");
+    let mut h = harness(&dir);
+    h.settle();
+    h.rect("places-title").unwrap();
+    h.rect("root-usage").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn alt_shortcuts_navigate_like_a_browser() {
+    let dir = fixture("alt-keys");
+    let mut h = harness(&dir);
+    let alt = zelazo::app::Modifiers::ALT;
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    h.press_key(Key::Left, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.press_key(Key::Right, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.press_key(Key::Up, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.click("t0-row-1").unwrap();
+    h.press_key(Key::Enter, alt).unwrap();
+    h.settle();
+    assert!(h.app().properties.is_some());
+    h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
+    h.press_key(Key::Home, alt).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dirs::home_dir().unwrap());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ctrl_digit_switches_to_that_tab() {
+    let dir = fixture("ctrl-digit");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    h.send(Msg::NewTab);
+    h.settle();
+    let ctrl = zelazo::app::Modifiers::CTRL;
+    h.press_key(Key::Char('1'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 0);
+    h.press_key(Key::Char('3'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    h.press_key(Key::Char('9'), ctrl).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
+    let dir = fixture("pane-bar");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    h.settle();
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("t1-back").unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1, "a click in the other pane activates it");
+    assert_eq!(h.app().tab().current, dir);
+    assert_eq!(h.app().tabs.first().map(|t| t.current.clone()), Some(dir.clone()));
+    h.click("t1-up").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.parent().unwrap());
+    h.save_png(std::path::Path::new("../tmp/pane_bar.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_pane_toggles_its_own_view_mode() {
+    let dir = fixture("pane-view");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.click("t1-view").unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    assert_eq!(h.app().tabs[1].mode, crate::tab::ViewMode::Grid);
+    assert_eq!(h.app().tabs[0].mode, crate::tab::ViewMode::List);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_long_path_keeps_its_end_and_jumps_through_the_ellipsis() {
+    let dir = fixture("long-crumbs");
+    let deep = dir.join("a/b/c/d/e/f/g");
+    fs::create_dir_all(&deep).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Go(deep.clone()));
+    h.settle();
+    assert!(h.rect("t0-crumb-more").is_ok(), "the start of a long path is folded");
+    let last = deep.components().count() - 1;
+    assert!(
+        h.rect(format!("t0-crumb-{last}").as_str()).is_ok(),
+        "the end stays visible"
+    );
+    h.rect("t0-crumb-0").unwrap_err();
+    h.click("t0-crumb-more").unwrap();
+    h.settle();
+    assert!(h.app().tab().current.starts_with(&dir) || dir.starts_with(&h.app().tab().current));
+    assert!(h.app().tab().current.components().count() < deep.components().count());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_window_size_is_noticed_and_saved_by_a_timer() {
+    let dir = fixture("window-size");
+    let mut h = harness(&dir);
+    assert_ne!(h.app().saved_window, (900, 600));
+    h.rect("toolbar").unwrap();
+    h.send(Msg::SelectAll);
+    h.rect("toolbar").unwrap();
+    h.send(Msg::WindowSizeTick);
+    h.settle();
+    assert_eq!(h.app().saved_window, (900, 600));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
+    let dir = fixture("connect");
+    let mut h = harness(&dir);
+    h.click("place-1499").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConnectServer));
+    h.send(Msg::DialogInput("not a uri".to_owned()));
+    h.send(Msg::DialogOk);
+    h.settle();
+    assert!(h.app().error.is_some());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
+    let dir = fixture("server_edit");
+    crate::tests::isolate_cache();
+    let mut store = crate::servers::ServerStore::default();
+    store.remember("smb://nas/share");
+    crate::servers::save(&store).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::EditServer("smb://nas/share".to_owned()));
+    h.settle();
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::EditServer("smb://nas/share".to_owned()))
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::DialogInput("Office NAS".to_owned()));
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().servers.entries.first().map(|e| e.name.as_str()),
+        Some("Office NAS")
+    );
+    h.send(Msg::EditServer("smb://nas/share".to_owned()));
+    h.settle();
+    h.click("dialog-forget").unwrap();
+    h.settle();
+    assert!(h.app().servers.entries.is_empty());
+    assert_eq!(h.app().dialog, None);
+    fs::remove_dir_all(&dir).unwrap();
+}

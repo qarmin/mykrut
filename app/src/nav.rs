@@ -1,0 +1,140 @@
+use zelazo::app::{Key, Modifiers, Task};
+
+use crate::{
+    model::{FileManager, Msg},
+    tab::{Step, ViewMode},
+};
+
+/// What the view tells the keyboard handler about the visible list: a page of items and the items per row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Nav {
+    pub page: usize,
+    pub cols: usize,
+}
+
+impl FileManager {
+    pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
+        if self.preview.is_some() {
+            if matches!(key, Key::Space | Key::Escape) {
+                self.preview = None;
+            }
+            return match key {
+                Key::Left | Key::Up => self.apply(Msg::StepPreview(true)),
+                Key::Right | Key::Down => self.apply(Msg::StepPreview(false)),
+                _ => Task::none(),
+            };
+        }
+        if self.dialog.is_some()
+            || self.transfer.is_some()
+            || self.properties.is_some()
+            || self.settings_open
+            || self.open_with.is_some()
+        {
+            if key == Key::Escape {
+                self.dialog = None;
+                self.properties = None;
+                self.settings_open = false;
+                self.open_with = None;
+                return self.apply(Msg::TransferCancel);
+            }
+            return Task::none();
+        }
+        let extend = modifiers.shift;
+        let page = nav.page;
+        let cols = nav.cols;
+        let grid = self.tab().mode == ViewMode::Grid;
+        if modifiers.alt && !modifiers.ctrl {
+            return match key {
+                Key::Left => self.apply(Msg::Back),
+                Key::Right => self.apply(Msg::Forward),
+                Key::Up => self.apply(Msg::Up),
+                Key::Home => self.apply(Msg::Home),
+                Key::Enter => self.apply(Msg::ShowProperties),
+                _ => Task::none(),
+            };
+        }
+        match (key, modifiers.ctrl) {
+            (Key::Delete, _) if modifiers.shift => self.apply(Msg::AskDelete),
+            (Key::Delete, false) => self.trash_selected(),
+            (Key::F(2), _) => self.apply(Msg::StartRename),
+            (Key::F(5), _) if modifiers.shift => self.apply(Msg::ToOtherPane(false)),
+            (Key::F(6), _) if modifiers.shift => self.apply(Msg::ToOtherPane(true)),
+            (Key::F(6), _) => self.apply(Msg::StartBulkRename),
+            (Key::F(5), _) => self.tab_mut().load(),
+            (Key::Enter, false) => self.open_selected(),
+            (Key::Backspace, false) => self.apply(Msg::Up),
+            (Key::Up, false) => self.step(Step::Up, extend, cols),
+            (Key::Down, false) => self.step(Step::Down, extend, cols),
+            (Key::Home, false) => self.step(Step::First, extend, cols),
+            (Key::End, false) => self.step(Step::Last, extend, cols),
+            (Key::PageUp, false) => self.step(Step::PageUp(page), extend, cols),
+            (Key::PageDown, false) => self.step(Step::PageDown(page), extend, cols),
+            (Key::Left, false) if grid => self.step(Step::Left, extend, cols),
+            (Key::Right, false) if grid => self.step(Step::Right, extend, cols),
+            (Key::Char('+' | '='), true) => self.apply(Msg::Zoom(16)),
+            (Key::Char('-'), true) => self.apply(Msg::Zoom(-16)),
+            (Key::Char('g'), true) => self.apply(Msg::ToggleView),
+            (Key::Up, true) => {
+                self.tab_mut().move_cursor(Step::Up, cols);
+                Task::none()
+            }
+            (Key::Down, true) => {
+                self.tab_mut().move_cursor(Step::Down, cols);
+                Task::none()
+            }
+            (Key::Space, true) => {
+                let tab = self.tab_mut();
+                if let Some(row) = tab.cursor {
+                    tab.select_row(row, Modifiers::CTRL);
+                }
+                Task::none()
+            }
+            (Key::Space, false) if !modifiers.shift => self.apply(Msg::TogglePreview),
+            (Key::Char('f'), true) => self.apply(Msg::SearchOpen),
+            (Key::Escape, _) if self.tab().search.is_some() => self.apply(Msg::SearchClose),
+            (Key::Escape, _) => {
+                self.menu = None;
+                let tab = self.tab_mut();
+                tab.editing_path = false;
+                tab.selected.clear();
+                Task::none()
+            }
+            (Key::Char('z'), true) if modifiers.shift => self.apply(Msg::Redo),
+            (Key::Char('z'), true) => self.apply(Msg::Undo),
+            (Key::Char('y'), true) => self.apply(Msg::Redo),
+            (Key::Char('a'), true) => self.apply(Msg::SelectAll),
+            (Key::Char('c'), true) => self.apply(Msg::Copy),
+            (Key::Char('x'), true) => self.apply(Msg::Cut),
+            (Key::Char('v'), true) => self.apply(Msg::Paste),
+            (Key::Char('h'), true) => self.apply(Msg::ShowHidden(!self.show_hidden)),
+            (Key::Char(','), true) => self.apply(Msg::OpenSettings),
+            (Key::Char('i'), true) => self.apply(Msg::ShowProperties),
+            (Key::Char('l'), true) => self.apply(Msg::EditPath),
+            (Key::Char('d'), true) => self.apply(Msg::AddBookmark),
+            (Key::F(3), _) => self.apply(Msg::ToggleSplit),
+            (Key::Char('t'), true) => self.apply(Msg::NewTab),
+            (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),
+            (Key::Char(c @ '1'..='9'), true) if !modifiers.shift => {
+                let index = c as usize - '1' as usize;
+                if index < self.tabs.len() {
+                    self.apply(Msg::SelectTab(index))
+                } else {
+                    Task::none()
+                }
+            }
+            (Key::Tab, true) => self.apply(Msg::CycleTab(!modifiers.shift)),
+            (Key::Char('n'), true) if !modifiers.shift => self.apply(Msg::StartNewFile),
+            (Key::Char('n'), true) if modifiers.shift => self.apply(Msg::StartNewFolder),
+            (Key::Char(c), false) if !c.is_control() => {
+                self.tab_mut().type_ahead(c);
+                Task::none()
+            }
+            _ => Task::none(),
+        }
+    }
+
+    fn step(&mut self, step: Step, extend: bool, cols: usize) -> Task<Msg> {
+        self.tab_mut().step(step, extend, cols);
+        Task::none()
+    }
+}

@@ -1,10 +1,7 @@
-use std::backtrace::Backtrace;
-use std::sync::Once;
+use std::{backtrace::Backtrace, sync::Once};
 
 use tracing::error;
-use tracing_subscriber::EnvFilter;
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
 /// Log targets that belong to us. Everything else is a third-party crate.
 const OWN_CRATES: &[&str] = &["mykrut", "mykrut_core"];
@@ -15,6 +12,7 @@ pub fn init() {
         let filter = build_filter();
 
         let fmt_layer = tracing_subscriber::fmt::layer()
+            .with_writer(std::io::stderr)
             .with_target(true)
             .with_thread_names(true)
             .with_line_number(true)
@@ -55,6 +53,7 @@ fn build_filter() -> EnvFilter {
     for directive in explicit {
         match directive.parse() {
             Ok(parsed) => filter = filter.add_directive(parsed),
+            #[expect(clippy::print_stderr, reason = "tracing is not initialised yet")]
             Err(err) => eprintln!("ignoring invalid RUST_LOG directive {directive:?}: {err}"),
         }
     }

@@ -1,0 +1,164 @@
+use zelazo::{
+    app::{Element, Task, ViewCx},
+    widgets::{MenuItem, context_menu},
+};
+
+use crate::model::{FileManager, Msg};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Open,
+    OpenWith,
+    Rename,
+    Trash,
+    Copy,
+    Cut,
+    Paste,
+    NewFolder,
+    NewFile,
+    Refresh,
+    Properties,
+    AddBookmark,
+    NewTab,
+    BulkRename,
+    Extract,
+    Compress,
+    OpenTerminal,
+    OpenAsRoot,
+    EmptyTrash,
+    MountImage,
+}
+
+impl Action {
+    fn item(self, can_paste: bool, single: bool, all_archives: bool, default_app: Option<&str>) -> MenuItem {
+        match self {
+            Self::Open => {
+                MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}")))
+            }
+            Self::OpenWith => MenuItem::new("Open with..."),
+            Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
+            Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
+            Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
+            Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
+            Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
+            Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
+            Self::Refresh => MenuItem::new("Refresh"),
+            Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
+            Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
+            Self::NewTab => MenuItem::new("Open in new tab").disabled(!single),
+            Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
+            Self::Compress => MenuItem::new("Compress..."),
+            Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
+            Self::OpenAsRoot => MenuItem::new("Open as root"),
+            Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
+            Self::MountImage => MenuItem::new("Mount disk image"),
+            Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
+        }
+    }
+}
+
+pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
+    use Action::{
+        AddBookmark, BulkRename, Compress, Copy, Cut, EmptyTrash, Extract, NewFile, NewFolder, NewTab, Open,
+        OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Trash,
+    };
+    if on_row {
+        vec![
+            Open,
+            OpenWith,
+            NewTab,
+            Rename,
+            BulkRename,
+            Extract,
+            Compress,
+            Trash,
+            Copy,
+            Cut,
+            Paste,
+            AddBookmark,
+            NewFolder,
+            NewFile,
+            Refresh,
+            OpenTerminal,
+            OpenAsRoot,
+            Properties,
+        ]
+    } else if in_trash {
+        vec![Refresh, EmptyTrash]
+    } else {
+        vec![Paste, NewFolder, NewFile, Refresh, OpenTerminal, OpenAsRoot]
+    }
+}
+
+impl FileManager {
+    pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
+        let Some(menu) = &self.menu else {
+            return Element::container("no-menu");
+        };
+        let can_paste = self.clipboard.is_some();
+        let single = self.tab().selected.len() == 1;
+        let selected = self.tab().selected_entries();
+        let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let items: Vec<MenuItem> = menu
+            .actions
+            .iter()
+            .map(|a| a.item(can_paste, single, all_archives, menu.default_app.as_deref()))
+            .collect();
+        context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
+    }
+
+    /// A single selected folder, otherwise the folder being viewed.
+    fn menu_target_dir(&self) -> std::path::PathBuf {
+        let tab = self.tab();
+        match tab.selected_entries().as_slice() {
+            [only] if only.is_dir() => only.path.clone(),
+            _ => tab.current.clone(),
+        }
+    }
+
+    pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
+        match action {
+            Action::Open => self.open_selected(),
+            Action::OpenWith => self.apply(Msg::ShowOpenWith),
+            Action::Rename => self.apply(Msg::StartRename),
+            Action::Trash => self.trash_selected(),
+            Action::Copy => self.apply(Msg::Copy),
+            Action::Cut => self.apply(Msg::Cut),
+            Action::Paste => self.apply(Msg::Paste),
+            Action::NewFolder => self.apply(Msg::StartNewFolder),
+            Action::NewFile => self.apply(Msg::StartNewFile),
+            Action::Refresh => self.tab_mut().load(),
+            Action::Properties => self.apply(Msg::ShowProperties),
+            Action::AddBookmark => self.apply(Msg::AddBookmark),
+            Action::NewTab => self.apply(Msg::OpenInNewTab),
+            Action::Extract => self.apply(Msg::Extract),
+            Action::Compress => self.apply(Msg::StartCompress),
+            Action::BulkRename => self.apply(Msg::StartBulkRename),
+            Action::OpenTerminal => {
+                crate::spawn::open_terminal(&self.menu_target_dir());
+                Task::none()
+            }
+            Action::OpenAsRoot => {
+                crate::spawn::open_as_root(&self.menu_target_dir());
+                Task::none()
+            }
+            Action::EmptyTrash => self.apply(Msg::EmptyTrash),
+            Action::MountImage => self.apply(Msg::MountImage),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Action;
+
+    #[test]
+    fn open_label_names_the_default_app() {
+        assert_eq!(Action::Open.item(false, true, false, None).label, "Open");
+        assert_eq!(
+            Action::Open.item(false, true, false, Some("Kate")).label,
+            "Open with Kate"
+        );
+    }
+}

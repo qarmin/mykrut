@@ -1,0 +1,185 @@
+//! Release-mode measurements on a huge directory: `PERF_DIR=... cargo test --release -p mykrut perf -- --ignored --nocapture`.
+#![expect(clippy::print_stdout, reason = "benchmark output")]
+
+use std::{path::PathBuf, time::Instant};
+
+use zelazo::app::{Key, Modifiers};
+
+use crate::{listing::SortKey, model::Msg, tests::harness};
+
+fn rss_mb() -> f64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    status
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.split_whitespace().next()?.parse::<f64>().ok())
+        .map_or(0.0, |kb| kb / 1024.0)
+}
+
+fn ms(t: Instant) -> f64 {
+    t.elapsed().as_secs_f64() * 1000.0
+}
+
+#[test]
+#[ignore = "benchmark, needs PERF_DIR with many files"]
+fn large_directory() {
+    let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
+    let dir = dir.canonicalize().unwrap();
+    let t = Instant::now();
+    let listed = mykrut_core::LocalFs::list_sync(&dir).unwrap();
+    println!("list_sync          {:>8.1} ms  ({} entries)", ms(t), listed.len());
+    drop(listed);
+
+    let rss0 = rss_mb();
+    let t = Instant::now();
+    let mut h = harness(&dir);
+    println!("open + list + settle {:>6.1} ms", ms(t));
+    let t = Instant::now();
+    h.frame().unwrap();
+    println!(
+        "first frame        {:>8.1} ms  (rows built: {:?})",
+        ms(t),
+        h.stats().map(|s| s.nodes).ok()
+    );
+    println!("rss                {:>8.1} MB (+{:.1})", rss_mb(), rss_mb() - rss0);
+
+    let t = Instant::now();
+    for key in [SortKey::Size, SortKey::Modified, SortKey::Name] {
+        h.send(Msg::SortBy(key));
+        h.settle();
+    }
+    println!("3x sort+settle     {:>8.1} ms", ms(t));
+
+    let t = Instant::now();
+    h.send(Msg::ShowHidden(true));
+    h.settle();
+    println!("toggle hidden      {:>8.1} ms", ms(t));
+
+    let t = Instant::now();
+    let steps = 60;
+    for _ in 0..steps {
+        h.scroll("files-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+    println!(
+        "scroll frame       {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
+
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.press_key(Key::Down, Modifiers::NONE).unwrap();
+        h.frame().unwrap();
+    }
+    println!(
+        "key-down frame     {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
+
+    let t = Instant::now();
+    h.send(Msg::SelectAll);
+    h.frame().unwrap();
+    println!("select all + frame {:>8.1} ms", ms(t));
+
+    let t = Instant::now();
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.frame().unwrap();
+    println!("switch to grid     {:>8.1} ms", ms(t));
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.scroll("grid-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+    println!(
+        "grid scroll frame  {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.frame().unwrap();
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.scroll("files-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+    println!(
+        "split scroll frame {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
+    println!("rss end            {:>8.1} MB", rss_mb());
+}
+
+#[test]
+#[ignore = "benchmark, writes tmp/perf_images"]
+#[expect(
+    clippy::many_single_char_names,
+    reason = "benchmark locals named after the measured quantities"
+)]
+fn thumbnail_throughput() {
+    use imagia::{ColorType, Encode, Image, Subsampling};
+    use mykrut_core::{ThumbSize, generate_or_fail};
+    use rayon::prelude::*;
+
+    crate::tests::isolate_cache();
+    let dir = PathBuf::from("../tmp/perf_images");
+    std::fs::create_dir_all(&dir).unwrap();
+    let count = 200usize;
+    let (w, h) = (4000u32, 3000u32);
+    let t = Instant::now();
+    let paths: Vec<PathBuf> = (0..count).map(|i| dir.join(format!("p{i:04}.jpg"))).collect();
+    paths.par_iter().enumerate().for_each(|(i, p)| {
+        if p.exists() {
+            return;
+        }
+        let mut data = vec![0u8; (w * h * 3) as usize];
+        for (n, px) in data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            let (x, y) = ((n as u32 % w) as usize, (n as u32 / w) as usize);
+            px.copy_from_slice(&[
+                ((x + i * 7) % 256) as u8,
+                ((y * 2 + i) % 256) as u8,
+                ((x ^ y) % 256) as u8,
+            ]);
+        }
+        let image = Image::from_u8(w, h, ColorType::Rgb, data).unwrap();
+        let jpeg = image
+            .encode(Encode::Jpeg {
+                quality: 85,
+                subsampling: Subsampling::S420,
+            })
+            .unwrap();
+        std::fs::write(p, jpeg).unwrap();
+    });
+    println!("generated {count} jpegs {w}x{h} in {:.1} s", t.elapsed().as_secs_f64());
+
+    for (label, threads) in [("1 thread", 1usize), ("4 threads", 4), ("all cores", 0)] {
+        let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(cache.join("thumbnails"));
+        let _ = std::fs::remove_dir_all(cache.join("mykrut"));
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();
+        let t = Instant::now();
+        let ok = pool.install(|| {
+            paths
+                .par_iter()
+                .filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some())
+                .count()
+        });
+        let secs = t.elapsed().as_secs_f64();
+        println!(
+            "thumbs 128px {label:>10}: {ok} in {secs:.2} s = {:.0}/s",
+            ok as f64 / secs
+        );
+    }
+    let t = Instant::now();
+    let ok = paths
+        .iter()
+        .filter(|p| generate_or_fail(p, ThumbSize::Normal, "mykrut-bench").is_some())
+        .count();
+    println!(
+        "cache hits {ok} serial: {:.1} ms ({:.0} us each)",
+        ms(t),
+        ms(t) * 1000.0 / ok as f64
+    );
+}

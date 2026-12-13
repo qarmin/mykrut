@@ -4,10 +4,10 @@
 //! ```toml
 //! [[bookmark]]
 //! name = "Code"
-//! path = "/home/rafal/code"
+//! path = "/home/user/code"
 //! ```
 //!
-//! Missing/malformed files load as empty — never panic on user data.
+//! Missing/malformed files load as empty - never panic on user data.
 
 use std::path::PathBuf;
 
@@ -45,7 +45,7 @@ impl BookmarkStore {
 }
 
 pub fn config_dir() -> Option<PathBuf> {
-    let base = dirs::config_dir()?;
+    let base = crate::settings::config_home()?;
     Some(base.join(env!("CARGO_PKG_NAME").trim_start_matches("fm-")).join("data"))
 }
 

@@ -1,12 +1,10 @@
 //! Crash-safe file writes for small config files.
 
-use std::ffi::OsString;
-use std::io::Write;
-use std::path::Path;
+use std::{ffi::OsString, io::Write, path::Path};
 
 /// Write `contents` to `path` atomically: stream into a sibling temp file,
 /// `fsync` it, then `rename` over the target. A crash (or kill, or full disk)
-/// mid-write leaves either the previous file intact or the complete new one —
+/// mid-write leaves either the previous file intact or the complete new one -
 /// never a half-written, unparseable config.
 ///
 /// The temp file is a sibling of `path` so the final `rename` stays on one

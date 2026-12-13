@@ -1,0 +1,249 @@
+use std::path::{Path, PathBuf};
+
+use zelazo::app::Task;
+
+use crate::{
+    model::{Dialog, FileManager, Msg},
+    undo::UndoOp,
+};
+
+const BULK_OPEN_CONFIRM_AT: usize = 5;
+
+impl FileManager {
+    pub(crate) fn open_entry(&mut self, row: usize) -> Task<Msg> {
+        let Some(entry) = self.tab().entry(row) else {
+            return Task::none();
+        };
+        if entry.is_dir() {
+            let path = entry.path.clone();
+            return self.tab_mut().navigate(path, true);
+        }
+        open_external(&entry.path);
+        Task::none()
+    }
+
+    pub(crate) fn open_selected(&mut self) -> Task<Msg> {
+        let tab = self.tab();
+        let rows: Vec<usize> = tab
+            .entries()
+            .enumerate()
+            .filter(|(_, e)| tab.selected.contains(&e.path))
+            .map(|(i, _)| i)
+            .collect();
+        match rows.as_slice() {
+            [] => Task::none(),
+            [row] => self.open_entry(*row),
+            many => {
+                let files: Vec<PathBuf> = many
+                    .iter()
+                    .filter_map(|r| self.tab().entry(*r))
+                    .filter(|e| !e.is_dir())
+                    .map(|e| e.path.clone())
+                    .collect();
+                if files.len() >= BULK_OPEN_CONFIRM_AT {
+                    self.dialog = Some(Dialog::ConfirmOpen(files));
+                } else {
+                    for path in &files {
+                        open_external(path);
+                    }
+                }
+                Task::none()
+            }
+        }
+    }
+
+    pub(crate) fn trash_selected(&self) -> Task<Msg> {
+        let paths = self.tab().selected_paths();
+        if paths.is_empty() {
+            return Task::none();
+        }
+        Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("trash") {
+                return Msg::Finished(Err(e));
+            }
+            let count = paths.len();
+            match mykrut_core::move_to_trash(&paths) {
+                Ok(_) => Msg::Done {
+                    note: format!("{count} moved to trash"),
+                    op: Some(UndoOp::Trash { paths }),
+                },
+                Err(e) => Msg::Finished(Err(e.to_string())),
+            }
+        })
+    }
+
+    pub(crate) fn start_dialog(&mut self, dialog: Dialog, text: String) {
+        self.menu = None;
+        self.dialog = Some(dialog);
+        self.dialog_text = text;
+    }
+
+    pub(crate) fn confirm_dialog(&mut self) -> Task<Msg> {
+        let Some(dialog) = self.dialog.take() else {
+            return Task::none();
+        };
+        match &dialog {
+            Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
+            Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
+            Dialog::ConfirmOpen(paths) => {
+                for path in paths {
+                    open_external(path);
+                }
+                return Task::none();
+            }
+            _ => {}
+        }
+        if let Dialog::ExtractPassword { archives, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.extract_task(archives, Some(password));
+        }
+        if dialog == Dialog::ConnectServer {
+            let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
+            if !crate::remote::is_remote_uri(&uri) {
+                self.error = Some("Enter an address such as sftp://host, smb://host/share or ftp://host".to_owned());
+                return Task::none();
+            }
+            return self.apply_remote(Msg::RemoteOpen(uri));
+        }
+        if let Dialog::EditServer(uri) = &dialog {
+            let name = std::mem::take(&mut self.dialog_text);
+            self.servers.rename(uri, &name);
+            self.save_servers();
+            return Task::none();
+        }
+        if let Dialog::UnlockDevice { index, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.unlock_task(index, password);
+        }
+        if let Dialog::RemotePassword { uri, .. } = dialog {
+            let password = std::mem::take(&mut self.dialog_text);
+            return self.apply_remote(Msg::RemotePassword(uri, password));
+        }
+        if let Dialog::Compress(paths) = dialog {
+            let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
+            self.status_note = Some("Compressing...".to_owned());
+            return Task::run(move || {
+                if let Err(e) = crate::mock_chaos::gate("compress") {
+                    return Msg::Finished(Err(e));
+                }
+                match crate::archive::compress(&dir, &name, &paths) {
+                    Ok(path) => Msg::Done {
+                        note: "Archive created".to_owned(),
+                        op: Some(UndoOp::Create { path }),
+                    },
+                    Err(e) => Msg::Finished(Err(e)),
+                }
+            });
+        }
+        if let Dialog::BulkRename(paths) = dialog {
+            let pattern = self.dialog_text.clone();
+            return Task::run(move || match crate::bulk::apply(&paths, &pattern) {
+                Ok(ops) => Msg::Done {
+                    note: format!("Renamed {}", ops.len()),
+                    op: Some(UndoOp::Batch(ops)),
+                },
+                Err(e) => Msg::Finished(Err(e)),
+            });
+        }
+        if let Dialog::ConfirmDelete(paths) = dialog {
+            return Task::run(move || {
+                if let Err(e) = crate::mock_chaos::gate("delete") {
+                    return Msg::Finished(Err(e));
+                }
+                let count = paths.len();
+                match block_on(mykrut_core::delete_permanently(paths)) {
+                    Ok(_) => Msg::Finished(Ok(format!("{count} deleted"))),
+                    Err(e) => Msg::Finished(Err(e)),
+                }
+            });
+        }
+        let name = self.dialog_text.trim().to_owned();
+        if let Err(e) = mykrut_core::validate_name(&name) {
+            self.error = Some(e.to_string());
+            return Task::none();
+        }
+        let parent = self.tab().current.clone();
+        Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("file operation") {
+                return Msg::Finished(Err(e));
+            }
+            let result = match dialog {
+                Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
+                    .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
+                Dialog::NewFile => {
+                    create_file(&parent, &name).map(|path| ("File created".to_owned(), Some(UndoOp::Create { path })))
+                }
+                Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
+                    .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
+                Dialog::ConfirmDelete(_)
+                | Dialog::BulkRename(_)
+                | Dialog::Compress(_)
+                | Dialog::RemotePassword { .. }
+                | Dialog::ExtractPassword { .. }
+                | Dialog::UnlockDevice { .. }
+                | Dialog::MissingBookmark(_)
+                | Dialog::ConnectServer
+                | Dialog::EditServer(_)
+                | Dialog::ConfirmEmptyTrash
+                | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
+            };
+            match result {
+                Ok((note, op)) => Msg::Done { note, op },
+                Err(e) => Msg::Finished(Err(e)),
+            }
+        })
+    }
+}
+
+impl FileManager {
+    pub(crate) fn extract_task(&mut self, archives: Vec<PathBuf>, password: Option<String>) -> Task<Msg> {
+        if archives.is_empty() {
+            return Task::none();
+        }
+        self.status_note = Some("Extracting...".to_owned());
+        Task::run(move || {
+            if let Err(e) = crate::mock_chaos::gate("extract") {
+                return Msg::Finished(Err(e));
+            }
+            let mut ops = Vec::new();
+            for (i, archive) in archives.iter().enumerate() {
+                match crate::archive::extract(archive, password.as_deref()) {
+                    Ok(path) => ops.push(UndoOp::Create { path }),
+                    Err(crate::archive::ExtractError::NeedsPassword) => {
+                        return Msg::ExtractNeedsPassword {
+                            archives: archives.iter().skip(i).cloned().collect(),
+                            retry: password.is_some(),
+                        };
+                    }
+                    Err(crate::archive::ExtractError::Failed(e)) => return Msg::Finished(Err(e)),
+                }
+            }
+            Msg::Done {
+                note: format!("Extracted {}", ops.len()),
+                op: Some(UndoOp::Batch(ops)),
+            }
+        })
+    }
+}
+
+fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
+    let path = parent.join(name);
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map(|_| path)
+        .map_err(|e| format!("{name}: {e}"))
+}
+
+pub(crate) fn open_external(path: &Path) {
+    crate::spawn::open_file(path);
+}
+
+fn block_on<T>(future: impl std::future::Future<Output = Result<T, mykrut_core::FileOpError>>) -> Result<T, String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| e.to_string())?;
+    runtime.block_on(future).map_err(|e| e.to_string())
+}

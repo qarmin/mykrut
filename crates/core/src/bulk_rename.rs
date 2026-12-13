@@ -2,13 +2,13 @@
 //!
 //! Syntax:
 //! ```text
-//! {idx}        — 1-based index in the selection
-//! {N:idx}      — index padded to N characters with leading zeros (e.g. {3:idx} → "001")
-//! {name}       — original filename without its extension
-//! {ext}        — original extension without the leading dot ("" if none)
-//! {ext.}       — original extension WITH the leading dot (".jpg" or "")
-//! {{           — literal "{"
-//! }}           — literal "}"
+//! {idx}        - 1-based index in the selection
+//! {N:idx}      - index padded to N characters with leading zeros (e.g. {3:idx} → "001")
+//! {name}       - original filename without its extension
+//! {ext}        - original extension without the leading dot ("" if none)
+//! {ext.}       - original extension WITH the leading dot (".jpg" or "")
+//! {{           - literal "{"
+//! }}           - literal "}"
 //! ```
 //!
 //! Any other text passes through verbatim. Unknown `{tokens}` are left as-is
@@ -23,7 +23,7 @@ pub enum Segment {
     ExtDot,
 }
 
-/// Parse a pattern string into segments. Always succeeds — unknown placeholders
+/// Parse a pattern string into segments. Always succeeds - unknown placeholders
 /// are kept as literal text so the live preview can show them.
 #[expect(
     clippy::indexing_slicing,
@@ -73,7 +73,7 @@ pub fn parse(pattern: &str) -> Vec<Segment> {
             }
         }
 
-        // Not a brace marker — copy the next full UTF-8 character verbatim.
+        // Not a brace marker - copy the next full UTF-8 character verbatim.
         // `i` is always on a char boundary here: brace branches only advance
         // past ASCII '{'/'}' and this branch advances by the char's byte length.
         match pattern[i..].chars().next() {
@@ -153,7 +153,7 @@ fn split_name_ext(full: &str) -> (&str, &str) {
     (full, "")
 }
 
-/// Apply pattern to a whole batch. Returns Vec<new_name> in input order.
+/// Apply pattern to a whole batch. Returns Vec<`new_name`> in input order.
 pub fn render_batch(pattern: &str, originals: &[String]) -> Vec<String> {
     let segments = parse(pattern);
     originals

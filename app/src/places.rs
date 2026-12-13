@@ -1,0 +1,245 @@
+use std::path::PathBuf;
+
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    ir::{Overflow, TextAlign},
+    widgets::{button, column, muted, progress_bar, row},
+};
+
+use crate::{
+    devices::{Device, DeviceKind},
+    icons,
+    model::{FileManager, Msg},
+    view::{fill, fixed},
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub name: String,
+    pub path: PathBuf,
+    pub icon: &'static str,
+}
+
+/// Home, the XDG user directories that exist, the trash and the filesystem root.
+pub fn standard_places() -> Vec<Place> {
+    let candidates = [
+        ("Home", dirs::home_dir(), "folder-home"),
+        ("Desktop", dirs::desktop_dir(), "folder-desktop"),
+        ("Documents", dirs::document_dir(), "folder-documents"),
+        ("Downloads", dirs::download_dir(), "folder-downloads"),
+        ("Music", dirs::audio_dir(), "folder-music"),
+        ("Pictures", dirs::picture_dir(), "folder-pictures"),
+        ("Videos", dirs::video_dir(), "folder-videos"),
+    ];
+    let mut places: Vec<Place> = candidates
+        .into_iter()
+        .filter_map(|(name, path, icon)| {
+            Some(Place {
+                name: name.to_owned(),
+                path: path.filter(|p| p.is_dir())?,
+                icon,
+            })
+        })
+        .collect();
+    if let Some(trash) = mykrut_core::trash_io::trash_files_dir() {
+        places.push(Place {
+            name: "Trash".to_owned(),
+            path: trash,
+            icon: "trash",
+        });
+    }
+    let fs_root = crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from);
+    places.push(Place {
+        name: "File System".to_owned(),
+        path: fs_root,
+        icon: "folder",
+    });
+    places
+}
+
+impl FileManager {
+    fn place_button(
+        cx: &ViewCx,
+        index: usize,
+        name: &str,
+        icon: &str,
+        active: bool,
+        press: Msg,
+        context: Option<Msg>,
+    ) -> Element<Msg> {
+        let key = format!("place-{index}");
+        let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start);
+        b = if active { b.secondary() } else { b.ghost() };
+        let b = b
+            .with_icon(icons::themed(format!("{key}-icon"), icon, 18))
+            .on_press(press);
+        match context {
+            Some(msg) => b.on_context_menu(move |_| msg.clone()),
+            None => b,
+        }
+    }
+
+    fn device_item(cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
+        let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
+        let main = Self::place_button(
+            cx,
+            2000 + i,
+            &d.name,
+            "disk-removable",
+            active,
+            Msg::OpenDevice(i),
+            None,
+        );
+        let mut line = vec![fill(main)];
+        if d.mount.is_some() {
+            line.push(Self::icon_button(
+                cx,
+                &format!("unmount-{i}"),
+                "close",
+                "Unmount",
+                true,
+                Msg::UnmountDevice(i),
+            ));
+        }
+        if d.can_eject {
+            line.push(Self::icon_button(
+                cx,
+                &format!("eject-{i}"),
+                "eject",
+                "Eject",
+                true,
+                Msg::EjectDevice(i),
+            ));
+        }
+        let mut items = vec![row(cx, &format!("device-{i}"), Space::Xs, line)];
+        if let Some(percent) = d.used_fraction {
+            items.push(progress_bar(
+                &format!("device-{i}-usage"),
+                "Used space",
+                percent as f32 / 100.0,
+            ));
+        }
+        column(cx, &format!("device-{i}-box"), Space::Xs, items)
+    }
+
+    pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
+        let current = &self.tab().current;
+        let mut items: Vec<Element<Msg>> = vec![muted("places-title", "Places")];
+        for (i, p) in self.places.iter().enumerate() {
+            items.push(Self::place_button(
+                cx,
+                i,
+                &p.name,
+                p.icon,
+                &p.path == current,
+                Msg::Go(p.path.clone()),
+                None,
+            ));
+            if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
+                items.push(progress_bar("root-usage", "Used space", fraction));
+            }
+        }
+        if !self.bookmarks.entries.is_empty() {
+            items.push(muted("bookmarks-title", "Bookmarks (right-click removes)"));
+            for (i, b) in self.bookmarks.entries.iter().enumerate() {
+                let path = PathBuf::from(&b.path);
+                let remove = Msg::RemoveBookmark(path.clone());
+                items.push(Self::place_button(
+                    cx,
+                    1000 + i,
+                    &b.name,
+                    "folder",
+                    &path == current,
+                    Msg::Go(path.clone()),
+                    Some(remove),
+                ));
+            }
+        }
+        items.push(muted("servers-title", "Servers"));
+        for (i, server) in self.servers.entries.iter().enumerate() {
+            items.push(Self::place_button(
+                cx,
+                1500 + i,
+                &server.name,
+                crate::servers::scheme_icon(&server.uri),
+                false,
+                Msg::RemoteOpen(server.uri.clone()),
+                Some(Msg::EditServer(server.uri.clone())),
+            ));
+        }
+        items.push(Self::place_button(
+            cx,
+            1499,
+            "Connect to server...",
+            "server",
+            false,
+            Msg::StartConnect,
+            None,
+        ));
+        for (title_key, title, kinds) in [
+            ("computer-title", "Computer", [DeviceKind::Internal].as_slice()),
+            (
+                "devices-title",
+                "Devices",
+                [DeviceKind::Removable, DeviceKind::Network].as_slice(),
+            ),
+        ] {
+            let mut shown = self
+                .devices
+                .iter()
+                .enumerate()
+                .filter(|(_, d)| kinds.contains(&d.kind))
+                .peekable();
+            if shown.peek().is_some() {
+                items.push(muted(title_key, title));
+            }
+            items.extend(shown.map(|(i, d)| Self::device_item(cx, i, d, current)));
+        }
+        column(cx, "places", Space::Xs, items).map_node(|mut node| {
+            node.layout.size = fixed(self.sidebar_px).size;
+            node.layout.shrink = 0.0;
+            node.layout.overflow_y = Overflow::Scroll;
+            node
+        })
+    }
+
+    pub(crate) fn apply_places(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::AddBookmark => {
+                let tab = self.tab();
+                let target = match tab.selected_entries().as_slice() {
+                    [entry] if entry.is_dir() => entry.path.clone(),
+                    _ => tab.current.clone(),
+                };
+                let name = target
+                    .file_name()
+                    .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
+                self.bookmarks.upsert(&name, &target);
+                self.save_bookmarks();
+                self.status_note = Some(format!("Bookmarked {name}"));
+            }
+            Msg::RemoveBookmark(path) => {
+                self.bookmarks.remove_by_path(&path.display().to_string());
+                self.save_bookmarks();
+            }
+            Msg::OpenInNewTab => {
+                let target = match self.tab().selected_entries().as_slice() {
+                    [entry] if entry.is_dir() => Some(entry.path.clone()),
+                    _ => None,
+                };
+                if let Some(path) = target {
+                    self.new_tab();
+                    return self.tab_mut().navigate(path, false);
+                }
+            }
+            _ => {}
+        }
+        Task::none()
+    }
+
+    fn save_bookmarks(&self) {
+        if let Err(e) = crate::bookmarks::save(&self.bookmarks) {
+            tracing::warn!(error = %e, "could not save bookmarks");
+        }
+    }
+}

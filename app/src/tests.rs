@@ -1,0 +1,105 @@
+use std::fs;
+
+use zelazo::test::Harness;
+
+use crate::model::{FileManager, Msg};
+
+pub(crate) fn fixture(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("mykrut-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    fs::write(dir.join("a.txt"), b"hello").unwrap();
+    fs::write(dir.join(".hidden"), b"").unwrap();
+    dir
+}
+
+pub(crate) fn isolate_cache() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
+        // SAFETY: runs once before any harness is built; tests only read the variable afterwards.
+        unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
+        // SAFETY: as above.
+        unsafe { std::env::set_var("XDG_CONFIG_HOME", cache.join("config")) };
+        // SAFETY: as above; keeps the trash of tests away from the real one.
+        unsafe { std::env::set_var("XDG_DATA_HOME", cache.join("data")) };
+    });
+    crate::settings::TEST_CONFIG.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.is_none() {
+            static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            *c = Some(
+                std::env::temp_dir()
+                    .join(format!("mykrut-cache-{}", std::process::id()))
+                    .join(format!("cfg{n}")),
+            );
+        }
+    });
+}
+
+pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
+    isolate_cache();
+    let mut app = FileManager::new(dir.to_path_buf());
+    app.show_hidden = false;
+    app.tab_mut().mode = crate::tab::ViewMode::List;
+    let inbox = app.inbox.clone();
+    let shared = app.thumbs.shared.clone();
+    let mut h = Harness::new(app)
+        .size(900, 600)
+        .listen(&inbox)
+        .assets(crate::icons::assets(shared));
+    h.send(Msg::Refresh);
+    h.settle();
+    h
+}
+
+pub(crate) fn wait_for(h: &mut Harness<FileManager>, what: &str, cond: impl FnMut(&FileManager) -> bool) {
+    assert!(
+        h.wait_until(std::time::Duration::from_secs(20), cond),
+        "timed out waiting for {what}"
+    );
+}
+
+#[test]
+fn lists_a_directory_without_hidden_files_and_draws_without_diagnostics() {
+    let dir = fixture("list");
+    let mut h = harness(&dir);
+    let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    assert_eq!(names, ["sub", "a.txt"]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn double_click_enters_a_folder_and_up_returns() {
+    let dir = fixture("nav");
+    let mut h = harness(&dir);
+    h.click_times("t0-row-0", 2).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.send(Msg::Up);
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn hidden_toggle_shows_dotfiles() {
+    let dir = fixture("hidden");
+    let mut h = harness(&dir);
+    h.send(Msg::ShowHidden(true));
+    h.settle();
+    assert_eq!(h.app().tab().len(), 3);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/screenshot.png for a visual check"]
+fn screenshot() {
+    let dir = fixture("shot");
+    let mut h = harness(&dir);
+    std::fs::create_dir_all("../tmp").unwrap();
+    h.save_png(std::path::Path::new("../tmp/screenshot.png")).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

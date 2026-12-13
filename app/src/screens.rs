@@ -1,0 +1,332 @@
+//! Registry of named application states (`mykrut --screen ID --png FILE`): every state worth looking at can be rendered
+//! without a window, on the mock sandbox tree, and is checked by the tests in `tests_screens.rs`.
+
+use std::{path::Path, time::Duration};
+
+use mykrut_core::Op;
+use zelazo::{app::Modifiers, test::Harness};
+
+use crate::{
+    model::{FileManager, Msg},
+    transfer::{ProgressView, Transfer},
+};
+
+/// States that normally last a moment or need a failing service; set directly so a screenshot can show them.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Preview {
+    Loading,
+    Error(String),
+    Transfer(ProgressView),
+}
+
+pub mod id {
+    pub const LIST: &str = "list";
+    pub const GRID: &str = "grid";
+    pub const EMPTY: &str = "empty";
+    pub const LOADING: &str = "loading";
+    pub const ERROR: &str = "error";
+    pub const TRASH: &str = "trash";
+    pub const SPLIT: &str = "split";
+    pub const LIGHT: &str = "light";
+    pub const DEVICES: &str = "devices";
+    pub const CONTEXT_MENU: &str = "context-menu";
+    pub const NEW_FOLDER: &str = "new-folder";
+    pub const RENAME: &str = "rename";
+    pub const DELETE: &str = "delete";
+    pub const EMPTY_TRASH: &str = "empty-trash";
+    pub const BULK_RENAME: &str = "bulk-rename";
+    pub const COMPRESS: &str = "compress";
+    pub const PASSWORD: &str = "password";
+    pub const UNLOCK: &str = "unlock";
+    pub const PROPERTIES: &str = "properties";
+    pub const SETTINGS: &str = "settings";
+    pub const OPEN_WITH: &str = "open-with";
+    pub const CONFLICT: &str = "conflict";
+    pub const PROGRESS: &str = "progress";
+    pub const CONNECT: &str = "connect";
+}
+
+pub struct Screen {
+    pub id: &'static str,
+    pub about: &'static str,
+    build: fn(&mut Harness<FileManager>, &Path),
+}
+
+impl Screen {
+    pub fn show(&self, h: &mut Harness<FileManager>, home: &Path) {
+        (self.build)(h, home);
+        h.settle();
+    }
+}
+
+pub fn find(id: &str) -> Option<&'static Screen> {
+    ALL.iter().find(|screen| screen.id == id)
+}
+
+pub fn catalog() -> String {
+    ALL.iter()
+        .map(|screen| format!("  {:<14} {}", screen.id, screen.about))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+const WAIT: Duration = Duration::from_secs(10);
+
+fn go(h: &mut Harness<FileManager>, path: &Path) {
+    h.send(Msg::Go(path.to_path_buf()));
+    h.wait_until(WAIT, |app| !app.tab().loading);
+}
+
+fn select(h: &mut Harness<FileManager>, names: &[&str]) {
+    for (i, name) in names.iter().enumerate() {
+        let Some(row) = h.app().tab().entries().position(|e| e.name() == *name) else {
+            continue;
+        };
+        let modifiers = if i == 0 { Modifiers::NONE } else { Modifiers::CTRL };
+        h.send(Msg::RowDown {
+            row,
+            modifiers,
+            clicks: 1,
+        });
+    }
+}
+
+fn documents(h: &mut Harness<FileManager>, home: &Path) {
+    go(h, &home.join("Documents"));
+}
+
+fn with_selection(h: &mut Harness<FileManager>, home: &Path, names: &[&str]) {
+    documents(h, home);
+    select(h, names);
+}
+
+fn photos(h: &mut Harness<FileManager>, home: &Path) {
+    go(h, &home.join("Pictures/set"));
+    h.send(Msg::ToggleView);
+    h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+}
+
+fn conflict(h: &mut Harness<FileManager>, home: &Path) {
+    with_selection(h, home, &["conflict.txt"]);
+    h.send(Msg::Copy);
+    go(h, &home.join("Desktop"));
+    h.send(Msg::Paste);
+    h.wait_until(WAIT, |a| a.transfer.as_ref().is_some_and(|t| t.conflict.is_some()));
+}
+
+pub const ALL: &[Screen] = &[
+    Screen {
+        id: id::LIST,
+        about: "a folder in the list view with one selected file",
+        build: |h, home| with_selection(h, home, &["notes.txt"]),
+    },
+    Screen {
+        id: id::GRID,
+        about: "a folder of pictures in the grid view with thumbnails",
+        build: photos,
+    },
+    Screen {
+        id: id::EMPTY,
+        about: "an empty folder",
+        build: |h, home| go(h, &home.join("Templates")),
+    },
+    Screen {
+        id: id::LOADING,
+        about: "a folder whose listing has not arrived yet",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::Loading));
+        },
+    },
+    Screen {
+        id: id::ERROR,
+        about: "a folder that could not be listed",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::Error(
+                "Permission denied (os error 13)".to_owned(),
+            )));
+        },
+    },
+    Screen {
+        id: id::TRASH,
+        about: "the trash with its restore bar",
+        build: |h, _| {
+            if let Some(trash) = mykrut_core::trash_io::trash_files_dir() {
+                go(h, &trash);
+            }
+        },
+    },
+    Screen {
+        id: id::SPLIT,
+        about: "two panes, the right one in grid view",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::ToggleSplit);
+            h.send(Msg::Activate(1, Box::new(Msg::Go(home.join("Pictures/set")))));
+            h.send(Msg::Activate(1, Box::new(Msg::ToggleView)));
+            h.send(Msg::SelectTab(0));
+            h.wait_until(WAIT, |a| a.tabs.iter().all(|t| !t.loading));
+        },
+    },
+    Screen {
+        id: id::LIGHT,
+        about: "the light theme",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::SetDarkTheme(false));
+        },
+    },
+    Screen {
+        id: id::DEVICES,
+        about: "the sidebar with mounted and unmounted devices",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::DevicesListed(crate::mock::devices()));
+        },
+    },
+    Screen {
+        id: id::CONTEXT_MENU,
+        about: "the context menu of a file",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::OpenMenu(320.0, 180.0, Some(0)));
+        },
+    },
+    Screen {
+        id: id::NEW_FOLDER,
+        about: "the new folder dialog",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::StartNewFolder);
+        },
+    },
+    Screen {
+        id: id::RENAME,
+        about: "the rename dialog",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::StartRename);
+        },
+    },
+    Screen {
+        id: id::DELETE,
+        about: "the permanent delete confirmation",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md"]);
+            h.send(Msg::AskDelete);
+        },
+    },
+    Screen {
+        id: id::EMPTY_TRASH,
+        about: "the empty trash confirmation",
+        build: |h, _| h.send(Msg::EmptyTrash),
+    },
+    Screen {
+        id: id::BULK_RENAME,
+        about: "the bulk rename dialog with a preview",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md", "report.csv"]);
+            h.send(Msg::StartBulkRename);
+        },
+    },
+    Screen {
+        id: id::COMPRESS,
+        about: "the compress dialog",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::StartCompress);
+        },
+    },
+    Screen {
+        id: id::PASSWORD,
+        about: "the password prompt for an encrypted archive",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::ExtractNeedsPassword {
+                archives: vec![home.join("Downloads/sample.tar")],
+                retry: true,
+            });
+        },
+    },
+    Screen {
+        id: id::UNLOCK,
+        about: "the passphrase prompt for an encrypted volume",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::DevicesListed(vec![crate::mock::vault()]));
+            h.send(Msg::OpenDevice(0));
+        },
+    },
+    Screen {
+        id: id::PROPERTIES,
+        about: "the properties dialog of a file",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::ShowProperties);
+            h.wait_until(WAIT, |a| a.properties.as_ref().is_some_and(|p| !p.counting));
+        },
+    },
+    Screen {
+        id: id::SETTINGS,
+        about: "the settings dialog",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::OpenSettings);
+        },
+    },
+    Screen {
+        id: id::OPEN_WITH,
+        about: "the open with dialog",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::ShowOpenWith);
+        },
+    },
+    Screen {
+        id: id::CONFLICT,
+        about: "pasting a file that already exists in the destination",
+        build: conflict,
+    },
+    Screen {
+        id: id::CONNECT,
+        about: "the connect to server dialog, with remembered servers in the sidebar",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::StartConnect);
+        },
+    },
+    Screen {
+        id: id::PROGRESS,
+        about: "a copy in progress",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::Transfer(ProgressView {
+                current: home.join("Downloads/big.iso"),
+                files_done: 3,
+                files_total: 12,
+                bytes_done: 5_000_000,
+                bytes_total: 20_000_000,
+            })));
+        },
+    },
+];
+
+impl FileManager {
+    pub(crate) fn preview(&mut self, preview: Preview) {
+        match preview {
+            Preview::Loading => {
+                let tab = self.tab_mut();
+                tab.listing_token += 1;
+                tab.clear_listing();
+                tab.loading = true;
+            }
+            Preview::Error(text) => {
+                let tab = self.tab_mut();
+                tab.clear_listing();
+                tab.error = Some(text);
+            }
+            Preview::Transfer(progress) => self.transfer = Some(Transfer::preview(Op::Copy, progress)),
+        }
+    }
+}

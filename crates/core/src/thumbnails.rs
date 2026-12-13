@@ -12,14 +12,16 @@
 //! The URI is `file://<absolute path>` per spec.
 //!
 //! We deliberately keep this synchronous + Send-friendly so callers can run it
-//! on a rayon thread pool. Anything Slint-aware lives in the app crate.
+//! on a rayon thread pool. Anything UI-aware lives in the app crate.
 
-use std::fmt::Write;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::{
+    fmt::Write,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use anyhow::{Context, Result, anyhow};
-use image::ImageDecoder;
+use imagia::{ColorType, Image};
 use md5::{Digest, Md5};
 use tracing::{debug, warn};
 
@@ -59,7 +61,7 @@ pub fn cache_root() -> Option<PathBuf> {
 /// Such a file IS a thumbnail, so we must never generate a thumbnail for it:
 /// the generated PNG would be written right back into the cache tree, and a
 /// live folder watcher (when the user is browsing the cache itself) would then
-/// treat that brand-new file as another source to thumbnail — a never-ending
+/// treat that brand-new file as another source to thumbnail - a never-ending
 /// generate/list/generate loop. Callers display these files directly instead.
 pub fn is_in_thumbnail_cache(path: &Path) -> bool {
     let Some(root) = cache_root() else {
@@ -83,7 +85,7 @@ pub fn md5_hex(s: &str) -> String {
     let digest = h.finalize();
     let mut out = String::with_capacity(digest.len() * 2);
     for b in digest {
-        write!(out, "{b:02x}").unwrap();
+        let _ = write!(out, "{b:02x}");
     }
     out
 }
@@ -140,48 +142,23 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         return Ok(target);
     }
 
-    // Decode through the lower-level decoder API so we can read the EXIF
-    // orientation tag and bake the rotation/flip into the pixels. `.decode()`
-    // alone ignores orientation, which makes phone JPEGs (almost always stored
-    // landscape with an orientation flag) show up rotated on their side.
-    let reader = image::ImageReader::open(&canonical)
-        .with_context(|| format!("open {}", canonical.display()))?
-        .with_guessed_format()
-        .with_context(|| format!("format-detect {}", canonical.display()))?;
-    let mut decoder = reader
-        .into_decoder()
-        .with_context(|| format!("decoder {}", canonical.display()))?;
-
     let dim = size.pixels();
+    let thumb =
+        imagia::thumbnail_file(&canonical, dim, dim).with_context(|| format!("decode {}", canonical.display()))?;
 
-    // The image is no bigger than the thumbnail would be: a thumbnail can only
-    // shrink, so it'd be a wasteful copy. Record a marker and hand back the
-    // original so callers load it directly (cheap — it's a small image).
-    let (w, h) = decoder.dimensions();
-    if w <= dim && h <= dim {
+    // A thumbnail can only shrink: for images that already fit, hand back the original.
+    if thumb.original_width <= dim && thumb.original_height <= dim {
         if let Err(err) = mark_too_small(&canonical, size) {
             warn!(?err, src = %canonical.display(), "could not write too-small marker");
         }
-        debug!(src = %canonical.display(), w, h, "image smaller than thumbnail; using original");
+        debug!(src = %canonical.display(), "image smaller than thumbnail; using original");
         return Ok(canonical);
     }
 
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
-
-    let orientation = decoder
-        .orientation()
-        .unwrap_or(image::metadata::Orientation::NoTransforms);
-    let mut img =
-        image::DynamicImage::from_decoder(decoder).with_context(|| format!("decode {}", canonical.display()))?;
-    img.apply_orientation(orientation);
-
-    let thumb = img.thumbnail(dim, dim);
-    thumb
-        .to_rgba8()
-        .save(&target)
-        .with_context(|| format!("save {}", target.display()))?;
+    write_png(&thumb.image, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "thumbnail written");
     Ok(target)
@@ -222,19 +199,24 @@ enum Kind {
     Other,
 }
 
-/// Extensions that mime_guess doesn't classify as `video/*` but ffmpegthumbnailer
+/// Extensions that `mime_guess` doesn't classify as `video/*` but ffmpegthumbnailer
 /// can still extract a frame from. Keep lowercase.
 const EXTRA_VIDEO_EXT: &[&str] = &["rmvb", "rm", "ts", "mts", "m2ts", "vob", "ogm", "divx", "f4v", "asf"];
 /// Audio extensions we try to pull embedded album art from. Anything lofty
-/// supports for picture frames (ID3v2 APIC, FLAC PICTURE, MP4 covr, Vorbis
-/// METADATA_BLOCK_PICTURE) works here.
+/// supports for picture frames (`ID3v2` APIC, FLAC PICTURE, MP4 covr, Vorbis
+/// `METADATA_BLOCK_PICTURE`) works here.
 const AUDIO_EXT: &[&str] = &[
     "mp3", "flac", "m4a", "m4b", "mp4a", "aac", "ogg", "opus", "wav", "wv", "ape", "aiff", "aif",
 ];
 
+/// Camera RAW files (imagia's `raw` feature reads their embedded preview); `mime_guess` does not know all of them.
+const RAW_EXT: &[&str] = &[
+    "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "mrw",
+];
+
 fn classify(src: &Path) -> Kind {
     let mime = mime_guess::from_path(src).first();
-    if let Some(m) = mime.as_ref().map(|m| m.essence_str()) {
+    if let Some(m) = mime.as_ref().map(mime_guess::Mime::essence_str) {
         if m.starts_with("image/") {
             return Kind::Image;
         }
@@ -250,6 +232,9 @@ fn classify(src: &Path) -> Kind {
     }
     if let Some(ext) = src.extension().and_then(|e| e.to_str()) {
         let ext = ext.to_ascii_lowercase();
+        if RAW_EXT.contains(&ext.as_str()) {
+            return Kind::Image;
+        }
         if EXTRA_VIDEO_EXT.contains(&ext.as_str()) {
             return Kind::Video;
         }
@@ -260,16 +245,48 @@ fn classify(src: &Path) -> Kind {
     Kind::Other
 }
 
-/// Render the first page of a PDF with hayro and downsize to a thumbnail.
-pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
+/// Render the first page of a PDF at `scale` (1.0 is about 72 DPI) on a white background.
+pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     use std::sync::Arc;
 
-    use hayro::hayro_interpret::InterpreterSettings;
-    use hayro::hayro_interpret::font::FontQuery;
-    use hayro::hayro_syntax::Pdf;
-    use hayro::vello_cpu::color::palette::css::WHITE;
-    use hayro::{RenderCache, RenderSettings, render};
+    use hayro::{
+        RenderCache, RenderSettings,
+        hayro_interpret::{InterpreterSettings, font::FontQuery},
+        hayro_syntax::Pdf,
+        render,
+        vello_cpu::color::palette::css::WHITE,
+    };
 
+    let bytes = std::fs::read(src)?;
+    let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
+    let pages = pdf.pages();
+    let Some(first_page) = pages.first() else {
+        return Err(anyhow!("pdf has no pages"));
+    };
+    let interp = InterpreterSettings {
+        font_resolver: Arc::new(|query| match query {
+            FontQuery::Standard(s) => Some(s.get_font_data()),
+            FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
+        }),
+        ..Default::default()
+    };
+    let rs = RenderSettings {
+        x_scale: scale,
+        y_scale: scale,
+        bg_color: WHITE,
+        ..Default::default()
+    };
+    let pixmap = render(first_page, &RenderCache::new(), &interp, &rs);
+    let (w, h) = (pixmap.width() as u32, pixmap.height() as u32);
+    let mut buf = Vec::with_capacity((w * h * 4) as usize);
+    for px in &pixmap.take_unpremultiplied() {
+        buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
+    }
+    Ok(Image::from_u8(w, h, ColorType::Rgba, buf)?)
+}
+
+/// Render the first page of a PDF with hayro and downsize to a thumbnail.
+pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
@@ -281,58 +298,22 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         std::fs::create_dir_all(p)?;
     }
 
-    let bytes = std::fs::read(&canonical)?;
-    let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
-    let pages = pdf.pages();
-    let Some(first_page) = pages.first() else {
-        return Err(anyhow!("pdf has no pages"));
-    };
-
-    let interp = InterpreterSettings {
-        font_resolver: Arc::new(|query| match query {
-            FontQuery::Standard(s) => Some(s.get_font_data()),
-            FontQuery::Fallback(f) => Some(f.pick_standard_font().get_font_data()),
-        }),
-        ..Default::default()
-    };
-
     // Scale the PDF render proportionally to the requested thumbnail size:
-    // 128 → 0.25, 256 → 0.5, 512 → 1.0 (≈ 72 DPI), 1024 → 2.0. Without this
-    // a US-letter page renders at ~153×198 regardless of target, which looks
+    // 128 -> 0.25, 256 -> 0.5, 512 -> 1.0 (about 72 DPI), 1024 -> 2.0. Without this
+    // a US-letter page renders at ~153x198 regardless of target, which looks
     // pixelated when downsized into the XL gallery tile.
     let scale = (size.pixels() as f32 / 512.0).clamp(0.25, 2.0);
-    let rs = RenderSettings {
-        x_scale: scale,
-        y_scale: scale,
-        bg_color: WHITE,
-        ..Default::default()
-    };
-
-    let cache = RenderCache::new();
-    let pixmap = render(first_page, &cache, &interp, &rs);
-    let w = pixmap.width() as u32;
-    let h = pixmap.height() as u32;
-    let rgba = pixmap.take_unpremultiplied();
-    let mut buf = Vec::with_capacity((w * h * 4) as usize);
-    for px in &rgba {
-        buf.extend_from_slice(&[px.r, px.g, px.b, px.a]);
-    }
-    let img = image::RgbaImage::from_raw(w, h, buf).ok_or_else(|| anyhow!("rgba buffer size mismatch"))?;
-    let dim = size.pixels();
-    let thumb = image::DynamicImage::ImageRgba8(img).thumbnail(dim, dim);
-    thumb.to_rgba8().save(&target)?;
+    let image = render_pdf_page(&canonical, scale)?;
+    write_fitted(&image, size, &target)?;
     debug!(target = %target.display(), "pdf thumbnail written");
     Ok(target)
 }
 
 /// Extract embedded album art from an audio file via lofty and downsize to a
 /// thumbnail. Returns `Err` if the file has no pictures or lofty can't read
-/// it — caller marks as failed so we don't keep retrying.
+/// it - caller marks as failed so we don't keep retrying.
 pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
-    use lofty::file::TaggedFileExt;
-    use lofty::picture::Picture;
-    use lofty::probe::Probe;
-    use lofty::tag::Accessor;
+    use lofty::{file::TaggedFileExt, picture::Picture, probe::Probe};
 
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
@@ -353,10 +334,7 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     // Search through every tag block (ID3v2, MP4 ilst, Vorbis comments, etc.)
     // for the first picture frame. lofty exposes a flat .pictures() per tag,
     // and a file can carry several tags so we walk them all.
-    let picture: Option<&Picture> = tagged.tags().iter().find_map(|t| {
-        let _unused: &dyn Accessor = t; // ensure trait imported
-        t.pictures().first()
-    });
+    let picture: Option<&Picture> = tagged.tags().iter().find_map(|t| t.pictures().first());
     let Some(pic) = picture else {
         return Err(anyhow!("no embedded picture in audio file"));
     };
@@ -365,24 +343,16 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         return Err(anyhow!("embedded picture is empty"));
     }
 
-    // The embedded picture is a normal image blob (JPEG/PNG/…). Hand it
-    // straight to the `image` crate's auto-detect decoder so we don't depend
-    // on the picture's declared MIME being accurate.
-    let img = image::load_from_memory(data)
-        .with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
-    let dim = size.pixels();
-    let thumb = img.thumbnail(dim, dim);
-    thumb
-        .to_rgba8()
-        .save(&target)
-        .with_context(|| format!("save {}", target.display()))?;
+    let image =
+        imagia::decode(data).with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
+    write_fitted(&image, size, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "audio thumbnail written");
     Ok(target)
 }
 
 /// Spawn `ffmpegthumbnailer` (if installed) to extract a video frame.
-/// Returns `Err` if the tool is missing or fails — caller marks as failed.
+/// Returns `Err` if the tool is missing or fails - caller marks as failed.
 pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
@@ -433,9 +403,12 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 /// "sprocket holes". Mirrors the Nemo / GNOME-Files convention so users
 /// can tell videos apart from images at a glance.
 fn apply_film_strip(target: &Path) -> Result<()> {
-    let mut img = image::open(target)?.to_rgba8();
-    let w = img.width();
-    let h = img.height();
+    let decoded = imagia::decode_file(target)?;
+    let (w, h) = (decoded.width(), decoded.height());
+    let mut img = Rgba8 {
+        width: w,
+        data: decoded.into_rgba8(),
+    };
     if w < 24 || h < 24 {
         return Ok(()); // too small to make sense
     }
@@ -445,8 +418,8 @@ fn apply_film_strip(target: &Path) -> Result<()> {
     let hole_w = (strip_w * 5 / 8).max(3);
     let hole_h = (h / 14).clamp(3, 14);
     // Hole count scales softly with aspect ratio. A linear h/w response
-    // crushes landscape frames (2:1 → 5 holes — reads as random dots) and
-    // overshoots tall portrait (2:1 → 20 — perfs touch each other). Using
+    // crushes landscape frames (2:1 → 5 holes - reads as random dots) and
+    // overshoots tall portrait (2:1 → 20 - perfs touch each other). Using
     // a fractional power flattens both extremes:
     //   square (h/w=1.0)        → 10
     //   16:9 landscape (≈0.56)  →  8
@@ -458,8 +431,8 @@ fn apply_film_strip(target: &Path) -> Result<()> {
     let holes = ((10.0_f32 * aspect.powf(0.3)).round() as u32).clamp(4, 20);
     let hole_pad_x = (strip_w - hole_w) / 2;
 
-    let black = image::Rgba([0, 0, 0, 255]);
-    let hole_color = image::Rgba([230, 230, 230, 255]);
+    let black = [0, 0, 0, 255];
+    let hole_color = [230, 230, 230, 255];
 
     // Left + right solid black bars.
     for y in 0..h {
@@ -469,7 +442,7 @@ fn apply_film_strip(target: &Path) -> Result<()> {
         }
     }
 
-    // Sprocket holes — centred vertically in each (h / holes) band.
+    // Sprocket holes - centred vertically in each (h / holes) band.
     for i in 0..holes {
         let center_y = (h * (2 * i + 1)) / (2 * holes);
         let y0 = center_y.saturating_sub(hole_h / 2);
@@ -484,8 +457,33 @@ fn apply_film_strip(target: &Path) -> Result<()> {
         }
     }
 
-    img.save(target)?;
-    Ok(())
+    let (h, data) = (h, img.data);
+    write_png(&Image::from_u8(w, h, ColorType::Rgba, data)?, target)
+}
+
+struct Rgba8 {
+    width: u32,
+    data: Vec<u8>,
+}
+
+impl Rgba8 {
+    fn put_pixel(&mut self, x: u32, y: u32, px: [u8; 4]) {
+        let i = (y as usize * self.width as usize + x as usize) * 4;
+        if let Some(slot) = self.data.get_mut(i..i + 4) {
+            slot.copy_from_slice(&px);
+        }
+    }
+}
+
+fn write_png(image: &Image, target: &Path) -> Result<()> {
+    let bytes = image.to_png()?;
+    std::fs::write(target, bytes).with_context(|| format!("save {}", target.display()))
+}
+
+/// Downsizes to fit `size` (never enlarges) and writes a PNG.
+fn write_fitted(image: &Image, size: ThumbSize, target: &Path) -> Result<()> {
+    let dim = size.pixels();
+    write_png(&image.resize_to_fit(dim, dim, imagia::ops::Filter::Lanczos3)?, target)
 }
 
 fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
@@ -541,8 +539,10 @@ pub fn is_marked_failed(src: &Path, app_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     use super::*;
 
@@ -551,6 +551,12 @@ mod tests {
         let p = std::env::temp_dir().join(format!("fm-test-thumb-{n:x}"));
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    fn save_solid(path: &Path, w: u32, h: u32, px: [u8; 4]) {
+        let data = px.repeat((w * h) as usize);
+        let image = Image::from_u8(w, h, ColorType::Rgba, data).unwrap();
+        fs::write(path, image.to_png().unwrap()).unwrap();
     }
 
     #[test]
@@ -586,9 +592,7 @@ mod tests {
         let dir = root.join("x-large");
         fs::create_dir_all(&dir).unwrap();
         let src = dir.join("fm-test-incache.png");
-        image::RgbaImage::from_pixel(200, 200, image::Rgba([10, 20, 30, 255]))
-            .save(&src)
-            .unwrap();
+        save_solid(&src, 200, 200, [10, 20, 30, 255]);
 
         let out = generate_or_fail(&src, ThumbSize::XLarge, "fm-test");
         assert_eq!(out.as_deref(), Some(src.as_path()));
@@ -603,8 +607,7 @@ mod tests {
 
         // Bigger than the 128 px thumbnail so it's actually downscaled (a
         // sub-128 px image would take the "too small, use original" path).
-        let img = image::RgbaImage::from_pixel(300, 200, image::Rgba([200, 50, 50, 255]));
-        img.save(&src).unwrap();
+        save_solid(&src, 300, 200, [200, 50, 50, 255]);
 
         let result = generate_image(&src, ThumbSize::Normal);
         assert!(result.is_ok(), "thumbnail generation failed: {result:?}");
@@ -615,7 +618,7 @@ mod tests {
             std::fs::canonicalize(&src).unwrap(),
             "should be a cached thumbnail, not the original"
         );
-        let opened = image::ImageReader::open(&thumb).unwrap().decode().unwrap();
+        let opened = imagia::decode_file(&thumb).unwrap();
         assert!(opened.width() <= 128 && opened.height() <= 128);
 
         // Re-generate: should hit the cache (mtime ≥ source).
@@ -633,9 +636,7 @@ mod tests {
         let src = dir.join("tiny.png");
         // 20×20 is well under any thumbnail size, so a thumbnail would be a
         // pointless copy.
-        image::RgbaImage::from_pixel(20, 20, image::Rgba([1, 2, 3, 255]))
-            .save(&src)
-            .unwrap();
+        save_solid(&src, 20, 20, [1, 2, 3, 255]);
         let canonical = std::fs::canonicalize(&src).unwrap();
         let mtime = std::fs::metadata(&canonical).unwrap().modified().unwrap();
 
@@ -650,5 +651,109 @@ mod tests {
         if let Some(p) = too_small_path_for(&file_uri(&canonical), ThumbSize::Large) {
             let _ = fs::remove_file(p);
         }
+    }
+
+    /// A one-page PDF (200x300) with a red rectangle, with a correct xref table.
+    fn tiny_pdf() -> Vec<u8> {
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 4 0 R /Resources << >> >>".to_owned(),
+            {
+                let stream = "1 0 0 rg 20 20 160 260 re f";
+                format!("<< /Length {} >>\nstream\n{stream}\nendstream", stream.len())
+            },
+        ];
+        let mut out = b"%PDF-1.4\n".to_vec();
+        let mut offsets = Vec::new();
+        for (i, body) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", i + 1).as_bytes());
+        }
+        let xref = out.len();
+        out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+        for offset in offsets {
+            out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .as_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn a_real_pdf_gets_a_thumbnail_of_its_first_page() {
+        let dir = tmp();
+        let src = dir.join("doc.pdf");
+        fs::write(&src, tiny_pdf()).unwrap();
+        let thumb = generate_pdf(&src, ThumbSize::Large).unwrap();
+        let image = imagia::decode_file(&thumb).unwrap();
+        assert!(
+            image.width() > 0 && image.height() > image.width(),
+            "a portrait page stays portrait"
+        );
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_file(thumb);
+    }
+
+    #[test]
+    fn a_pdf_page_renders_at_the_requested_scale() {
+        let dir = tmp();
+        let src = dir.join("doc.pdf");
+        fs::write(&src, tiny_pdf()).unwrap();
+        let page = render_pdf_page(&src, 2.0).unwrap();
+        assert_eq!((page.width(), page.height()), (400, 600));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn camera_raw_files_are_images() {
+        for name in ["IMG_0001.CR2", "DSC_1.nef", "a.dng", "b.ARW"] {
+            assert!(matches!(classify(Path::new(name)), Kind::Image), "{name}");
+        }
+        assert!(matches!(classify(Path::new("notes.txt")), Kind::Other));
+    }
+
+    #[test]
+    fn an_audio_file_without_a_cover_is_an_error_not_a_panic() {
+        let dir = tmp();
+        let src = dir.join("song.mp3");
+        fs::write(&src, [0u8; 512]).unwrap();
+        generate_audio(&src, ThumbSize::Large).unwrap_err();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_audio_file_with_an_embedded_cover_gets_it_as_a_thumbnail() {
+        use lofty::{
+            config::WriteOptions,
+            picture::{MimeType, Picture, PictureType},
+            tag::{Tag, TagExt, TagType},
+        };
+
+        let dir = tmp();
+        let cover = dir.join("cover.png");
+        save_solid(&cover, 64, 32, [200, 30, 30, 255]);
+        let src = dir.join("song.mp3");
+        // MPEG-1 Layer III, 128 kbit/s, 44.1 kHz: a 417 byte frame; lofty needs a few to find the stream.
+        let frame = [&[0xFF, 0xFB, 0x90, 0x00][..], &[0u8; 413][..]].concat();
+        fs::write(&src, frame.repeat(8)).unwrap();
+        let mut tag = Tag::new(TagType::Id3v2);
+        let picture = Picture::unchecked(fs::read(&cover).unwrap())
+            .pic_type(PictureType::CoverFront)
+            .mime_type(MimeType::Png)
+            .build();
+        tag.push_picture(picture);
+        tag.save_to_path(&src, WriteOptions::default()).unwrap();
+
+        let thumb = generate_audio(&src, ThumbSize::Large).unwrap();
+        let image = imagia::decode_file(&thumb).unwrap();
+        assert_eq!((image.width(), image.height()), (64, 32));
+        let _ = fs::remove_dir_all(&dir);
+        let _ = fs::remove_file(thumb);
     }
 }
