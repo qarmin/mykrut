@@ -213,6 +213,21 @@ impl FileManager {
         }
         match msg {
             Msg::Go(path) => return self.tab_mut().navigate(path, true),
+            Msg::OpenLocation => {
+                let target = match self.tab().selected_entries().as_slice() {
+                    [only] => only
+                        .path
+                        .parent()
+                        .map(|parent| (parent.to_path_buf(), only.path.clone())),
+                    _ => None,
+                };
+                let Some((folder, path)) = target else {
+                    return Task::none();
+                };
+                let task = self.tab_mut().navigate(folder, true);
+                self.tab_mut().locate = Some(path);
+                return task;
+            }
             Msg::Back => return self.tab_mut().go_back(),
             Msg::Forward => return self.tab_mut().go_forward(),
             Msg::Up => return self.tab_mut().go_up(),
@@ -291,6 +306,9 @@ impl FileManager {
                 let mut actions = crate::menu::actions_for(row.is_some(), self.tab().in_trash());
                 let image =
                     matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
+                if row.is_some() && self.tab().search.is_some() {
+                    actions.insert(1, crate::menu::Action::OpenLocation);
+                }
                 if row.is_some() && image {
                     actions.insert(1, crate::menu::Action::MountImage);
                 }

@@ -78,6 +78,8 @@ pub enum Msg {
     TransferPause,
     TrashSelected,
     EditPath,
+    /// Leaves the search results for the folder of the selected result and selects it there.
+    OpenLocation,
     RestoreSelected,
     EmptyTrash,
     NewTab,

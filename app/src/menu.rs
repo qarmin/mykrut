@@ -27,6 +27,7 @@ pub enum Action {
     OpenAsRoot,
     EmptyTrash,
     MountImage,
+    OpenLocation,
 }
 
 impl Action {
@@ -53,6 +54,7 @@ impl Action {
             Self::OpenAsRoot => MenuItem::new("Open as root"),
             Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
             Self::MountImage => MenuItem::new("Mount disk image"),
+            Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
@@ -121,6 +123,7 @@ impl FileManager {
         match action {
             Action::Open => self.open_selected(),
             Action::OpenWith => self.apply(Msg::ShowOpenWith),
+            Action::OpenLocation => self.apply(Msg::OpenLocation),
             Action::Rename => self.apply(Msg::StartRename),
             Action::Trash => self.trash_selected(),
             Action::Copy => self.apply(Msg::Copy),

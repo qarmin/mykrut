@@ -55,6 +55,7 @@ impl FileManager {
                 } else {
                     target.all = listing;
                     target.rebuild(hidden, key, descending);
+                    target.select_located();
                 }
             }
             Err(e) => {

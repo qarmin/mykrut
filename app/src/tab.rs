@@ -56,6 +56,8 @@ pub struct Tab {
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
+    /// A path to select once the listing being loaded has it (the target of "open item location").
+    pub locate: Option<PathBuf>,
     /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
     pub visible: std::ops::Range<usize>,
     pub loading: bool,
@@ -89,6 +91,7 @@ impl Tab {
             anchor: None,
             cursor: None,
             reveal: 0,
+            locate: None,
             visible: 0..0,
             loading: false,
             partial: false,
@@ -324,6 +327,17 @@ impl Tab {
             self.selected.clear();
             self.selected.insert(path, bytes);
             self.anchor = Some(row);
+        }
+    }
+
+    /// Selects the row of the path a navigation asked to locate, if the listing has it.
+    pub fn select_located(&mut self) {
+        let Some(path) = self.locate.take() else {
+            return;
+        };
+        let row = self.entries().position(|e| e.path == path);
+        if let Some(row) = row {
+            self.select_row_keyboard(row, false);
         }
     }
 

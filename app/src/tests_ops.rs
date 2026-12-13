@@ -371,6 +371,27 @@ fn a_new_query_discards_results_of_the_old_one() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn open_item_location_leaves_the_results_and_selects_the_hit_in_its_folder() {
+    let dir = fixture("locate");
+    fs::create_dir_all(dir.join("sub/deeper")).unwrap();
+    fs::write(dir.join("sub/deeper/Needle.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("needle".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
+    });
+    pick(&mut h, 0, crate::menu::Action::OpenLocation);
+    wait_for(&mut h, "folder of the hit", |app| {
+        app.tab().search.is_none() && app.tab().selected.len() == 1 && !app.tab().loading
+    });
+    let tab = h.app().tab();
+    assert_eq!(tab.current, dir.join("sub/deeper"));
+    assert_eq!(tab.entry(tab.cursor.unwrap()).unwrap().name(), "Needle.txt");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 fn pick(h: &mut Harness<FileManager>, row: usize, action: crate::menu::Action) {
     h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
     h.settle();
@@ -616,4 +637,20 @@ fn symlink_rows_get_an_emblem_over_the_icon() {
     assert!(emblem.width > 0.0 && emblem.width < icon.width);
     assert!(emblem.x >= icon.x && emblem.y + emblem.height <= icon.y + icon.height + 0.5);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn scrolling_over_the_tab_strip_cycles_the_tabs() {
+    let (dir, _dest) = dir_with_dest("tab_scroll");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    h.scroll("tab-strip", 0.0, -40.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 0);
+    h.scroll("tab-strip", 0.0, 40.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    std::fs::remove_dir_all(&dir).unwrap();
 }
