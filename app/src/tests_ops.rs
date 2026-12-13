@@ -655,3 +655,22 @@ fn scrolling_over_the_tab_strip_cycles_the_tabs() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_context_menu_opens_where_the_pointer_is_in_the_window() {
+    let (dir, _dest) = dir_with_dest("menu_at");
+    let mut h = harness(&dir);
+    h.settle();
+    let row = h.rect("t0-row-0").unwrap();
+    let (x, y) = (row.x + 30.0, row.y + 5.0);
+    h.context_click(zelazo::test::Selector::Point(x, y)).unwrap();
+    h.settle();
+    let at = h.app().menu.as_ref().expect("a menu").at;
+    assert!(
+        (at.0 - x).abs() < 0.5 && (at.1 - y).abs() < 0.5,
+        "{at:?} vs {:?}",
+        (x, y)
+    );
+    assert!(h.rect("context-menu").is_ok());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

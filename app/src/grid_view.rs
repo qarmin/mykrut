@@ -114,7 +114,7 @@ impl FileManager {
                 direction: FlexDirection::Column,
                 ..LayoutStyle::default()
             })
-            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_drag(crate::band::drag_handler(active, ti, origin, layout))
@@ -256,7 +256,7 @@ impl FileManager {
                     },
                 )
             })
-            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, Some(index))))
             .on_drag(crate::band::drag_handler(active, ti, (cell_x, cell_y), layout))
             .on_drop(crate::band::drop_handler(
                 active,

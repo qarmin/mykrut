@@ -17,6 +17,7 @@ State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (n
 
 ### Other widget and window gaps
 
+- **Positions of pointer events are relative to the node** (`PointerPress` x, y), so a menu that opens at the click as a child of the root needs the window position (`window_x`, `window_y`, added in zelazo); using x, y opened menus in a wrong place.
 - **Text wraps by default**, also in a cell of a fixed-height row (a 200-character file name makes a 120 px cell in a 28 px row). Every single-line cell must be marked explicitly with `text_overflow(Ellipsis)`. A saner default would be `Clip` / `Ellipsis` in a fixed-height container, or a warning with a hint. Similarly a button label does not shorten when space is missing (after narrowing a column with the handle the header label went outside its box, `W-LAYOUT-003`; `overflow_x: Clip` and `Ellipsis` had to be added by hand).
 - **No clipping of text to N lines**; names in the grid are single-line with an ellipsis (in the old application they were two-line).
 - **The default highlight of a selected `ListItem` in the dark theme** (`surface-selected`) was almost invisible, so `color::SELECTION` had to be given explicitly. Not rechecked on `fxes`.

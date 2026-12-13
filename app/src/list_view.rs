@@ -183,7 +183,7 @@ impl FileManager {
                 overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
-            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, None)))
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_drag(crate::band::drag_handler(
                 active,
@@ -313,7 +313,7 @@ impl FileManager {
                     },
                 )
             })
-            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.x, p.y, Some(index))))
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, Some(index))))
             .on_drag(crate::band::drag_handler(
                 active,
                 ti,
