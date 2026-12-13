@@ -1,4 +1,4 @@
-//! UDisks2 over the system bus: the list of filesystems from `GetManagedObjects`, mount, unmount, eject and a signal
+//! `UDisks2` over the system bus: the list of filesystems from `GetManagedObjects`, mount, unmount, eject and a signal
 //! watcher that replaces polling. `list_from` is pure so the classification is tested without a bus.
 
 use std::{collections::HashMap, path::PathBuf, time::Duration};
@@ -244,7 +244,7 @@ pub async fn eject(connection: &Connection, drive: &str) -> Result<(), String> {
     }
 }
 
-/// Waits for UDisks2 signals that can change the list (objects added or removed, mount points or media changed) and
+/// Waits for `UDisks2` signals that can change the list (objects added or removed, mount points or media changed) and
 /// calls `changed` for each; returns when the bus connection ends.
 pub async fn watch(connection: &Connection, changed: &(dyn Fn() + Sync)) -> Result<(), String> {
     let rule = MatchRule::builder()

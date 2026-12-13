@@ -1,4 +1,4 @@
-//! Random exploration (zelazo::test::Explore) inside a jail: navigation outside the sandbox folder is refused so
+//! Random exploration (`zelazo::test::Explore`) inside a jail: navigation outside the sandbox folder is refused so
 //! keys such as Delete and Backspace can never reach real files.
 use std::{
     cell::RefCell,

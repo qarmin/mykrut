@@ -1,5 +1,6 @@
 use std::{
     collections::HashSet,
+    fmt::Write as _,
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -281,11 +282,12 @@ impl Tab {
             plural(files, "file", "files")
         );
         if !self.selected.is_empty() {
-            text.push_str(&format!(
+            let _ = write!(
+                text,
                 " | {} selected ({})",
                 self.selected.len(),
                 crate::format_util::human_size(self.selected.bytes())
-            ));
+            );
         }
         text
     }

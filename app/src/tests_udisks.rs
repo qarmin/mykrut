@@ -1,4 +1,4 @@
-//! The UDisks2 client against a fake UDisks2 service on a private bus (`dbus-daemon --session`), so mount, unmount,
+//! The `UDisks2` client against a fake `UDisks2` service on a private bus (`dbus-daemon --session`), so mount, unmount,
 //! eject and the signal watcher run for real without touching the machine's devices.
 
 #![expect(

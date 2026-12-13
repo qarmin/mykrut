@@ -151,6 +151,3 @@ unwrap_used = "warn"
 verbose_file_reads = "warn"
 
 # Fire in existing code, fix gradually and drop from this list
-doc_markdown = "allow" # 10 sites at adoption, fix gradually
-format_push_string = "allow" # 6 sites at adoption, fix gradually
-derive_partial_eq_without_eq = "allow" # 4 sites at adoption, fix gradually

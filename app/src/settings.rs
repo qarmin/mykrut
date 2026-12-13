@@ -13,7 +13,7 @@ pub struct PersistedSettings {
     #[serde(default = "default_true")]
     pub dark_theme: bool,
     /// 0=list, 1=gallery. View mode is decoupled from element size since
-    /// v0.2 - old configs with values 1..4 are migrated to gallery+item_size.
+    /// v0.2 - old configs with values 1..4 are migrated to `gallery+item_size`.
     #[serde(default)]
     pub view_mode: u8,
     /// Discrete element-size step shared by list + gallery (1..=7, default 3).

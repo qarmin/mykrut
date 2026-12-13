@@ -14,6 +14,8 @@
 //! Any other text passes through verbatim. Unknown `{tokens}` are left as-is
 //! so users get a visual hint when they typo a placeholder.
 
+use std::fmt::Write as _;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Segment {
     Literal(String),
@@ -122,7 +124,7 @@ pub fn render(segments: &[Segment], idx: usize, original_basename: &str) -> Stri
                 if *width == 0 {
                     out.push_str(&idx.to_string());
                 } else {
-                    out.push_str(&format!("{:0>width$}", idx, width = *width));
+                    let _ = write!(out, "{idx:0>width$}", width = *width);
                 }
             }
             Segment::Name => out.push_str(name),

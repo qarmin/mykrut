@@ -31,7 +31,7 @@ fn is_volatile(key: &str, text: &str) -> bool {
     date || key == "status-free" || key.ends_with("-usage")
 }
 
-/// The trash lives under the process-wide XDG_DATA_HOME that parallel tests also fill, so its content is not stable.
+/// The trash lives under the process-wide `XDG_DATA_HOME` that parallel tests also fill, so its content is not stable.
 fn is_shared_trash(screen: &str, key: &str) -> bool {
     screen == "trash" && (key.starts_with("t0-") || key.starts_with("files-") || key == "status")
 }

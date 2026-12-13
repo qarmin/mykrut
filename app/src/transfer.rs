@@ -1,4 +1,5 @@
 use std::{
+    fmt::Write as _,
     path::{Path, PathBuf},
     sync::mpsc::{Receiver, Sender, channel},
 };
@@ -8,7 +9,7 @@ use zelazo::app::Inbox;
 
 use crate::model::Msg;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProgressView {
     pub current: PathBuf,
     pub files_done: u64,
@@ -41,7 +42,7 @@ impl ProgressView {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Summary {
     pub succeeded: u64,
     pub skipped: u64,
@@ -67,7 +68,7 @@ impl From<CopyOutcome> for Summary {
 }
 
 /// What the "paste" would do: paths put aside by Copy or Cut.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardJob {
     pub paths: Vec<PathBuf>,
     pub op: Op,
@@ -186,13 +187,13 @@ pub fn summary_text(op: Op, summary: &Summary) -> String {
     let verb = if op == Op::Copy { "Copied" } else { "Moved" };
     let mut text = format!("{verb} {}", summary.succeeded);
     if summary.skipped > 0 {
-        text.push_str(&format!(", skipped {}", summary.skipped));
+        let _ = write!(text, ", skipped {}", summary.skipped);
     }
     if summary.cancelled {
         text.push_str(" (cancelled)");
     }
     if let Some(first) = summary.errors.first() {
-        text.push_str(&format!(", {} failed: {first}", summary.errors.len()));
+        let _ = write!(text, ", {} failed: {first}", summary.errors.len());
     }
     text
 }

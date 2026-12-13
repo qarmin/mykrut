@@ -34,7 +34,7 @@ pub fn outside_sandbox(path: &Path) -> bool {
     root().is_some_and(|root| !path.starts_with(root))
 }
 
-/// Must run before any other thread exists (it sets environment variables). XDG_RUNTIME_DIR is left alone: the
+/// Must run before any other thread exists (it sets environment variables). `XDG_RUNTIME_DIR` is left alone: the
 /// Wayland and D-Bus sockets live there and the window cannot open without it.
 pub fn enter() -> std::io::Result<PathBuf> {
     sweep_stale(&std::env::temp_dir());

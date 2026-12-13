@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// States that normally last a moment or need a failing service; set directly so a screenshot can show them.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Preview {
     Loading,
     Error(String),

@@ -45,11 +45,3 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Mock mode
 
 - `--mock` / `just run-mock` is a throwaway sandbox on the real filesystem under the temp dir (app/src/mock.rs), not an in-memory VFS: HOME and XDG dirs point into it, navigation outside is refused, opener/launch/gio/udisks/system clipboard are disabled, and it is deleted on exit. `--latency` and `--fail-rate` inject delay and failure into listings and file operations (mock_chaos.rs). Missing: an in-memory backend seam (service trait), `--scenario` replay, fake devices are only listed (opening one is refused), harness (in-process) tests in mock mode (only the binary tests in app/tests/mock_mode.rs exist because enter() sets env vars).
-
-## Lints to fix gradually
-
-These clippy lints are set to `allow` in `Cargo.toml` because they fire in code that predates the lint set. Fix the sites, then delete the line from the list (counts are from the time of adoption).
-
-- `doc_markdown`: 10 sites
-- `format_push_string`: 6 sites
-- `derive_partial_eq_without_eq`: 4 sites

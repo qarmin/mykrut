@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use tracing::warn;
 use zelazo::{
@@ -176,7 +176,7 @@ impl FileManager {
             return error.clone();
         }
         if let Some(note) = &self.status_note {
-            text.push_str(&format!(" | {note}"));
+            let _ = write!(text, " | {note}");
         }
         text
     }

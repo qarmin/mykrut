@@ -25,7 +25,7 @@ const SHOWN_PX: (f32, f32) = (680.0, 440.0);
 const TEXT_BYTES: usize = 8 * 1024;
 const TEXT_LINES: usize = 24;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Body {
     Image(Ready),
     Text(String),

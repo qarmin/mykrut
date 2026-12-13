@@ -27,7 +27,7 @@ pub enum DeviceKind {
 pub struct Device {
     /// `/dev/sdb1`, `gvfs:<path>` or `mock:<name>`.
     pub device: String,
-    /// The UDisks2 object path of the block device and of its drive.
+    /// The `UDisks2` object path of the block device and of its drive.
     pub object: Option<String>,
     pub drive: Option<String>,
     pub name: String,
@@ -40,7 +40,7 @@ pub struct Device {
     pub locked: bool,
 }
 
-/// "mtp:host=Pixel_7" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
+/// "`mtp:host=Pixel_7`" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
 fn gvfs_name(dir_name: &str) -> String {
     let (scheme, params) = dir_name.split_once(':').unwrap_or((dir_name, ""));
     let param = |key: &str| {
@@ -125,7 +125,7 @@ fn list_devices() -> Vec<Device> {
     devices
 }
 
-/// Watches UDisks2 signals and the gvfs mount directory and tells the application when the list may have changed;
+/// Watches `UDisks2` signals and the gvfs mount directory and tells the application when the list may have changed;
 /// runs on its own thread for the life of the process.
 fn start_watching(inbox: Inbox<Msg>) {
     let spawned = std::thread::Builder::new()
