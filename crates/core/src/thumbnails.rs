@@ -245,6 +245,39 @@ fn classify(src: &Path) -> Kind {
     Kind::Other
 }
 
+/// Seconds into a video the preview frame is taken from, when the video is that long.
+const VIDEO_FRAME_SEEK_SECS: &str = "1";
+
+/// One frame of a video, fitted into `max_side` pixels, through `ffmpeg` (if installed). The frame is taken a second in,
+/// the first frame of a video is often black; a video shorter than that gives its first frame.
+pub fn video_frame(src: &Path, max_side: u32) -> Result<Image> {
+    let fit = format!("scale={max_side}:{max_side}:force_original_aspect_ratio=decrease");
+    let grab = |seek: Option<&str>| -> Result<Vec<u8>> {
+        let mut command = std::process::Command::new("ffmpeg");
+        command.args(["-v", "error"]);
+        if let Some(seek) = seek {
+            command.args(["-ss", seek]);
+        }
+        command
+            .arg("-i")
+            .arg(src)
+            .args(["-frames:v", "1", "-vf", &fit, "-f", "image2pipe", "-vcodec", "png", "-"])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        match command.output() {
+            Ok(out) if out.status.success() => Ok(out.stdout),
+            Ok(out) => Err(anyhow!("ffmpeg exit status {}", out.status)),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(anyhow!("ffmpeg not installed")),
+            Err(err) => Err(err.into()),
+        }
+    };
+    let png = match grab(Some(VIDEO_FRAME_SEEK_SECS)) {
+        Ok(png) if !png.is_empty() => png,
+        _ => grab(None)?,
+    };
+    imagia::decode(&png).with_context(|| format!("decode a frame of {}", src.display()))
+}
+
 /// Render the first page of a PDF at `scale` (1.0 is about 72 DPI) on a white background.
 pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     use std::sync::Arc;
@@ -559,6 +592,30 @@ mod tests {
         let data = px.repeat((w * h) as usize);
         let image = Image::from_u8(w, h, ColorType::Rgba, data).unwrap();
         fs::write(path, image.to_png().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_video_frame_is_fitted_into_the_side_also_for_a_clip_shorter_than_the_seek() {
+        let dir = tmp();
+        let clip = dir.join("clip.mp4");
+        let made = std::process::Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=size=320x180:rate=10:duration=0.5",
+            ])
+            .args(["-pix_fmt", "yuv420p"])
+            .arg(&clip)
+            .status();
+        if !made.is_ok_and(|status| status.success()) {
+            return;
+        }
+        let frame = video_frame(&clip, 160).unwrap();
+        assert_eq!((frame.width(), frame.height()), (160, 90));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

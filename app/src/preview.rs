@@ -45,6 +45,8 @@ impl Drop for Preview {
     }
 }
 
+const PDF_MIME: &str = "application/pdf";
+
 fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
     if mime.starts_with("image/") {
         let Ok(thumb) = imagia::thumbnail_file(path, IMAGE_PX, IMAGE_PX) else {
@@ -55,8 +57,13 @@ fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
         let source = shared.replace(ASSET, Rgba8Image { width, height, data });
         return Body::Image(Ready { source, width, height });
     }
-    if mime == "application/pdf" {
-        let Ok(image) = mykrut_core::thumbnails::render_pdf_page(path, PDF_SCALE) else {
+    let rendered = match mime {
+        PDF_MIME => Some(mykrut_core::thumbnails::render_pdf_page(path, PDF_SCALE)),
+        _ if mime.starts_with("video/") => Some(mykrut_core::thumbnails::video_frame(path, IMAGE_PX)),
+        _ => None,
+    };
+    if let Some(rendered) = rendered {
+        let Ok(image) = rendered else {
             return Body::Unsupported;
         };
         let (width, height) = (image.width(), image.height());

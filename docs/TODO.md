@@ -11,7 +11,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## UI components (port from the old `.slint` files)
 
 - Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); missing: crumb widths adapt to the real pane width instead of a fixed count.
-- Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); missing: video frame.
+- Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).
 - Context menus (copy, cut, paste, rename, trash, open with, compress exist).
 
 ## File operations (glue to port off Slint)
