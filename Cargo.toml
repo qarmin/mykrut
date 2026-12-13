@@ -10,7 +10,6 @@ license = "GPL-3.0-only"
 
 [workspace.dependencies]
 zelazo = { git = "https://github.com/qarmin/zelazo", branch = "fxes", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "wayland-csd", "system-fonts", "svg", "protocol", "test"] }
-anyhow = "1"
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

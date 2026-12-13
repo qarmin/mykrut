@@ -5,6 +5,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use thiserror::Error;
+
 pub fn mime_for(path: &Path) -> Option<String> {
     mime_guess::from_path(path).first().map(|m| m.essence_str().to_string())
 }
@@ -137,16 +139,49 @@ pub fn default_desktop_id(mime: &str) -> Option<String> {
     find_default_desktop_id(mime)
 }
 
+#[derive(Debug, Error)]
+pub enum DefaultAppError {
+    #[error("no XDG config dir")]
+    NoConfigDir,
+    #[error("create {}: {source}", path.display())]
+    CreateDir {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("write {}: {source}", path.display())]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("MOCK mode: programs are not launched")]
+    MockMode,
+    #[error("empty Exec line")]
+    EmptyExec,
+    #[error("spawn {program}: {source}")]
+    Spawn {
+        program: String,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
 /// Persist `id` as the default application for `mime` in
 /// `$XDG_CONFIG_HOME/mimeapps.list`, preserving the rest of the file.
-pub fn set_default(mime: &str, id: &str) -> anyhow::Result<()> {
-    use anyhow::Context;
-    let dir = dirs::config_dir().context("no XDG config dir")?;
+pub fn set_default(mime: &str, id: &str) -> Result<(), DefaultAppError> {
+    let dir = dirs::config_dir().ok_or(DefaultAppError::NoConfigDir)?;
     let path = dir.join("mimeapps.list");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let updated = upsert_default_app(&existing, mime, id);
-    std::fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
-    std::fs::write(&path, updated).with_context(|| format!("write {}", path.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|source| DefaultAppError::CreateDir {
+        path: dir.clone(),
+        source,
+    })?;
+    std::fs::write(&path, updated).map_err(|source| DefaultAppError::Write {
+        path: path.clone(),
+        source,
+    })?;
     Ok(())
 }
 
@@ -189,19 +224,21 @@ fn upsert_default_app(content: &str, mime: &str, id: &str) -> String {
 
 /// Launch `exec` (a `.desktop` Exec line) on `paths`, expanding the file-list
 /// field codes. Unknown `%` codes are dropped. Spawns detached.
-pub fn launch(exec: &str, paths: &[PathBuf]) -> anyhow::Result<()> {
-    use anyhow::{Context, anyhow};
+pub fn launch(exec: &str, paths: &[PathBuf]) -> Result<(), DefaultAppError> {
     if crate::mock::is_mock() {
-        return Err(anyhow!("MOCK mode: programs are not launched"));
+        return Err(DefaultAppError::MockMode);
     }
     let argv = build_argv(exec, paths);
-    let (program, args) = argv.split_first().ok_or_else(|| anyhow!("empty Exec line"))?;
+    let (program, args) = argv.split_first().ok_or(DefaultAppError::EmptyExec)?;
     std::process::Command::new(program)
         .args(args)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
-        .with_context(|| format!("spawn {program}"))?;
+        .map_err(|source| DefaultAppError::Spawn {
+            program: program.clone(),
+            source,
+        })?;
     Ok(())
 }
 

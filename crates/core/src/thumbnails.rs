@@ -20,10 +20,61 @@ use std::{
     time::SystemTime,
 };
 
-use anyhow::{Context, Result, anyhow};
 use imagia::{ColorType, Image};
 use md5::{Digest, Md5};
+use thiserror::Error;
 use tracing::{debug, warn};
+
+#[derive(Debug, Error)]
+pub enum ThumbnailError {
+    #[error("no XDG cache dir")]
+    NoCacheDir,
+    #[error("{tool} exit status {status}")]
+    ToolFailed {
+        tool: &'static str,
+        status: std::process::ExitStatus,
+    },
+    #[error("{0} not installed")]
+    ToolMissing(&'static str),
+    #[error("pdf parse: {0}")]
+    PdfParse(String),
+    #[error("pdf has no pages")]
+    PdfNoPages,
+    #[error("no embedded picture in audio file")]
+    NoEmbeddedPicture,
+    #[error("embedded picture is empty")]
+    EmptyEmbeddedPicture,
+    #[error("canonicalize {}: {source}", path.display())]
+    Canonicalize {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("decode {}: {source}", path.display())]
+    Decode {
+        path: PathBuf,
+        #[source]
+        source: imagia::Error,
+    },
+    #[error("read tags of {}: {source}", path.display())]
+    Tags {
+        path: PathBuf,
+        #[source]
+        source: lofty::error::FileParseError,
+    },
+    #[error("save {}: {source}", path.display())]
+    Save {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Image(#[from] imagia::Error),
+}
+
+pub type Result<T> = std::result::Result<T, ThumbnailError>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThumbSize {
@@ -123,9 +174,12 @@ pub fn is_cache_fresh(thumb: &Path, source_mtime: SystemTime) -> bool {
 /// Decode an image file and write a `size`-px thumbnail to the freedesktop cache.
 /// Returns the path to the cached thumbnail. Re-uses an existing fresh cache entry.
 pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
-    let canonical = std::fs::canonicalize(src).with_context(|| format!("canonicalize {}", src.display()))?;
+    let canonical = std::fs::canonicalize(src).map_err(|source| ThumbnailError::Canonicalize {
+        path: src.to_path_buf(),
+        source,
+    })?;
     let uri = file_uri(&canonical);
-    let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
 
     let src_meta = std::fs::metadata(&canonical)?;
     let src_mtime = src_meta.modified()?;
@@ -143,8 +197,10 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     }
 
     let dim = size.pixels();
-    let thumb =
-        imagia::thumbnail_file(&canonical, dim, dim).with_context(|| format!("decode {}", canonical.display()))?;
+    let thumb = imagia::thumbnail_file(&canonical, dim, dim).map_err(|source| ThumbnailError::Decode {
+        path: canonical.clone(),
+        source,
+    })?;
 
     // A thumbnail can only shrink: for images that already fit, hand back the original.
     if thumb.original_width <= dim && thumb.original_height <= dim {
@@ -266,8 +322,11 @@ pub fn video_frame(src: &Path, max_side: u32) -> Result<Image> {
             .stderr(std::process::Stdio::null());
         match command.output() {
             Ok(out) if out.status.success() => Ok(out.stdout),
-            Ok(out) => Err(anyhow!("ffmpeg exit status {}", out.status)),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(anyhow!("ffmpeg not installed")),
+            Ok(out) => Err(ThumbnailError::ToolFailed {
+                tool: "ffmpeg",
+                status: out.status,
+            }),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(ThumbnailError::ToolMissing("ffmpeg")),
             Err(err) => Err(err.into()),
         }
     };
@@ -275,7 +334,10 @@ pub fn video_frame(src: &Path, max_side: u32) -> Result<Image> {
         Ok(png) if !png.is_empty() => png,
         _ => grab(None)?,
     };
-    imagia::decode(&png).with_context(|| format!("decode a frame of {}", src.display()))
+    imagia::decode(&png).map_err(|source| ThumbnailError::Decode {
+        path: src.to_path_buf(),
+        source,
+    })
 }
 
 /// Render the first page of a PDF at `scale` (1.0 is about 72 DPI) on a white background.
@@ -291,10 +353,10 @@ pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
     };
 
     let bytes = std::fs::read(src)?;
-    let pdf = Pdf::new(bytes).map_err(|e| anyhow!("pdf parse: {e:?}"))?;
+    let pdf = Pdf::new(bytes).map_err(|e| ThumbnailError::PdfParse(format!("{e:?}")))?;
     let pages = pdf.pages();
     let Some(first_page) = pages.first() else {
-        return Err(anyhow!("pdf has no pages"));
+        return Err(ThumbnailError::PdfNoPages);
     };
     let interp = InterpreterSettings {
         font_resolver: Arc::new(|query| match query {
@@ -324,7 +386,7 @@ pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
 pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
-    let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
     if is_cache_fresh(&target, src_mtime) {
         return Ok(target);
@@ -352,7 +414,7 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
-    let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
     if is_cache_fresh(&target, src_mtime) {
         return Ok(target);
@@ -362,24 +424,28 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     }
 
     let tagged = Probe::open(&canonical)
-        .with_context(|| format!("lofty probe {}", canonical.display()))?
-        .read()
-        .with_context(|| format!("lofty read {}", canonical.display()))?;
+        .and_then(Probe::read)
+        .map_err(|source| ThumbnailError::Tags {
+            path: canonical.clone(),
+            source,
+        })?;
 
     // Search through every tag block (ID3v2, MP4 ilst, Vorbis comments, etc.)
     // for the first picture frame. lofty exposes a flat .pictures() per tag,
     // and a file can carry several tags so we walk them all.
     let picture: Option<&Picture> = tagged.tags().iter().find_map(|t| t.pictures().first());
     let Some(pic) = picture else {
-        return Err(anyhow!("no embedded picture in audio file"));
+        return Err(ThumbnailError::NoEmbeddedPicture);
     };
     let data = pic.data();
     if data.is_empty() {
-        return Err(anyhow!("embedded picture is empty"));
+        return Err(ThumbnailError::EmptyEmbeddedPicture);
     }
 
-    let image =
-        imagia::decode(data).with_context(|| format!("decode embedded picture from {}", canonical.display()))?;
+    let image = imagia::decode(data).map_err(|source| ThumbnailError::Decode {
+        path: canonical.clone(),
+        source,
+    })?;
     write_fitted(&image, size, &target)?;
 
     debug!(target = %target.display(), source = %canonical.display(), "audio thumbnail written");
@@ -391,7 +457,7 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
 pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
-    let target = cache_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
     if is_cache_fresh(&target, src_mtime) {
         return Ok(target);
@@ -427,8 +493,11 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
             debug!(target = %target.display(), "video thumbnail written");
             Ok(target)
         }
-        Ok(s) => Err(anyhow!("ffmpegthumbnailer exit status {s}")),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(anyhow!("ffmpegthumbnailer not installed")),
+        Ok(s) => Err(ThumbnailError::ToolFailed {
+            tool: "ffmpegthumbnailer",
+            status: s,
+        }),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(ThumbnailError::ToolMissing("ffmpegthumbnailer")),
         Err(err) => Err(err.into()),
     }
 }
@@ -512,7 +581,10 @@ impl Rgba8 {
 
 fn write_png(image: &Image, target: &Path) -> Result<()> {
     let bytes = image.to_png()?;
-    std::fs::write(target, bytes).with_context(|| format!("save {}", target.display()))
+    std::fs::write(target, bytes).map_err(|source| ThumbnailError::Save {
+        path: target.to_path_buf(),
+        source,
+    })
 }
 
 /// Downsizes to fit `size` (never enlarges) and writes a PNG.
@@ -524,7 +596,7 @@ fn write_fitted(image: &Image, size: ThumbSize, target: &Path) -> Result<()> {
 fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
-    let p = fail_path_for(&uri, app_name).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let p = fail_path_for(&uri, app_name).ok_or(ThumbnailError::NoCacheDir)?;
     if let Some(parent) = p.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -534,7 +606,7 @@ fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
 
 fn mark_too_small(canonical: &Path, size: ThumbSize) -> Result<()> {
     let uri = file_uri(canonical);
-    let p = too_small_path_for(&uri, size).ok_or_else(|| anyhow!("no XDG cache dir"))?;
+    let p = too_small_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     if let Some(parent) = p.parent() {
         std::fs::create_dir_all(parent)?;
     }

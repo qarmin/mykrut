@@ -12,7 +12,6 @@ path = "src/main.rs"
 [dependencies]
 mykrut-core = { path = "../crates/core" }
 zelazo.workspace = true
-anyhow.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 dirs.workspace = true
@@ -29,6 +28,7 @@ walkdir.workspace = true
 rayon.workspace = true
 zbus.workspace = true
 futures-lite.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true

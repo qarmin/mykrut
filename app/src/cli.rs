@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use anyhow::{Result, anyhow};
+use thiserror::Error;
 use zelazo::{
     protocol::Server,
     shell::{
-        WindowOptions,
-        cli::{self, Common, Mode},
+        ShellError, WindowOptions,
+        cli::{self, CliError, Common, Mode},
         run_app,
     },
     test::Harness,
@@ -28,6 +28,26 @@ pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree 
   --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
   F12 in the window shows frame times; --debug-overlay starts with it shown";
 
+#[derive(Debug, Error)]
+pub enum AppError {
+    #[error("{name} needs a valid value\n{}", USAGE)]
+    InvalidValue { name: &'static str },
+    #[error("unknown screen {id}, the screens are:\n{catalog}")]
+    UnknownScreen { id: String, catalog: String },
+    #[error("unknown option {arg}\n{}", USAGE)]
+    UnknownOption { arg: String },
+    #[error("--explore is not supported yet")]
+    ExploreUnsupported,
+    #[error(transparent)]
+    Cli(#[from] CliError),
+    #[error(transparent)]
+    Shell(#[from] ShellError),
+    #[error("mock sandbox: {0}")]
+    Mock(#[from] std::io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, AppError>;
+
 fn start_directory(path: Option<PathBuf>) -> PathBuf {
     path.filter(|p| p.is_dir())
         .and_then(|p| p.canonicalize().ok())
@@ -39,10 +59,10 @@ struct Options {
     screen: Option<String>,
 }
 
-fn value<T: std::str::FromStr>(name: &str, args: &mut impl Iterator<Item = String>) -> Result<T> {
+fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item = String>) -> Result<T> {
     args.next()
         .and_then(|v| v.parse().ok())
-        .ok_or_else(|| anyhow!("{name} needs a valid value\n{USAGE}"))
+        .ok_or(AppError::InvalidValue { name })
 }
 
 fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
@@ -58,8 +78,10 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
     harness.send(Msg::Refresh);
     harness.settle();
     if let Some(id) = &options.screen {
-        let screen = screens::find(id)
-            .ok_or_else(|| anyhow!("unknown screen {id}, the screens are:\n{}", screens::catalog()))?;
+        let screen = screens::find(id).ok_or_else(|| AppError::UnknownScreen {
+            id: id.clone(),
+            catalog: screens::catalog(),
+        })?;
         screen.show(&mut harness, dir);
     }
     Ok(harness)
@@ -90,8 +112,8 @@ pub fn run() -> Result<()> {
             _ => {}
         }
         if arg.starts_with("--") || arg == "-h" {
-            if !common.take(&arg, &mut args).map_err(|e| anyhow!("{e}"))? {
-                return Err(anyhow!("unknown option {arg}\n{USAGE}"));
+            if !common.take(&arg, &mut args)? {
+                return Err(AppError::UnknownOption { arg });
             }
         } else {
             dir = Some(PathBuf::from(arg));
@@ -103,7 +125,7 @@ pub fn run() -> Result<()> {
     }
     mock_chaos::configure(latency, fail_rate);
     let dir = start_directory(dir);
-    match common.mode().map_err(|e| anyhow!("{e}"))? {
+    match common.mode()? {
         Mode::Window { control, debug_overlay } => {
             let app = FileManager::new(dir);
             let title = match (crate::mock::is_mock(), app.is_root) {
@@ -133,13 +155,13 @@ pub fn run() -> Result<()> {
             })?;
         }
         Mode::Picture(picture) => {
-            let text = cli::picture(headless(&dir, &common, &options)?, &picture).map_err(|e| anyhow!("{e}"))?;
+            let text = cli::picture(headless(&dir, &common, &options)?, &picture)?;
             println!("{text}");
         }
         Mode::Serve(how) => {
-            cli::serve(Server::new(headless(&dir, &common, &options)?), how).map_err(|e| anyhow!("{e}"))?;
+            cli::serve(Server::new(headless(&dir, &common, &options)?), how)?;
         }
-        Mode::Explore(_) => return Err(anyhow!("--explore is not supported yet")),
+        Mode::Explore(_) => return Err(AppError::ExploreUnsupported),
     }
     crate::mock::cleanup();
     Ok(())

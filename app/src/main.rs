@@ -80,10 +80,22 @@ mod tests_udisks;
 #[cfg(test)]
 mod perf;
 
-use anyhow::Result;
+use std::process::ExitCode;
+
 use tracing::info;
 
-fn main() -> Result<()> {
+#[expect(clippy::print_stderr, reason = "a fatal error has to reach the terminal")]
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("error: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<(), cli::AppError> {
     if mock::requested() {
         mock::enter()?;
     }

@@ -1,24 +1,43 @@
-use std::{os::unix::fs::PermissionsExt, path::Path, time::SystemTime};
+use std::{
+    os::unix::fs::PermissionsExt,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
-use anyhow::{Context, Result};
 use rayon::prelude::*;
+use thiserror::Error;
 use tokio::fs;
 use tracing::warn;
 
 use crate::types::{FileEntry, FileType, Location, Permissions};
 
+#[derive(Debug, Error)]
+pub enum LocalFsError {
+    #[error("Location {0} is not local")]
+    NotLocal(String),
+    #[error("read_dir({}): {source}", path.display())]
+    ReadDir {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, LocalFsError>;
+
 pub struct LocalFs;
 
 impl LocalFs {
     pub async fn list(loc: &Location) -> Result<Vec<FileEntry>> {
-        let path = loc
-            .as_path()
-            .with_context(|| format!("Location {} is not local", loc.display()))?;
+        let path = loc.as_path().ok_or_else(|| LocalFsError::NotLocal(loc.display()))?;
 
         let mut entries = Vec::new();
-        let mut read_dir = fs::read_dir(path)
-            .await
-            .with_context(|| format!("read_dir({})", path.display()))?;
+        let mut read_dir = fs::read_dir(path).await.map_err(|source| LocalFsError::ReadDir {
+            path: path.to_path_buf(),
+            source,
+        })?;
 
         while let Some(dent) = read_dir.next_entry().await? {
             match Self::entry_from_dirent(&dent).await {
@@ -47,7 +66,10 @@ impl LocalFs {
         mut on_chunk: impl FnMut(Vec<FileEntry>),
     ) -> Result<Vec<FileEntry>> {
         let mut dents = std::fs::read_dir(path)
-            .with_context(|| format!("read_dir({})", path.display()))?
+            .map_err(|source| LocalFsError::ReadDir {
+                path: path.to_path_buf(),
+                source,
+            })?
             .filter_map(|d| match d {
                 Ok(d) => Some(d),
                 Err(err) => {

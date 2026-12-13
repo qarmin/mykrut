@@ -10,8 +10,47 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use anyhow::{Result, anyhow};
+use thiserror::Error;
 use tracing::{info, warn};
+
+#[derive(Debug, Error)]
+pub enum TrashError {
+    #[error("no XDG data dir")]
+    NoDataDir,
+    #[error("no file name")]
+    NoFileName,
+    #[error("read {}: {source}", path.display())]
+    ReadInfo {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("no Path= line in {}", .0.display())]
+    NoPathLine(PathBuf),
+    #[error("list trash: {0}")]
+    List(#[source] trash::Error),
+    #[error("not found in trash: {}", .0.display())]
+    NotInTrash(PathBuf),
+    #[error("restore {}: {source}", path.display())]
+    Restore {
+        path: PathBuf,
+        #[source]
+        source: trash::Error,
+    },
+    #[error("original parent gone: {}", .0.display())]
+    ParentGone(PathBuf),
+    #[error("destination exists: {}", .0.display())]
+    DestinationExists(PathBuf),
+    #[error("rename {} to {}: {source}", from.display(), to.display())]
+    Rename {
+        from: PathBuf,
+        to: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+}
+
+pub type Result<T> = std::result::Result<T, TrashError>;
 
 pub fn trash_root() -> Option<PathBuf> {
     Some(dirs::data_local_dir()?.join("Trash"))
@@ -35,15 +74,18 @@ pub fn is_in_trash(p: &Path) -> bool {
 /// Parse the `.trashinfo` sidecar that XDG Trash spec writes next to every
 /// deleted item. Returns the original path on success.
 pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
-    let info_dir = trash_info_dir().ok_or_else(|| anyhow!("no XDG data dir"))?;
+    let info_dir = trash_info_dir().ok_or(TrashError::NoDataDir)?;
     let name = trashed
         .file_name()
-        .ok_or_else(|| anyhow!("no file name"))?
+        .ok_or(TrashError::NoFileName)?
         .to_string_lossy()
         .into_owned();
     let info_path = info_dir.join(format!("{name}.trashinfo"));
 
-    let text = std::fs::read_to_string(&info_path).map_err(|e| anyhow!("read {}: {e}", info_path.display()))?;
+    let text = std::fs::read_to_string(&info_path).map_err(|source| TrashError::ReadInfo {
+        path: info_path.clone(),
+        source,
+    })?;
 
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("Path=") {
@@ -52,7 +94,7 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
             return Ok(PathBuf::from(decoded));
         }
     }
-    Err(anyhow!("no Path= line in {}", info_path.display()))
+    Err(TrashError::NoPathLine(info_path))
 }
 
 /// The `DeletionDate=` of the `.trashinfo` sidecar of a trashed item (written in local time).
@@ -139,7 +181,7 @@ fn hex(b: u8) -> Option<u8> {
 /// everything after it untouched. A bad entry here is logged and skipped so
 /// the rest of the trash still gets emptied.
 pub fn empty_trash() -> Result<usize> {
-    let items = trash::os_limited::list().map_err(|e| anyhow!("list trash: {e}"))?;
+    let items = trash::os_limited::list().map_err(TrashError::List)?;
     let mut count = 0;
     for item in items {
         let name = item.name.to_string_lossy().into_owned();
@@ -156,14 +198,17 @@ pub fn empty_trash() -> Result<usize> {
 /// Used to undo a "move to trash": we only know the original path, so we scan
 /// the trash for a match. Picks the newest if several share the path.
 pub fn restore_by_original(orig: &Path) -> Result<()> {
-    let items = trash::os_limited::list().map_err(|e| anyhow!("list trash: {e}"))?;
+    let items = trash::os_limited::list().map_err(TrashError::List)?;
     let mut matches: Vec<trash::TrashItem> = items.into_iter().filter(|it| it.original_path() == orig).collect();
     if matches.is_empty() {
-        return Err(anyhow!("not found in trash: {}", orig.display()));
+        return Err(TrashError::NotInTrash(orig.to_path_buf()));
     }
     matches.sort_by_key(|it| it.time_deleted);
     let newest = matches.pop().expect("non-empty checked above");
-    trash::os_limited::restore_all([newest]).map_err(|e| anyhow!("restore {}: {e}", orig.display()))?;
+    trash::os_limited::restore_all([newest]).map_err(|source| TrashError::Restore {
+        path: orig.to_path_buf(),
+        source,
+    })?;
     info!(orig = %orig.display(), "restored from trash (undo)");
     Ok(())
 }
@@ -176,15 +221,19 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
     if let Some(parent) = orig.parent()
         && !parent.exists()
     {
-        return Err(anyhow!("original parent gone: {}", parent.display()));
+        return Err(TrashError::ParentGone(parent.to_path_buf()));
     }
     // `symlink_metadata` (not `exists`) so a dangling symlink at the original
     // path is still treated as occupied - restoring over it would clobber.
     if std::fs::symlink_metadata(&orig).is_ok() {
-        return Err(anyhow!("destination exists: {}", orig.display()));
+        return Err(TrashError::DestinationExists(orig));
     }
 
-    std::fs::rename(trashed, &orig).map_err(|e| anyhow!("rename {} → {}: {e}", trashed.display(), orig.display()))?;
+    std::fs::rename(trashed, &orig).map_err(|source| TrashError::Rename {
+        from: trashed.to_path_buf(),
+        to: orig.clone(),
+        source,
+    })?;
 
     // Delete the sidecar. If it fails, log but don't fail the restore.
     if let Some(info_dir) = trash_info_dir()

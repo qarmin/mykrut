@@ -124,12 +124,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "70033777eb8b5124a81a1889416543dddef2de240019b674c81285a2635a7e1e"
 
 [[package]]
-name = "anyhow"
-version = "1.0.105"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
-
-[[package]]
 name = "arboard"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1920,7 +1914,6 @@ dependencies = [
 name = "mykrut"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "dirs",
  "futures-lite",
  "imagia",
@@ -1932,6 +1925,7 @@ dependencies = [
  "opener",
  "rayon",
  "serde",
+ "thiserror 2.0.21",
  "tokio",
  "toml",
  "tracing",
@@ -1945,7 +1939,6 @@ dependencies = [
 name = "mykrut-core"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "dirs",
  "hayro",
  "imagia",
