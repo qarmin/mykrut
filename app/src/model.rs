@@ -58,6 +58,8 @@ pub struct FileManager {
     pub drop_target: Option<(usize, usize)>,
     /// The tab label under the dragged files.
     pub drop_tab: Option<usize>,
+    /// The sidebar entry (its folder) under the dragged files.
+    pub drop_place: Option<PathBuf>,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -281,6 +283,7 @@ impl FileManager {
             | Msg::BandEdgeTick
             | Msg::BandEnd
             | Msg::TabHover { .. }
+            | Msg::PlaceHover { .. }
             | Msg::DropOver { .. }
             | Msg::SpringOpen { .. }
             | Msg::SpringTab(_)

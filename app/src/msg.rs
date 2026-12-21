@@ -79,6 +79,10 @@ pub enum Msg {
     StartNetwork,
     NetworkScanned(Result<Vec<crate::network::NetworkHost>, String>),
     NetworkOpen(String),
+    PlaceHover {
+        path: PathBuf,
+        over: bool,
+    },
     TabHover {
         tab: usize,
         over: bool,

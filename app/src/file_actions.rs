@@ -52,7 +52,10 @@ impl FileManager {
     }
 
     pub(crate) fn trash_selected(&self) -> Task<Msg> {
-        let paths = self.tab().selected_paths();
+        Self::trash_paths(self.tab().selected_paths())
+    }
+
+    pub(crate) fn trash_paths(paths: Vec<std::path::PathBuf>) -> Task<Msg> {
         if paths.is_empty() {
             return Task::none();
         }

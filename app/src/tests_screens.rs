@@ -6,7 +6,7 @@ use zelazo::{
 };
 
 use crate::{
-    screens::{self, ALL},
+    screens,
     tests::{harness, isolate_cache},
     tests_explore::set_jail,
 };
@@ -43,7 +43,7 @@ fn unnamed_clickables(h: &mut zelazo::test::Harness<crate::model::FileManager>) 
 fn every_screen_has_no_diagnostics_and_a_name_on_every_clickable_node() {
     let (root, home) = sandbox("static");
     let mut problems = Vec::new();
-    for screen in ALL {
+    for screen in screens::all() {
         let mut h = harness(&home);
         screen.show(&mut h, &home);
         let diagnostics = h.diagnostics().unwrap();
@@ -61,11 +61,11 @@ fn every_screen_has_no_diagnostics_and_a_name_on_every_clickable_node() {
 
 #[test]
 fn screen_ids_are_unique_and_found() {
-    let mut ids: Vec<_> = ALL.iter().map(|s| s.id).collect();
+    let mut ids: Vec<_> = screens::all().map(|s| s.id).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), ALL.len());
-    assert!(ALL.iter().all(|s| screens::find(s.id).is_some()));
+    assert_eq!(ids.len(), screens::all().count());
+    assert!(screens::all().all(|s| screens::find(s.id).is_some()));
     assert!(screens::find("no-such-screen").is_none());
 }
 

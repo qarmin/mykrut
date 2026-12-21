@@ -37,7 +37,7 @@ impl FileManager {
                     self.drag_ghost = Some(at);
                     let count = self.drag_paths.len();
                     self.status_note = Some(format!(
-                        "Dragging {count} item(s): release on a folder or on the other pane"
+                        "Dragging {count} item(s): release on a folder, the other pane or a sidebar place"
                     ));
                 } else {
                     self.band_step(at, delta, layout);
@@ -49,6 +49,7 @@ impl FileManager {
                 self.band = None;
                 self.band_edge_stop();
             }
+            Msg::PlaceHover { ref path, over } => self.place_hover(path, over),
             Msg::TabHover { tab, over } => {
                 if over && self.drag_files {
                     self.drop_tab = Some(tab);

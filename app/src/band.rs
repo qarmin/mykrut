@@ -217,6 +217,7 @@ impl FileManager {
     pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
         let over_tab = self.drop_tab.take();
+        let over_place = self.drop_place.take();
         self.drop_target = None;
         self.band = None;
         self.band_edge_stop();
@@ -227,11 +228,10 @@ impl FileManager {
             return Task::none();
         }
         let paths = std::mem::take(&mut self.drag_paths);
-        let moves_to = |dest: &std::path::Path| {
-            use std::os::unix::fs::MetadataExt;
-            let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
-            paths.first().is_some_and(|path| dev(path) == dev(dest))
-        };
+        let moves_to = |dest: &std::path::Path| crate::place_drop::same_device(&paths, dest);
+        if let Some(place) = over_place {
+            return self.drop_on_place(paths, place);
+        }
         if let Some(tab) = over_tab.filter(|&tab| tab != self.active && tab < self.tabs.len()) {
             let dest = self.tab_at(tab).current.clone();
             let op = if moves_to(&dest) { Op::Move } else { Op::Copy };

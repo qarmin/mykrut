@@ -61,6 +61,7 @@ impl FileManager {
             drag_ghost: None,
             drop_target: None,
             drop_tab: None,
+            drop_place: None,
             error: None,
             inbox,
             clipboard: None,

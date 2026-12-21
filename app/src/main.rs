@@ -36,6 +36,7 @@ mod nav;
 mod network;
 mod openwith;
 mod pane_bar;
+mod place_drop;
 mod placeholder;
 mod places;
 mod pointer;
@@ -43,6 +44,7 @@ mod preview;
 mod props;
 mod remote;
 mod screens;
+mod screens_more;
 mod script_prompt;
 mod search;
 mod search_walk;
@@ -81,6 +83,8 @@ mod tests_ops;
 mod tests_ops_more;
 #[cfg(test)]
 mod tests_pick;
+#[cfg(test)]
+mod tests_place_drop;
 
 #[cfg(test)]
 mod tests_band;

@@ -11,7 +11,6 @@ use zelazo::{
 };
 
 use crate::{
-    folder_pick::PickMsg,
     model::{Dialog, FileManager, Msg},
     network::{NetworkHost, NetworkState},
     settings_ui::SettingsPage,
@@ -72,12 +71,13 @@ pub mod id {
     pub const COMPACT: &str = "compact";
     pub const COPY_TO: &str = "copy-to";
     pub const COPY_TO_NEW: &str = "copy-to-new";
+    pub const DROP_PLACE: &str = "drop-place";
 }
 
 pub struct Screen {
     pub id: &'static str,
     pub about: &'static str,
-    build: fn(&mut Harness<FileManager>, &Path),
+    pub(crate) build: fn(&mut Harness<FileManager>, &Path),
 }
 
 impl Screen {
@@ -89,18 +89,23 @@ impl Screen {
     }
 }
 
+/// Every registered screen.
+pub fn all() -> impl Iterator<Item = &'static Screen> {
+    BASE.iter().chain(crate::screens_more::MORE)
+}
+
 pub fn find(id: &str) -> Option<&'static Screen> {
-    ALL.iter().find(|screen| screen.id == id)
+    all().find(|screen| screen.id == id)
 }
 
 pub fn catalog() -> String {
-    ALL.iter()
+    all()
         .map(|screen| format!("  {:<14} {}", screen.id, screen.about))
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-const WAIT: Duration = Duration::from_secs(10);
+pub(crate) const WAIT: Duration = Duration::from_secs(10);
 
 fn go(h: &mut Harness<FileManager>, path: &Path) {
     h.send(Msg::Go(path.to_path_buf()));
@@ -125,7 +130,7 @@ fn documents(h: &mut Harness<FileManager>, home: &Path) {
     go(h, &home.join("Documents"));
 }
 
-fn with_selection(h: &mut Harness<FileManager>, home: &Path, names: &[&str]) {
+pub(crate) fn with_selection(h: &mut Harness<FileManager>, home: &Path, names: &[&str]) {
     documents(h, home);
     select(h, names);
 }
@@ -163,7 +168,7 @@ fn history_sample() -> Vec<crate::transfer::Finished> {
     ]
 }
 
-pub const ALL: &[Screen] = &[
+const BASE: &[Screen] = &[
     Screen {
         id: id::LIST,
         about: "a folder in the list view with one selected file",
@@ -205,31 +210,6 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["notes.txt"]);
             h.send(Msg::SetViewMode(crate::tab::ViewMode::Compact));
-        },
-    },
-    Screen {
-        id: id::COPY_TO,
-        about: "the Copy to dialog browsing the home folder with one folder chosen",
-        build: |h, home| {
-            with_selection(h, home, &["notes.txt", "todo.md"]);
-            h.send(Msg::Pick(PickMsg::Start(Op::Copy)));
-            h.send(Msg::Pick(PickMsg::Go(home.to_path_buf())));
-            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
-            h.send(Msg::Pick(PickMsg::Choose(1)));
-        },
-    },
-    Screen {
-        id: id::COPY_TO_NEW,
-        about: "the Copy to dialog with the name field of a new folder and a name that is taken",
-        build: |h, home| {
-            with_selection(h, home, &["notes.txt"]);
-            h.send(Msg::Pick(PickMsg::Start(Op::Copy)));
-            h.send(Msg::Pick(PickMsg::Go(home.to_path_buf())));
-            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
-            h.send(Msg::Pick(PickMsg::NewFolder));
-            h.send(Msg::Pick(PickMsg::NewName("Documents".to_owned())));
-            h.send(Msg::Pick(PickMsg::CreateFolder));
-            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| p.new_error.is_some()));
         },
     },
     Screen {

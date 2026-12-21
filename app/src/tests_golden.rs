@@ -12,7 +12,7 @@ use zelazo::test::Harness;
 
 use crate::{
     model::FileManager,
-    screens::{self, ALL},
+    screens,
     tests::{harness, isolate_cache},
 };
 
@@ -88,7 +88,7 @@ fn every_screen_matches_its_golden_tree() {
     let update = std::env::var_os("UPDATE_GOLDEN").is_some();
     std::fs::create_dir_all(golden_dir()).unwrap();
     let mut problems = Vec::new();
-    for screen in ALL {
+    for screen in screens::all() {
         let mut h = harness(&home);
         screens::find(screen.id).unwrap().show(&mut h, &home);
         let actual = summary(&mut h, &root.display().to_string(), screen.id);

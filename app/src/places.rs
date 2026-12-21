@@ -96,7 +96,7 @@ impl FileManager {
         }
     }
 
-    fn device_item(cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
+    fn device_item(&self, cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
         let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
         let main = Self::place_button(
             cx,
@@ -107,6 +107,10 @@ impl FileManager {
             Msg::OpenDevice(i),
             None,
         );
+        let main = match &d.mount {
+            Some(mount) => self.drop_spot(main, mount),
+            None => main,
+        };
         let mut line = vec![fill(main)];
         if d.mount.is_some() {
             line.push(Self::icon_button(
@@ -144,7 +148,7 @@ impl FileManager {
         let in_recent = self.tab().search.as_ref().is_some_and(|s| s.recent.is_some());
         let mut items: Vec<Element<Msg>> = vec![muted("places-title", "Places")];
         for (i, p) in self.places.iter().enumerate() {
-            items.push(Self::place_button(
+            let place = Self::place_button(
                 cx,
                 i,
                 &p.name,
@@ -152,7 +156,8 @@ impl FileManager {
                 &p.path == current && !in_recent,
                 Msg::Go(p.path.clone()),
                 (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
-            ));
+            );
+            items.push(self.drop_spot(place, &p.path));
             if i == 0 {
                 items.push(Self::place_button(
                     cx,
@@ -172,15 +177,16 @@ impl FileManager {
             items.push(muted("bookmarks-title", "Bookmarks"));
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
-                items.push(Self::place_button(
+                let bookmark = Self::place_button(
                     cx,
                     1000 + i,
                     &b.name,
                     "folder",
                     &path == current,
                     Msg::Go(path.clone()),
-                    Some(PlaceMenu::Bookmark(path)),
-                ));
+                    Some(PlaceMenu::Bookmark(path.clone())),
+                );
+                items.push(self.drop_spot(bookmark, &path));
             }
         }
         items.push(muted("servers-title", "Servers"));
@@ -230,7 +236,7 @@ impl FileManager {
             if shown.peek().is_some() {
                 items.push(muted(title_key, title));
             }
-            items.extend(shown.map(|(i, d)| Self::device_item(cx, i, d, current)));
+            items.extend(shown.map(|(i, d)| self.device_item(cx, i, d, current)));
         }
         column(cx, "places", Space::Xs, items).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;
