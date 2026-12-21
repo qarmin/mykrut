@@ -19,7 +19,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Grid / icon view | yes, icons with captions, several caption modes | yes, icons with captions | yes, grid with captions, icon size and spacing settings | yes, fixed-width cells, free width shared as gaps, clicks in the gaps hit the background |
 | Compact view | yes | no, removed in GTK4 Nautilus | no | no |
 | Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+/- and Ctrl+wheel | yes, Ctrl+/-, Ctrl+0 default size | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |
-| View and sort memory | yes, per folder (metadata in the folder) | yes, per folder (gvfs metadata) | partial, sort per folder is kept; view mode global (to confirm) | partial, sort per folder (settings file), view mode per tab |
+| View and sort memory | yes, per folder (metadata in the folder) | yes, per folder (gvfs metadata) | partial, sort per folder is kept; view mode global (to confirm) | yes, sort and view (list or grid) per folder in the settings file; a folder never set opens in the view chosen last anywhere |
 | Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global |
 | Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | partial, bundled SVG icon set, two styles; no system icon theme lookup |
 | Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme, switch in settings |

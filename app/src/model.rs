@@ -38,6 +38,9 @@ pub struct FileManager {
     pub default_sort: Sort,
     /// The order chosen for a folder by clicking a header there.
     pub folder_sorts: std::collections::HashMap<std::path::PathBuf, Sort>,
+    /// The view last chosen in a folder; other folders open in `default_view`, the view chosen last anywhere.
+    pub folder_views: std::collections::HashMap<std::path::PathBuf, ViewMode>,
+    pub default_view: ViewMode,
     pub dialog: Option<Dialog>,
     pub dialog_text: String,
     pub compress_password: String,
@@ -127,9 +130,13 @@ impl FileManager {
         crate::icons::set_mono(persisted.icon_style == 1);
         let inbox = Inbox::new();
         let mut first = Tab::new(0, start);
-        if persisted.view_mode == 1 {
-            first.mode = ViewMode::Grid;
-        }
+        let default_view = ViewMode::from_index(persisted.view_mode);
+        let folder_views: std::collections::HashMap<_, _> = persisted
+            .folder_views
+            .iter()
+            .map(|(path, &mode)| (std::path::PathBuf::from(path), ViewMode::from_index(mode)))
+            .collect();
+        first.mode = folder_views.get(&first.current).copied().unwrap_or(default_view);
         let mut app = Self {
             places: standard_places(),
             root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
@@ -143,6 +150,8 @@ impl FileManager {
                 .iter()
                 .map(|(path, &(key, order))| (std::path::PathBuf::from(path), Sort::from_indexes(key, order)))
                 .collect(),
+            folder_views,
+            default_view,
             dialog: None,
             dialog_text: String::new(),
             compress_password: String::new(),
@@ -537,6 +546,9 @@ impl FileManager {
                     ViewMode::List => ViewMode::Grid,
                     ViewMode::Grid => ViewMode::List,
                 };
+                let (folder, mode) = (tab.current.clone(), tab.mode);
+                self.folder_views.insert(folder, mode);
+                self.default_view = mode;
                 self.persist();
                 return Task::batch([
                     self.pump_thumbnails(),
@@ -663,7 +675,12 @@ impl FileManager {
             settings.col_modified_visible,
             settings.col_kind_visible,
         ] = self.columns;
-        settings.view_mode = u8::from(self.tab().mode == ViewMode::Grid);
+        settings.view_mode = self.default_view.index();
+        settings.folder_views = self
+            .folder_views
+            .iter()
+            .map(|(path, mode)| (path.to_string_lossy().into_owned(), mode.index()))
+            .collect();
         if let Err(e) = crate::settings::save(&settings) {
             warn!(error = %e, "could not save settings");
         }

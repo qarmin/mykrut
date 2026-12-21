@@ -25,6 +25,17 @@ pub enum ViewMode {
     Grid,
 }
 
+impl ViewMode {
+    /// The `view_mode` of the settings file: 0 list, 1 grid; anything else is a list.
+    pub fn from_index(index: u8) -> Self {
+        if index == 1 { Self::Grid } else { Self::List }
+    }
+
+    pub fn index(self) -> u8 {
+        u8::from(self == Self::Grid)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
     Up,

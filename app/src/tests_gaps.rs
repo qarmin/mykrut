@@ -163,3 +163,39 @@ fn the_network_dialog_lists_the_announced_servers() {
     assert!(h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_reopens_in_the_view_last_chosen_in_it() {
+    use crate::tab::ViewMode;
+
+    let dir = fixture("folder-views");
+    fs::create_dir_all(dir.join("photos")).unwrap();
+    fs::create_dir_all(dir.join("docs")).unwrap();
+    let mut h = harness(&dir);
+    let open = |h: &mut zelazo::test::Harness<crate::model::FileManager>, path: std::path::PathBuf| {
+        h.send(Msg::Go(path.clone()));
+        wait_for(h, "listing", |app| app.tab().current == path && !app.tab().loading);
+    };
+    open(&mut h, dir.join("photos"));
+    h.send(Msg::ToggleView);
+    assert_eq!(h.app().tab().mode, ViewMode::Grid);
+    open(&mut h, dir.join("docs"));
+    assert_eq!(
+        h.app().tab().mode,
+        ViewMode::Grid,
+        "a folder never set follows the last choice"
+    );
+    h.send(Msg::ToggleView);
+    open(&mut h, dir.join("photos"));
+    assert_eq!(h.app().tab().mode, ViewMode::Grid);
+    open(&mut h, dir.join("docs"));
+    assert_eq!(h.app().tab().mode, ViewMode::List);
+    let saved = crate::settings::load();
+    assert_eq!(
+        saved.folder_views.get(&dir.join("photos").display().to_string()),
+        Some(&1)
+    );
+    assert_eq!(saved.view_mode, 0);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

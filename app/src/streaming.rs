@@ -26,6 +26,11 @@ impl FileManager {
             return Task::none();
         };
         target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
+        target.mode = self
+            .folder_views
+            .get(&target.current)
+            .copied()
+            .unwrap_or(self.default_view);
         if target.partial {
             target.append(entries, hidden);
         } else {
@@ -59,6 +64,11 @@ impl FileManager {
                 } else {
                     target.all = listing;
                     target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
+                    target.mode = self
+                        .folder_views
+                        .get(&target.current)
+                        .copied()
+                        .unwrap_or(self.default_view);
                     target.rebuild(hidden);
                     target.select_located();
                 }

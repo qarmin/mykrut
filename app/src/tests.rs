@@ -58,6 +58,8 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     adjust(&mut app);
     app.show_hidden = false;
     app.tab_mut().mode = crate::tab::ViewMode::List;
+    app.default_view = crate::tab::ViewMode::List;
+    app.folder_views.clear();
     let inbox = app.inbox.clone();
     let shared = app.thumbs.shared.clone();
     let theme = crate::settings_ui::theme_for(app.dark_theme, app.text_scale());
