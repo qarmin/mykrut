@@ -203,6 +203,7 @@ impl FileManager {
                 | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::Network(_)
+                | Dialog::TransferHistory
                 | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
             };
             match result {

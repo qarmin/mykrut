@@ -19,6 +19,8 @@ pub enum Preview {
     Error(String),
     Transfer(ProgressView),
     Network(Vec<NetworkHost>),
+    /// Finished transfers as if they had run.
+    History(Vec<crate::transfer::Finished>),
     /// The icon style without saving it, so the screens rendered after this one keep the saved style.
     IconStyle(crate::icons::IconStyle),
 }
@@ -56,6 +58,7 @@ pub mod id {
     pub const PROGRESS: &str = "progress";
     pub const CONNECT: &str = "connect";
     pub const SYSTEM_ICONS: &str = "system-icons";
+    pub const TRANSFER_HISTORY: &str = "transfer-history";
 }
 
 pub struct Screen {
@@ -126,6 +129,25 @@ fn conflict(h: &mut Harness<FileManager>, home: &Path) {
     h.wait_until(WAIT, |a| a.conflicting().is_some());
 }
 
+fn history_sample() -> Vec<crate::transfer::Finished> {
+    let done = |op, label: &str, result: &str, incomplete| crate::transfer::Finished {
+        op,
+        label: label.to_owned(),
+        result: result.to_owned(),
+        incomplete,
+    };
+    vec![
+        done(Op::Move, "4 items to Backup", "Moved 2 (cancelled)", true),
+        done(Op::Copy, "notes.txt to Desktop", "Copied 1", false),
+        done(
+            Op::Copy,
+            "12 items to usb-stick",
+            "Copied 11, 1 failed: photo.jpg: permission denied",
+            true,
+        ),
+    ]
+}
+
 pub const ALL: &[Screen] = &[
     Screen {
         id: id::LIST,
@@ -143,6 +165,15 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             h.send(Msg::Preview(Preview::IconStyle(crate::icons::IconStyle::System)));
             documents(h, home);
+        },
+    },
+    Screen {
+        id: id::TRANSFER_HISTORY,
+        about: "the finished copies and moves, one cancelled with a failure",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::History(history_sample())));
+            h.send(Msg::ShowTransferHistory);
         },
     },
     Screen {
@@ -391,6 +422,7 @@ impl FileManager {
                 tab.clear_listing();
                 tab.error = Some(text);
             }
+            Preview::History(done) => self.transfer_history = done.into(),
             Preview::IconStyle(style) => {
                 self.icon_style = style;
                 crate::icons::set_style(style);

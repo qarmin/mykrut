@@ -222,6 +222,8 @@ pub enum Msg {
     AddBookmark,
     RemoveBookmark(PathBuf),
     OpenInNewTab,
+    ShowTransferHistory,
+    ClearTransferHistory,
     /// The selected folders, or the current one when none is selected, each in a window of its own.
     OpenInNewWindow,
     SearchOpen,
@@ -278,6 +280,7 @@ pub enum Dialog {
         retry: bool,
     },
     Network(crate::network::NetworkState),
+    TransferHistory,
 }
 
 #[derive(Clone, Debug, PartialEq)]

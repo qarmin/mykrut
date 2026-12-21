@@ -239,6 +239,21 @@ fn work(
     inbox.send(Msg::TransferDone(id, outcome.into()));
 }
 
+/// Finished transfers the history keeps.
+pub const HISTORY_LEN: usize = 20;
+
+/// A finished copy or move, as the history lists it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finished {
+    pub op: Op,
+    /// What went where, such as "3 items to Documents".
+    pub label: String,
+    /// The outcome, such as "Copied 3, skipped 1".
+    pub result: String,
+    /// Cancelled or with failures.
+    pub incomplete: bool,
+}
+
 pub fn summary_text(op: Op, summary: &Summary) -> String {
     let verb = if op == Op::Copy { "Copied" } else { "Moved" };
     let mut text = format!("{verb} {}", summary.succeeded);

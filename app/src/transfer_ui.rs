@@ -4,13 +4,13 @@
 use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{button, column, dialog, muted, progress_bar, row},
+    widgets::{button, column, dialog, error_text, muted, progress_bar, row},
 };
 
 use crate::{
     format_util::human_size,
-    model::{FileManager, Msg},
-    transfer::{Transfer, summary_text},
+    model::{Dialog, FileManager, Msg},
+    transfer::{Finished, HISTORY_LEN, Transfer, summary_text},
     undo::UndoOp,
     view::fill,
 };
@@ -53,6 +53,11 @@ impl FileManager {
                 }
             }
             Msg::TransferDone(id, summary) => return self.transfer_done(id, &summary),
+            Msg::ShowTransferHistory => self.start_dialog(Dialog::TransferHistory, String::new()),
+            Msg::ClearTransferHistory => {
+                self.transfer_history.clear();
+                self.dialog = None;
+            }
             _ => {}
         }
         Task::none()
@@ -62,7 +67,15 @@ impl FileManager {
         let Some(at) = self.transfers.iter().position(|t| t.id == id) else {
             return Task::none();
         };
-        let op = self.transfers.remove(at).op;
+        let transfer = self.transfers.remove(at);
+        let op = transfer.op;
+        self.transfer_history.push_front(Finished {
+            op,
+            label: transfer.label,
+            result: summary_text(op, summary),
+            incomplete: summary.cancelled || !summary.errors.is_empty(),
+        });
+        self.transfer_history.truncate(HISTORY_LEN);
         if op == Op::Move && !summary.cancelled {
             self.clipboard = None;
         }
@@ -139,6 +152,42 @@ impl FileManager {
                 muted(&key("detail"), detail),
             ],
         )
+    }
+
+    /// The finished transfers, newest first, each with what went where and how it ended.
+    pub(crate) fn transfer_history_view(&self, cx: &ViewCx) -> Element<Msg> {
+        let mut body: Vec<Element<Msg>> = if self.transfer_history.is_empty() {
+            vec![muted("history-empty", "No copies or moves finished yet.")]
+        } else {
+            self.transfer_history
+                .iter()
+                .enumerate()
+                .map(|(i, done)| {
+                    let to = if done.op == Op::Copy { "Copy" } else { "Move" };
+                    let text = format!("{to} {}: {}", done.label, done.result);
+                    if done.incomplete {
+                        error_text(&format!("history-{i}"), text)
+                    } else {
+                        muted(&format!("history-{i}"), text)
+                    }
+                })
+                .collect()
+        };
+        body.push(row(
+            cx,
+            "dialog-buttons",
+            Space::Sm,
+            [
+                button(cx, "history-clear", "Clear")
+                    .ghost()
+                    .disabled(self.transfer_history.is_empty())
+                    .on_press(Msg::ClearTransferHistory),
+                button(cx, "dialog-cancel", "Close")
+                    .primary()
+                    .on_press(Msg::DialogCancel),
+            ],
+        ));
+        crate::dialogs::dismissable(dialog(cx, "dialog", "Finished transfers", body), Msg::DialogCancel)
     }
 
     pub(crate) fn conflict_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {

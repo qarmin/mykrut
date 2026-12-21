@@ -1,7 +1,7 @@
 use std::fs;
 
 use crate::{
-    model::Msg,
+    model::{Dialog, Msg},
     tests::{fixture, harness, wait_for},
 };
 
@@ -86,5 +86,32 @@ fn a_transfer_in_the_panel_pauses_and_cancels_by_its_own_buttons() {
     h.send(Msg::TransferCancel(1));
     wait_for(&mut h, "cancelled", |app| app.transfers.is_empty());
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() {
+    let dir = fixture("history");
+    let dest = dir.join("sub");
+    let mut h = harness(&dest);
+    assert!(
+        h.rect("status-history").is_ok_and(|r| r.width == 0.0),
+        "empty slot before any copy"
+    );
+    h.send(Msg::PasteFiles(vec![dir.join("a.txt"), dir.join("missing.txt")]));
+    wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    let done = h.app().transfer_history.front().cloned().unwrap();
+    assert!(
+        !done.incomplete && done.result == "Copied 1" && done.label == "a.txt to sub",
+        "{done:?}"
+    );
+    h.click("status-history").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(Dialog::TransferHistory));
+    h.rect("history-0").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("history-clear").unwrap();
+    h.settle();
+    assert!(h.app().transfer_history.is_empty() && h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }

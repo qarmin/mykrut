@@ -114,7 +114,9 @@ impl FileManager {
             | Msg::ConflictAnswer(..)
             | Msg::TransferCancel(_)
             | Msg::TransferPause(_)
-            | Msg::TransferDone(..) => return self.apply_transfer_event(msg),
+            | Msg::TransferDone(..)
+            | Msg::ShowTransferHistory
+            | Msg::ClearTransferHistory => return self.apply_transfer_event(msg),
             _ => {}
         }
         Task::none()

@@ -65,6 +65,7 @@ impl FileManager {
             clipboard: None,
             window_title: String::new(),
             transfers: Vec::new(),
+            transfer_history: std::collections::VecDeque::new(),
             next_transfer_id: 0,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),

@@ -370,8 +370,27 @@ impl FileManager {
             cx,
             "status-bar",
             Space::Md,
-            [fill(muted("status", self.status())), free, self.zoom_slider(cx)],
+            [
+                fill(muted("status", self.status())),
+                self.history_button(cx),
+                free,
+                self.zoom_slider(cx),
+            ],
         )
+    }
+
+    /// Opens the finished transfers; an empty slot until the first one finished.
+    fn history_button(&self, cx: &ViewCx) -> Element<Msg> {
+        if self.transfer_history.is_empty() {
+            return Element::container("status-history");
+        }
+        button(
+            cx,
+            "status-history",
+            format!("Finished transfers ({})", self.transfer_history.len()),
+        )
+        .ghost()
+        .on_press(Msg::ShowTransferHistory)
     }
 
     fn zoom_slider(&self, cx: &ViewCx) -> Element<Msg> {
