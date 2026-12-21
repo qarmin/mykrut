@@ -14,6 +14,9 @@ pub mod trash_io;
 pub mod types;
 pub mod uid_map;
 
+#[cfg(test)]
+mod test_support;
+
 pub use copy_progress::{
     CancelFlag, Conflict, CopyError, CopyOutcome, Op, PauseFlag, Progress, prescan, run as run_copy,
     run_with as run_copy_with,

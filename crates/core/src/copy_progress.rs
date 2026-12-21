@@ -639,18 +639,12 @@ fn remove_recursive(p: &Path) -> Result<(), std::io::Error> {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::fs;
 
     use super::*;
 
     fn tmp() -> PathBuf {
-        let n = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let p = std::env::temp_dir().join(format!("fm-test-cp-{n:x}"));
-        fs::create_dir_all(&p).unwrap();
-        p
+        crate::test_support::scratch_dir("cp")
     }
 
     #[test]

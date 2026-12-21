@@ -243,15 +243,7 @@ mod tests {
     use super::*;
 
     fn tmp() -> PathBuf {
-        let p = std::env::temp_dir().join(format!("fm-test-{}", uuid_like()));
-        fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    fn uuid_like() -> String {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let n = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        format!("{n:x}")
+        crate::test_support::scratch_dir("ops")
     }
 
     #[test]

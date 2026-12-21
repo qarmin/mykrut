@@ -646,18 +646,12 @@ pub fn is_marked_failed(src: &Path, app_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        fs,
-        time::{SystemTime, UNIX_EPOCH},
-    };
+    use std::fs;
 
     use super::*;
 
     fn tmp() -> PathBuf {
-        let n = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        let p = std::env::temp_dir().join(format!("fm-test-thumb-{n:x}"));
-        fs::create_dir_all(&p).unwrap();
-        p
+        crate::test_support::scratch_dir("thumb")
     }
 
     fn save_solid(path: &Path, w: u32, h: u32, px: [u8; 4]) {

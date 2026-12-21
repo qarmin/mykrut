@@ -249,9 +249,7 @@ mod tests {
     use super::*;
 
     fn folder_with(count: usize) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("mykrut-stream-{count}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_support::scratch_dir(&format!("stream-{count}"));
         for i in 0..count {
             std::fs::write(dir.join(format!("f{i}.txt")), b"x").unwrap();
         }

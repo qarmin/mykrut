@@ -107,7 +107,6 @@ fn image_rows(path: &Path) -> Vec<(String, String)> {
         return rows;
     };
     if let Ok(Some(exif)) = imagia::read_exif(&bytes) {
-        use imagia::{Ifd, Tag};
         let mut push = |label: &str, value: Option<String>| {
             if let Some(v) = value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()) {
                 rows.push((label.to_owned(), v));
@@ -115,21 +114,14 @@ fn image_rows(path: &Path) -> Vec<(String, String)> {
         };
         push("Camera make", exif.make());
         push("Camera model", exif.model());
-        push(
-            "Lens",
-            exif.get(Tag {
-                ifd: Ifd::Exif,
-                id: 0xA434,
-            })
-            .map(|v| v.to_string()),
-        );
+        push("Lens", exif.lens_model());
         push("Taken", exif.date_time_original());
         push("Exposure", exif.exposure_time().map(format_exposure));
         push("Aperture", exif.f_number().map(|f| format!("f/{f:.1}")));
         push("ISO", exif.iso().map(|v| v.to_string()));
         push("Focal length", exif.focal_length().map(|f| format!("{f:.0} mm")));
         push("Orientation", exif.orientation().map(|v| v.to_string()));
-        push("Software", exif.get(Tag::SOFTWARE).map(|v| v.to_string()));
+        push("Software", exif.software());
     }
     rows
 }
@@ -229,15 +221,24 @@ mod exif_tests {
                 subsampling: Subsampling::S420,
             })
             .unwrap();
-        let tagged = imagia::edit_exif(&jpeg, |exif| exif.set("Make", "ACME"))
-            .unwrap()
-            .into_owned();
-        let path = std::env::temp_dir().join(format!("mykrut-exif-{}.jpg", std::process::id()));
+        let tagged = imagia::edit_exif(&jpeg, |exif| {
+            exif.set("Make", "ACME")?;
+            exif.set("LensModel", "Kit 18-55")?;
+            exif.set("Software", "mykrut test")
+        })
+        .unwrap()
+        .into_owned();
+        let path = crate::test_support::scratch_dir("exif").join("tagged.jpg");
         std::fs::write(&path, tagged).unwrap();
         let rows = image_rows(&path);
         let _ = std::fs::remove_file(&path);
         assert!(
             rows.contains(&("Camera make".to_owned(), "ACME".to_owned())),
+            "{rows:?}"
+        );
+        assert!(rows.contains(&("Lens".to_owned(), "Kit 18-55".to_owned())), "{rows:?}");
+        assert!(
+            rows.contains(&("Software".to_owned(), "mykrut test".to_owned())),
             "{rows:?}"
         );
         assert!(rows.iter().any(|(k, v)| k == "Dimensions" && v.contains("16")));
