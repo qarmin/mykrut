@@ -1,39 +1,171 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{
+    collections::HashMap,
+    sync::{
+        LazyLock, Mutex, OnceLock, PoisonError,
+        atomic::{AtomicU8, Ordering},
+    },
+};
 
-use mykrut_core::{FileEntry, icon_for_entry};
+use mykrut_core::{
+    FileEntry, FileType, icon_for_entry,
+    icon_theme::{IconFormat, IconThemes},
+    theme_names::{MimeIcons, names_for_logical},
+};
 use zelazo::{
     app::Element,
     ir::{Dimension, Edges, LayoutStyle, Position, Size},
     raster::SharedAssets,
-    svg::{SvgAssets, SvgSource},
+    svg::{SvgAssets, SvgFiles, SvgSource},
 };
 
 use crate::icon_files::FILES;
 
-static MONO: AtomicBool = AtomicBool::new(false);
+/// How file type icons are drawn; stored in the settings as its index.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IconStyle {
+    #[default]
+    Colored,
+    Mono,
+    /// The desktop's icon theme (freedesktop icon theme specification), bundled colored icons where it has none.
+    System,
+}
+
+impl IconStyle {
+    pub const ALL: [Self; 3] = [Self::Colored, Self::Mono, Self::System];
+
+    pub fn from_setting(index: u8) -> Self {
+        Self::ALL.get(usize::from(index)).copied().unwrap_or_default()
+    }
+
+    pub fn setting(self) -> u8 {
+        self as u8
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Colored => "Colored",
+            Self::Mono => "Monochrome",
+            Self::System => "System",
+        }
+    }
+}
+
+static STYLE: AtomicU8 = AtomicU8::new(0);
 
 /// Presentation setting shared by every icon call site (file rows, grid cells, sidebar).
-pub fn set_mono(mono: bool) {
-    MONO.store(mono, Ordering::Relaxed);
+pub fn set_style(style: IconStyle) {
+    STYLE.store(style.setting(), Ordering::Relaxed);
+    if style == IconStyle::System {
+        std::thread::spawn(|| {
+            system();
+        });
+    }
 }
+
+pub fn style() -> IconStyle {
+    IconStyle::from_setting(STYLE.load(Ordering::Relaxed))
+}
+
+/// Bundled icons and system theme icons found so far, shared by every window and harness of the process.
+static SVG_FILES: LazyLock<SvgFiles> = LazyLock::new(|| {
+    let files = SvgAssets::new().files();
+    for (name, data) in FILES {
+        files.add_lazily(*name, *data);
+    }
+    files
+});
 
 /// A file type icon in the style chosen in the settings.
 pub fn themed<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
-    if MONO.load(Ordering::Relaxed) {
-        mono(key, name, size)
-    } else {
-        colored(key, name, size)
+    match style() {
+        IconStyle::Colored => colored(key, name, size),
+        IconStyle::Mono => mono(key, name, size),
+        IconStyle::System => match system().logical(name) {
+            Some(file) => from_file(key, &file, size),
+            None => colored(key, name, size),
+        },
     }
 }
 
 pub type Assets = SharedAssets<SvgAssets>;
 
 pub fn assets(shared: SharedAssets) -> Assets {
-    let mut svg = SvgAssets::new();
-    for (name, data) in FILES {
-        svg.add_lazily(*name, data);
+    shared.or(SvgAssets::from(SVG_FILES.clone()))
+}
+
+/// Size the theme is asked for; SVG files are drawn at whatever size the view shows them.
+const SYSTEM_LOOKUP_PX: u32 = 64;
+const SYSTEM_FORMATS: &[IconFormat] = &[IconFormat::Svg];
+const SYSTEM_PREFIX: &str = "s-";
+
+/// The system theme and, per icon asked for, the name of the theme file in [`SVG_FILES`] (`None`: the theme has
+/// no SVG for it).
+struct SystemIcons {
+    themes: IconThemes,
+    mime: MimeIcons,
+    found: Mutex<HashMap<String, Option<String>>>,
+}
+
+fn system() -> &'static SystemIcons {
+    static SYSTEM: OnceLock<SystemIcons> = OnceLock::new();
+    SYSTEM.get_or_init(|| {
+        let started = std::time::Instant::now();
+        let icons = SystemIcons {
+            themes: IconThemes::system(),
+            mime: MimeIcons::system(),
+            found: Mutex::default(),
+        };
+        tracing::info!(
+            themes = ?icons.themes.theme_names().collect::<Vec<_>>(),
+            ms = started.elapsed().as_millis(),
+            "system icon theme indexed"
+        );
+        icons
+    })
+}
+
+impl SystemIcons {
+    fn resolve(&self, cache_key: &str, names: impl FnOnce() -> Vec<String>) -> Option<String> {
+        if let Some(found) = self.found.lock().unwrap_or_else(PoisonError::into_inner).get(cache_key) {
+            return found.clone();
+        }
+        let names = names();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let file = self
+            .themes
+            .lookup(&names, SYSTEM_LOOKUP_PX, 1, SYSTEM_FORMATS)
+            .and_then(|file| {
+                let name = format!("{SYSTEM_PREFIX}{}", file.path.display());
+                if !SVG_FILES.contains(&name) {
+                    SVG_FILES.add_lazily(name.clone(), std::fs::read(&file.path).ok()?);
+                }
+                Some(name)
+            });
+        self.found
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(cache_key.to_owned(), file.clone());
+        file
     }
-    shared.or(svg)
+
+    fn logical(&self, logical: &str) -> Option<String> {
+        self.resolve(logical, || {
+            names_for_logical(logical).iter().map(|s| (*s).to_owned()).collect()
+        })
+    }
+
+    fn entry(&self, entry: &FileEntry) -> Option<String> {
+        if entry.file_type == FileType::Directory {
+            return self.logical(icon_for_entry(entry));
+        }
+        let mime = entry.mime.as_deref().unwrap_or_default();
+        self.resolve(&format!("mime:{mime}"), || self.mime.names_for_entry(entry))
+    }
+}
+
+fn from_file<Msg>(key: impl Into<String>, file: &str, size: u32) -> Element<Msg> {
+    let source = SvgSource::new(file, size, size).colors().to_string();
+    Element::image(key.into(), source).layout(fixed_square(size))
 }
 
 fn fixed_square(size: u32) -> LayoutStyle {
@@ -59,7 +191,13 @@ pub fn colored<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Ms
 
 pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> Element<Msg> {
     let key = key.into();
-    let icon = themed(key.clone(), icon_for_entry(entry), size);
+    let icon = match style() {
+        IconStyle::System => match system().entry(entry) {
+            Some(file) => from_file(key.clone(), &file, size),
+            None => colored(key.clone(), icon_for_entry(entry), size),
+        },
+        _ => themed(key.clone(), icon_for_entry(entry), size),
+    };
     if !entry.is_symlink {
         return icon;
     }

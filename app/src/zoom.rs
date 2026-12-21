@@ -81,7 +81,7 @@ impl FileManager {
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.split_ratio = self.split_ratio;
-        settings.icon_style = u8::from(self.mono_icons);
+        settings.icon_style = self.icon_style.setting();
         [
             settings.col_size_visible,
             settings.col_modified_visible,

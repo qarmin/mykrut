@@ -7,6 +7,7 @@ use zelazo::{
 
 use crate::{
     dialogs::dismissable,
+    icons::IconStyle,
     model::{FileManager, Msg},
 };
 
@@ -68,9 +69,9 @@ impl FileManager {
                     self.persist();
                 }
             }
-            Msg::SetMonoIcons(mono) => {
-                self.mono_icons = *mono;
-                crate::icons::set_mono(*mono);
+            Msg::SetIconStyle(style) => {
+                self.icon_style = *style;
+                crate::icons::set_style(*style);
                 self.persist();
             }
             Msg::SetColumn(index, visible) => {
@@ -107,6 +108,15 @@ impl FileManager {
         )
         .horizontal()
         .on_select(|i| Msg::SetThumbSize(i as u8));
+        let icons = radio_group(
+            cx,
+            "set-icons",
+            "File icons",
+            IconStyle::ALL.map(IconStyle::label),
+            IconStyle::ALL.iter().position(|s| *s == self.icon_style),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetIconStyle(IconStyle::ALL.get(i).copied().unwrap_or_default()));
         let item = slider("set-item", "Item size", f64::from(self.item_size), 64.0..=256.0)
             .step(16.0)
             .on_change(|v| Msg::SetItemSize(v as u32));
@@ -133,7 +143,8 @@ impl FileManager {
             label("set-item-title", "Grid item size"),
             item,
             hidden,
-            checkbox(cx, "set-mono-icons", "Monochrome file icons", self.mono_icons).on_toggle(Msg::SetMonoIcons),
+            label("set-icons-title", "File icons"),
+            icons,
             checkbox(
                 cx,
                 "set-auto-refresh",

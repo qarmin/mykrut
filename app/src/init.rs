@@ -17,7 +17,7 @@ use crate::{
 impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
-        crate::icons::set_mono(persisted.icon_style == 1);
+        crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
         let inbox = Inbox::new();
         let mut first = Tab::new(0, start);
         let default_view = ViewMode::from_index(persisted.view_mode);
@@ -94,7 +94,7 @@ impl FileManager {
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
-            mono_icons: persisted.icon_style == 1,
+            icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),
             watch: crate::watcher::Watch::default(),
             watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),

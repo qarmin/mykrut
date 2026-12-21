@@ -214,7 +214,7 @@ pub enum Msg {
         anonymous: bool,
         result: Result<(), String>,
     },
-    SetMonoIcons(bool),
+    SetIconStyle(crate::icons::IconStyle),
     SetAutoRefresh(bool),
     WatchChanged(PathBuf),
     WatchRefresh,

@@ -58,7 +58,7 @@ pub struct PersistedSettings {
     /// Generated-thumbnail resolution: 0=Normal 1=Large 2=X-Large 3=XX-Large.
     #[serde(default = "default_thumb_size")]
     pub thumb_size: u8,
-    /// Icon style: 0=monochrome (default), 1=colored.
+    /// File icon style, `IconStyle` index: 0=colored (default), 1=monochrome, 2=system theme.
     #[serde(default)]
     pub icon_style: u8,
     /// List-view column visibility (Name is always shown).

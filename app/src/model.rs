@@ -89,7 +89,7 @@ pub struct FileManager {
     pub col_widths: [f32; 3],
     pub is_root: bool,
     pub auto_refresh: bool,
-    pub mono_icons: bool,
+    pub icon_style: crate::icons::IconStyle,
     pub watch: crate::watcher::Watch,
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
@@ -421,7 +421,7 @@ impl FileManager {
             | Msg::SetThumbSize(_)
             | Msg::SetItemSize(_)
             | Msg::SetColumn(..)
-            | Msg::SetMonoIcons(_)
+            | Msg::SetIconStyle(_)
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }

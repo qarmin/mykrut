@@ -19,6 +19,8 @@ pub enum Preview {
     Error(String),
     Transfer(ProgressView),
     Network(Vec<NetworkHost>),
+    /// The icon style without saving it, so the screens rendered after this one keep the saved style.
+    IconStyle(crate::icons::IconStyle),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -53,6 +55,7 @@ pub mod id {
     pub const CONFLICT: &str = "conflict";
     pub const PROGRESS: &str = "progress";
     pub const CONNECT: &str = "connect";
+    pub const SYSTEM_ICONS: &str = "system-icons";
 }
 
 pub struct Screen {
@@ -133,6 +136,14 @@ pub const ALL: &[Screen] = &[
         id: id::GRID,
         about: "a folder of pictures in the grid view with thumbnails",
         build: photos,
+    },
+    Screen {
+        id: id::SYSTEM_ICONS,
+        about: "a folder of documents drawn with the icons of the system icon theme",
+        build: |h, home| {
+            h.send(Msg::Preview(Preview::IconStyle(crate::icons::IconStyle::System)));
+            documents(h, home);
+        },
     },
     Screen {
         id: id::EMPTY,
@@ -379,6 +390,10 @@ impl FileManager {
                 let tab = self.tab_mut();
                 tab.clear_listing();
                 tab.error = Some(text);
+            }
+            Preview::IconStyle(style) => {
+                self.icon_style = style;
+                crate::icons::set_style(style);
             }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Transfer(progress) => {

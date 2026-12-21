@@ -3,6 +3,7 @@ use std::fs;
 use zelazo::app::Key;
 
 use crate::{
+    icons::IconStyle,
     model::Msg,
     tests::{fixture, harness, wait_for},
     tests_features::wait_idle,
@@ -159,16 +160,15 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
 }
 
 #[test]
-fn monochrome_icon_setting_redraws_without_diagnostics() {
-    let dir = fixture("mono");
+fn every_icon_style_redraws_without_diagnostics() {
+    let dir = fixture("icon-style");
     let mut h = harness(&dir);
-    h.send(Msg::SetMonoIcons(true));
-    wait_idle(&mut h);
-    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    assert!(h.app().mono_icons);
-    h.send(Msg::SetMonoIcons(false));
-    wait_idle(&mut h);
-    assert!(!h.app().mono_icons);
+    for style in IconStyle::ALL.into_iter().rev() {
+        h.send(Msg::SetIconStyle(style));
+        wait_idle(&mut h);
+        assert!(h.diagnostics().unwrap().is_empty(), "{style:?}: {:?}", h.diagnostics());
+        assert_eq!(h.app().icon_style, style);
+    }
     fs::remove_dir_all(&dir).unwrap();
 }
 
