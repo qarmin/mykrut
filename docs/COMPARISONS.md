@@ -45,6 +45,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Tabs | yes, Ctrl+T / W, reorder by drag | yes, Ctrl+T / W, reorder by drag | yes, new tab, close tab, open in new tab | yes, same keys, reorder by drag, Ctrl+1..9, Ctrl+Tab, wheel scrolls the strip |
 | Two-pane split | yes, F3, each pane has its own location | no | no | yes, F3, each pane has its own history and path bar |
 | Move or copy to the other pane | yes, menu and drag | no, copy to / move to through a folder chooser | no, copy to / move to dialogs | yes, Shift+F5 copy, Shift+F6 move, drag |
+| Copy to / move to a chosen folder | partial, Copy to / Move to submenus with Home, Desktop and the other pane only (to confirm) | yes, folder chooser dialog | yes, folder chooser dialogs | yes, item menu and Edit menu open a folder chooser: places column, folder list (click chooses, double click or Enter goes in, Backspace up), refuses a folder into itself and a move into the same folder, starts in the other pane or the last destination |
 | Several windows | yes | yes | yes, new window | partial, "Open in new window" in the item and background menus starts another mykrut process; files move between windows through the system clipboard, not by dragging |
 
 ## Selection and clicking
@@ -62,7 +63,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| Menu on an item | yes, GTK menu, open with submenu, copy / cut, rename, trash, properties, extension entries | yes, open with, cut / copy, move / copy to, rename, compress, trash, properties, scripts | yes, open with, open in new tab / window, cut / copy, copy to / move to, rename, compress, extract, trash, details, context actions | yes, own popup layer: open (with the default app named), open with, open in new tab / window, rename, bulk rename, extract, compress, trash, copy, cut, paste, properties, open location, bookmark |
+| Menu on an item | yes, GTK menu, open with submenu, copy / cut, rename, trash, properties, extension entries | yes, open with, cut / copy, move / copy to, rename, compress, trash, properties, scripts | yes, open with, open in new tab / window, cut / copy, copy to / move to, rename, compress, extract, trash, details, context actions | yes, own popup layer: open (with the default app named), open with, open in new tab / window, rename, bulk rename, extract, compress, trash, copy, cut, copy to / move to, paste, properties, open location, bookmark |
 | Menu on empty space | yes, new folder, new document from templates, paste, arrange | yes, new folder, new document from templates, paste, select all, properties | partial, new folder, new file, paste, select all, open in terminal, sort, zoom | yes, new folder, new file, new document from up to 10 templates of the XDG templates folder (no submenus), paste, refresh, select all / matching / invert, sort, terminal, open as root |
 | Shortcuts shown in the menu | yes | yes | yes | yes, right-aligned |
 | Disabled entries | yes, greyed | yes | yes | yes, greyed (rename on many items, paste with nothing to paste) |

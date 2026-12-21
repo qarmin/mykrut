@@ -111,6 +111,8 @@ impl FileManager {
             window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
             saved_maximized: persisted.window_maximized,
             open_with: None,
+            folder_pick: None,
+            pick_last_dir: None,
             split: None,
             split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,

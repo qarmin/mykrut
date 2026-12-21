@@ -10,6 +10,7 @@ mod default_app;
 mod devices;
 mod dialogs;
 mod file_actions;
+mod folder_pick;
 mod format_util;
 mod fs_atomic;
 mod grid_view;
@@ -72,6 +73,8 @@ mod tests_menus;
 mod tests_ops;
 #[cfg(test)]
 mod tests_ops_more;
+#[cfg(test)]
+mod tests_pick;
 
 #[cfg(test)]
 mod tests_band;

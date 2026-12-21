@@ -24,6 +24,9 @@ impl FileManager {
                 _ => Task::none(),
             };
         }
+        if self.folder_pick.is_some() && self.conflicting().is_none() {
+            return self.pick_key(key, modifiers);
+        }
         if self.dialog.is_some()
             || self.conflicting().is_some()
             || self.properties.is_some()

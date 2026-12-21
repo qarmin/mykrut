@@ -155,6 +155,9 @@ impl FileManager {
         if let Some(state) = &self.open_with {
             root = root.child(Self::open_with_dialog(cx, state));
         }
+        if let Some(pick) = &self.folder_pick {
+            root = root.child(self.folder_pick_dialog(cx, pick));
+        }
         if let Some(transfer) = self.conflicting() {
             root = root.child(Self::conflict_dialog(cx, transfer));
         }

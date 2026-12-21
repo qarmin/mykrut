@@ -256,6 +256,8 @@ pub enum Msg {
         tab: u64,
         generation: u64,
     },
+    /// "Copy to..." and "Move to...".
+    Pick(crate::folder_pick::PickMsg),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

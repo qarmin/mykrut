@@ -7,6 +7,7 @@ use mykrut_core::Op;
 use zelazo::{app::Modifiers, test::Harness, widgets::DropdownInput};
 
 use crate::{
+    folder_pick::PickMsg,
     model::{Dialog, FileManager, Msg},
     network::{NetworkHost, NetworkState},
     transfer::{ProgressView, Transfer},
@@ -61,6 +62,7 @@ pub mod id {
     pub const TRANSFER_HISTORY: &str = "transfer-history";
     pub const MENU_BAR: &str = "menu-bar";
     pub const COMPACT: &str = "compact";
+    pub const COPY_TO: &str = "copy-to";
 }
 
 pub struct Screen {
@@ -192,6 +194,17 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["notes.txt"]);
             h.send(Msg::SetViewMode(crate::tab::ViewMode::Compact));
+        },
+    },
+    Screen {
+        id: id::COPY_TO,
+        about: "the Copy to dialog browsing the home folder with one folder chosen",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md"]);
+            h.send(Msg::Pick(PickMsg::Start(Op::Copy)));
+            h.send(Msg::Pick(PickMsg::Go(home.to_path_buf())));
+            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
+            h.send(Msg::Pick(PickMsg::Choose(1)));
         },
     },
     Screen {

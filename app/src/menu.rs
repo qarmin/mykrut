@@ -1,9 +1,11 @@
+use mykrut_core::copy_progress::Op;
 use zelazo::{
     app::{Element, Modifiers, Task, ViewCx},
     widgets::{MenuItem, context_menu},
 };
 
 use crate::{
+    folder_pick::PickMsg,
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, MenuState, Msg},
 };
@@ -31,6 +33,8 @@ pub enum Action {
     Trash,
     Copy,
     Cut,
+    CopyTo,
+    MoveTo,
     Paste,
     NewFolder,
     NewFile,
@@ -82,6 +86,8 @@ impl Action {
             Self::Trash => MenuItem::new("Move to trash").shortcut("Del").destructive(),
             Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
             Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
+            Self::CopyTo => MenuItem::new("Copy to..."),
+            Self::MoveTo => MenuItem::new("Move to..."),
             Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
             Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
             Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
@@ -155,9 +161,9 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract,
-        InvertSelection, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste,
-        Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
+        AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
+        InvertSelection, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal, OpenWith,
+        Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -175,6 +181,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             DeletePermanently,
             Copy,
             Cut,
+            CopyTo,
+            MoveTo,
             CopyPath,
             Paste,
             AddBookmark,
@@ -358,6 +366,8 @@ impl FileManager {
             Action::DeletePermanently => self.apply(Msg::AskDelete),
             Action::Copy => self.apply(Msg::Copy),
             Action::Cut => self.apply(Msg::Cut),
+            Action::CopyTo => self.apply(Msg::Pick(PickMsg::Start(Op::Copy))),
+            Action::MoveTo => self.apply(Msg::Pick(PickMsg::Start(Op::Move))),
             Action::CopyPath => self.copy_paths_as_text(),
             Action::Paste => self.apply(Msg::Paste),
             Action::NewFolder => self.apply(Msg::StartNewFolder),

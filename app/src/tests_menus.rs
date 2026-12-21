@@ -97,7 +97,7 @@ fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
     h.click("menubar-1").unwrap();
     h.settle();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    h.click("menubar-1-menu-item-5").unwrap();
+    h.click("menubar-1-menu-item-7").unwrap();
     h.settle();
     assert_eq!(h.app().tab().selected.len(), 2, "Edit > Select all");
     assert_eq!(h.app().menu_bar_state.open, None);
@@ -134,4 +134,3 @@ fn shortcuts_of_the_user_come_before_the_built_in_ones_and_show_in_the_menu_bar(
     assert!(format!("{tree:?}").contains("Ctrl+N"));
     let _ = fs::remove_dir_all(&dir);
 }
-

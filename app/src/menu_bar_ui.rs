@@ -27,6 +27,8 @@ pub enum Command {
     Cut,
     Copy,
     Paste,
+    CopyTo,
+    MoveTo,
     SelectAll,
     SelectMatching,
     InvertSelection,
@@ -71,6 +73,8 @@ const IDS: &[(Command, &str)] = &[
     (Command::Cut, "cut"),
     (Command::Copy, "copy"),
     (Command::Paste, "paste"),
+    (Command::CopyTo, "copy-to"),
+    (Command::MoveTo, "move-to"),
     (Command::SelectAll, "select-all"),
     (Command::SelectMatching, "select-matching"),
     (Command::InvertSelection, "invert-selection"),
@@ -117,6 +121,8 @@ const EDIT: &[Command] = &[
     Command::Cut,
     Command::Copy,
     Command::Paste,
+    Command::CopyTo,
+    Command::MoveTo,
     Command::SelectAll,
     Command::SelectMatching,
     Command::InvertSelection,
@@ -170,6 +176,8 @@ impl Command {
             Self::Cut => ("Cut", "Ctrl+X"),
             Self::Copy => ("Copy", "Ctrl+C"),
             Self::Paste => ("Paste", "Ctrl+V"),
+            Self::CopyTo => ("Copy to...", ""),
+            Self::MoveTo => ("Move to...", ""),
             Self::SelectAll => ("Select all", "Ctrl+A"),
             Self::SelectMatching => ("Select items matching...", "Ctrl+S"),
             Self::InvertSelection => ("Invert selection", "Ctrl+Shift+I"),
@@ -221,7 +229,9 @@ impl Command {
         let item = if first_of_group { item.divided() } else { item };
         item.disabled(match self {
             Self::Rename => self_count(app) != 1,
-            Self::Trash | Self::Cut | Self::Copy | Self::Properties => self_count(app) == 0,
+            Self::Trash | Self::Cut | Self::Copy | Self::CopyTo | Self::MoveTo | Self::Properties => {
+                self_count(app) == 0
+            }
             Self::Paste => app.clipboard.is_none(),
             Self::CloseTab => app.tabs.len() < 2,
             Self::Transfers => app.transfer_history.is_empty(),
@@ -243,6 +253,8 @@ impl Command {
             Self::Cut => Msg::Cut,
             Self::Copy => Msg::Copy,
             Self::Paste => Msg::Paste,
+            Self::CopyTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Copy)),
+            Self::MoveTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Move)),
             Self::SelectAll => Msg::SelectAll,
             Self::SelectMatching => Msg::StartSelectPattern,
             Self::InvertSelection => Msg::InvertSelection,

@@ -110,6 +110,9 @@ pub struct FileManager {
     pub window_maximized: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub saved_maximized: bool,
     pub open_with: Option<crate::openwith::OpenWith>,
+    pub folder_pick: Option<crate::folder_pick::FolderPick>,
+    /// Where the last "Copy to..." or "Move to..." went; the next one starts there.
+    pub pick_last_dir: Option<PathBuf>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
     /// Share of the files area taken by the left pane.
@@ -483,6 +486,7 @@ impl FileManager {
             | Msg::OpenWithDefault(_)
             | Msg::OpenWithCommand(_)
             | Msg::OpenWithRun => return self.apply_open_with(msg),
+            Msg::Pick(pick) => return self.apply_pick(pick),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)
