@@ -1,6 +1,6 @@
 use std::{
     fs::{FileTimes, Metadata},
-    io::Read,
+    io::{Read, Seek, SeekFrom},
     os::unix::fs::{FileTypeExt, MetadataExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -9,7 +9,10 @@ use std::{
 
 use tracing::{debug, warn};
 
-use super::{CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter};
+use super::{
+    CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
+    sparse::{self, Segment},
+};
 use crate::file_ops::{FileOpError, unique_destination};
 
 pub(super) struct RunState<R> {
@@ -213,33 +216,15 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         emitter: &mut ProgressEmitter<F>,
     ) -> Result<bool, FileOpError> {
         let input = std::fs::File::open(src)?;
-        // `create_new` (O_CREAT|O_EXCL) rather than `create`: by here the
-        // destination has already been resolved (kept-both → unique name, or
-        // overwrite → existing removed), so it must not exist. This also refuses
-        // to follow/truncate a symlink that raced into place at `dest`, keeping
-        // the write inside `dest_dir`.
+        // O_EXCL: the destination was resolved before (a free name or a temporary one), so a symlink that raced into
+        // place is refused instead of written through.
         let mut output = std::fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
-        loop {
-            self.wait_if_paused();
-            if self.cancel.is_cancelled() {
-                drop(output);
-                let _ = std::fs::remove_file(dest);
-                return Ok(false);
-            }
-            let n = match std::io::copy(&mut (&input).take(COPY_CHUNK), &mut output) {
-                Ok(n) => n,
-                Err(e) => {
-                    // a truncated file under the final name would look like a finished copy
-                    drop(output);
-                    let _ = std::fs::remove_file(dest);
-                    return Err(e.into());
-                }
-            };
-            if n == 0 {
-                break;
-            }
-            self.bytes_done += n;
-            self.emit(emitter, src.to_path_buf(), false);
+        let copied = self.copy_data(&input, &mut output, src, emitter);
+        if !matches!(copied, Ok(true)) {
+            // a cancelled or truncated file under the final name would look like a finished copy
+            drop(output);
+            let _ = std::fs::remove_file(dest);
+            return copied.map_err(Into::into);
         }
         // Best effort, like `cp -p`: mode and times of the source (the file starts at the process umask).
         let _ = output.set_permissions(meta.permissions());
@@ -247,6 +232,51 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             let _ = output.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
         }
         debug!(src = %src.display(), dest = %dest.display(), size = meta.len(), "file copied");
+        Ok(true)
+    }
+
+    /// Copies the data ranges of `input` (holes stay holes); `false` when cancelled.
+    fn copy_data<F: FnMut(Progress)>(
+        &mut self,
+        mut input: &std::fs::File,
+        output: &mut std::fs::File,
+        src: &Path,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> std::io::Result<bool> {
+        let segments = sparse::data_segments(input);
+        let sparse = segments != [Segment { start: 0, end: None }];
+        let mut pos = 0;
+        for segment in segments {
+            // a hole costs nothing to copy but counts toward the progress like the data does
+            self.bytes_done += segment.start.saturating_sub(pos);
+            pos = segment.start;
+            if sparse {
+                input.seek(SeekFrom::Start(pos))?;
+                output.seek(SeekFrom::Start(pos))?;
+            }
+            loop {
+                self.wait_if_paused();
+                if self.cancel.is_cancelled() {
+                    return Ok(false);
+                }
+                let want = segment.end.map_or(COPY_CHUNK, |end| COPY_CHUNK.min(end - pos));
+                if want == 0 {
+                    break;
+                }
+                let n = std::io::copy(&mut input.take(want), output)?;
+                if n == 0 {
+                    break;
+                }
+                pos += n;
+                self.bytes_done += n;
+                self.emit(emitter, src.to_path_buf(), false);
+            }
+        }
+        if sparse {
+            let len = input.metadata()?.len();
+            output.set_len(len)?;
+            self.bytes_done += len.saturating_sub(pos);
+        }
         Ok(true)
     }
 

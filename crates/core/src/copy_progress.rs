@@ -19,6 +19,7 @@ use std::{
 use tracing::{debug, info, warn};
 
 mod run_state;
+mod sparse;
 #[cfg(test)]
 mod tests;
 

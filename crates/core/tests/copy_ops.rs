@@ -274,3 +274,34 @@ fn a_copied_folder_keeps_mode_and_time_even_read_only_and_a_merged_one_keeps_its
         fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).unwrap();
     }
 }
+
+#[test]
+fn a_sparse_file_keeps_its_holes_and_reports_its_whole_length() {
+    use std::io::{Seek, SeekFrom, Write};
+    const LEN: u64 = 64 << 20;
+    let root = scratch("sparse");
+    let src = root.join("disk.img");
+    let mut file = fs::File::create(&src).unwrap();
+    file.set_len(LEN).unwrap();
+    file.seek(SeekFrom::Start(16 << 20)).unwrap();
+    file.write_all(&vec![3u8; 1 << 20]).unwrap();
+    file.seek(SeekFrom::Start(LEN - 4096 * 3)).unwrap();
+    file.write_all(&[9u8; 4096]).unwrap();
+    drop(file);
+    let allocated = |p: &Path| fs::metadata(p).unwrap().blocks() * 512;
+    if allocated(&src) >= LEN / 2 {
+        // the file system of tmp/ has no holes; nothing to check
+        return;
+    }
+    let dest = root.join("out");
+    fs::create_dir(&dest).unwrap();
+    let last = RefCell::new(None::<Progress>);
+    let out = run_copy(std::slice::from_ref(&src), &dest, Op::Copy, &CancelFlag::new(), |p| {
+        *last.borrow_mut() = Some(p);
+    });
+    assert_eq!(out.succeeded, 1, "{out:?}");
+    let copy = dest.join("disk.img");
+    assert!(fs::read(&copy).unwrap() == fs::read(&src).unwrap());
+    assert!(allocated(&copy) < LEN / 2, "copy allocated {} bytes", allocated(&copy));
+    assert_eq!(last.into_inner().unwrap().bytes_done, LEN);
+}
