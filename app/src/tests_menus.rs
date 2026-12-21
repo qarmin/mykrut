@@ -111,3 +111,26 @@ fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
     h.send(Msg::SetMenuBar(true));
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn shortcuts_of_the_user_come_before_the_built_in_ones_and_show_in_the_menu_bar() {
+    let dir = scratch("own-shortcuts");
+    let keymap = crate::keymap::Keymap::parse("[shortcuts]\n\"Ctrl+N\" = \"new-window\"\n\"F4\" = \"split-view\"\n");
+    let mut h = harness_with(&dir, |app| app.keymap = keymap);
+    h.settle();
+    h.press_key(zelazo::app::Key::Char('n'), zelazo::app::Modifiers::CTRL)
+        .unwrap();
+    assert_eq!(
+        crate::spawn::OPENED_WINDOWS.with(std::cell::RefCell::take),
+        std::slice::from_ref(&dir)
+    );
+    assert!(h.app().dialog.is_none(), "Ctrl+N no longer starts a new file");
+    h.press_key(zelazo::app::Key::F(4), zelazo::app::Modifiers::NONE)
+        .unwrap();
+    assert!(h.app().split.is_some());
+    h.click("menubar-0").unwrap();
+    h.settle();
+    let tree = h.tree().unwrap();
+    assert!(format!("{tree:?}").contains("Ctrl+N"));
+    let _ = fs::remove_dir_all(&dir);
+}

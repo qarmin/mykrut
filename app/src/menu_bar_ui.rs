@@ -57,6 +57,48 @@ pub enum Command {
     Bookmark(usize),
 }
 
+/// The names commands have in `shortcuts.toml`.
+const IDS: &[(Command, &str)] = &[
+    (Command::NewWindow, "new-window"),
+    (Command::NewTab, "new-tab"),
+    (Command::NewFolder, "new-folder"),
+    (Command::NewFile, "new-file"),
+    (Command::ConnectServer, "connect-server"),
+    (Command::Properties, "properties"),
+    (Command::CloseTab, "close-tab"),
+    (Command::Undo, "undo"),
+    (Command::Redo, "redo"),
+    (Command::Cut, "cut"),
+    (Command::Copy, "copy"),
+    (Command::Paste, "paste"),
+    (Command::SelectAll, "select-all"),
+    (Command::SelectMatching, "select-matching"),
+    (Command::InvertSelection, "invert-selection"),
+    (Command::Rename, "rename"),
+    (Command::Trash, "trash"),
+    (Command::Settings, "preferences"),
+    (Command::Refresh, "refresh"),
+    (Command::ShowHidden, "show-hidden"),
+    (Command::ListView, "list-view"),
+    (Command::GridView, "grid-view"),
+    (Command::CompactView, "compact-view"),
+    (Command::ToggleSplit, "split-view"),
+    (Command::Preview, "preview"),
+    (Command::ZoomIn, "zoom-in"),
+    (Command::ZoomOut, "zoom-out"),
+    (Command::ZoomReset, "zoom-reset"),
+    (Command::Back, "back"),
+    (Command::Forward, "forward"),
+    (Command::Up, "up"),
+    (Command::Home, "home"),
+    (Command::Location, "location"),
+    (Command::Search, "search"),
+    (Command::Recent, "recent"),
+    (Command::Network, "network"),
+    (Command::Transfers, "transfers"),
+    (Command::AddBookmark, "add-bookmark"),
+];
+
 /// Pixels one Ctrl+plus step zooms by, as the keyboard does.
 const ZOOM_STEP: i32 = 16;
 
@@ -108,6 +150,12 @@ const GO: &[Command] = &[
 const TITLES: [&str; 5] = ["File", "Edit", "View", "Go", "Bookmarks"];
 
 impl Command {
+    pub fn from_id(id: &str) -> Option<Self> {
+        IDS.iter()
+            .find(|(_, name)| *name == id.trim())
+            .map(|(command, _)| *command)
+    }
+
     fn item(self, app: &FileManager) -> MenuItem {
         let (label, keys): (&str, &str) = match self {
             Self::NewWindow => ("New window", ""),
@@ -161,7 +209,11 @@ impl Command {
             }
         };
         let item = MenuItem::new(label);
-        let item = if keys.is_empty() { item } else { item.shortcut(keys) };
+        let item = match app.keymap.chord_for(self) {
+            Some(own) => item.shortcut(own),
+            None if keys.is_empty() => item,
+            None => item.shortcut(keys),
+        };
         let first_of_group = matches!(
             self,
             Self::Properties | Self::Cut | Self::SelectAll | Self::Rename | Self::Settings | Self::ListView
@@ -177,7 +229,7 @@ impl Command {
         })
     }
 
-    fn msg(self, app: &FileManager) -> Msg {
+    pub fn msg(self, app: &FileManager) -> Msg {
         match self {
             Self::NewWindow => Msg::OpenInNewWindow,
             Self::NewTab => Msg::NewTab,
@@ -292,6 +344,11 @@ mod tests {
         let all: Vec<Command> = [FILE, EDIT, VIEW, GO].concat();
         for (i, command) in all.iter().enumerate() {
             assert!(!all.get(i + 1..).unwrap().contains(command), "{command:?} twice");
+            assert!(
+                IDS.iter().any(|(c, _)| c == command),
+                "{command:?} has no shortcuts.toml name"
+            );
         }
+        assert_eq!(IDS.len(), all.len() + 1, "every menu command and Add bookmark");
     }
 }

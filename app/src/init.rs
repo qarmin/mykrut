@@ -97,6 +97,7 @@ impl FileManager {
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
             show_menu_bar: persisted.show_menu_bar,
+            keymap: crate::keymap::Keymap::load(crate::bookmarks::config_dir().as_deref()),
             menu_bar_state: zelazo::widgets::MenuBarState::default(),
             icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),
             watch: crate::watcher::Watch::default(),

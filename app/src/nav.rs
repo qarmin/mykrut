@@ -42,6 +42,10 @@ impl FileManager {
             }
             return Task::none();
         }
+        if let Some(command) = self.keymap.command(zelazo::app::KeyChord::new(key, modifiers)) {
+            let msg = command.msg(self);
+            return self.apply(msg);
+        }
         let extend = modifiers.shift;
         let page = nav.page;
         let cols = nav.cols;

@@ -94,6 +94,7 @@ pub struct FileManager {
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,
+    pub keymap: crate::keymap::Keymap,
     pub menu_bar_state: zelazo::widgets::MenuBarState,
     pub icon_style: crate::icons::IconStyle,
     pub watch: crate::watcher::Watch,

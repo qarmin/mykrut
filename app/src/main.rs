@@ -15,6 +15,7 @@ mod grid_view;
 mod icon_files;
 mod icons;
 mod init;
+mod keymap;
 mod list_view;
 mod listing;
 mod logging;
