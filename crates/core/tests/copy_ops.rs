@@ -305,3 +305,32 @@ fn a_sparse_file_keeps_its_holes_and_reports_its_whole_length() {
     assert!(allocated(&copy) < LEN / 2, "copy allocated {} bytes", allocated(&copy));
     assert_eq!(last.into_inner().unwrap().bytes_done, LEN);
 }
+
+#[test]
+fn hard_links_inside_a_copied_folder_stay_one_file() {
+    let root = scratch("hard-links");
+    let d = root.join("d");
+    fs::create_dir_all(d.join("sub")).unwrap();
+    fs::write(d.join("a.bin"), vec![1u8; 10_000]).unwrap();
+    fs::hard_link(d.join("a.bin"), d.join("sub/b.bin")).unwrap();
+    fs::write(d.join("lonely.txt"), b"one").unwrap();
+    let dest = root.join("out");
+    fs::create_dir(&dest).unwrap();
+    let last = RefCell::new(None::<Progress>);
+    let out = run_copy_with(
+        std::slice::from_ref(&d),
+        &dest,
+        Op::Copy,
+        &CancelFlag::new(),
+        &PauseFlag::new(),
+        |_| Conflict::Skip,
+        |p| *last.borrow_mut() = Some(p),
+    );
+    assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+    let a = fs::metadata(dest.join("d/a.bin")).unwrap();
+    let b = fs::metadata(dest.join("d/sub/b.bin")).unwrap();
+    assert_eq!((a.ino(), a.nlink()), (b.ino(), 2), "copied as one file with two names");
+    assert_eq!(fs::metadata(dest.join("d/lonely.txt")).unwrap().nlink(), 1);
+    let last = last.into_inner().unwrap();
+    assert_eq!((last.files_done, last.bytes_done), (3, last.bytes_total));
+}

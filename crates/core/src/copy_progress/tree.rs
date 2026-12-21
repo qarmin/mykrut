@@ -1,0 +1,73 @@
+//! Whole-tree helpers of the copy engine: removing trees and keeping hard links together.
+
+use std::{
+    collections::HashMap,
+    fs::Metadata,
+    os::unix::fs::{MetadataExt, PermissionsExt},
+    path::{Path, PathBuf},
+};
+
+/// Owner read, write and search: what removing the children of a folder needs.
+const OWNER_RWX: u32 = 0o700;
+
+pub(super) fn remove_recursive(p: &Path) -> std::io::Result<()> {
+    let meta = std::fs::symlink_metadata(p)?;
+    if meta.file_type().is_dir() {
+        std::fs::remove_dir_all(p)
+    } else {
+        std::fs::remove_file(p)
+    }
+}
+
+/// Removes the source of a move that was copied. A rename on one file system moves read-only folders with their
+/// contents, so the copy-and-delete fallback makes such folders writable first instead of failing half-way.
+pub(super) fn remove_moved_source(p: &Path) -> std::io::Result<()> {
+    match remove_recursive(p) {
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            make_folders_writable(p);
+            remove_recursive(p)
+        }
+        other => other,
+    }
+}
+
+fn make_folders_writable(root: &Path) {
+    // walkdir yields a folder before it reads it, so a folder fixed here can be entered right after
+    for entry in walkdir::WalkDir::new(root).follow_links(false).into_iter().flatten() {
+        if entry.file_type().is_dir()
+            && let Ok(meta) = std::fs::symlink_metadata(entry.path())
+        {
+            let mode = meta.permissions().mode();
+            if mode & OWNER_RWX != OWNER_RWX {
+                let _ = std::fs::set_permissions(entry.path(), std::fs::Permissions::from_mode(mode | OWNER_RWX));
+            }
+        }
+    }
+}
+
+/// Files with several names in the copied set are written once and linked again, like `cp -a`.
+#[derive(Default)]
+pub(super) struct HardLinks {
+    first_copy: HashMap<(u64, u64), PathBuf>,
+}
+
+impl HardLinks {
+    /// Links `dest` to the copy of an already copied name of the same file. `false` when there is none yet or the
+    /// link failed (another file system), and the data has to be copied.
+    pub(super) fn link_again(&self, meta: &Metadata, dest: &Path) -> bool {
+        if meta.nlink() < 2 {
+            return false;
+        }
+        self.first_copy
+            .get(&(meta.dev(), meta.ino()))
+            .is_some_and(|first| std::fs::hard_link(first, dest).is_ok())
+    }
+
+    pub(super) fn remember(&mut self, meta: &Metadata, copied_to: &Path) {
+        if meta.nlink() >= 2 {
+            self.first_copy
+                .entry((meta.dev(), meta.ino()))
+                .or_insert_with(|| copied_to.to_path_buf());
+        }
+    }
+}

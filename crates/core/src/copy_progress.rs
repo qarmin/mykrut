@@ -23,6 +23,7 @@ mod space;
 mod sparse;
 #[cfg(test)]
 mod tests;
+mod tree;
 
 use run_state::RunState;
 
@@ -303,6 +304,7 @@ where
         bytes_done: 0,
         errors: Vec::new(),
         skipped: 0,
+        hard_links: tree::HardLinks::default(),
     };
 
     let mut count = 0u64;

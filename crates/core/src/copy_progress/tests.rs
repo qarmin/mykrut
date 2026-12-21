@@ -222,3 +222,33 @@ fn a_move_across_file_systems_copies_then_deletes_and_keeps_the_source_on_failur
     let _ = fs::remove_dir_all(&src_dir);
     let _ = fs::remove_dir_all(&dst_dir);
 }
+
+#[test]
+fn a_move_across_file_systems_removes_read_only_source_folders() {
+    use std::os::unix::fs::PermissionsExt;
+    run_state::FORCE_EXDEV.set(true);
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    let d = src_dir.join("d");
+    fs::create_dir_all(d.join("ro/deeper")).unwrap();
+    fs::write(d.join("ro/deeper/x.txt"), b"x").unwrap();
+    fs::write(d.join("ro/y.txt"), b"y").unwrap();
+    fs::set_permissions(d.join("ro/deeper"), fs::Permissions::from_mode(0o500)).unwrap();
+    fs::set_permissions(d.join("ro"), fs::Permissions::from_mode(0o500)).unwrap();
+    let outcome = run(std::slice::from_ref(&d), &dst_dir, Op::Move, &CancelFlag::new(), |_| {});
+    run_state::FORCE_EXDEV.set(false);
+    assert_eq!((outcome.succeeded, outcome.errors.len()), (1, 0), "{outcome:?}");
+    assert!(!d.exists());
+    let moved = dst_dir.join("d/ro");
+    assert_eq!(fs::read(moved.join("deeper/x.txt")).unwrap(), b"x");
+    assert_eq!(
+        fs::metadata(&moved).unwrap().permissions().mode() & 0o777,
+        0o500,
+        "the copy keeps the mode"
+    );
+    for p in [moved.join("deeper"), moved] {
+        fs::set_permissions(p, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}

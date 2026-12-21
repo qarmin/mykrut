@@ -12,6 +12,7 @@ use tracing::{debug, warn};
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     sparse::{self, Segment},
+    tree::{HardLinks, remove_moved_source, remove_recursive},
 };
 use crate::file_ops::{FileOpError, unique_destination};
 
@@ -29,6 +30,7 @@ pub(super) struct RunState<R> {
     pub(super) errors: Vec<CopyError>,
     /// Count of entries skipped via [`Conflict::Skip`].
     pub(super) skipped: u64,
+    pub(super) hard_links: HardLinks,
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -194,8 +196,13 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             return Ok(Some(dest.to_path_buf()));
         }
 
-        if !self.copy_file_chunked(src, write_to, meta, emitter)? {
-            return Ok(None);
+        if self.hard_links.link_again(meta, write_to) {
+            self.bytes_done += meta.len();
+        } else {
+            if !self.copy_file_chunked(src, write_to, meta, emitter)? {
+                return Ok(None);
+            }
+            self.hard_links.remember(meta, dest);
         }
         if target.replace {
             finish_replace(write_to, dest)?;
@@ -322,7 +329,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let errors_before = self.errors.len();
                 self.copy_entry(src, dest, emitter)?;
                 if !self.cancel.is_cancelled() && self.errors.len() == errors_before {
-                    remove_recursive(src)?;
+                    remove_moved_source(src)?;
                     return Ok(Some(dest.to_path_buf()));
                 }
                 return Ok(None);
@@ -380,7 +387,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
                     Ok(None)
                 } else {
-                    remove_recursive(src)?;
+                    remove_moved_source(src)?;
                     Ok(Some(dest.to_path_buf()))
                 }
             }
@@ -468,13 +475,4 @@ const COPY_CHUNK: u64 = 4 << 20;
 
 fn is_same_entry(a: &Metadata, b: &Metadata) -> bool {
     a.dev() == b.dev() && a.ino() == b.ino()
-}
-
-fn remove_recursive(p: &Path) -> Result<(), std::io::Error> {
-    let meta = std::fs::symlink_metadata(p)?;
-    if meta.file_type().is_dir() && !meta.file_type().is_symlink() {
-        std::fs::remove_dir_all(p)
-    } else {
-        std::fs::remove_file(p)
-    }
 }
