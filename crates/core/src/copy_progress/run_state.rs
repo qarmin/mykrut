@@ -152,7 +152,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         }
 
         if ft.is_dir() {
-            std::fs::create_dir_all(dest)?;
+            let created = match std::fs::create_dir(dest) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dest.is_dir() => false,
+                Err(e) => return Err(e.into()),
+            };
             for entry in std::fs::read_dir(src)? {
                 let entry = match entry {
                     Ok(e) => e,
@@ -179,6 +183,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                         message: err.to_string(),
                     });
                 }
+            }
+            // after the children, so a read-only source folder does not refuse them; a merged folder keeps its own
+            if created {
+                keep_folder_metadata(dest, meta);
             }
             return Ok(Some(dest.to_path_buf()));
         }
@@ -390,6 +398,14 @@ fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<()> {
 struct Target {
     path: PathBuf,
     replace: bool,
+}
+
+/// Best effort, like `cp -p`: times first, since the source's mode may forbid opening the folder.
+fn keep_folder_metadata(dest: &Path, meta: &Metadata) {
+    if let (Ok(accessed), Ok(modified), Ok(dir)) = (meta.accessed(), meta.modified(), std::fs::File::open(dest)) {
+        let _ = dir.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
+    }
+    let _ = std::fs::set_permissions(dest, meta.permissions());
 }
 
 /// Opening a pipe blocks until a writer comes and a device never ends, so neither is read like a file.

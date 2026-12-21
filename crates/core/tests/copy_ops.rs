@@ -239,3 +239,38 @@ fn moving_into_an_existing_folder_merges_and_removes_the_source() {
     assert!(!d.exists());
     assert_eq!(names(&dest.join("d/sub")), ["b.txt", "c.txt"]);
 }
+
+#[test]
+fn a_copied_folder_keeps_mode_and_time_even_read_only_and_a_merged_one_keeps_its_own() {
+    let root = scratch("folder-meta");
+    let src = root.join("ro");
+    fs::create_dir_all(src.join("sub")).unwrap();
+    fs::write(src.join("sub/a.txt"), b"a").unwrap();
+    let mtime = SystemTime::UNIX_EPOCH + Duration::from_hours(300_000);
+    fs::File::open(src.join("sub")).unwrap().set_modified(mtime).unwrap();
+    fs::set_permissions(src.join("sub"), fs::Permissions::from_mode(0o555)).unwrap();
+    fs::set_permissions(&src, fs::Permissions::from_mode(0o750)).unwrap();
+    let dest = root.join("out");
+    fs::create_dir(&dest).unwrap();
+
+    let out = with(std::slice::from_ref(&src), &dest, Op::Copy, Conflict::Skip);
+
+    assert_eq!(out.succeeded, 1, "{out:?}");
+    assert!(out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::read(dest.join("ro/sub/a.txt")).unwrap(), b"a");
+    let sub = fs::metadata(dest.join("ro/sub")).unwrap();
+    assert_eq!(sub.mode() & 0o777, 0o555);
+    assert_eq!(sub.modified().unwrap(), mtime);
+    assert_eq!(fs::metadata(dest.join("ro")).unwrap().mode() & 0o777, 0o750);
+
+    let merged = root.join("merged");
+    fs::create_dir_all(merged.join("ro")).unwrap();
+    fs::set_permissions(merged.join("ro"), fs::Permissions::from_mode(0o700)).unwrap();
+    let out = with(std::slice::from_ref(&src), &merged, Op::Copy, Conflict::Skip);
+    assert!(out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::metadata(merged.join("ro")).unwrap().mode() & 0o777, 0o700);
+
+    for dir in [src.join("sub"), dest.join("ro/sub"), merged.join("ro/sub")] {
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+}
