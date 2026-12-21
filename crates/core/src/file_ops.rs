@@ -99,12 +99,28 @@ pub async fn rename_in_place(src: &Path, new_name: &str) -> Result<PathBuf, File
     if dest == src {
         return Ok(dest);
     }
-    if fs::symlink_metadata(&dest).await.is_ok() {
+    if let Ok(existing) = fs::symlink_metadata(&dest).await
+        && !is_case_change_of_itself(src, &existing, new_name).await
+    {
         return Err(FileOpError::DestExists(dest));
     }
     fs::rename(src, &dest).await?;
     info!(from = %src.display(), to = %dest.display(), "rename");
     Ok(dest)
+}
+
+/// On a case-insensitive file system (FAT or exFAT on a USB stick) `report.PDF` finds `report.pdf` itself, which
+/// is not a conflict; a hard link under another name is the same file too, but stays one.
+async fn is_case_change_of_itself(src: &Path, existing: &std::fs::Metadata, new_name: &str) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(own) = fs::symlink_metadata(src).await else {
+        return false;
+    };
+    let same_name_ignoring_case = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.to_lowercase() == new_name.to_lowercase());
+    own.dev() == existing.dev() && own.ino() == existing.ino() && same_name_ignoring_case
 }
 
 /// Create a new directory inside `parent`. Picks a unique name if `name` exists
@@ -328,6 +344,21 @@ mod tests {
         assert!(matches!(err, FileOpError::InvalidName(_)));
         let err = rename_in_place(&a, "x/y").await.unwrap_err();
         assert!(matches!(err, FileOpError::InvalidName(_)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn rename_onto_another_name_of_the_same_file_is_refused() {
+        let dir = tmp();
+        let a = dir.join("a.txt");
+        fs::write(&a, b"x").unwrap();
+        fs::hard_link(&a, dir.join("A.TXT")).unwrap();
+        fs::hard_link(&a, dir.join("other.txt")).unwrap();
+        // A hard link is the same inode, but only a change of case on a case-insensitive file system may pass.
+        let err = rename_in_place(&a, "other.txt").await.unwrap_err();
+        assert!(matches!(err, FileOpError::DestExists(_)));
+        assert!(is_case_change_of_itself(&a, &fs::metadata(dir.join("A.TXT")).unwrap(), "A.TXT").await);
+        assert!(!is_case_change_of_itself(&a, &fs::metadata(dir.join("other.txt")).unwrap(), "other.txt").await);
         let _ = fs::remove_dir_all(&dir);
     }
 }

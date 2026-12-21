@@ -6,6 +6,7 @@
 //! location via the matching `.trashinfo` sidecar.
 
 use std::{
+    os::unix::ffi::{OsStrExt, OsStringExt},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
@@ -75,12 +76,8 @@ pub fn is_in_trash(p: &Path) -> bool {
 /// deleted item. Returns the original path on success.
 pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
     let info_dir = trash_info_dir().ok_or(TrashError::NoDataDir)?;
-    let name = trashed
-        .file_name()
-        .ok_or(TrashError::NoFileName)?
-        .to_string_lossy()
-        .into_owned();
-    let info_path = info_dir.join(format!("{name}.trashinfo"));
+    let name = trashed.file_name().ok_or(TrashError::NoFileName)?;
+    let info_path = info_dir.join(info_name(name));
 
     let text = std::fs::read_to_string(&info_path).map_err(|source| TrashError::ReadInfo {
         path: info_path.clone(),
@@ -90,8 +87,7 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("Path=") {
             // Spec says URL-encoded. Most desktop apps just escape '%'.
-            let decoded = url_decode(rest);
-            return Ok(PathBuf::from(decoded));
+            return Ok(url_decode(rest));
         }
     }
     Err(TrashError::NoPathLine(info_path))
@@ -99,8 +95,7 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
 
 /// The `DeletionDate=` of the `.trashinfo` sidecar of a trashed item (written in local time).
 pub fn deletion_time(trashed: &Path) -> Option<SystemTime> {
-    let name = trashed.file_name()?.to_string_lossy().into_owned();
-    let text = std::fs::read_to_string(trash_info_dir()?.join(format!("{name}.trashinfo"))).ok()?;
+    let text = std::fs::read_to_string(trash_info_dir()?.join(info_name(trashed.file_name()?))).ok()?;
     let stamp = text.lines().find_map(|l| l.strip_prefix("DeletionDate="))?;
     parse_local_timestamp(stamp.trim())
 }
@@ -115,6 +110,13 @@ pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
             entry.mtime = time;
         }
     }
+}
+
+/// `<name>.trashinfo`, kept byte for byte for names that are not UTF-8.
+fn info_name(name: &std::ffi::OsStr) -> std::ffi::OsString {
+    let mut bytes = name.as_bytes().to_vec();
+    bytes.extend_from_slice(b".trashinfo");
+    std::ffi::OsString::from_vec(bytes)
 }
 
 fn parse_local_timestamp(stamp: &str) -> Option<SystemTime> {
@@ -142,7 +144,8 @@ fn parse_local_timestamp(stamp: &str) -> Option<SystemTime> {
     reason = "every access is bounds-checked: `bytes[i]` by the `while i < len` guard, \
               `bytes[i + 1]`/`bytes[i + 2]` by the `i + 2 < len` check"
 )]
-fn url_decode(s: &str) -> String {
+/// Decodes to raw bytes: a file name need not be UTF-8, and a lossy conversion would restore to another path.
+fn url_decode(s: &str) -> PathBuf {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -159,7 +162,7 @@ fn url_decode(s: &str) -> String {
         out.push(bytes[i]);
         i += 1;
     }
-    String::from_utf8_lossy(&out).into_owned()
+    PathBuf::from(std::ffi::OsString::from_vec(out))
 }
 
 fn hex(b: u8) -> Option<u8> {
@@ -239,7 +242,7 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
     if let Some(info_dir) = trash_info_dir()
         && let Some(name) = trashed.file_name()
     {
-        let info_path = info_dir.join(format!("{}.trashinfo", name.to_string_lossy()));
+        let info_path = info_dir.join(info_name(name));
         if let Err(e) = std::fs::remove_file(&info_path) {
             warn!(?e, info_path = %info_path.display(), "could not remove trashinfo sidecar");
         }
@@ -263,16 +266,21 @@ mod tests {
 
     #[test]
     fn url_decode_basic() {
-        assert_eq!(url_decode("hello%20world"), "hello world");
-        assert_eq!(url_decode("plain"), "plain");
+        assert_eq!(url_decode("hello%20world"), Path::new("hello world"));
+        assert_eq!(url_decode("plain"), Path::new("plain"));
         assert_eq!(
             url_decode("/home/user/Documents%2Ffile.txt"),
-            "/home/user/Documents/file.txt"
+            Path::new("/home/user/Documents/file.txt")
+        );
+        assert_eq!(url_decode("/tmp/%FF.txt").as_os_str().as_bytes(), b"/tmp/\xFF.txt");
+        assert_eq!(
+            info_name(std::ffi::OsStr::from_bytes(b"\xFF")).as_bytes(),
+            b"\xFF.trashinfo"
         );
     }
 
     #[test]
     fn url_decode_unknown_escape_left_intact() {
-        assert_eq!(url_decode("a%XYb"), "a%XYb");
+        assert_eq!(url_decode("a%XYb"), Path::new("a%XYb"));
     }
 }
