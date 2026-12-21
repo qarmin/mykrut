@@ -32,6 +32,7 @@ serde = { version = "1", features = ["derive"] }
 toml = "1.1"
 imagia = { path = "../imagia", features = ["jpeg", "png", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "dds", "jxl", "avif", "heif", "svg", "icns", "resize", "catch-panics", "metadata", "raw"] }
 md-5 = "0.11"
+sha2 = "0.11"
 hayro = "0.10"
 lofty = "0.26"
 infer = "0.22"

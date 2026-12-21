@@ -4,6 +4,7 @@
 
 pub mod bulk_apply;
 pub mod bulk_rename;
+pub mod checksum;
 pub mod completion;
 pub mod copy_progress;
 pub mod disk_space;
