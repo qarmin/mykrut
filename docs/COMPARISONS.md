@@ -17,7 +17,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 |---|---|---|---|---|
 | List view | yes, columns chosen in preferences, resizable | yes, columns chosen per folder, header click sorts | yes, name, modified, size; header click sorts | yes, Name always, Size / Modified / Type toggleable, resizable, header click sorts |
 | Grid / icon view | yes, icons with captions, several caption modes | yes, icons with captions | yes, grid with captions, icon size and spacing settings | yes, fixed-width cells, free width shared as gaps, clicks in the gaps hit the background |
-| Compact view | yes | no, removed in GTK4 Nautilus | no | no |
+| Compact view | yes | no, removed in GTK4 Nautilus | no | partial, small icons with the name beside them in as many columns as fit, scrolled vertically (Nemo's compact view scrolls sideways); View menu, zoom follows the list row height |
 | Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+/- and Ctrl+wheel | yes, Ctrl+/-, Ctrl+0 default size | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |
 | View and sort memory | yes, per folder (metadata in the folder) | yes, per folder (gvfs metadata) | partial, sort per folder is kept; view mode global (to confirm) | yes, sort and view (list or grid) per folder in the settings file; a folder never set opens in the view chosen last anywhere |
 | Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global |

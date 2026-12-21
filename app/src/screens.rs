@@ -60,6 +60,7 @@ pub mod id {
     pub const SYSTEM_ICONS: &str = "system-icons";
     pub const TRANSFER_HISTORY: &str = "transfer-history";
     pub const MENU_BAR: &str = "menu-bar";
+    pub const COMPACT: &str = "compact";
 }
 
 pub struct Screen {
@@ -183,6 +184,14 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["notes.txt"]);
             h.send(Msg::MenuBar(zelazo::widgets::MenuBarInput::Toggle(1)));
+        },
+    },
+    Screen {
+        id: id::COMPACT,
+        about: "a folder in the compact view: small icons with names in columns, one selected",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Compact));
         },
     },
     Screen {

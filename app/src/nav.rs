@@ -2,7 +2,7 @@ use zelazo::app::{Key, Modifiers, Task};
 
 use crate::{
     model::{FileManager, Msg},
-    tab::{Step, ViewMode},
+    tab::Step,
 };
 
 /// What the view tells the keyboard handler about the visible list: a page of items and the items per row.
@@ -45,7 +45,7 @@ impl FileManager {
         let extend = modifiers.shift;
         let page = nav.page;
         let cols = nav.cols;
-        let grid = self.tab().mode == ViewMode::Grid;
+        let grid = self.tab().mode.is_cells();
         if modifiers.alt && !modifiers.ctrl {
             return match key {
                 Key::Left => self.apply(Msg::Back),

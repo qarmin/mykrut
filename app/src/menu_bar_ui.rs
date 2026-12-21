@@ -8,7 +8,10 @@ use zelazo::{
     widgets::{Menu, MenuBarInput, MenuItem, menu_bar},
 };
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    model::{FileManager, Msg},
+    tab::ViewMode,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -32,7 +35,9 @@ pub enum Command {
     Settings,
     Refresh,
     ShowHidden,
-    ToggleView,
+    ListView,
+    GridView,
+    CompactView,
     ToggleSplit,
     Preview,
     ZoomIn,
@@ -80,7 +85,9 @@ const EDIT: &[Command] = &[
 const VIEW: &[Command] = &[
     Command::Refresh,
     Command::ShowHidden,
-    Command::ToggleView,
+    Command::ListView,
+    Command::GridView,
+    Command::CompactView,
     Command::ToggleSplit,
     Command::Preview,
     Command::ZoomIn,
@@ -130,7 +137,9 @@ impl Command {
                 },
                 "Ctrl+H",
             ),
-            Self::ToggleView => ("Switch list / grid", "Ctrl+G"),
+            Self::ListView => ("List", ""),
+            Self::GridView => ("Icons", ""),
+            Self::CompactView => ("Compact", ""),
             Self::ToggleSplit => ("Split view", "F3"),
             Self::Preview => ("Quick preview", "Space"),
             Self::ZoomIn => ("Zoom in", "Ctrl++"),
@@ -155,7 +164,7 @@ impl Command {
         let item = if keys.is_empty() { item } else { item.shortcut(keys) };
         let first_of_group = matches!(
             self,
-            Self::Properties | Self::Cut | Self::SelectAll | Self::Rename | Self::Settings | Self::ToggleView
+            Self::Properties | Self::Cut | Self::SelectAll | Self::Rename | Self::Settings | Self::ListView
         ) || matches!(self, Self::ZoomIn | Self::Location | Self::Recent | Self::Bookmark(0));
         let item = if first_of_group { item.divided() } else { item };
         item.disabled(match self {
@@ -190,7 +199,9 @@ impl Command {
             Self::Settings => Msg::OpenSettings,
             Self::Refresh => Msg::Refresh,
             Self::ShowHidden => Msg::ShowHidden(!app.show_hidden),
-            Self::ToggleView => Msg::ToggleView,
+            Self::ListView => Msg::SetViewMode(ViewMode::List),
+            Self::GridView => Msg::SetViewMode(ViewMode::Grid),
+            Self::CompactView => Msg::SetViewMode(ViewMode::Compact),
             Self::ToggleSplit => Msg::ToggleSplit,
             Self::Preview => Msg::TogglePreview,
             Self::ZoomIn => Msg::Zoom(ZOOM_STEP),

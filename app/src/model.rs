@@ -394,11 +394,11 @@ impl FileManager {
                 }
                 return self.apply(*inner);
             }
-            Msg::ToggleView => {
+            Msg::ToggleView | Msg::SetViewMode(_) => {
                 let tab = self.tab_mut();
-                tab.mode = match tab.mode {
-                    ViewMode::List => ViewMode::Grid,
-                    ViewMode::Grid => ViewMode::List,
+                tab.mode = match msg {
+                    Msg::SetViewMode(mode) => mode,
+                    _ => tab.mode.toggled(),
                 };
                 let (folder, mode) = (tab.current.clone(), tab.mode);
                 self.folder_views.insert(folder, mode);

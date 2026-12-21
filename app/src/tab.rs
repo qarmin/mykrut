@@ -23,16 +23,42 @@ pub enum ViewMode {
     #[default]
     List,
     Grid,
+    /// Small icons with the name beside them, in as many columns as fit.
+    Compact,
 }
 
 impl ViewMode {
-    /// The `view_mode` of the settings file: 0 list, 1 grid; anything else is a list.
+    const ALL: [Self; 3] = [Self::List, Self::Grid, Self::Compact];
+
+    /// The `view_mode` of the settings file: 0 list, 1 grid, 2 compact; anything else is a list.
     pub fn from_index(index: u8) -> Self {
-        if index == 1 { Self::Grid } else { Self::List }
+        Self::ALL.get(usize::from(index)).copied().unwrap_or_default()
     }
 
     pub fn index(self) -> u8 {
-        u8::from(self == Self::Grid)
+        self as u8
+    }
+
+    /// The mode Ctrl+G and the view button switch to: list and grid in turn, the compact view back to the list.
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::List => Self::Grid,
+            Self::Grid | Self::Compact => Self::List,
+        }
+    }
+
+    /// Cells in lines (grid and compact), not one row per item.
+    pub fn is_cells(self) -> bool {
+        self != Self::List
+    }
+
+    /// The toolbar icon of this mode.
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::List => "view-list",
+            Self::Grid => "view-grid-medium",
+            Self::Compact => "view-compact",
+        }
     }
 }
 

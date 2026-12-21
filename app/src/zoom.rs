@@ -34,28 +34,28 @@ impl FileManager {
         match *msg {
             Msg::ZoomReset => {
                 match self.tab().mode {
-                    ViewMode::List => self.set_row_px(ROW_HEIGHT),
+                    ViewMode::List | ViewMode::Compact => self.set_row_px(ROW_HEIGHT),
                     ViewMode::Grid => self.set_item_size(crate::settings::DEFAULT_GRID_PX),
                 }
                 self.persist();
             }
             Msg::Zoom(delta) => {
                 match self.tab().mode {
-                    ViewMode::List => self.zoom_rows(1.0 + delta as f32 / 128.0),
+                    ViewMode::List | ViewMode::Compact => self.zoom_rows(1.0 + delta as f32 / 128.0),
                     ViewMode::Grid => self.set_item_size((self.item_size as i32 + delta).max(0) as u32),
                 }
                 self.persist();
             }
             Msg::ZoomBy(scale) => {
                 match self.tab().mode {
-                    ViewMode::List => self.zoom_rows(scale),
+                    ViewMode::List | ViewMode::Compact => self.zoom_rows(scale),
                     ViewMode::Grid => self.zoom_items(scale),
                 }
                 self.persist();
             }
             Msg::SetZoom(value) => {
                 match self.tab().mode {
-                    ViewMode::List => self.set_row_px(value),
+                    ViewMode::List | ViewMode::Compact => self.set_row_px(value),
                     ViewMode::Grid => self.set_item_size(value as u32),
                 }
                 self.persist();

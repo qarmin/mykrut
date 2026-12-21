@@ -132,6 +132,7 @@ pub enum Msg {
         to: usize,
     },
     ToggleView,
+    SetViewMode(crate::tab::ViewMode),
     ToggleSplit,
     SplitResize(f32),
     SidebarResize(f32),

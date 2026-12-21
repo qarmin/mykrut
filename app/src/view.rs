@@ -8,7 +8,7 @@ use zelazo::{
 
 use crate::{
     format_util::human_size,
-    grid_view::{cell_height, grid_key},
+    grid_view::grid_key,
     icons,
     model::{FileManager, Msg},
     nav::Nav,
@@ -170,10 +170,10 @@ impl FileManager {
                     cols: 1,
                 }
             }
-            ViewMode::Grid => {
+            ViewMode::Grid | ViewMode::Compact => {
                 let cols = self.grid_columns(cx, self.active);
                 let viewport = cx.viewport(&grid_key(self.active)).map_or(400.0, |s| s.height);
-                let rows = ((viewport / cell_height(self.item_size)) as usize)
+                let rows = ((viewport / self.cells_for(cx, self.active).height()) as usize)
                     .saturating_sub(1)
                     .max(1);
                 Nav {
@@ -187,7 +187,7 @@ impl FileManager {
     fn files(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         match self.tab_at(ti).mode {
             ViewMode::List => self.list(cx, ti),
-            ViewMode::Grid => self.grid(cx, ti),
+            ViewMode::Grid | ViewMode::Compact => self.grid(cx, ti),
         }
     }
 
@@ -335,12 +335,8 @@ impl FileManager {
                 Self::icon_button(
                     cx,
                     "view",
-                    if self.tab().mode == ViewMode::List {
-                        "view-grid-medium"
-                    } else {
-                        "view-list"
-                    },
-                    "Toggle grid view",
+                    self.tab().mode.toggled().icon(),
+                    "Toggle grid view (Ctrl+G)",
                     true,
                     Msg::ToggleView,
                 ),
@@ -396,7 +392,7 @@ impl FileManager {
 
     fn zoom_slider(&self, cx: &ViewCx) -> Element<Msg> {
         let (value, range, name) = match self.tab().mode {
-            ViewMode::List => (self.row_px, ROW_HEIGHT_RANGE, "Row height"),
+            ViewMode::List | ViewMode::Compact => (self.row_px, ROW_HEIGHT_RANGE, "Row height"),
             ViewMode::Grid => (self.item_size as f32, ITEM_SIZE_RANGE, "Item size"),
         };
         let slider = slider("zoom", name, f64::from(value), f64::from(range.0)..=f64::from(range.1))

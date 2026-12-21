@@ -55,6 +55,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-trash", include_bytes!("../assets/icons/trash.svg")),
     ("m-up", include_bytes!("../assets/icons/up.svg")),
     ("m-video", include_bytes!("../assets/icons/video.svg")),
+    ("m-view-compact", include_bytes!("../assets/icons/view-compact.svg")),
     ("m-view-dual", include_bytes!("../assets/icons/view-dual.svg")),
     (
         "m-view-grid-large",

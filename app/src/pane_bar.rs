@@ -131,17 +131,7 @@ impl FileManager {
                 button("forward", "forward", "Forward", !tab.forward.is_empty(), Msg::Forward),
                 button("up", "up", "Up", tab.can_go_up(), Msg::Up),
                 crate::view::fill(location),
-                button(
-                    "view",
-                    if tab.mode == crate::tab::ViewMode::List {
-                        "view-list"
-                    } else {
-                        "view-grid-medium"
-                    },
-                    "Toggle grid view",
-                    true,
-                    Msg::ToggleView,
-                ),
+                button("view", tab.mode.icon(), "Toggle grid view", true, Msg::ToggleView),
             ],
         );
         bar.map_node(|mut n| {

@@ -76,14 +76,14 @@ impl FileManager {
     pub(crate) fn pane_geometry(&self, cx: &ViewCx, ti: usize) -> PaneGeometry {
         let (list_key, layout) = match self.tab_at(ti).mode {
             crate::tab::ViewMode::List => (crate::view::files_key(ti), BandLayout::List { row_h: self.row_px }),
-            crate::tab::ViewMode::Grid => {
+            crate::tab::ViewMode::Grid | crate::tab::ViewMode::Compact => {
                 let cols = self.grid_columns(cx, ti);
-                let item = self.item_for(cx, ti);
+                let cells = self.cells_for(cx, ti);
                 let layout = BandLayout::Grid {
                     cols,
-                    cell_w: crate::grid_view::cell_width(item),
-                    slot_w: Self::slot_for(cx, ti, cols, item),
-                    cell_h: crate::grid_view::cell_height(item),
+                    cell_w: cells.width(),
+                    slot_w: Self::slot_for(cx, ti, cols, cells),
+                    cell_h: cells.height(),
                 };
                 (crate::grid_view::grid_key(ti), layout)
             }

@@ -12,7 +12,7 @@ use crate::{
     icons,
     list_view::pane_msg,
     model::{FileManager, Msg},
-    tab::Tab,
+    tab::{Tab, ViewMode},
     view::fill,
 };
 
@@ -23,19 +23,56 @@ const CELL_PAD: f32 = 8.0;
 const LABEL_HEIGHT: f32 = 34.0;
 /// Empty space above and below a cell, so a click between two rows lands on the background.
 const ROW_GAP: f32 = 4.0;
+/// Width of a cell of the compact view: an icon and a name beside it.
+pub const COMPACT_WIDTH: f32 = 240.0;
+const COMPACT_PAD: f32 = 3.0;
+const COMPACT_GAP: f32 = 1.0;
 
-pub fn cell_width(item_size: u32) -> f32 {
-    item_size as f32 + 2.0 * CELL_PAD
+/// The size of the cells of a grid: icons with captions under them, or the compact view's icon and name in a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cells {
+    /// Side of the picture square.
+    pub art: u32,
+    pub compact: bool,
 }
 
-/// The height of what a cell shows and answers clicks on.
-fn cell_box_height(item_size: u32) -> f32 {
-    item_size as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD
-}
+impl Cells {
+    pub fn grid(item: u32) -> Self {
+        Self {
+            art: item,
+            compact: false,
+        }
+    }
 
-/// The height of a line of cells: a cell and the gap above and below it.
-pub fn cell_height(item_size: u32) -> f32 {
-    cell_box_height(item_size) + 2.0 * ROW_GAP
+    /// Compact cells as tall as the rows of the list view.
+    pub fn compact(row_px: f32) -> Self {
+        Self {
+            art: (row_px - 2.0 * COMPACT_PAD).max(12.0) as u32,
+            compact: true,
+        }
+    }
+
+    pub fn width(self) -> f32 {
+        if self.compact {
+            COMPACT_WIDTH
+        } else {
+            self.art as f32 + 2.0 * CELL_PAD
+        }
+    }
+
+    /// The height of what a cell shows and answers clicks on.
+    fn box_height(self) -> f32 {
+        if self.compact {
+            self.art as f32 + 2.0 * COMPACT_PAD
+        } else {
+            self.art as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD
+        }
+    }
+
+    /// The height of a line of cells: a cell and the gap above and below it.
+    pub fn height(self) -> f32 {
+        self.box_height() + 2.0 * if self.compact { COMPACT_GAP } else { ROW_GAP }
+    }
 }
 
 /// The item size, shrunk when even one column of it would not fit in a pane `width` pixels wide.
@@ -45,29 +82,35 @@ pub fn fitted_item(width: f32, item_size: u32) -> u32 {
 }
 
 /// Columns that fit in a grid `width` pixels wide (inside the list border).
-pub fn columns_for(width: f32, item_size: u32) -> usize {
-    ((width - 2.0) / cell_width(item_size)).floor().max(1.0) as usize
+pub fn columns_for(width: f32, cells: Cells) -> usize {
+    ((width - 2.0) / cells.width()).floor().max(1.0) as usize
 }
 
 /// The width of a column: the cells keep their width and share what is left of the line as gaps between them.
-pub fn slot_width(width: f32, cols: usize, item_size: u32) -> f32 {
-    ((width - 2.0) / cols.max(1) as f32).max(cell_width(item_size))
+pub fn slot_width(width: f32, cols: usize, cells: Cells) -> f32 {
+    ((width - 2.0) / cols.max(1) as f32).max(cells.width())
 }
 
 impl FileManager {
-    pub(crate) fn slot_for(cx: &ViewCx, ti: usize, cols: usize, item: u32) -> f32 {
+    pub(crate) fn slot_for(cx: &ViewCx, ti: usize, cols: usize, cells: Cells) -> f32 {
         cx.viewport(&grid_key(ti))
-            .map_or(cell_width(item), |s| slot_width(s.width, cols, item))
+            .map_or(cells.width(), |s| slot_width(s.width, cols, cells))
     }
 
-    pub(crate) fn item_for(&self, cx: &ViewCx, ti: usize) -> u32 {
-        cx.viewport(&grid_key(ti))
-            .map_or(self.item_size, |s| fitted_item(s.width, self.item_size))
+    /// The cells of pane `ti`: compact ones in the compact view, else icons fitted to the pane.
+    pub(crate) fn cells_for(&self, cx: &ViewCx, ti: usize) -> Cells {
+        if self.tab_at(ti).mode == ViewMode::Compact {
+            return Cells::compact(self.row_px);
+        }
+        Cells::grid(
+            cx.viewport(&grid_key(ti))
+                .map_or(self.item_size, |s| fitted_item(s.width, self.item_size)),
+        )
     }
 
     pub(crate) fn grid_columns(&self, cx: &ViewCx, ti: usize) -> usize {
         cx.viewport(&grid_key(ti))
-            .map_or(4, |s| columns_for(s.width, self.item_for(cx, ti)))
+            .map_or(4, |s| columns_for(s.width, self.cells_for(cx, ti)))
     }
 
     pub(crate) fn grid(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
@@ -76,8 +119,8 @@ impl FileManager {
         let pre = format!("t{ti}-");
         let key = grid_key(ti);
         let cols = self.grid_columns(cx, ti);
-        let item = self.item_for(cx, ti);
-        let row_h = cell_height(item);
+        let cells = self.cells_for(cx, ti);
+        let row_h = cells.height();
         let total_rows = tab.len().div_ceil(cols);
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
@@ -94,7 +137,7 @@ impl FileManager {
             list = list.scroll_to(tab.reveal, y);
         }
         let mut rows = list
-            .build(|r| self.grid_row(cx, ti, r, cols, item))
+            .build(|r| self.grid_row(cx, ti, r, cols, cells))
             .on_visible(move |range| Msg::GridVisible { tab: ti, range });
         if let Some(ghost) = self.drag_ghost_for(ti) {
             rows = rows.child(ghost);
@@ -122,10 +165,10 @@ impl FileManager {
         }
     }
 
-    fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, item: u32) -> Element<Msg> {
-        let cells: Vec<Element<Msg>> = (row * cols..(row + 1) * cols)
+    fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, cells: Cells) -> Element<Msg> {
+        let items: Vec<Element<Msg>> = (row * cols..(row + 1) * cols)
             .filter(|&i| i < self.tab_at(ti).len())
-            .map(|i| self.grid_cell(cx, ti, i, item))
+            .map(|i| self.grid_cell(cx, ti, i, cells))
             .collect();
         Element::new(format!("t{ti}-gridline-{row}"), Role::Group)
             .layout(LayoutStyle {
@@ -133,15 +176,15 @@ impl FileManager {
                 align_items: Align::Center,
                 size: Size {
                     width: Dimension::Percent(100.0),
-                    height: Dimension::Px(cell_height(item)),
+                    height: Dimension::Px(cells.height()),
                 },
                 overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
-            .with_children(cells)
+            .with_children(items)
     }
 
-    fn grid_cell(&self, cx: &ViewCx, ti: usize, index: usize, item: u32) -> Element<Msg> {
+    fn grid_cell(&self, cx: &ViewCx, ti: usize, index: usize, cells: Cells) -> Element<Msg> {
         let tab = &self.tab_at(ti);
         let active = ti == self.active;
         let pre = format!("t{ti}-");
@@ -150,18 +193,23 @@ impl FileManager {
         };
         let selected = tab.selected.contains(&entry.path);
         let cols = self.grid_columns(cx, ti);
-        let slot = Self::slot_for(cx, ti, cols, item);
-        let gap = slot - cell_width(item);
+        let slot = Self::slot_for(cx, ti, cols, cells);
+        let gap = slot - cells.width();
         let layout = BandLayout::Grid {
             cols,
-            cell_w: cell_width(item),
+            cell_w: cells.width(),
             slot_w: slot,
-            cell_h: cell_height(item),
+            cell_h: cells.height(),
         };
         let cell_x = (index % cols) as f32 * slot + gap / 2.0;
-        let cell_y = (index / cols) as f32 * cell_height(item) + (cell_height(item) - cell_box_height(item)) / 2.0;
-        let size = item;
-        let art: Element<Msg> = match self.thumbs.ready(&entry.path) {
+        let cell_y = (index / cols) as f32 * cells.height() + (cells.height() - cells.box_height()) / 2.0;
+        let size = cells.art;
+        let thumb = if cells.compact {
+            None
+        } else {
+            self.thumbs.ready(&entry.path)
+        };
+        let art: Element<Msg> = match thumb {
             Some(ready) => {
                 let scale = (size as f32 / ready.width as f32).min(size as f32 / ready.height as f32);
                 let (w, h) = (
@@ -177,6 +225,7 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
             }
+            None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size),
             None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 6 / 10).max(16)),
         };
         let frame = Element::container(format!("{pre}cell-{index}-art")).layout(LayoutStyle {
@@ -193,17 +242,33 @@ impl FileManager {
             format!("{pre}cell-{index}-name"),
             crate::format_util::display_name(entry.name()).into_owned(),
         )
-        .layout(LayoutStyle {
-            size: Size {
-                width: Dimension::Px(size as f32),
-                height: Dimension::Px(LABEL_HEIGHT),
-            },
-            shrink: 0.0,
-            ..LayoutStyle::default()
+        .layout(if cells.compact {
+            LayoutStyle {
+                grow: 1.0,
+                basis: Dimension::Px(0.0),
+                min_size: Size {
+                    width: Dimension::Px(0.0),
+                    height: Dimension::Auto,
+                },
+                ..LayoutStyle::default()
+            }
+        } else {
+            LayoutStyle {
+                size: Size {
+                    width: Dimension::Px(size as f32),
+                    height: Dimension::Px(LABEL_HEIGHT),
+                },
+                shrink: 0.0,
+                ..LayoutStyle::default()
+            }
         })
         .style(
             Style::default()
-                .text_align(TextAlign::Center)
+                .text_align(if cells.compact {
+                    TextAlign::Start
+                } else {
+                    TextAlign::Center
+                })
                 .text_overflow(TextOverflow::Ellipsis),
         );
         let base = if selected {
@@ -213,8 +278,10 @@ impl FileManager {
         } else {
             color::SURFACE
         };
-        let mut style = Style::default().text_align(TextAlign::Center);
-        style.fill = Some(Token::new(base));
+        let mut style = Style {
+            fill: Some(Token::new(base)),
+            ..Style::default()
+        };
         if entry.is_dir() && self.drop_target == Some((ti, index)) {
             style.border = Some(Token::new(color::ACCENT));
         }
@@ -226,14 +293,18 @@ impl FileManager {
                 ..State::default()
             })
             .layout(LayoutStyle {
-                direction: FlexDirection::Column,
+                direction: if cells.compact {
+                    cx.row_direction()
+                } else {
+                    FlexDirection::Column
+                },
                 align_items: Align::Center,
                 gap: cx.space(Space::Xs),
-                padding: Edges::all(CELL_PAD),
+                padding: Edges::all(if cells.compact { COMPACT_PAD } else { CELL_PAD }),
                 margin: Edges::symmetric(0.0, gap / 2.0),
                 size: Size {
-                    width: Dimension::Px(cell_width(size)),
-                    height: Dimension::Px(cell_box_height(size)),
+                    width: Dimension::Px(cells.width()),
+                    height: Dimension::Px(cells.box_height()),
                 },
                 shrink: 0.0,
                 ..LayoutStyle::default()

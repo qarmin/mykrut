@@ -71,6 +71,33 @@ fn grid_keyboard_moves_by_rows_and_columns() {
 }
 
 #[test]
+fn the_compact_view_draws_icons_in_columns_moves_by_columns_and_toggles_back_to_the_list() {
+    let dir = grid_fixture("compact", 30);
+    let mut h = harness(&dir);
+    h.send(Msg::SetViewMode(ViewMode::Compact));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let first = h.rect("t0-cell-0").unwrap();
+    let second = h.rect("t0-cell-1").unwrap();
+    assert_eq!(first.width, crate::grid_view::COMPACT_WIDTH);
+    assert!(first.height < 40.0 && second.x > first.x && (second.y - first.y).abs() < 1.0);
+    h.rect("t0-cell-0-icon").unwrap();
+    assert_eq!(h.app().thumbs.in_flight(), 0, "no thumbnails for small icons");
+    h.press_key(Key::Down, Modifiers::NONE).unwrap();
+    h.press_key(Key::Right, Modifiers::NONE).unwrap();
+    assert_eq!(h.app().tab().cursor, Some(1));
+    h.press_key(Key::Down, Modifiers::NONE).unwrap();
+    assert!(
+        h.app().tab().cursor.unwrap() >= 3,
+        "a line down is a whole row of columns"
+    );
+    assert_eq!(crate::settings::load().view_mode, ViewMode::Compact.index());
+    h.send(Msg::ToggleView);
+    assert_eq!(h.app().tab().mode, ViewMode::List);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn scrolling_the_grid_moves_the_range_the_thumbnails_follow() {
     let dir = grid_fixture("gridscroll", 200);
     let mut h = harness(&dir);
