@@ -19,6 +19,7 @@ use std::{
 use tracing::{debug, info, warn};
 
 mod run_state;
+mod space;
 mod sparse;
 #[cfg(test)]
 mod tests;
@@ -271,6 +272,24 @@ where
         dest = %dest_dir.display(),
         "copy/move begin"
     );
+
+    if let Some((needed, free)) = space::shortfall(srcs, dest_dir, op, bytes_total, cancel) {
+        warn!(needed, free, dest = %dest_dir.display(), "not enough space");
+        return CopyOutcome {
+            succeeded: 0,
+            errors: vec![CopyError {
+                path: dest_dir.to_path_buf(),
+                message: format!(
+                    "not enough free space: {} needed, {} free",
+                    space::human(needed),
+                    space::human(free)
+                ),
+            }],
+            cancelled: false,
+            skipped: 0,
+            dests: Vec::new(),
+        };
+    }
 
     let mut emitter = ProgressEmitter::new(on_progress);
     let mut state = RunState {

@@ -143,3 +143,40 @@ fn a_moved_file_or_folder_replaces_what_is_there() {
     assert!(!folder.exists());
     assert_eq!(names(&dest), ["f", "g"]);
 }
+
+#[test]
+fn a_copy_bigger_than_the_free_space_is_refused_before_writing() {
+    let root = scratch("no-space");
+    let src = root.join("huge.img");
+    let free = mykrut_core::disk_space::query(&root).unwrap().free;
+    let file = fs::File::create(&src).unwrap();
+    // sparse, so it takes no space itself
+    if file.set_len(free.saturating_mul(2).max(1 << 30)).is_err() {
+        return;
+    }
+    drop(file);
+    let dest = root.join("out");
+    fs::create_dir(&dest).unwrap();
+    let cancel = CancelFlag::new();
+    let out = run_copy_with(
+        std::slice::from_ref(&src),
+        &dest,
+        Op::Copy,
+        &cancel,
+        &PauseFlag::new(),
+        |_| Conflict::Skip,
+        |p| {
+            if p.bytes_done > 0 {
+                cancel.cancel();
+            }
+        },
+    );
+    let _ = fs::remove_file(&src);
+    if out.errors.is_empty() {
+        // a file system that reflinks a copy (btrfs, XFS) needs no space for it
+        assert!(out.cancelled || out.succeeded == 1, "{out:?}");
+        return;
+    }
+    assert!(out.errors[0].message.contains("not enough free space"), "{out:?}");
+    assert_eq!(names(&dest), Vec::<String>::new());
+}
