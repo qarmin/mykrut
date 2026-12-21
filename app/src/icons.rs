@@ -148,7 +148,7 @@ impl SystemIcons {
                 match file.format {
                     IconFormat::Svg => {
                         if !SVG_FILES.contains(&name) {
-                            SVG_FILES.add_lazily(name.clone(), std::fs::read(&file.path).ok()?);
+                            SVG_FILES.add_lazily_if_missing(name.clone(), std::fs::read(&file.path).ok()?);
                         }
                         Some(ThemeIcon::Svg(name))
                     }
