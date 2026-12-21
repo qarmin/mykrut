@@ -252,3 +252,20 @@ fn a_move_across_file_systems_removes_read_only_source_folders() {
     let _ = fs::remove_dir_all(&src_dir);
     let _ = fs::remove_dir_all(&dst_dir);
 }
+
+#[test]
+fn a_mount_point_inside_a_folder_is_found() {
+    let dir = tmp();
+    fs::create_dir_all(dir.join("a/b")).unwrap();
+    assert_eq!(super::tree::first_mount_point(&dir), None);
+    let _ = fs::remove_dir_all(&dir);
+
+    let mounts = fs::read_to_string("/proc/self/mounts").unwrap_or_default();
+    let dev_has_mounts = mounts
+        .lines()
+        .any(|l| l.split(' ').nth(1).is_some_and(|m| m.starts_with("/dev/")));
+    if dev_has_mounts {
+        let found = super::tree::first_mount_point(Path::new("/dev")).expect("a mount below /dev");
+        assert!(found.starts_with("/dev/"), "{found:?}");
+    }
+}

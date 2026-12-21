@@ -31,6 +31,8 @@ pub enum FileOpError {
     SpecialFile(PathBuf),
     #[error("the target file system does not allow this name (FAT and exFAT refuse \\ : * ? \" < > |): {0}")]
     NameNotAllowed(PathBuf),
+    #[error("a mounted file system inside a folder is not moved to another file system (unmount it first): {0}")]
+    MountPointInside(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]

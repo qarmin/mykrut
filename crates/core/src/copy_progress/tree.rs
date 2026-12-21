@@ -7,6 +7,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use walkdir::os::unix::MetadataExt as _;
+
 /// Owner read, write and search: what removing the children of a folder needs.
 const OWNER_RWX: u32 = 0o700;
 
@@ -17,6 +19,19 @@ pub(super) fn remove_recursive(p: &Path) -> std::io::Result<()> {
     } else {
         std::fs::remove_file(p)
     }
+}
+
+/// The first folder below `root` that is on another file system than `root`. Moving such a tree by copy and delete
+/// would copy the mounted file system and then empty it, so the move is refused instead.
+pub(super) fn first_mount_point(root: &Path) -> Option<PathBuf> {
+    let root_dev = std::fs::symlink_metadata(root).ok()?.dev();
+    walkdir::WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .flatten()
+        .filter(|entry| entry.file_type().is_dir())
+        .find(|entry| entry.metadata().is_ok_and(|meta| meta.dev() != root_dev))
+        .map(walkdir::DirEntry::into_path)
 }
 
 /// Removes the source of a move that was copied. A rename on one file system moves read-only folders with their

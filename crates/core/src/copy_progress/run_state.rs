@@ -12,7 +12,7 @@ use tracing::{debug, warn};
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     sparse::{self, Segment},
-    tree::{HardLinks, remove_moved_source, remove_recursive},
+    tree::{HardLinks, first_mount_point, remove_moved_source, remove_recursive},
 };
 use crate::file_ops::{FileOpError, unique_destination};
 
@@ -333,6 +333,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             if src_is_dir && dest_is_dir && !same_entry {
                 // Directory merge: rename can't merge into an existing dir, so
                 // copy (resolving each child) then drop the source on success.
+                refuse_mount_point_inside(src)?;
                 let errors_before = self.errors.len();
                 self.copy_entry(src, dest, emitter)?;
                 if !self.cancel.is_cancelled() && self.errors.len() == errors_before {
@@ -380,6 +381,9 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
                 debug!("EXDEV fallback to copy+remove");
+                if src_is_dir {
+                    refuse_mount_point_inside(src)?;
+                }
                 let errors_before = self.errors.len();
                 let target = Target {
                     path: dest.to_path_buf(),
@@ -453,6 +457,10 @@ fn keep_folder_metadata(dest: &Path, meta: &Metadata) {
 }
 
 /// Opening a pipe blocks until a writer comes and a device never ends, so neither is read like a file.
+fn refuse_mount_point_inside(src: &Path) -> Result<(), FileOpError> {
+    first_mount_point(src).map_or(Ok(()), |m| Err(FileOpError::MountPointInside(m)))
+}
+
 fn refuse_special(src: &Path, meta: &Metadata) -> Result<(), FileOpError> {
     let ft = meta.file_type();
     if ft.is_fifo() || ft.is_socket() || ft.is_block_device() || ft.is_char_device() {
