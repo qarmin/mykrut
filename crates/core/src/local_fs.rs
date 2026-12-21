@@ -1,5 +1,5 @@
 use std::{
-    os::unix::fs::PermissionsExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -214,6 +214,8 @@ impl LocalFs {
             readable: user & 0o4 != 0,
             writable: user & 0o2 != 0,
             executable: user & 0o1 != 0,
+            uid: meta.uid(),
+            gid: meta.gid(),
         }
     }
 }

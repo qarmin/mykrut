@@ -17,6 +17,8 @@ pub struct Permissions {
     pub readable: bool,
     pub writable: bool,
     pub executable: bool,
+    pub uid: u32,
+    pub gid: u32,
 }
 
 #[derive(Debug, Clone)]
