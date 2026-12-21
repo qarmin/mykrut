@@ -123,7 +123,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 |---|---|---|---|---|
 | In-folder search | yes, Ctrl+F, recursive, by name and content through the indexer | yes, recursive, by name and content through localsearch (Tracker) | partial, recursive name search | yes, Ctrl+F, recursive name search, a Contents switch also matches text files (up to 16 MiB, binaries skipped) holding the query; no indexer, every search walks the disk |
 | Search results as a view | yes | yes | yes | yes, a results listing with "open item location" |
-| Filters | yes, type, date, size | yes, type and date | no | partial, type (folders, documents, images, audio, video, archives) and modified within a day / week / month / year, usable without a query; no size filter |
+| Filters | yes, type, date, size | yes, type and date | no | yes, type (folders, documents, images, audio, video, archives), modified within a day / week / month / year and size class, usable without a query |
 
 ## Devices and remote
 

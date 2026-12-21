@@ -147,6 +147,60 @@ impl DateFilter {
     }
 }
 
+const KB: u64 = 1024;
+const MB: u64 = 1024 * KB;
+const GB: u64 = 1024 * MB;
+
+/// Size classes of files; folders pass only `Any`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SizeFilter {
+    #[default]
+    Any,
+    Tiny,
+    Small,
+    Medium,
+    Large,
+    Huge,
+}
+
+impl SizeFilter {
+    pub const ALL: [Self; 6] = [
+        Self::Any,
+        Self::Tiny,
+        Self::Small,
+        Self::Medium,
+        Self::Large,
+        Self::Huge,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Any => "Any size",
+            Self::Tiny => "Under 16 KB",
+            Self::Small => "16 KB - 1 MB",
+            Self::Medium => "1 - 128 MB",
+            Self::Large => "128 MB - 1 GB",
+            Self::Huge => "Over 1 GB",
+        }
+    }
+
+    /// The bytes it takes, from inclusive to exclusive.
+    fn range(self) -> std::ops::Range<u64> {
+        match self {
+            Self::Any => 0..u64::MAX,
+            Self::Tiny => 0..16 * KB,
+            Self::Small => 16 * KB..MB,
+            Self::Medium => MB..128 * MB,
+            Self::Large => 128 * MB..GB,
+            Self::Huge => GB..u64::MAX,
+        }
+    }
+
+    pub fn matches(self, entry: &FileEntry) -> bool {
+        self == Self::Any || (!entry.is_dir() && self.range().contains(&entry.size))
+    }
+}
+
 /// Whether the text file at `path` contains `needle_lower` (already lowercase), ignoring case. Binary files, files
 /// over 16 MiB and unreadable files never match.
 pub fn file_contains(path: &Path, needle_lower: &str) -> bool {
@@ -212,6 +266,18 @@ mod tests {
                 .iter()
                 .all(|k| *k != KindFilter::Any || k.matches(&tarball))
         );
+    }
+
+    #[test]
+    fn sizes_fall_into_one_class_and_folders_only_into_any() {
+        let mut file = entry("a.bin", false, None);
+        file.size = MB;
+        let folder = entry("dir", true, None);
+        let classes: Vec<SizeFilter> = SizeFilter::ALL.into_iter().filter(|s| s.matches(&file)).collect();
+        assert_eq!(classes, [SizeFilter::Any, SizeFilter::Medium]);
+        file.size = 0;
+        assert!(SizeFilter::Tiny.matches(&file));
+        assert!(SizeFilter::Any.matches(&folder) && !SizeFilter::Tiny.matches(&folder));
     }
 
     #[test]

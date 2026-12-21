@@ -8,7 +8,7 @@ use std::{
 
 use mykrut_core::{
     FileEntry, LocalFs,
-    search_filter::{DateFilter, KindFilter},
+    search_filter::{DateFilter, KindFilter, SizeFilter},
 };
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
@@ -28,6 +28,7 @@ const MAX_RECENT: usize = 500;
 const DEBOUNCE: Duration = Duration::from_millis(250);
 const KIND_WIDTH: f32 = 130.0;
 const DATE_WIDTH: f32 = 140.0;
+const SIZE_WIDTH: f32 = 140.0;
 
 pub struct Search {
     /// The recently used files instead of a query: no search field, ordered by when they were used.
@@ -35,6 +36,7 @@ pub struct Search {
     pub criteria: Criteria,
     pub kind_menu: DropdownState,
     pub date_menu: DropdownState,
+    pub size_menu: DropdownState,
     pub generation: Arc<AtomicU64>,
     pub searching: bool,
     /// The folder listing that was replaced by the results.
@@ -56,6 +58,10 @@ impl Search {
                 ..DropdownState::default()
             },
             date_menu: DropdownState {
+                selected: Some(0),
+                ..DropdownState::default()
+            },
+            size_menu: DropdownState {
                 selected: Some(0),
                 ..DropdownState::default()
             },
@@ -144,6 +150,13 @@ impl FileManager {
                 return self.restart_search(|search| {
                     if let Some(i) = search.date_menu.apply(input) {
                         search.criteria.date = DateFilter::ALL.get(i).copied().unwrap_or_default();
+                    }
+                });
+            }
+            Msg::SearchSize(input) => {
+                return self.restart_search(|search| {
+                    if let Some(i) = search.size_menu.apply(input) {
+                        search.criteria.size = SizeFilter::ALL.get(i).copied().unwrap_or_default();
                     }
                 });
             }
@@ -277,6 +290,15 @@ impl FileManager {
                     search.date_menu,
                     DATE_WIDTH,
                     Msg::SearchDate,
+                ),
+                dropdown(
+                    cx,
+                    "search-size",
+                    "Size",
+                    &SizeFilter::ALL.map(|s| s.label().to_owned()),
+                    search.size_menu,
+                    SIZE_WIDTH,
+                    Msg::SearchSize,
                 ),
                 checkbox(cx, "search-contents", "Contents", search.criteria.contents).on_toggle(Msg::SearchContents),
                 muted("search-status", status),

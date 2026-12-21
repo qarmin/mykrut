@@ -222,6 +222,7 @@ pub enum Msg {
     SearchEdited(String),
     SearchKind(DropdownInput),
     SearchDate(DropdownInput),
+    SearchSize(DropdownInput),
     SearchContents(bool),
     SearchStart {
         tab: u64,

@@ -625,6 +625,7 @@ impl FileManager {
             | Msg::SearchEdited(_)
             | Msg::SearchKind(_)
             | Msg::SearchDate(_)
+            | Msg::SearchSize(_)
             | Msg::SearchContents(_)
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }

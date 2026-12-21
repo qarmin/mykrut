@@ -79,3 +79,17 @@ fn contents_search_finds_text_inside_files_but_not_in_binaries() {
     assert_eq!(hits(&mut h), ["invoice.pdf", "sub/letter.txt"]);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_size_filter_keeps_files_of_the_chosen_class() {
+    let dir = fixture("search-size");
+    fs::write(dir.join("small-log.txt"), vec![b'x'; 100]).unwrap();
+    fs::write(dir.join("big-log.txt"), vec![b'x'; 64 * 1024]).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("log".to_owned()));
+    assert_eq!(hits(&mut h), ["big-log.txt", "small-log.txt"]);
+    pick_option(&mut h, "search-size", 2);
+    assert_eq!(hits(&mut h), ["big-log.txt"]);
+    fs::remove_dir_all(&dir).unwrap();
+}

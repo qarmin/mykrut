@@ -11,7 +11,7 @@ use std::{
 
 use mykrut_core::{
     FileEntry, LocalFs,
-    search_filter::{DateFilter, KindFilter, file_contains},
+    search_filter::{DateFilter, KindFilter, SizeFilter, file_contains},
 };
 use walkdir::WalkDir;
 use zelazo::app::Task;
@@ -28,6 +28,7 @@ pub struct Criteria {
     pub query: String,
     pub kind: KindFilter,
     pub date: DateFilter,
+    pub size: SizeFilter,
     /// Also match text files whose contents hold the query.
     pub contents: bool,
 }
@@ -35,7 +36,10 @@ pub struct Criteria {
 impl Criteria {
     /// Nothing to look for: no query and no filter, so the results stay empty.
     pub fn is_empty(&self) -> bool {
-        self.query.trim().is_empty() && self.kind == KindFilter::Any && self.date == DateFilter::Any
+        self.query.trim().is_empty()
+            && self.kind == KindFilter::Any
+            && self.date == DateFilter::Any
+            && self.size == SizeFilter::Any
     }
 }
 
@@ -54,7 +58,10 @@ impl Walk<'_> {
             return None;
         }
         let mut entry = LocalFs::entry_for(item.path()).ok()?;
-        if !self.criteria.kind.matches(&entry) || !self.criteria.date.matches(entry.mtime, self.now) {
+        if !self.criteria.kind.matches(&entry)
+            || !self.criteria.size.matches(&entry)
+            || !self.criteria.date.matches(entry.mtime, self.now)
+        {
             return None;
         }
         if !name_matches && (entry.is_dir() || !file_contains(item.path(), &self.needle)) {
