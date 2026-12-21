@@ -4,10 +4,16 @@ use std::{
     sync::mpsc::{Receiver, Sender, channel},
 };
 
-use mykrut_core::copy_progress::{self, CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, Progress};
+use mykrut_core::{
+    RateMeter,
+    copy_progress::{self, CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, Progress},
+};
 use zelazo::app::Inbox;
 
-use crate::model::Msg;
+use crate::{
+    format_util::{human_duration, human_size},
+    model::Msg,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProgressView {
@@ -80,6 +86,7 @@ pub struct Transfer {
     pub progress: ProgressView,
     pub conflict: Option<PathBuf>,
     pub paused: bool,
+    pub meter: RateMeter,
     cancel: CancelFlag,
     pause: PauseFlag,
     answers: Sender<(Conflict, bool)>,
@@ -94,6 +101,7 @@ impl Transfer {
             progress,
             conflict: None,
             paused: false,
+            meter: RateMeter::default(),
             cancel: CancelFlag::new(),
             pause: PauseFlag::new(),
             answers,
@@ -109,6 +117,7 @@ impl Transfer {
             progress: ProgressView::default(),
             conflict: None,
             paused: false,
+            meter: RateMeter::default(),
             cancel: cancel.clone(),
             pause: pause.clone(),
             answers,
@@ -126,7 +135,29 @@ impl Transfer {
 
     pub fn toggle_pause(&mut self) {
         self.paused = !self.paused;
+        self.meter.pause();
         self.pause.set_paused(self.paused);
+    }
+
+    pub fn advance(&mut self, progress: ProgressView) {
+        if !self.paused {
+            self.meter.sample(std::time::Instant::now(), progress.bytes_done);
+        }
+        self.progress = progress;
+    }
+
+    /// "12.3 MB/s, 2 min 5 s left" once a speed is known.
+    pub fn speed_text(&self) -> Option<String> {
+        if self.paused {
+            return Some("Paused".to_owned());
+        }
+        let speed = self.meter.bytes_per_second()?;
+        let mut text = format!("{}/s", human_size(speed as u64));
+        let remaining = self.progress.bytes_total.saturating_sub(self.progress.bytes_done);
+        if let Some(left) = self.meter.time_left(remaining) {
+            let _ = write!(text, ", {} left", human_duration(left));
+        }
+        Some(text)
     }
 
     pub fn answer(&mut self, choice: Conflict, remember: bool) {
@@ -196,4 +227,24 @@ pub fn summary_text(op: Op, summary: &Summary) -> String {
         let _ = write!(text, ", {} failed: {first}", summary.errors.len());
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_speed_line_shows_rate_and_time_left_or_that_it_is_paused() {
+        let progress = ProgressView {
+            bytes_done: 1_000_000,
+            bytes_total: 31_000_000,
+            ..ProgressView::default()
+        };
+        let mut transfer = Transfer::preview(Op::Copy, progress);
+        assert_eq!(transfer.speed_text(), None);
+        transfer.meter = RateMeter::with_speed(10_000_000.0);
+        assert_eq!(transfer.speed_text().as_deref(), Some("9.54 MB/s, 3 s left"));
+        transfer.toggle_pause();
+        assert_eq!(transfer.speed_text().as_deref(), Some("Paused"));
+    }
 }

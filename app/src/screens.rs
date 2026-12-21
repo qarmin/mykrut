@@ -21,6 +21,9 @@ pub enum Preview {
     Network(Vec<NetworkHost>),
 }
 
+/// Bytes per second the progress screen shows, so its speed and time left are visible.
+const PREVIEW_SPEED: f64 = 3_000_000.0;
+
 pub mod id {
     pub const LIST: &str = "list";
     pub const GRID: &str = "grid";
@@ -356,7 +359,11 @@ impl FileManager {
                 tab.error = Some(text);
             }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
-            Preview::Transfer(progress) => self.transfer = Some(Transfer::preview(Op::Copy, progress)),
+            Preview::Transfer(progress) => {
+                let mut transfer = Transfer::preview(Op::Copy, progress);
+                transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);
+                self.transfer = Some(transfer);
+            }
         }
     }
 }

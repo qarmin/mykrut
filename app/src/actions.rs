@@ -116,7 +116,7 @@ impl FileManager {
             Msg::EmptyTrash => self.dialog = Some(Dialog::ConfirmEmptyTrash),
             Msg::TransferProgress(progress) => {
                 if let Some(t) = &mut self.transfer {
-                    t.progress = progress;
+                    t.advance(progress);
                 }
             }
             Msg::TransferConflict(path) => {

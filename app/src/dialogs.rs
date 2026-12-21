@@ -368,6 +368,7 @@ impl FileManager {
                     muted("transfer-current", current),
                     progress_bar("transfer-bar", verb, p.fraction()),
                     muted("transfer-detail", detail),
+                    muted("transfer-speed", transfer.speed_text().unwrap_or_default()),
                     buttons,
                 ],
             ),

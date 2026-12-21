@@ -82,7 +82,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | mykrut |
 |---|---|---|
 | Where progress shows | yes, a progress window or sidebar-bottom list, one row per operation | partial, one modal dialog per operation |
-| What it shows | yes, current file, percent, speed, time left | partial, current file name, bar, "N of M files, X of Y bytes"; no speed or time left |
+| What it shows | yes, current file, percent, speed, time left | yes, current file name, bar, "N of M files, X of Y bytes", speed and time left (moving average, pauses not counted) |
 | Pause and cancel | partial, cancel; pause not available | yes, Pause / Resume and Cancel |
 | Conflict handling | yes, replace, skip, rename, apply to all | yes, overwrite, skip, keep both (`name (1)`), cancel, apply to all |
 | Folder over folder | yes, merge | yes, merge silently |

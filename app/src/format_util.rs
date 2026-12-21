@@ -21,6 +21,18 @@ pub fn human_size(bytes: u64) -> String {
     }
 }
 
+/// A rough time left: the two largest units, seconds only under ten minutes.
+pub fn human_duration(d: std::time::Duration) -> String {
+    let secs = d.as_secs();
+    let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
+    match (h, m) {
+        (0, 0) => format!("{s} s"),
+        (0, m) if m < 10 => format!("{m} min {s} s"),
+        (0, m) => format!("{m} min"),
+        (h, m) => format!("{h} h {m} min"),
+    }
+}
+
 /// Minimal "YYYY-MM-DD HH:MM" formatter - no chrono dep.
 /// Good enough for MVP; replace with `time` crate later if locale matters.
 pub fn human_mtime(t: SystemTime) -> String {
@@ -79,6 +91,15 @@ pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn durations_keep_the_two_largest_units() {
+        use std::time::Duration;
+        assert_eq!(human_duration(Duration::from_secs(42)), "42 s");
+        assert_eq!(human_duration(Duration::from_secs(185)), "3 min 5 s");
+        assert_eq!(human_duration(Duration::from_mins(25)), "25 min");
+        assert_eq!(human_duration(Duration::from_secs(3 * 3600 + 120 + 7)), "3 h 2 min");
+    }
 
     #[test]
     fn size_formats_round_correctly() {
