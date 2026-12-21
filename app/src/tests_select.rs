@@ -1,0 +1,92 @@
+use std::fs;
+
+use zelazo::app::{Key, Modifiers};
+
+use crate::tests::harness;
+
+fn folder(name: &str) -> std::path::PathBuf {
+    let dir = mykrut_test_dir(name);
+    for file in ["a.jpg", "b.JPG", "c.png", "notes.txt"] {
+        fs::write(dir.join(file), b"x").unwrap();
+    }
+    fs::create_dir(dir.join("pics.jpg.d")).unwrap();
+    dir
+}
+
+fn mykrut_test_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../tmp/test_out/app")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn selected_names(h: &zelazo::test::Harness<crate::model::FileManager>) -> Vec<String> {
+    let mut names: Vec<String> = h
+        .app()
+        .tab()
+        .selected_entries()
+        .iter()
+        .map(|e| e.name().to_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn ctrl_s_selects_the_items_matching_a_pattern() {
+    let dir = folder("select-pattern");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('s'), Modifiers::CTRL).unwrap();
+    h.settle();
+    h.type_text("dialog-name", "*.jpg; *.png").unwrap();
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert_eq!(selected_names(&h), ["a.jpg", "b.JPG", "c.png"]);
+    assert!(h.app().dialog.is_none());
+    assert!(h.app().status().contains("3 matching items"), "{}", h.app().status());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_empty_pattern_keeps_the_dialog_away_and_says_why() {
+    let dir = folder("select-empty");
+    let mut h = harness(&dir);
+    h.send(crate::model::Msg::StartSelectPattern);
+    h.settle();
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert!(h.app().tab().selected.is_empty());
+    assert!(h.app().error.is_some());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn invert_selection_flips_every_shown_item_and_the_menu_offers_it() {
+    let dir = folder("select-invert");
+    let mut h = harness(&dir);
+    h.send(crate::model::Msg::StartSelectPattern);
+    h.settle();
+    h.type_text("dialog-name", "*.jpg").unwrap();
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    h.settle();
+    h.press_key(
+        Key::Char('i'),
+        Modifiers {
+            shift: true,
+            ..Modifiers::CTRL
+        },
+    )
+    .unwrap();
+    h.settle();
+    assert_eq!(selected_names(&h), ["c.png", "notes.txt", "pics.jpg.d"]);
+    h.send(crate::model::Msg::OpenMenu(300.0, 500.0, None));
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    assert!(actions.contains(&crate::menu::Action::InvertSelection), "{actions:?}");
+    assert!(actions.contains(&crate::menu::Action::SelectMatching), "{actions:?}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -86,6 +86,9 @@ pub enum Msg {
     DialogCancel,
     Finished(Result<String, String>),
     SelectAll,
+    InvertSelection,
+    /// Opens the dialog that selects the items whose names match a pattern.
+    StartSelectPattern,
     Copy,
     Cut,
     Paste,
@@ -227,6 +230,7 @@ pub enum Msg {
 pub enum Dialog {
     NewFolder,
     NewFile,
+    SelectPattern,
     ConfirmEmptyTrash,
     ConfirmOpen(Vec<PathBuf>),
     RemotePassword { uri: String, retry: bool },
@@ -249,4 +253,6 @@ pub struct MenuState {
     pub default_app: Option<String>,
     /// The bookmark a sidebar menu was opened on.
     pub bookmark: Option<std::path::PathBuf>,
+    /// Every selected item is an archive; worked out when the menu opens, which needs the entries (MIME types).
+    pub all_archives: bool,
 }

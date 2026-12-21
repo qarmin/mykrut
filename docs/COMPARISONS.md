@@ -53,7 +53,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Click model | yes, double click (single click optional) | yes, double click or Enter opens, single click selects |
 | Modifier clicks | yes, Ctrl toggles, Shift ranges | yes |
 | Keyboard | yes, arrows, Home / End, Page keys, type-to-find | yes, same, Shift extends, type-to-find |
-| Select all, invert, by pattern | yes, all, invert, pattern (Ctrl+S) | partial, select all only |
+| Select all, invert, by pattern | yes, all, invert, pattern (Ctrl+S) | yes, Ctrl+A, Ctrl+Shift+I, Ctrl+S with `*`, `?`, `[...]` and several patterns separated by `;`, case ignored; also in the empty-space menu |
 | Auto scroll while dragging | yes | partial, scrolls with the wheel; no edge scroll |
 
 ## Context menu
@@ -61,7 +61,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | mykrut |
 |---|---|---|
 | Menu on an item | yes, GTK menu, open with submenu, copy / cut, rename, trash, properties, extension entries | yes, own popup layer: open (with the default app named), open with, open in new tab, rename, bulk rename, extract, compress, trash, copy, cut, paste, properties, open location, bookmark |
-| Menu on empty space | yes, new folder, new document from templates, paste, arrange | partial, new folder, new file, paste, refresh, terminal, open as root, properties; no templates |
+| Menu on empty space | yes, new folder, new document from templates, paste, arrange | partial, new folder, new file, paste, refresh, select all / matching / invert, sort, terminal, open as root; no templates |
 | Shortcuts shown in the menu | yes | yes, right-aligned |
 | Disabled entries | yes, greyed | yes, greyed (rename on many items, paste with nothing to paste) |
 | Menu stays on screen | yes | yes, kept inside the window |

@@ -11,6 +11,9 @@ use crate::{
     transfer::Transfer,
 };
 
+const PATTERN_HINT: &str =
+    "Wildcards * and ?, classes such as [0-9]; several patterns separated by ; (case is ignored)";
+
 /// Escape anywhere inside the modal sends `msg`.
 pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
@@ -136,14 +139,15 @@ impl FileManager {
             }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
+            Dialog::SelectPattern => "Select items matching",
             Dialog::ConnectServer => "Connect to server",
             Dialog::Compress(_) => "Compress",
             _ => "Rename",
         };
-        let label = if *dialog_kind == Dialog::ConnectServer {
-            "Address"
-        } else {
-            "Name"
+        let label = match dialog_kind {
+            Dialog::ConnectServer => "Address",
+            Dialog::SelectPattern => "Pattern",
+            _ => "Name",
         };
         let field = text_input(cx, "dialog-name", label, self.dialog_text.clone())
             .build()
@@ -163,6 +167,8 @@ impl FileManager {
         let mut body = vec![field, buttons];
         if matches!(dialog_kind, Dialog::Compress(_)) {
             body.splice(0..0, self.compress_options(cx));
+        } else if *dialog_kind == Dialog::SelectPattern {
+            body.insert(1, muted("dialog-pattern-hint", PATTERN_HINT));
         } else if let Some(hint) = NameHint::of(&self.dialog_text).filter(|_| *dialog_kind != Dialog::ConnectServer) {
             body.insert(1, muted("dialog-name-hint", hint.text()));
         }

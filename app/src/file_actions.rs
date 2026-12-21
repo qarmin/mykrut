@@ -97,6 +97,18 @@ impl FileManager {
             let password = std::mem::take(&mut self.dialog_text);
             return self.extract_task(archives, Some(password));
         }
+        if dialog == Dialog::SelectPattern {
+            let Some(pattern) = mykrut_core::NamePattern::parse(&self.dialog_text) else {
+                self.error = Some("Enter a pattern such as *.jpg".to_owned());
+                return Task::none();
+            };
+            let count = self.tab_mut().select_matching(&pattern);
+            self.status_note = Some(format!(
+                "{count} matching {}",
+                if count == 1 { "item" } else { "items" }
+            ));
+            return Task::none();
+        }
         if dialog == Dialog::ConnectServer {
             let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
             if !crate::remote::is_remote_uri(&uri) {
@@ -184,6 +196,7 @@ impl FileManager {
                 | Dialog::UnlockDevice { .. }
                 | Dialog::MissingBookmark(_)
                 | Dialog::ConnectServer
+                | Dialog::SelectPattern
                 | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::Network(_)

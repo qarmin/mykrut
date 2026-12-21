@@ -9,6 +9,7 @@ pub mod file_ops;
 pub mod icon_map;
 pub mod local_fs;
 pub mod media_meta;
+pub mod pattern;
 pub mod thumbnails;
 pub mod trash_io;
 pub mod types;
@@ -28,5 +29,6 @@ pub use file_ops::{
 pub use icon_map::{icon_for_entry, icon_for_mime, icon_for_xdg_user_dir};
 pub use local_fs::LocalFs;
 pub use media_meta::{MediaInfo, MediaKind, probe as probe_media};
+pub use pattern::NamePattern;
 pub use thumbnails::{ThumbSize, generate_image as generate_thumbnail, generate_or_fail};
 pub use types::{FileEntry, FileType, Location, Permissions};

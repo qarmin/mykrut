@@ -2,7 +2,7 @@ use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use tracing::warn;
 use zelazo::{
-    app::{Inbox, Modifiers, Task},
+    app::{Inbox, Task},
     raster::SharedAssets,
 };
 
@@ -400,40 +400,14 @@ impl FileManager {
                 self.begin_press(false);
                 self.tab_mut().selected.clear();
             }
-            Msg::OpenMenu(x, y, row) => {
-                let outside = row.is_some_and(|r| {
-                    let tab = self.tab();
-                    tab.entry(r).is_some_and(|e| !tab.selected.contains(&e.path))
-                });
-                if let (Some(row), true) = (row, outside) {
-                    self.tab_mut().select_row(row, Modifiers::NONE);
-                }
-                let default_app = match (self.tab().selected_entries().as_slice(), row) {
-                    ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
-                    _ => None,
-                };
-                let mut actions = crate::menu::actions_for(row.is_some(), self.tab().in_trash());
-                let image =
-                    matches!(self.tab().selected_entries().as_slice(), [e] if crate::devices::is_disk_image(&e.path));
-                if row.is_some() && self.tab().search.is_some() {
-                    actions.insert(1, crate::menu::Action::OpenLocation);
-                }
-                if row.is_some() && image {
-                    actions.insert(1, crate::menu::Action::MountImage);
-                }
-                self.menu = Some(MenuState {
-                    at: (x, y),
-                    actions,
-                    default_app,
-                    bookmark: None,
-                });
-            }
+            Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
             Msg::BookmarkMenu(x, y, path) => {
                 self.menu = Some(MenuState {
                     at: (x, y),
                     actions: vec![crate::menu::Action::RemoveBookmark],
                     default_app: None,
                     bookmark: Some(path),
+                    all_archives: false,
                 });
             }
             Msg::CloseMenu => self.menu = None,
@@ -518,6 +492,8 @@ impl FileManager {
                 return self.reload_all();
             }
             Msg::SelectAll => self.tab_mut().select_all(),
+            Msg::InvertSelection => self.tab_mut().invert_selection(),
+            Msg::StartSelectPattern => self.start_dialog(Dialog::SelectPattern, String::new()),
             Msg::NewTab => {
                 self.split = None;
                 self.new_tab();

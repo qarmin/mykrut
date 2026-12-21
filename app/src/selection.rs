@@ -110,3 +110,33 @@ impl Selection {
         self.items.retain(|p, _| keep(p));
     }
 }
+
+impl crate::tab::Tab {
+    /// Adds every shown entry whose name matches to the selection; returns how many matched.
+    pub fn select_matching(&mut self, pattern: &mykrut_core::NamePattern) -> usize {
+        let hits: Vec<(PathBuf, Picked)> = self
+            .entries()
+            .filter(|e| pattern.matches(e.name()))
+            .map(|e| (e.path.clone(), Picked::of(e)))
+            .collect();
+        let count = hits.len();
+        for (path, picked) in hits {
+            self.selected.insert(path, picked);
+        }
+        count
+    }
+
+    /// Selects exactly the shown entries that were not selected.
+    pub fn invert_selection(&mut self) {
+        let flipped: Vec<(PathBuf, Picked)> = self
+            .entries()
+            .filter(|e| !self.selected.contains(&e.path))
+            .map(|e| (e.path.clone(), Picked::of(e)))
+            .collect();
+        self.selected.clear();
+        for (path, picked) in flipped {
+            self.selected.insert(path, picked);
+        }
+        self.anchor = None;
+    }
+}

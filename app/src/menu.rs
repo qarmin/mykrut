@@ -1,11 +1,11 @@
 use zelazo::{
-    app::{Element, Task, ViewCx},
+    app::{Element, Modifiers, Task, ViewCx},
     widgets::{MenuItem, context_menu},
 };
 
 use crate::{
     listing::{Sort, SortKey},
-    model::{FileManager, Msg},
+    model::{FileManager, MenuState, Msg},
 };
 
 /// What the selection allows, for the enabled state and the wording of the entries.
@@ -47,6 +47,9 @@ pub enum Action {
     CopyPath,
     SortBy(SortKey),
     RemoveBookmark,
+    SelectAll,
+    SelectMatching,
+    InvertSelection,
 }
 
 impl Action {
@@ -90,6 +93,9 @@ impl Action {
             Self::MountImage => MenuItem::new("Mount disk image"),
             Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
             Self::RemoveBookmark => MenuItem::new("Remove bookmark"),
+            Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
+            Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
+            Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
             Self::SortBy(key) => {
                 let arrow = match (sort.key == key, sort.descending) {
                     (true, true) => " (descending)",
@@ -106,9 +112,9 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract, NewFile,
-        NewFolder, NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore,
-        SortBy, Trash,
+        AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract,
+        InvertSelection, NewFile, NewFolder, NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties,
+        Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -138,7 +144,15 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     } else if in_trash {
         vec![Refresh, EmptyTrash]
     } else {
-        let mut actions = vec![Paste, NewFolder, NewFile, Refresh];
+        let mut actions = vec![
+            Paste,
+            NewFolder,
+            NewFile,
+            Refresh,
+            SelectAll,
+            SelectMatching,
+            InvertSelection,
+        ];
         actions.extend(SortKey::ALL.map(SortBy));
         actions.extend([OpenTerminal, OpenAsRoot]);
         actions
@@ -151,14 +165,13 @@ impl FileManager {
             return Element::container("no-menu");
         };
         let can_paste = self.clipboard.is_some();
-        let single = self.tab().selected.len() == 1;
-        let selected = self.tab().selected_entries();
-        let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let selection = &self.tab().selected;
+        let folders = selection.folder_count();
         let ctx = ItemContext {
             can_paste,
-            single,
-            all_archives,
-            folders: self.selected_folders().len(),
+            single: selection.len() == 1,
+            all_archives: menu.all_archives,
+            folders: if folders == selection.len() { folders } else { 0 },
             sort: self.tab().sort,
         };
         let items: Vec<MenuItem> = menu
@@ -167,6 +180,37 @@ impl FileManager {
             .map(|a| a.item(&ctx, menu.default_app.as_deref()))
             .collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
+    }
+
+    pub(crate) fn open_menu(&mut self, x: f32, y: f32, row: Option<usize>) {
+        let outside = row.is_some_and(|r| {
+            let tab = self.tab();
+            tab.entry(r).is_some_and(|e| !tab.selected.contains(&e.path))
+        });
+        if let (Some(row), true) = (row, outside) {
+            self.tab_mut().select_row(row, Modifiers::NONE);
+        }
+        let selected = self.tab().selected_entries();
+        let default_app = match (selected.as_slice(), row) {
+            ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
+            _ => None,
+        };
+        let image = matches!(selected.as_slice(), [e] if crate::devices::is_disk_image(&e.path));
+        let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let mut actions = actions_for(row.is_some(), self.tab().in_trash());
+        if row.is_some() && self.tab().search.is_some() {
+            actions.insert(1, Action::OpenLocation);
+        }
+        if row.is_some() && image {
+            actions.insert(1, Action::MountImage);
+        }
+        self.menu = Some(MenuState {
+            at: (x, y),
+            actions,
+            default_app,
+            bookmark: None,
+            all_archives,
+        });
     }
 
     /// A single selected folder, otherwise the folder being viewed.
@@ -205,6 +249,9 @@ impl FileManager {
             Action::NewFolder => self.apply(Msg::StartNewFolder),
             Action::NewFile => self.apply(Msg::StartNewFile),
             Action::Refresh => self.tab_mut().load(),
+            Action::SelectAll => self.apply(Msg::SelectAll),
+            Action::SelectMatching => self.apply(Msg::StartSelectPattern),
+            Action::InvertSelection => self.apply(Msg::InvertSelection),
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::NewTab => self.apply(Msg::OpenInNewTab),

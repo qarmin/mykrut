@@ -77,6 +77,8 @@ mod tests_more;
 #[cfg(test)]
 mod tests_screens;
 #[cfg(test)]
+mod tests_select;
+#[cfg(test)]
 mod tests_udisks;
 
 #[cfg(test)]

@@ -33,6 +33,7 @@ pub mod id {
     pub const DEVICES: &str = "devices";
     pub const CONTEXT_MENU: &str = "context-menu";
     pub const NEW_FOLDER: &str = "new-folder";
+    pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RENAME: &str = "rename";
     pub const DELETE: &str = "delete";
     pub const EMPTY_TRASH: &str = "empty-trash";
@@ -202,6 +203,14 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             documents(h, home);
             h.send(Msg::StartNewFolder);
+        },
+    },
+    Screen {
+        id: id::SELECT_PATTERN,
+        about: "the dialog that selects the items matching a pattern",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::StartSelectPattern);
         },
     },
     Screen {
