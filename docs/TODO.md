@@ -41,6 +41,8 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 
 ## Testing and tooling
 
+- `crates/core/src/copy_progress.rs` (830 lines) and `crates/core/src/thumbnails.rs` (884 lines) are over the 500 line guideline; split them (tests into their own files first, then the code by stage).
+
 - Golden trees of every screen are tested (`app/tests/golden/*.tree`, refresh with `UPDATE_GOLDEN=1` after looking at the PNG); pixel goldens are not kept in git (fonts differ). `--explore` and `--screen` for the window (`--gui`) are not wired, `--screen` renders headless only.
 - `explorer_many_seeds` (ignored, `EXPLORE_SEED=n` runs one seed) is the long exploration variant; `EXPLORE_FROM` and `EXPLORE_TO` give a range (the default 126..170 passes); `--screen` runs inside the explorer jail only in tests, per-screen explorer seeds beyond 4 screens are not run.
 

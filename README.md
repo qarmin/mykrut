@@ -17,10 +17,11 @@ Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing)
 - Tabs with per-tab history, and a two-pane split view (F3) with a draggable divider; Shift+F5 / Shift+F6 copy or move the selection into the other pane
 - List view (toggleable columns) and grid view with asynchronous imagia thumbnails under a memory budget
 - Places sidebar with bookmarks and a devices section (lsblk + udisksctl, usage bars, mount and unmount)
-- Copy, cut, paste with progress, pause and conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
+- Copy, cut, paste running side by side in a progress panel (speed, time left, pause, cancel) with conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
 - Archives - extract here, compress to zip/7z/tar
-- Search, properties (with deep directory size counting), open with (installed applications, default application)
-- Files dropped from other applications are copied into the current folder
+- Recursive search by name or contents with type, date and size filters, recently used files, select by pattern, properties (with deep directory size counting), open with (installed applications, default application)
+- New documents from `~/Templates`, user scripts from `~/.local/share/mykrut/scripts` (Nautilus and Nemo scripts work), Tab completion in the location field
+- Rubber band and file drags scroll the pane at its edge, folders and tabs spring open under dragged files; files dropped from other applications are copied into the current folder
 - Dark and light theme, keyboard navigation with type-to-find
 - **No automatic folder watching by default** - this keeps the app lean in directories with thousands of files. An opt-in watcher (inotify) is in the settings dialog.
 
