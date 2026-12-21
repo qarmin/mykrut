@@ -184,6 +184,7 @@ impl Tab {
                 })
                 .map(|mut entries| {
                     mykrut_core::trash_io::apply_deletion_times(&mut entries);
+                    entries.extend(crate::trash_view::volume_entries(&path));
                     Arc::new(entries)
                 }),
             free_space: mykrut_core::disk_space::query(&path),
@@ -314,7 +315,7 @@ impl Tab {
     }
 
     pub fn in_trash(&self) -> bool {
-        mykrut_core::trash_io::trash_files_dir().is_some_and(|t| self.current.starts_with(t))
+        crate::trash_view::contains(&self.current)
     }
 
     pub fn can_go_up(&self) -> bool {

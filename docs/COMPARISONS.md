@@ -95,7 +95,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Move on one device | yes, rename | yes, rename | yes, rename | yes, `rename`, falls back to copy and delete across devices |
 | Several operations at once | yes, queued | yes, run in parallel | yes, run in parallel | yes, run in parallel, each on its own thread |
 | Undo | partial, last trash or move | yes, Ctrl+Z / Ctrl+Shift+Z for most operations | partial, undo of the last operation from its notification | yes, undo / redo stack, Ctrl+Z / Ctrl+Y; permanent delete is not undoable |
-| Trash | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, Shift+Del with confirmation |
+| Trash | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, Shift+Del with confirmation; the Trash view lists the cans of other mounted volumes (USB sticks, partitions) too, with their deletion times |
 | Archives | partial, extract through the archive manager, compress as action | yes, extract and compress built in (gnome-autoar) | yes, extract (with password) and compress built in | yes, extract here, compress to zip / 7z / tar, built in |
 | Bulk rename | no | yes, rename several files with a template or find and replace | no | yes, template patterns, F6 |
 
