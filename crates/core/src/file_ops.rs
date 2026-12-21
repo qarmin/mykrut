@@ -25,6 +25,10 @@ pub enum FileOpError {
     InvalidName(String),
     #[error("source path is gone: {0}")]
     SourceGone(PathBuf),
+    #[error("a folder cannot be copied or moved into itself: {0}")]
+    IntoItself(PathBuf),
+    #[error("special file (pipe, socket or device) not copied: {0}")]
+    SpecialFile(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]

@@ -24,6 +24,8 @@ mod tests;
 
 use run_state::RunState;
 
+use crate::file_ops::FileOpError;
+
 /// Shared cancellation token. Worker checks this between files (and between
 /// 64 KiB chunks inside a file).
 #[derive(Clone, Default, Debug)]
@@ -203,6 +205,19 @@ pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
     (files, bytes)
 }
 
+/// A folder copied into itself or one of its subfolders would recurse until the path is too long (or the stack
+/// overflows); a move there cannot work either.
+fn refuse_into_itself(src: &Path, dest_dir: &Path) -> Result<(), FileOpError> {
+    let is_real_dir = std::fs::symlink_metadata(src).is_ok_and(|m| m.file_type().is_dir());
+    if !is_real_dir {
+        return Ok(());
+    }
+    match (std::fs::canonicalize(src), std::fs::canonicalize(dest_dir)) {
+        (Ok(src), Ok(dest)) if dest.starts_with(&src) => Err(FileOpError::IntoItself(src)),
+        _ => Ok(()),
+    }
+}
+
 /// Copy or move multiple paths into `dest_dir` with progress + cancellation.
 ///
 /// On name collisions, picks a unique name via `unique_destination` (the
@@ -286,9 +301,12 @@ where
         // collision via the resolver (default = keep-both → unique name).
         let dest = dest_dir.join(name);
 
-        let res = match op {
-            Op::Copy => state.copy_entry(src, &dest, &mut emitter),
-            Op::Move => state.move_entry(src, &dest, &mut emitter),
+        let res = match refuse_into_itself(src, dest_dir) {
+            Err(err) => Err(err),
+            Ok(()) => match op {
+                Op::Copy => state.copy_entry(src, &dest, &mut emitter),
+                Op::Move => state.move_entry(src, &dest, &mut emitter),
+            },
         };
 
         match res {

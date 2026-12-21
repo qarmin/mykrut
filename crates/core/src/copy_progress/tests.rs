@@ -186,3 +186,39 @@ fn copy_directory_recursive() {
     let _ = fs::remove_dir_all(&src_dir);
     let _ = fs::remove_dir_all(&dst_dir);
 }
+
+#[test]
+fn a_move_across_file_systems_copies_then_deletes_and_keeps_the_source_on_failure() {
+    run_state::FORCE_EXDEV.set(true);
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    let d = src_dir.join("d");
+    fs::create_dir_all(d.join("sub")).unwrap();
+    fs::write(d.join("a.txt"), b"alpha").unwrap();
+    fs::write(d.join("sub/b.txt"), b"beta").unwrap();
+    let last = std::cell::RefCell::new(None::<Progress>);
+    let outcome = run(std::slice::from_ref(&d), &dst_dir, Op::Move, &CancelFlag::new(), |p| {
+        *last.borrow_mut() = Some(p);
+    });
+    assert_eq!((outcome.succeeded, outcome.errors.len()), (1, 0), "{outcome:?}");
+    assert!(!d.exists());
+    assert_eq!(fs::read(dst_dir.join("d/sub/b.txt")).unwrap(), b"beta");
+    let last = last.into_inner().unwrap();
+    assert_eq!((last.files_done, last.bytes_done), (2, 9));
+
+    let e = src_dir.join("e");
+    fs::create_dir(&e).unwrap();
+    fs::write(e.join("ok.txt"), b"ok").unwrap();
+    let pipe = std::ffi::CString::new(e.join("pipe").into_os_string().into_encoded_bytes()).unwrap();
+    // SAFETY: a valid NUL-terminated path.
+    assert_eq!(unsafe { libc::mkfifo(pipe.as_ptr(), 0o644) }, 0);
+    let outcome = run(std::slice::from_ref(&e), &dst_dir, Op::Move, &CancelFlag::new(), |_| {});
+    assert_eq!(outcome.succeeded, 0, "{outcome:?}");
+    assert!(
+        e.join("ok.txt").exists() && e.join("pipe").exists(),
+        "the source stays when part of it could not be copied"
+    );
+    run_state::FORCE_EXDEV.set(false);
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
