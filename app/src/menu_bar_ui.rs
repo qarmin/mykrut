@@ -245,12 +245,28 @@ impl FileManager {
     }
 
     pub(crate) fn menu_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let menus: Vec<Menu> = TITLES
-            .iter()
-            .zip(self.bar_commands())
-            .map(|(title, commands)| Menu::new(*title, commands.iter().map(|c| c.item(self))))
-            .collect();
-        menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar)
+        // Everything `Command::item` reads; the bar is rebuilt only when one of these changes.
+        let deps = (
+            self.menu_bar_state.open,
+            self.show_hidden,
+            self_count(self).min(2),
+            self.clipboard.is_some(),
+            self.tabs.len() < 2,
+            self.transfer_history.is_empty(),
+            self.bookmarks
+                .entries
+                .iter()
+                .map(|b| b.name.as_str())
+                .collect::<Vec<_>>(),
+        );
+        cx.memo("menubar", &deps, || {
+            let menus: Vec<Menu> = TITLES
+                .iter()
+                .zip(self.bar_commands())
+                .map(|(title, commands)| Menu::new(*title, commands.iter().map(|c| c.item(self))))
+                .collect();
+            menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar)
+        })
     }
 
     pub(crate) fn apply_menu_bar(&mut self, input: MenuBarInput) -> Task<Msg> {
