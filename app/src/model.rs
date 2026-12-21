@@ -93,6 +93,8 @@ pub struct FileManager {
     pub col_widths: [f32; 3],
     pub is_root: bool,
     pub auto_refresh: bool,
+    pub show_menu_bar: bool,
+    pub menu_bar_state: zelazo::widgets::MenuBarState,
     pub icon_style: crate::icons::IconStyle,
     pub watch: crate::watcher::Watch,
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
@@ -427,9 +429,11 @@ impl FileManager {
             | Msg::SetItemSize(_)
             | Msg::SetColumn(..)
             | Msg::SetIconStyle(_)
+            | Msg::SetMenuBar(_)
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
+            Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {
                 return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));
             }

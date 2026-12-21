@@ -78,6 +78,7 @@ impl FileManager {
         settings.grid_px = self.item_size;
         settings.list_row_px = self.row_px;
         settings.auto_refresh = self.auto_refresh;
+        settings.show_menu_bar = self.show_menu_bar;
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.split_ratio = self.split_ratio;

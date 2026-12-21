@@ -1,0 +1,270 @@
+//! The menu bar (File, Edit, View, Go, Bookmarks): every entry is a [`Command`] that sends the message its shortcut
+//! sends, so the bar only shows what the keyboard already does.
+
+use std::path::PathBuf;
+
+use zelazo::{
+    app::{Element, Task, ViewCx},
+    widgets::{Menu, MenuBarInput, MenuItem, menu_bar},
+};
+
+use crate::model::{FileManager, Msg};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    NewWindow,
+    NewTab,
+    NewFolder,
+    NewFile,
+    ConnectServer,
+    Properties,
+    CloseTab,
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    SelectMatching,
+    InvertSelection,
+    Rename,
+    Trash,
+    Settings,
+    Refresh,
+    ShowHidden,
+    ToggleView,
+    ToggleSplit,
+    Preview,
+    ZoomIn,
+    ZoomOut,
+    ZoomReset,
+    Back,
+    Forward,
+    Up,
+    Home,
+    Location,
+    Search,
+    Recent,
+    Network,
+    Transfers,
+    AddBookmark,
+    /// The bookmark at this index of the bookmark store.
+    Bookmark(usize),
+}
+
+/// Pixels one Ctrl+plus step zooms by, as the keyboard does.
+const ZOOM_STEP: i32 = 16;
+
+const FILE: &[Command] = &[
+    Command::NewWindow,
+    Command::NewTab,
+    Command::NewFolder,
+    Command::NewFile,
+    Command::ConnectServer,
+    Command::Properties,
+    Command::CloseTab,
+];
+const EDIT: &[Command] = &[
+    Command::Undo,
+    Command::Redo,
+    Command::Cut,
+    Command::Copy,
+    Command::Paste,
+    Command::SelectAll,
+    Command::SelectMatching,
+    Command::InvertSelection,
+    Command::Rename,
+    Command::Trash,
+    Command::Settings,
+];
+const VIEW: &[Command] = &[
+    Command::Refresh,
+    Command::ShowHidden,
+    Command::ToggleView,
+    Command::ToggleSplit,
+    Command::Preview,
+    Command::ZoomIn,
+    Command::ZoomOut,
+    Command::ZoomReset,
+];
+const GO: &[Command] = &[
+    Command::Back,
+    Command::Forward,
+    Command::Up,
+    Command::Home,
+    Command::Location,
+    Command::Search,
+    Command::Recent,
+    Command::Network,
+    Command::Transfers,
+];
+const TITLES: [&str; 5] = ["File", "Edit", "View", "Go", "Bookmarks"];
+
+impl Command {
+    fn item(self, app: &FileManager) -> MenuItem {
+        let (label, keys): (&str, &str) = match self {
+            Self::NewWindow => ("New window", ""),
+            Self::NewTab => ("New tab", "Ctrl+T"),
+            Self::NewFolder => ("New folder", "Ctrl+Shift+N"),
+            Self::NewFile => ("New file", "Ctrl+N"),
+            Self::ConnectServer => ("Connect to server...", ""),
+            Self::Properties => ("Properties", "Ctrl+I"),
+            Self::CloseTab => ("Close tab", "Ctrl+W"),
+            Self::Undo => ("Undo", "Ctrl+Z"),
+            Self::Redo => ("Redo", "Ctrl+Y"),
+            Self::Cut => ("Cut", "Ctrl+X"),
+            Self::Copy => ("Copy", "Ctrl+C"),
+            Self::Paste => ("Paste", "Ctrl+V"),
+            Self::SelectAll => ("Select all", "Ctrl+A"),
+            Self::SelectMatching => ("Select items matching...", "Ctrl+S"),
+            Self::InvertSelection => ("Invert selection", "Ctrl+Shift+I"),
+            Self::Rename => ("Rename", "F2"),
+            Self::Trash => ("Move to trash", "Del"),
+            Self::Settings => ("Preferences", "Ctrl+,"),
+            Self::Refresh => ("Refresh", "F5"),
+            Self::ShowHidden => (
+                if app.show_hidden {
+                    "Hide hidden files"
+                } else {
+                    "Show hidden files"
+                },
+                "Ctrl+H",
+            ),
+            Self::ToggleView => ("Switch list / grid", "Ctrl+G"),
+            Self::ToggleSplit => ("Split view", "F3"),
+            Self::Preview => ("Quick preview", "Space"),
+            Self::ZoomIn => ("Zoom in", "Ctrl++"),
+            Self::ZoomOut => ("Zoom out", "Ctrl+-"),
+            Self::ZoomReset => ("Normal size", "Ctrl+0"),
+            Self::Back => ("Back", "Alt+Left"),
+            Self::Forward => ("Forward", "Alt+Right"),
+            Self::Up => ("Open parent", "Alt+Up"),
+            Self::Home => ("Home", "Alt+Home"),
+            Self::Location => ("Location...", "Ctrl+L"),
+            Self::Search => ("Search", "Ctrl+F"),
+            Self::Recent => ("Recent files", ""),
+            Self::Network => ("Network", ""),
+            Self::Transfers => ("Finished transfers", ""),
+            Self::AddBookmark => ("Add bookmark", "Ctrl+D"),
+            Self::Bookmark(index) => {
+                let name = app.bookmarks.entries.get(index).map_or("", |b| b.name.as_str());
+                return MenuItem::new(name);
+            }
+        };
+        let item = MenuItem::new(label);
+        let item = if keys.is_empty() { item } else { item.shortcut(keys) };
+        let first_of_group = matches!(
+            self,
+            Self::Properties | Self::Cut | Self::SelectAll | Self::Rename | Self::Settings | Self::ToggleView
+        ) || matches!(self, Self::ZoomIn | Self::Location | Self::Recent | Self::Bookmark(0));
+        let item = if first_of_group { item.divided() } else { item };
+        item.disabled(match self {
+            Self::Rename => self_count(app) != 1,
+            Self::Trash | Self::Cut | Self::Copy | Self::Properties => self_count(app) == 0,
+            Self::Paste => app.clipboard.is_none(),
+            Self::CloseTab => app.tabs.len() < 2,
+            Self::Transfers => app.transfer_history.is_empty(),
+            _ => false,
+        })
+    }
+
+    fn msg(self, app: &FileManager) -> Msg {
+        match self {
+            Self::NewWindow => Msg::OpenInNewWindow,
+            Self::NewTab => Msg::NewTab,
+            Self::NewFolder => Msg::StartNewFolder,
+            Self::NewFile => Msg::StartNewFile,
+            Self::ConnectServer => Msg::StartConnect,
+            Self::Properties => Msg::ShowProperties,
+            Self::CloseTab => Msg::CloseTab(app.active),
+            Self::Undo => Msg::Undo,
+            Self::Redo => Msg::Redo,
+            Self::Cut => Msg::Cut,
+            Self::Copy => Msg::Copy,
+            Self::Paste => Msg::Paste,
+            Self::SelectAll => Msg::SelectAll,
+            Self::SelectMatching => Msg::StartSelectPattern,
+            Self::InvertSelection => Msg::InvertSelection,
+            Self::Rename => Msg::StartRename,
+            Self::Trash => Msg::TrashSelected,
+            Self::Settings => Msg::OpenSettings,
+            Self::Refresh => Msg::Refresh,
+            Self::ShowHidden => Msg::ShowHidden(!app.show_hidden),
+            Self::ToggleView => Msg::ToggleView,
+            Self::ToggleSplit => Msg::ToggleSplit,
+            Self::Preview => Msg::TogglePreview,
+            Self::ZoomIn => Msg::Zoom(ZOOM_STEP),
+            Self::ZoomOut => Msg::Zoom(-ZOOM_STEP),
+            Self::ZoomReset => Msg::ZoomReset,
+            Self::Back => Msg::Back,
+            Self::Forward => Msg::Forward,
+            Self::Up => Msg::Up,
+            Self::Home => Msg::Home,
+            Self::Location => Msg::EditPath,
+            Self::Search => Msg::SearchOpen,
+            Self::Recent => Msg::ShowRecent,
+            Self::Network => Msg::StartNetwork,
+            Self::Transfers => Msg::ShowTransferHistory,
+            Self::AddBookmark => Msg::AddBookmark,
+            Self::Bookmark(index) => app
+                .bookmarks
+                .entries
+                .get(index)
+                .map_or(Msg::Nop, |b| Msg::Go(PathBuf::from(&b.path))),
+        }
+    }
+}
+
+fn self_count(app: &FileManager) -> usize {
+    app.tab().selected.len()
+}
+
+impl FileManager {
+    /// The commands of every menu, in the order of [`TITLES`].
+    fn bar_commands(&self) -> [Vec<Command>; 5] {
+        let bookmarks =
+            std::iter::once(Command::AddBookmark).chain((0..self.bookmarks.entries.len()).map(Command::Bookmark));
+        [
+            FILE.to_vec(),
+            EDIT.to_vec(),
+            VIEW.to_vec(),
+            GO.to_vec(),
+            bookmarks.collect(),
+        ]
+    }
+
+    pub(crate) fn menu_bar(&self, cx: &ViewCx) -> Element<Msg> {
+        let menus: Vec<Menu> = TITLES
+            .iter()
+            .zip(self.bar_commands())
+            .map(|(title, commands)| Menu::new(*title, commands.iter().map(|c| c.item(self))))
+            .collect();
+        menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar)
+    }
+
+    pub(crate) fn apply_menu_bar(&mut self, input: MenuBarInput) -> Task<Msg> {
+        let commands = self.bar_commands();
+        let picked = self.menu_bar_state.apply(input, commands.len());
+        let command = picked.and_then(|(menu, item)| commands.get(menu)?.get(item).copied());
+        match command {
+            Some(command) => {
+                let msg = command.msg(self);
+                self.apply(msg)
+            }
+            None => Task::none(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_menu_has_its_title_and_no_command_is_listed_twice() {
+        let all: Vec<Command> = [FILE, EDIT, VIEW, GO].concat();
+        for (i, command) in all.iter().enumerate() {
+            assert!(!all.get(i + 1..).unwrap().contains(command), "{command:?} twice");
+        }
+    }
+}

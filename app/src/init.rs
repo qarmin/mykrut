@@ -96,6 +96,8 @@ impl FileManager {
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
+            show_menu_bar: persisted.show_menu_bar,
+            menu_bar_state: zelazo::widgets::MenuBarState::default(),
             icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),
             watch: crate::watcher::Watch::default(),
             watch_dirty: std::collections::BTreeSet::new(),

@@ -45,6 +45,8 @@ pub struct PersistedSettings {
     /// the app stay efficient with large directories.
     #[serde(default)]
     pub auto_refresh: bool,
+    #[serde(default = "default_true")]
+    pub show_menu_bar: bool,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
@@ -139,6 +141,7 @@ impl Default for PersistedSettings {
             folder_sorts: std::collections::BTreeMap::new(),
             folder_views: std::collections::BTreeMap::new(),
             auto_refresh: false,
+            show_menu_bar: true,
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),

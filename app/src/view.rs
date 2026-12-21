@@ -111,6 +111,7 @@ impl FileManager {
                 fill: Some(Token::new(color::BACKGROUND)),
                 ..Style::default()
             })
+            .with_children(self.show_menu_bar.then(|| self.menu_bar(cx)))
             .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
             .with_children([self.toolbar(cx), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {

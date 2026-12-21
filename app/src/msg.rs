@@ -216,6 +216,8 @@ pub enum Msg {
     },
     SetIconStyle(crate::icons::IconStyle),
     SetAutoRefresh(bool),
+    SetMenuBar(bool),
+    MenuBar(zelazo::widgets::MenuBarInput),
     WatchChanged(PathBuf),
     WatchRefresh,
     ApplyTheme,

@@ -19,6 +19,7 @@ mod list_view;
 mod listing;
 mod logging;
 mod menu;
+mod menu_bar_ui;
 mod mock;
 mod mock_chaos;
 mod mock_images;
@@ -64,6 +65,8 @@ mod tests;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]
+mod tests_menus;
+#[cfg(test)]
 mod tests_ops;
 #[cfg(test)]
 mod tests_ops_more;
@@ -94,8 +97,6 @@ mod tests_select;
 mod tests_spring;
 #[cfg(test)]
 mod tests_udisks;
-#[cfg(test)]
-mod tests_user_actions;
 
 #[cfg(test)]
 mod perf;

@@ -69,6 +69,11 @@ impl FileManager {
                     self.persist();
                 }
             }
+            Msg::SetMenuBar(show) => {
+                self.show_menu_bar = *show;
+                self.menu_bar_state = zelazo::widgets::MenuBarState::default();
+                self.persist();
+            }
             Msg::SetIconStyle(style) => {
                 self.icon_style = *style;
                 crate::icons::set_style(*style);
@@ -143,6 +148,7 @@ impl FileManager {
             label("set-item-title", "Grid item size"),
             item,
             hidden,
+            checkbox(cx, "set-menu-bar", "Show the menu bar", self.show_menu_bar).on_toggle(Msg::SetMenuBar),
             label("set-icons-title", "File icons"),
             icons,
             checkbox(

@@ -59,6 +59,7 @@ pub mod id {
     pub const CONNECT: &str = "connect";
     pub const SYSTEM_ICONS: &str = "system-icons";
     pub const TRANSFER_HISTORY: &str = "transfer-history";
+    pub const MENU_BAR: &str = "menu-bar";
 }
 
 pub struct Screen {
@@ -174,6 +175,14 @@ pub const ALL: &[Screen] = &[
             documents(h, home);
             h.send(Msg::Preview(Preview::History(history_sample())));
             h.send(Msg::ShowTransferHistory);
+        },
+    },
+    Screen {
+        id: id::MENU_BAR,
+        about: "the Edit menu of the menu bar open over a folder with a selection",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::MenuBar(zelazo::widgets::MenuBarInput::Toggle(1)));
         },
     },
     Screen {

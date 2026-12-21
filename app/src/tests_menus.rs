@@ -85,3 +85,29 @@ fn a_nemo_action_shows_for_matching_items_and_runs_on_them() {
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&actions);
 }
+
+#[test]
+fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
+    let dir = scratch("menu-bar");
+    for name in ["a.txt", "b.txt", ".hidden"] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = crate::tests::harness(&dir);
+    crate::tests::wait_for(&mut h, "listing", |app| app.tab().entries().count() == 2);
+    h.click("menubar-1").unwrap();
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("menubar-1-menu-item-5").unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().selected.len(), 2, "Edit > Select all");
+    assert_eq!(h.app().menu_bar_state.open, None);
+    h.click("menubar-2").unwrap();
+    h.settle();
+    h.click("menubar-2-menu-item-1").unwrap();
+    crate::tests::wait_for(&mut h, "hidden shown", |app| app.tab().entries().count() == 3);
+    h.send(Msg::SetMenuBar(false));
+    h.settle();
+    h.rect("menubar-0").unwrap_err();
+    h.send(Msg::SetMenuBar(true));
+    let _ = fs::remove_dir_all(&dir);
+}

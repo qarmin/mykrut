@@ -142,11 +142,11 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Settings storage | yes, dconf / gsettings keys | yes, gsettings | yes, cosmic-config files | yes, one TOML file in the config directory, edited in the settings dialog (Ctrl+,) or by hand |
-| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | partial, one dialog: theme, thumbnail size and memory budget, icon style, columns, automatic refresh |
+| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | partial, one dialog: theme, thumbnail size and memory budget, icon style, menu bar, columns, automatic refresh |
 | Folder watching | yes, always | yes, always | yes, always (notify with debouncing) | partial, off by default to keep big folders fast, opt-in inotify |
 | Large folders | partial | partial | to confirm | yes, first 2000 entries shown at once, the rest streams in chunks; 100k files measured |
 | Keyboard shortcuts configurable | partial, GTK accelerators | no | no | no, fixed |
-| Menu bar | yes | no, a hamburger menu | yes, File, Edit, View, Sort | no, toolbar and context menus |
+| Menu bar | yes | no, a hamburger menu | yes, File, Edit, View, Sort | yes, File, Edit, View, Go, Bookmarks with the shortcuts shown; can be hidden in the settings |
 | Localization | yes | yes | yes, Fluent | no, English only |
 
 ## Platform and development
