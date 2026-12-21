@@ -211,6 +211,8 @@ pub enum Msg {
     OpenInNewTab,
     SearchOpen,
     SearchClose,
+    /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
+    ShowRecent,
     SearchEdited(String),
     SearchStart {
         tab: u64,

@@ -586,6 +586,7 @@ impl FileManager {
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
             Msg::SearchOpen
             | Msg::SearchClose
+            | Msg::ShowRecent
             | Msg::SearchEdited(_)
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }

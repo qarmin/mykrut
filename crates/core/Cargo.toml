@@ -21,6 +21,7 @@ md-5.workspace = true
 hayro.workspace = true
 lofty.workspace = true
 infer.workspace = true
+roxmltree.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "macros"] }

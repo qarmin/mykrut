@@ -12,6 +12,7 @@ pub mod local_fs;
 pub mod media_meta;
 pub mod pattern;
 pub mod rate;
+pub mod recent;
 pub mod templates;
 pub mod thumbnails;
 pub mod trash_io;

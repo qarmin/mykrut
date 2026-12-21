@@ -35,7 +35,10 @@ fn is_volatile(key: &str, text: &str) -> bool {
 /// its path is below the checkout (`test_root`), so the breadcrumbs of a trash screen depend on where that is.
 fn is_shared_trash(screen: &str, key: &str) -> bool {
     let trash_screen = screen == screens::id::TRASH || screen == screens::id::EMPTY_TRASH;
-    (screen == screens::id::TRASH && (key.starts_with("t0-") || key.starts_with("files-") || key == "status"))
+    // the recent list is the process-wide XDG_DATA_HOME one too, which a harness test writes
+    let listing_shared = screen == screens::id::TRASH || screen == screens::id::RECENT;
+    (listing_shared
+        && (key.starts_with("t0-") || key.starts_with("files-") || key == "status" || key == "search-status"))
         || (trash_screen && key.starts_with("crumb"))
 }
 

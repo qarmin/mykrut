@@ -40,6 +40,7 @@ lexical-sort = "0.3"
 rayon = "1"
 zbus = "6"
 futures-lite = "2"
+roxmltree = "0.21.3"
 
 # zelazo's crates ask for imagia from crates.io; the patch makes them and mykrut share the local checkout
 [patch.crates-io]

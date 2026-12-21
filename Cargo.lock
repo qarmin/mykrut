@@ -1995,6 +1995,7 @@ dependencies = [
  "md-5",
  "mime_guess",
  "rayon",
+ "roxmltree",
  "thiserror 2.0.21",
  "tokio",
  "tracing",

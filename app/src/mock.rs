@@ -179,6 +179,26 @@ pub(crate) fn write_image(path: &Path, width: u32, height: u32, pattern: u32) ->
     write(path, &bytes)
 }
 
+/// A recently used list of a few sample files, the way GTK applications write it.
+fn write_recent(home: &Path) -> std::io::Result<()> {
+    let used = [
+        ("Documents/notes.txt", "2026-03-02T09:15:00Z"),
+        ("Documents/report.csv", "2026-03-01T17:40:00Z"),
+        ("Pictures/set/img_003.png", "2026-02-27T12:00:00Z"),
+        ("Documents/paper.pdf", "2026-02-20T08:05:00Z"),
+    ];
+    let marks: String = used.iter().fold(String::new(), |mut acc, (file, at)| {
+        let _ = writeln!(
+            acc,
+            r#"  <bookmark href="file://{}" added="{at}" modified="{at}" visited="{at}"/>"#,
+            home.join(file).display()
+        );
+        acc
+    });
+    let xbel = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xbel version=\"1.0\">\n{marks}</xbel>\n");
+    write(&home.join(".local/share/recently-used.xbel"), xbel.as_bytes())
+}
+
 pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     for dir in [
         "Desktop",
@@ -323,6 +343,7 @@ pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         acc
     });
     write(&home.join(".config/user-dirs.dirs"), dirs_file.as_bytes())?;
+    write_recent(home)?;
     let trashed = home.join("trash-source");
     for name in ["old-report.txt", "deleted-photo.txt", "scratch.md"] {
         write(&trashed.join(name), &text_of(1000))?;

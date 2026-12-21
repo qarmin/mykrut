@@ -144,3 +144,50 @@ fn the_empty_space_menu_makes_a_document_from_a_template() {
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&templates);
 }
+
+#[test]
+fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_folder() {
+    let dir = mykrut_test_dir("recent-view");
+    for name in ["older.txt", "newer.txt", "kept.txt"] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    let list = mykrut_core::recent::list_path().unwrap();
+    fs::create_dir_all(list.parent().unwrap()).unwrap();
+    let mark = |name: &str, at: &str| {
+        format!(
+            r#"<bookmark href="file://{}" visited="{at}"/>"#,
+            dir.join(name).display()
+        )
+    };
+    fs::write(
+        &list,
+        format!(
+            "<xbel version=\"1.0\">{}{}</xbel>",
+            mark("older.txt", "2025-01-01T00:00:00Z"),
+            mark("newer.txt", "2026-01-01T00:00:00Z")
+        ),
+    )
+    .unwrap();
+    h.click("place-1497").unwrap();
+    crate::tests::wait_for(&mut h, "recent files", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching)
+    });
+    let names: Vec<String> = h.app().tab().entries().map(|e| e.path.display().to_string()).collect();
+    assert_eq!(
+        names,
+        [
+            dir.join("newer.txt").display().to_string(),
+            dir.join("older.txt").display().to_string()
+        ]
+    );
+    h.rect("recent-title").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("search-close").unwrap();
+    h.settle();
+    assert!(h.app().tab().search.is_none());
+    assert_eq!(h.app().tab().len(), 3);
+    assert_eq!(h.app().tab().sort, crate::listing::Sort::default());
+    let _ = fs::remove_file(&list);
+    let _ = fs::remove_dir_all(&dir);
+}
