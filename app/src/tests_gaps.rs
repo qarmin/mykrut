@@ -110,12 +110,18 @@ fn the_status_bar_tells_files_from_folders_and_counts_what_a_folder_holds() {
 }
 
 #[test]
-fn the_grid_has_its_own_sort_buttons() {
+fn the_background_menu_sorts_and_the_grid_has_no_sort_bar() {
     let dir = fixture("grid-sort");
     let mut h = harness(&dir);
     h.send(Msg::ToggleView);
     h.settle();
-    h.click("t0-gridsort-1").unwrap();
+    h.rect("t0-grid-sort-bar").unwrap_err();
+    let index = actions_for(false, false)
+        .iter()
+        .position(|a| *a == Action::SortBy(crate::listing::SortKey::Size))
+        .unwrap();
+    h.send(Msg::OpenMenu(300.0, 300.0, None));
+    h.send(Msg::MenuPick(index));
     h.settle();
     assert_eq!(h.app().tab().sort.key, crate::listing::SortKey::Size);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());

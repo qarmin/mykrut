@@ -149,6 +149,8 @@ pub enum Msg {
     ThumbTick,
     Zoom(i32),
     ZoomBy(f32),
+    SetZoom(f32),
+    BookmarkMenu(f32, f32, std::path::PathBuf),
     ShowProperties,
     CloseProperties,
     PropsMode(u32, bool),
@@ -245,4 +247,6 @@ pub struct MenuState {
     pub at: (f32, f32),
     pub actions: Vec<Action>,
     pub default_app: Option<String>,
+    /// The bookmark a sidebar menu was opened on.
+    pub bookmark: Option<std::path::PathBuf>,
 }

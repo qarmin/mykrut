@@ -4,14 +4,13 @@ use zelazo::{
         Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style, TextAlign,
         TextOverflow, Token, tokens::color,
     },
-    widgets::{button, row, virtual_list},
+    widgets::virtual_list,
 };
 
 use crate::{
     band::BandLayout,
     icons,
     list_view::pane_msg,
-    listing::SortKey,
     model::{FileManager, Msg},
     tab::Tab,
     view::fill,
@@ -127,31 +126,10 @@ impl FileManager {
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }
-        pane = pane.child(self.grid_sort_bar(cx, ti, &pre));
         match self.placeholder(ti) {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),
         }
-    }
-
-    fn grid_sort_bar(&self, cx: &ViewCx, ti: usize, pre: &str) -> Element<Msg> {
-        let sort = self.tab_at(ti).sort;
-        let buttons = SortKey::ALL.map(|key| {
-            let arrow = match (sort.key == key, sort.descending) {
-                (true, true) => " v",
-                (true, false) => " ^",
-                _ => "",
-            };
-            let id = format!("{pre}gridsort-{}", key.index());
-            let pick = button(cx, &id, format!("{}{arrow}", key.label()));
-            let pick = if sort.key == key {
-                pick.secondary()
-            } else {
-                pick.ghost()
-            };
-            pick.on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
-        });
-        row(cx, &format!("{pre}grid-sort-bar"), Space::Xs, buttons)
     }
 
     fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, item: u32) -> Element<Msg> {

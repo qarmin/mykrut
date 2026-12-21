@@ -56,6 +56,7 @@ fn explore_seed_steps(seed: u64, steps: usize) {
     let plan = Explore::new(seed)
         .steps(steps)
         .blind_percent(0)
+        .themes(crate::settings_ui::both_themes())
         .keep_going()
         .max_seconds(60);
     let report = h.explore(&plan).unwrap();

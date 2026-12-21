@@ -1,7 +1,7 @@
 use zelazo::{
     app::{App, Element, Key, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
-    widgets::{ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip},
+    widgets::{ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip, slider},
 };
 
 use crate::{
@@ -15,6 +15,8 @@ use crate::{
 
 pub const ROW_HEIGHT: f32 = 28.0;
 pub const ROW_HEIGHT_RANGE: (f32, f32) = (20.0, 56.0);
+pub const ITEM_SIZE_RANGE: (f32, f32) = (64.0, 256.0);
+const ZOOM_SLIDER_WIDTH: f32 = 120.0;
 pub fn files_key(ti: usize) -> String {
     format!("files-{ti}")
 }
@@ -106,7 +108,8 @@ impl FileManager {
                 fill: Some(Token::new(color::BACKGROUND)),
                 ..Style::default()
             })
-            .with_children([self.tab_strip(cx), self.toolbar(cx), separator("toolbar-rule")])
+            .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
+            .with_children([self.toolbar(cx), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
                 zelazo::widgets::error_text("root-warning", "Running as root: changes affect the whole system")
             }))
@@ -212,7 +215,7 @@ impl FileManager {
             .disabled(!enabled)
             .icon_only::<Msg>(glyph);
         let node = if enabled { node.on_press(msg) } else { node };
-        with_tooltip(cx, &format!("{key}-tip"), node, tip.to_owned())
+        with_tooltip(cx, key, node, tip.to_owned())
     }
 
     /// Where each tab starts and how wide it is, from the last layout (empty before the first frame).
@@ -273,7 +276,6 @@ impl FileManager {
             }
             items.push(label);
         }
-        items.push(button(cx, "new-tab", "+").ghost().on_press(Msg::NewTab));
         row(cx, "tab-strip", Space::Xs, items)
             .map_node(|mut node| {
                 node.role = Role::TabList;
@@ -350,8 +352,20 @@ impl FileManager {
             cx,
             "status-bar",
             Space::Md,
-            [fill(muted("status", self.status())), free],
+            [fill(muted("status", self.status())), free, self.zoom_slider(cx)],
         )
+    }
+
+    fn zoom_slider(&self, cx: &ViewCx) -> Element<Msg> {
+        let (value, range, name) = match self.tab().mode {
+            ViewMode::List => (self.row_px, ROW_HEIGHT_RANGE, "Row height"),
+            ViewMode::Grid => (self.item_size as f32, ITEM_SIZE_RANGE, "Item size"),
+        };
+        let slider = slider("zoom", name, f64::from(value), f64::from(range.0)..=f64::from(range.1))
+            .step(1.0)
+            .width(ZOOM_SLIDER_WIDTH)
+            .on_change(|v| Msg::SetZoom(v as f32));
+        with_tooltip(cx, "zoom", slider, format!("{name} (Ctrl+wheel)"))
     }
 }
 

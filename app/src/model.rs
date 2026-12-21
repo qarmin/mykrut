@@ -15,7 +15,7 @@ use crate::{
     thumbs::Thumbs,
     transfer::{ClipboardJob, Transfer},
     undo::UndoOp,
-    view::{ROW_HEIGHT, ROW_HEIGHT_RANGE},
+    view::{ITEM_SIZE_RANGE, ROW_HEIGHT, ROW_HEIGHT_RANGE},
 };
 
 pub const MIN_COLUMN: f32 = 50.0;
@@ -59,6 +59,9 @@ pub struct FileManager {
     pub thumbs: Thumbs,
     pub item_size: u32,
     pub row_px: f32,
+    pub row_exact: f32,
+    pub themed_text_size: u32,
+    pub item_exact: f32,
     pub undo_stack: Vec<UndoOp>,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
@@ -92,10 +95,25 @@ pub struct FileManager {
 }
 
 impl FileManager {
+    /// Small wheel steps must add up, so the unrounded size is kept and the shown one is rounded from it.
     fn zoom_rows(&mut self, scale: f32) {
-        self.row_px = (self.row_px * scale)
-            .round()
-            .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+        self.row_exact = (self.row_exact * scale).clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+        self.row_px = self.row_exact.round();
+    }
+
+    fn zoom_items(&mut self, scale: f32) {
+        self.item_exact = (self.item_exact * scale).clamp(ITEM_SIZE_RANGE.0, ITEM_SIZE_RANGE.1);
+        self.item_size = self.item_exact.round() as u32;
+    }
+
+    pub(crate) fn set_item_size(&mut self, px: u32) {
+        self.item_size = px.clamp(ITEM_SIZE_RANGE.0 as u32, ITEM_SIZE_RANGE.1 as u32);
+        self.item_exact = self.item_size as f32;
+    }
+
+    pub(crate) fn set_row_px(&mut self, px: f32) {
+        self.row_exact = px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+        self.row_px = self.row_exact.round();
     }
 
     pub fn new(start: PathBuf) -> Self {
@@ -106,7 +124,7 @@ impl FileManager {
         if persisted.view_mode == 1 {
             first.mode = ViewMode::Grid;
         }
-        Self {
+        let mut app = Self {
             places: standard_places(),
             root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
             tabs: vec![first],
@@ -138,7 +156,10 @@ impl FileManager {
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),
-            row_px: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
+            row_px: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1).round(),
+            themed_text_size: 0,
+            row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
+            item_exact: persisted.grid_px.clamp(64, 256) as f32,
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
@@ -170,7 +191,9 @@ impl FileManager {
             split: None,
             split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
-        }
+        };
+        app.themed_text_size = app.text_size_sum();
+        app
     }
 
     pub fn tab(&self) -> &Tab {
@@ -230,7 +253,33 @@ impl FileManager {
         thumbs.pump(&panes)
     }
 
+    pub(crate) fn text_scale(&self) -> f32 {
+        self.list_zoom()
+    }
+
+    fn text_size_sum(&self) -> u32 {
+        crate::settings_ui::theme_for(self.dark_theme, self.text_scale())
+            .typography
+            .get("list")
+            .map_or(0, |t| t.size as u32)
+    }
+
+    /// The theme is replaced only when a zoom step changes the rounded list text size, not on every wheel notch.
+    fn text_theme_task(&mut self) -> Task<Msg> {
+        let size = self.text_size_sum();
+        if size == self.themed_text_size {
+            return Task::none();
+        }
+        self.themed_text_size = size;
+        Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()))
+    }
+
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
+        let theme = self.apply_msg(msg);
+        Task::batch([theme, self.text_theme_task()])
+    }
+
+    fn apply_msg(&mut self, msg: Msg) -> Task<Msg> {
         if matches!(
             msg,
             Msg::Go(_)
@@ -321,8 +370,8 @@ impl FileManager {
             Msg::BandEnd => self.band = None,
             Msg::ZoomReset => {
                 match self.tab().mode {
-                    ViewMode::List => self.row_px = ROW_HEIGHT,
-                    ViewMode::Grid => self.item_size = crate::settings::DEFAULT_GRID_PX,
+                    ViewMode::List => self.set_row_px(ROW_HEIGHT),
+                    ViewMode::Grid => self.set_item_size(crate::settings::DEFAULT_GRID_PX),
                 }
                 self.persist();
             }
@@ -373,13 +422,25 @@ impl FileManager {
                     at: (x, y),
                     actions,
                     default_app,
+                    bookmark: None,
+                });
+            }
+            Msg::BookmarkMenu(x, y, path) => {
+                self.menu = Some(MenuState {
+                    at: (x, y),
+                    actions: vec![crate::menu::Action::RemoveBookmark],
+                    default_app: None,
+                    bookmark: Some(path),
                 });
             }
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => {
-                let action = self.menu.as_ref().and_then(|m| m.actions.get(index).copied());
-                self.menu = None;
+                let menu = self.menu.take();
+                let action = menu.as_ref().and_then(|m| m.actions.get(index).copied());
+                if let (Some(crate::menu::Action::RemoveBookmark), Some(path)) = (action, menu.and_then(|m| m.bookmark)) {
+                    return self.apply(Msg::RemoveBookmark(path));
+                }
                 return action.map_or_else(Task::none, |a| self.run_action(a));
             }
             Msg::PathEdited(text) => self.tab_mut().path_text = text,
@@ -513,16 +574,21 @@ impl FileManager {
             Msg::Zoom(delta) => {
                 match self.tab().mode {
                     ViewMode::List => self.zoom_rows(1.0 + delta as f32 / 128.0),
-                    ViewMode::Grid => self.item_size = (self.item_size as i32 + delta).clamp(64, 256) as u32,
+                    ViewMode::Grid => self.set_item_size((self.item_size as i32 + delta).max(0) as u32),
                 }
                 self.persist();
             }
             Msg::ZoomBy(scale) => {
                 match self.tab().mode {
                     ViewMode::List => self.zoom_rows(scale),
-                    ViewMode::Grid => {
-                        self.item_size = (self.item_size as f32 * scale).round().clamp(64.0, 256.0) as u32;
-                    }
+                    ViewMode::Grid => self.zoom_items(scale),
+                }
+                self.persist();
+            }
+            Msg::SetZoom(value) => {
+                match self.tab().mode {
+                    ViewMode::List => self.set_row_px(value),
+                    ViewMode::Grid => self.set_item_size(value as u32),
                 }
                 self.persist();
             }
@@ -537,7 +603,7 @@ impl FileManager {
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
-            Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme)),
+            Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale())),
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
             Msg::SearchOpen
             | Msg::SearchClose

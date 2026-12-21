@@ -194,3 +194,58 @@ fn ctrl_wheel_zoom_resizes_list_rows_between_the_limits() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn many_small_zoom_steps_add_up() {
+    let dir = grid_fixture("small-steps", 6);
+    let mut h = harness(&dir);
+    for _ in 0..20 {
+        h.pinch("t0-files-pane", 1.01).unwrap();
+    }
+    assert!(h.app().row_px > 33.0, "{}", h.app().row_px);
+    h.send(Msg::ToggleView);
+    h.settle();
+    let before = h.app().item_size;
+    for _ in 0..20 {
+        h.pinch("t0-files-pane", 1.002).unwrap();
+    }
+    assert!(h.app().item_size > before, "{}", h.app().item_size);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_status_bar_slider_sets_the_zoom() {
+    let dir = grid_fixture("zoom-slider", 6);
+    let mut h = harness(&dir);
+    h.send(Msg::SetZoom(40.0));
+    assert_eq!(h.app().row_px, 40.0);
+    h.settle();
+    h.rect("zoom").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_toolbar_button_shows_its_tooltip_after_a_rest() {
+    let dir = grid_fixture("tooltip", 2);
+    let mut h = harness(&dir);
+    h.hover("back").unwrap();
+    h.advance(zelazo::widgets::TOOLTIP_DELAY_MS + 50);
+    h.settle();
+    h.rect("back-tooltip").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn zooming_the_list_scales_only_the_list_text() {
+    let dir = grid_fixture("list-text", 3);
+    let mut h = harness(&dir);
+    let before = h.rect("t0-row-0-name").unwrap().height;
+    let toolbar_before = h.rect("back").unwrap().height;
+    h.send(Msg::SetZoom(56.0));
+    h.settle();
+    assert!(h.rect("t0-row-0-name").unwrap().height > before);
+    assert_eq!(h.rect("back").unwrap().height, toolbar_before);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

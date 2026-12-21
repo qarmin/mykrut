@@ -81,7 +81,12 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);
-        let plan = Explore::new(7).steps(60).blind_percent(0).keep_going().max_seconds(30);
+        let plan = Explore::new(7)
+            .steps(60)
+            .blind_percent(0)
+            .themes(crate::settings_ui::both_themes())
+            .keep_going()
+            .max_seconds(30);
         let report = h.explore(&plan).unwrap();
         assert!(report.passed(), "{id}: {}\n{report:#?}", report.summary());
     }

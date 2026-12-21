@@ -24,8 +24,25 @@ pub fn thumb_size_from_index(index: u8) -> ThumbSize {
         .unwrap_or(ThumbSize::XLarge)
 }
 
-pub fn theme_for(dark: bool) -> Theme {
-    if dark { Theme::dark() } else { Theme::light() }
+/// Name of the text token (`type.list`) the file list is drawn in; only it follows the zoom of the list.
+pub const LIST_TYPE: &str = "type.list";
+const LIST_TYPE_KEY: &str = "list";
+
+/// The built-in theme plus the list text token: the body text scaled by `list_scale`, everything else unchanged.
+pub fn theme_for(dark: bool, list_scale: f32) -> Theme {
+    let mut theme = if dark { Theme::dark() } else { Theme::light() };
+    if let Some(body) = theme.typography.get("body").cloned() {
+        let mut list = body;
+        list.size = (list.size * list_scale).round();
+        list.line_height = (list.line_height * list_scale).round();
+        theme.typography.insert(LIST_TYPE_KEY.to_owned(), list);
+    }
+    theme
+}
+
+#[cfg(test)]
+pub fn both_themes() -> Vec<Theme> {
+    vec![theme_for(true, 1.0), theme_for(false, 1.0)]
 }
 
 impl FileManager {
@@ -36,7 +53,7 @@ impl FileManager {
             Msg::SetDarkTheme(dark) => {
                 self.dark_theme = *dark;
                 self.persist();
-                return Task::set_theme(theme_for(*dark));
+                return Task::set_theme(theme_for(*dark, self.text_scale()));
             }
             Msg::SetThumbSize(index) => {
                 self.thumb_size_index = *index;
@@ -63,7 +80,7 @@ impl FileManager {
                 }
             }
             Msg::SetItemSize(px) => {
-                self.item_size = (*px).clamp(64, 256);
+                self.set_item_size(*px);
                 self.persist();
             }
             _ => {}

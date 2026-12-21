@@ -41,6 +41,13 @@ pub fn enter() -> std::io::Result<PathBuf> {
     let root = std::env::temp_dir().join(format!("mykrut-mock-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root)?;
+    let huge = crate::mock_images::requested().and_then(|count| match crate::mock_images::ensure(count) {
+        Ok(dir) => Some(dir),
+        Err(error) => {
+            warn!(%error, "huge image folder not made");
+            None
+        }
+    });
     let home = root.join("home").join("user");
     for (name, sub) in [
         ("HOME", ""),
@@ -56,6 +63,14 @@ pub fn enter() -> std::io::Result<PathBuf> {
     }
     if let Err(e) = populate(&root, &home) {
         warn!(error = %e, "mock sample tree incomplete");
+    }
+    if let Some(dir) = huge {
+        let link = crate::mock_images::link_into(&dir, &home.join("Pictures"));
+        let mut store = crate::bookmarks::load();
+        store.upsert(crate::mock_images::BOOKMARK_NAME, &link);
+        if let Err(error) = crate::bookmarks::save(&store) {
+            warn!(%error, "mock bookmarks failed");
+        }
     }
     let _ = ROOT.set(root.clone());
     Ok(root)
@@ -157,7 +172,7 @@ fn gradient(width: u32, height: u32, pattern: u32) -> Option<Image> {
     Image::from_u8(width, height, ColorType::Rgb, data).ok()
 }
 
-fn write_image(path: &Path, width: u32, height: u32, pattern: u32) -> std::io::Result<()> {
+pub(crate) fn write_image(path: &Path, width: u32, height: u32, pattern: u32) -> std::io::Result<()> {
     let bytes = gradient(width, height, pattern)
         .and_then(|i| i.to_png().ok())
         .unwrap_or_default();

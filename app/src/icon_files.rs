@@ -6,6 +6,8 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-close", include_bytes!("../assets/icons/close.svg")),
     ("m-copy", include_bytes!("../assets/icons/copy.svg")),
     ("m-cut", include_bytes!("../assets/icons/cut.svg")),
+    ("m-sort-up", include_bytes!("../assets/icons/sort-up.svg")),
+    ("m-sort-down", include_bytes!("../assets/icons/sort-down.svg")),
     ("m-eject", include_bytes!("../assets/icons/eject.svg")),
     ("m-delete", include_bytes!("../assets/icons/delete.svg")),
     ("m-disk-removable", include_bytes!("../assets/icons/disk-removable.svg")),

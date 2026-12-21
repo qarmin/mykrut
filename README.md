@@ -40,6 +40,7 @@ Or with `just`:
 just run     # debug
 just runr    # release
 just mock    # safe sandbox on generated sample data, touches no real files (also: --mock, MYKRUT_MOCK=1; just mockr for release)
+just run-mock-huge 50000    # mock plus a bookmarked folder of 50000 valid images (Pictures/huge_images), made once in tmp/mock/huge-images
 ```
 
 ### Release binaries (Linux, portable)

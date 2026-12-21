@@ -19,6 +19,7 @@ mod logging;
 mod menu;
 mod mock;
 mod mock_chaos;
+mod mock_images;
 mod model;
 mod msg;
 mod nav;

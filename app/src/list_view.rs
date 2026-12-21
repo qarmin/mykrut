@@ -18,6 +18,9 @@ use crate::{
 
 const GRAB_WIDTH: f32 = 6.0;
 const ICON: u32 = 20;
+const SORT_ARROW: u32 = 14;
+const SORT_UP_ICON: &str = "sort-up";
+const SORT_DOWN_ICON: &str = "sort-down";
 
 /// Files dragged in from another application are copied into the current folder.
 pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
@@ -35,6 +38,13 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
 /// Same offset as the grab handle in the header, so header text and cells line up.
 const MIN_NAME_WIDTH: f32 = 120.0;
 
+fn list_text_style() -> Style {
+    Style {
+        typography: Some(Token::new(crate::settings_ui::LIST_TYPE)),
+        ..Style::default().text_overflow(TextOverflow::Ellipsis)
+    }
+}
+
 fn column_layout(width: f32) -> LayoutStyle {
     LayoutStyle {
         padding: Edges {
@@ -46,6 +56,11 @@ fn column_layout(width: f32) -> LayoutStyle {
 }
 
 impl FileManager {
+    /// How much larger than the default the list is drawn: row height, columns, icons and text grow together.
+    pub(crate) fn list_zoom(&self) -> f32 {
+        self.row_px / crate::view::ROW_HEIGHT
+    }
+
     /// The type column is dropped in split view, where panes are too narrow for it.
     fn visible_columns(&self) -> [bool; 3] {
         let [size, modified, kind] = self.columns;
@@ -54,7 +69,8 @@ impl FileManager {
 
     /// A fixed-width header whose left edge drags the column width.
     fn sized_header(&self, ti: usize, pre: &str, column: usize, key: SortKey) -> Element<Msg> {
-        let width = self.col_widths.get(column).copied().unwrap_or(100.0);
+        let zoom = self.list_zoom();
+        let width = self.col_widths.get(column).copied().unwrap_or(100.0) * zoom;
         let grab = Element::new(format!("{pre}grab-{column}"), Role::Group)
             .named("Resize column")
             .layout(LayoutStyle {
@@ -66,7 +82,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .cursor(zelazo::ir::Cursor::ColResize)
-            .on_drag(move |drag| Msg::ResizeColumn(column, width - drag.dx));
+            .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / zoom));
         let cell = fill(self.header_cell(
             ti,
             pre,
@@ -89,17 +105,13 @@ impl FileManager {
 
     fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
         let sort = self.tab_at(ti).sort;
-        let arrow = match (sort.key == key, sort.descending) {
-            (true, true) => " v",
-            (true, false) => " ^",
-            _ => "",
-        };
+        let arrow = (sort.key == key).then_some(if sort.descending { SORT_DOWN_ICON } else { SORT_UP_ICON });
         let id = format!("{pre}sort-{}", key.index());
         let name = match key {
             SortKey::Modified if self.tab().in_trash() => "Deleted",
             _ => key.label(),
         };
-        let label = format!("{name}{arrow}");
+        let label = name.to_owned();
         let basis = if layout.grow > 0.0 {
             Dimension::Px(0.0)
         } else {
@@ -114,7 +126,7 @@ impl FileManager {
                 basis,
                 min_size: Size {
                     width: if layout.grow > 0.0 {
-                        Dimension::Px(MIN_NAME_WIDTH)
+                        Dimension::Px(MIN_NAME_WIDTH * self.list_zoom())
                     } else {
                         Dimension::Auto
                     },
@@ -132,8 +144,9 @@ impl FileManager {
             })
             .child(
                 Element::text(format!("{id}-label"), label)
-                    .style(Style::default().text_overflow(TextOverflow::Ellipsis)),
+                    .style(list_text_style()),
             )
+            .with_children(arrow.map(|name| icons::mono(format!("{id}-arrow"), name, SORT_ARROW)))
             .on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
     }
 
@@ -233,6 +246,7 @@ impl FileManager {
         let pre = format!("t{ti}-");
         let active = ti == self.active;
         let [show_size, show_modified, show_kind] = self.visible_columns();
+        let zoom = self.list_zoom();
         let Some(entry) = tab.entry(index) else {
             return Element::container(format!("{pre}row-empty-{index}"));
         };
@@ -248,14 +262,14 @@ impl FileManager {
                     align_items: Align::Center,
                     ..layout
                 })
-                .style(Style::default().text_overflow(TextOverflow::Ellipsis))
+                .style(list_text_style())
         };
         let name = row(
             cx,
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
             [
-                icons::for_entry(format!("{pre}row-{index}-icon"), entry, ICON),
+                icons::for_entry(format!("{pre}row-{index}-icon"), entry, (ICON as f32 * zoom).round() as u32),
                 fill(cell(
                     "name",
                     display_name(entry.name()).into_owned(),
@@ -267,7 +281,7 @@ impl FileManager {
             n.layout.grow = 1.0;
             n.layout.basis = Dimension::Px(0.0);
             n.layout.align_items = Align::Center;
-            n.layout.min_size.width = Dimension::Px(MIN_NAME_WIDTH);
+            n.layout.min_size.width = Dimension::Px(MIN_NAME_WIDTH * self.list_zoom());
             n
         });
         let mut element = Element::new(format!("{pre}row-{index}"), Role::ListItem)
@@ -335,15 +349,15 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(name)
-            .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0]))))
+            .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0] * zoom))))
             .with_children(
-                show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1]))),
+                show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1] * zoom))),
             )
             .with_children(show_kind.then(|| {
                 cell(
                     "kind",
                     kind_text(entry.mime.as_deref(), entry.is_dir()),
-                    column_layout(self.col_widths[2]),
+                    column_layout(self.col_widths[2] * zoom),
                 )
             }))
     }

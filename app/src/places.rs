@@ -59,6 +59,12 @@ pub fn standard_places() -> Vec<Place> {
     places
 }
 
+/// What a right click on a sidebar entry does.
+enum PlaceMenu {
+    Msg(Msg),
+    Bookmark(PathBuf),
+}
+
 impl FileManager {
     fn place_button(
         cx: &ViewCx,
@@ -67,7 +73,7 @@ impl FileManager {
         icon: &str,
         active: bool,
         press: Msg,
-        context: Option<Msg>,
+        context: Option<PlaceMenu>,
     ) -> Element<Msg> {
         let key = format!("place-{index}");
         let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start);
@@ -76,7 +82,10 @@ impl FileManager {
             .with_icon(icons::themed(format!("{key}-icon"), icon, 18))
             .on_press(press);
         match context {
-            Some(msg) => b.on_context_menu(move |_| msg.clone()),
+            Some(PlaceMenu::Msg(msg)) => b.on_context_menu(move |_| msg.clone()),
+            Some(PlaceMenu::Bookmark(path)) => {
+                b.on_context_menu(move |p| Msg::BookmarkMenu(p.window_x, p.window_y, path.clone()))
+            }
             None => b,
         }
     }
@@ -135,17 +144,16 @@ impl FileManager {
                 p.icon,
                 &p.path == current,
                 Msg::Go(p.path.clone()),
-                (p.icon == TRASH_ICON).then_some(Msg::EmptyTrash),
+                (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
             ));
             if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
                 items.push(progress_bar("root-usage", "Used space", fraction));
             }
         }
         if !self.bookmarks.entries.is_empty() {
-            items.push(muted("bookmarks-title", "Bookmarks (right-click removes)"));
+            items.push(muted("bookmarks-title", "Bookmarks"));
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
-                let remove = Msg::RemoveBookmark(path.clone());
                 items.push(Self::place_button(
                     cx,
                     1000 + i,
@@ -153,7 +161,7 @@ impl FileManager {
                     "folder",
                     &path == current,
                     Msg::Go(path.clone()),
-                    Some(remove),
+                    Some(PlaceMenu::Bookmark(path)),
                 ));
             }
         }
@@ -166,7 +174,7 @@ impl FileManager {
                 crate::servers::scheme_icon(&server.uri),
                 false,
                 Msg::RemoteOpen(server.uri.clone()),
-                Some(Msg::EditServer(server.uri.clone())),
+                Some(PlaceMenu::Msg(Msg::EditServer(server.uri.clone()))),
             ));
         }
         items.push(Self::place_button(

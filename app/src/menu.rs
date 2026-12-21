@@ -3,7 +3,10 @@ use zelazo::{
     widgets::{MenuItem, context_menu},
 };
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    listing::{Sort, SortKey},
+    model::{FileManager, Msg},
+};
 
 /// What the selection allows, for the enabled state and the wording of the entries.
 #[derive(Clone, Copy)]
@@ -13,6 +16,7 @@ struct ItemContext {
     all_archives: bool,
     /// How many items are selected when all of them are folders, else 0.
     folders: usize,
+    sort: Sort,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +45,8 @@ pub enum Action {
     Restore,
     DeletePermanently,
     CopyPath,
+    SortBy(SortKey),
+    RemoveBookmark,
 }
 
 impl Action {
@@ -50,6 +56,7 @@ impl Action {
             single,
             all_archives,
             folders,
+            sort,
         } = *ctx;
         match self {
             Self::Open => {
@@ -82,6 +89,16 @@ impl Action {
             Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
             Self::MountImage => MenuItem::new("Mount disk image"),
             Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
+            Self::RemoveBookmark => MenuItem::new("Remove bookmark"),
+            Self::SortBy(key) => {
+                let arrow = match (sort.key == key, sort.descending) {
+                    (true, true) => " (descending)",
+                    (true, false) => " (ascending)",
+                    _ => "",
+                };
+                let item = MenuItem::new(format!("Sort by {}{arrow}", key.label().to_lowercase()));
+                if key == SortKey::Name { item.divided() } else { item }
+            }
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
@@ -91,7 +108,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract, NewFile,
         NewFolder, NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore,
-        Trash,
+        SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -121,7 +138,10 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     } else if in_trash {
         vec![Refresh, EmptyTrash]
     } else {
-        vec![Paste, NewFolder, NewFile, Refresh, OpenTerminal, OpenAsRoot]
+        let mut actions = vec![Paste, NewFolder, NewFile, Refresh];
+        actions.extend(SortKey::ALL.map(SortBy));
+        actions.extend([OpenTerminal, OpenAsRoot]);
+        actions
     }
 }
 
@@ -139,6 +159,7 @@ impl FileManager {
             single,
             all_archives,
             folders: self.selected_folders().len(),
+            sort: self.tab().sort,
         };
         let items: Vec<MenuItem> = menu
             .actions
@@ -200,6 +221,8 @@ impl FileManager {
             }
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
+            Action::SortBy(key) => self.apply(Msg::SortBy(key)),
+            Action::RemoveBookmark => Task::none(),
         }
     }
 }
@@ -207,6 +230,7 @@ impl FileManager {
 #[cfg(test)]
 mod tests {
     use super::{Action, ItemContext};
+    use crate::listing::Sort;
 
     #[test]
     fn open_label_names_the_default_app() {
@@ -217,7 +241,8 @@ mod tests {
                         can_paste: false,
                         single: true,
                         all_archives: false,
-                        folders: 0
+                        folders: 0,
+                        sort: Sort::default()
                     },
                     None
                 )
@@ -231,7 +256,8 @@ mod tests {
                         can_paste: false,
                         single: true,
                         all_archives: false,
-                        folders: 0
+                        folders: 0,
+                        sort: Sort::default()
                     },
                     Some("Kate")
                 )

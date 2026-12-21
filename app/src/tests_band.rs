@@ -93,7 +93,7 @@ fn the_empty_area_of_the_grid_does_not_light_up_under_the_pointer() {
     let mut h = harness(&dir);
     h.send(Msg::ToggleView);
     h.settle();
-    h.hover(Selector::Point(5.0, 5.0)).unwrap();
+    h.hover(Selector::Point(1.0, 1.0)).unwrap();
     h.settle();
     let (first, second) = (h.rect("t0-cell-0").unwrap(), h.rect("t0-cell-1").unwrap());
     let gap = ((first.x + first.width + second.x) / 2.0, first.y + 20.0);

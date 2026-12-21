@@ -885,6 +885,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "fontconfig-parser"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "371ed091fc542446597d799cc6fe2839f763edd49b89208b4cad2973674452dd"
+dependencies = [
+ "roxmltree",
+]
+
+[[package]]
+name = "fontdb"
+version = "0.24.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2660c5e9157bf76d2db1294e4a9feba604ef610819a3b591088d0d8392a3290f"
+dependencies = [
+ "fontconfig-parser",
+ "log",
+ "memmap2",
+ "slotmap",
+ "tinyvec",
+]
+
+[[package]]
 name = "fontique"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1033,7 +1055,23 @@ dependencies = [
  "png",
  "skrifa 0.49.0",
  "smallvec",
- "vello_common",
+ "vello_common 0.4.0",
+]
+
+[[package]]
+name = "glifo"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f12d45bbb0eaf85805a439703c636124b4e70d7a5b5ca97affac0171189c603"
+dependencies = [
+ "bytemuck",
+ "foldhash 0.2.0",
+ "hashbrown 0.17.2",
+ "log",
+ "peniko",
+ "skrifa 0.50.0",
+ "smallvec",
+ "vello_common 0.5.0",
 ]
 
 [[package]]
@@ -1147,7 +1185,7 @@ dependencies = [
  "kurbo",
  "pic-scale",
  "rustc-hash 2.1.4",
- "vello_cpu",
+ "vello_cpu 0.4.0",
 ]
 
 [[package]]
@@ -1366,6 +1404,7 @@ checksum = "413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514"
 dependencies = [
  "displaydoc",
  "icu_locale_core",
+ "log",
  "serde",
  "stable_deref_trait",
  "writeable",
@@ -1435,13 +1474,22 @@ dependencies = [
  "cfg-if",
  "fast_image_resize",
  "fdeflate",
+ "fontdb",
+ "harfrust",
+ "kurbo",
  "miniz_oxide 0.9.1",
  "parking_lot 0.13.0",
  "paste",
+ "roxmltree",
+ "simplecss",
+ "skrifa 0.50.0",
  "static_assertions",
  "strum",
  "thiserror 2.0.21",
  "to_method",
+ "unicode-bidi",
+ "unicode-script",
+ "unicode-vo",
  "zerocopy",
 ]
 
@@ -3647,6 +3695,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyvec"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
+
+[[package]]
 name = "to_method"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3850,16 +3904,34 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
+name = "unicode-bidi"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
+name = "unicode-script"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa04c955db05429d464c74d495c1ee677e1866e783a4c3747f9c0cef7756cabf"
+
+[[package]]
 name = "unicode-segmentation"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
+
+[[package]]
+name = "unicode-vo"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1d386ff53b415b7fe27b50bb44679e2cc4660272694b7b6f3326d8480823a94"
 
 [[package]]
 name = "unicode-width"
@@ -3955,6 +4027,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "vello_common"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "174bb29766b3db7ed643b6355331752d1efc22c196f809120a963dd9d4ec0764"
+dependencies = [
+ "bytemuck",
+ "etagere",
+ "fearless_simd",
+ "fearless_simd_macros",
+ "guillotiere",
+ "log",
+ "peniko",
+ "smallvec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "vello_cpu"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3963,10 +4052,24 @@ dependencies = [
  "bytemuck",
  "fearless_simd",
  "fearless_simd_macros",
- "glifo",
+ "glifo 0.5.0",
  "hashbrown 0.17.2",
  "png",
- "vello_common",
+ "vello_common 0.4.0",
+]
+
+[[package]]
+name = "vello_cpu"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ae9fbd409e3130cedb84ba0ffbd473e41d2031698520faa053bcafd2bfe4fe5"
+dependencies = [
+ "bytemuck",
+ "fearless_simd",
+ "fearless_simd_macros",
+ "glifo 0.6.0",
+ "hashbrown 0.17.2",
+ "vello_common 0.5.0",
 ]
 
 [[package]]
@@ -4863,6 +4966,8 @@ name = "zelazo"
 version = "0.1.0"
 dependencies = [
  "zelazo-app",
+ "zelazo-behavior",
+ "zelazo-gpu",
  "zelazo-ir",
  "zelazo-layout",
  "zelazo-protocol",
@@ -4871,7 +4976,10 @@ dependencies = [
  "zelazo-shell",
  "zelazo-svg",
  "zelazo-test",
+ "zelazo-text",
+ "zelazo-text-core",
  "zelazo-theme",
+ "zelazo-video",
  "zelazo-widgets",
 ]
 
@@ -4896,6 +5004,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "zelazo-film"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
+ "zelazo-app",
+ "zelazo-ir",
+ "zelazo-raster-cpu",
+ "zelazo-scene",
+ "zelazo-test",
+]
+
+[[package]]
 name = "zelazo-gpu"
 version = "0.1.0"
 dependencies = [
@@ -4904,7 +5027,6 @@ dependencies = [
  "pollster",
  "rustc-hash 2.1.4",
  "thiserror 2.0.21",
- "tiny-skia 0.12.0",
  "wgpu",
  "zelazo-ir",
  "zelazo-layout",
@@ -4955,10 +5077,11 @@ dependencies = [
 name = "zelazo-raster-cpu"
 version = "0.1.0"
 dependencies = [
+ "fearless_simd",
  "imagia",
  "rustc-hash 2.1.4",
  "thiserror 2.0.21",
- "tiny-skia 0.12.0",
+ "vello_cpu 0.5.0",
  "zelazo-ir",
  "zelazo-layout",
  "zelazo-scene",
@@ -4993,6 +5116,7 @@ dependencies = [
  "thiserror 2.0.21",
  "winit",
  "zelazo-app",
+ "zelazo-film",
  "zelazo-gpu",
  "zelazo-ir",
  "zelazo-layout",
@@ -5040,6 +5164,7 @@ version = "0.1.0"
 dependencies = [
  "fontique",
  "harfrust",
+ "icu_provider",
  "icu_segmenter",
  "parley",
  "rustc-hash 2.1.4",
