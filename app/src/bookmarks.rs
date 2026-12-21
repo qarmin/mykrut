@@ -39,6 +39,23 @@ impl BookmarkStore {
         }
     }
 
+    /// Moves the bookmark of `path` one place up or down; whether it moved.
+    pub fn move_by_one(&mut self, path: &str, up: bool) -> bool {
+        let Some(at) = self.entries.iter().position(|e| e.path == path) else {
+            return false;
+        };
+        let to = if up {
+            at.checked_sub(1)
+        } else {
+            Some(at + 1).filter(|&i| i < self.entries.len())
+        };
+        let Some(to) = to else {
+            return false;
+        };
+        self.entries.swap(at, to);
+        true
+    }
+
     pub fn remove_by_path(&mut self, path: &str) {
         self.entries.retain(|e| e.path != path);
     }

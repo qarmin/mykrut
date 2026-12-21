@@ -9,6 +9,8 @@ use crate::{
     screens::{Screen, WAIT, id, with_selection},
 };
 
+const BOOKMARK_MENU_AT: (f32, f32) = (48.0, 545.0);
+
 pub const MORE: &[Screen] = &[
     Screen {
         id: id::COPY_TO,
@@ -49,6 +51,43 @@ pub const MORE: &[Screen] = &[
             let onto = (place.x + place.width / 2.0, place.y + place.height / 2.0);
             let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
             let _ = h.drag_to(onto.0, onto.1);
+        },
+    },
+    Screen {
+        id: id::BOOKMARK_MENU,
+        about: "the menu of the middle bookmark in the sidebar: rename, move up, move down, remove",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let Some(path) = h
+                .app()
+                .bookmarks
+                .entries
+                .get(1)
+                .map(|b| std::path::PathBuf::from(&b.path))
+            else {
+                return;
+            };
+            // Beside the "Photos set" entry of the sidebar at 1100x700; asking the harness for its rectangle first
+            // leaves the menu out of the rendered frame (zelazo-test, noted in PARALLEL_AGENTS.md).
+            h.send(Msg::BookmarkMenu(BOOKMARK_MENU_AT.0, BOOKMARK_MENU_AT.1, path));
+        },
+    },
+    Screen {
+        id: id::RENAME_BOOKMARK,
+        about: "the dialog renaming a bookmark's label",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let Some(path) = h
+                .app()
+                .bookmarks
+                .entries
+                .first()
+                .map(|b| std::path::PathBuf::from(&b.path))
+            else {
+                return;
+            };
+            h.send(Msg::BookmarkMenu(20.0, 500.0, path));
+            h.send(Msg::MenuPick(0));
         },
     },
 ];

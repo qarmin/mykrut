@@ -72,6 +72,8 @@ pub mod id {
     pub const COPY_TO: &str = "copy-to";
     pub const COPY_TO_NEW: &str = "copy-to-new";
     pub const DROP_PLACE: &str = "drop-place";
+    pub const BOOKMARK_MENU: &str = "bookmark-menu";
+    pub const RENAME_BOOKMARK: &str = "rename-bookmark";
 }
 
 pub struct Screen {

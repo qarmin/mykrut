@@ -87,6 +87,10 @@ impl FileManager {
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
             Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
+            Dialog::RenameBookmark(path) => {
+                let path = path.clone();
+                return self.rename_bookmark(&path);
+            }
             Dialog::ConfirmOpen(paths) => {
                 self.open_files(paths);
                 return Task::none();
@@ -202,6 +206,7 @@ impl FileManager {
                 | Dialog::ExtractPassword { .. }
                 | Dialog::UnlockDevice { .. }
                 | Dialog::MissingBookmark(_)
+                | Dialog::RenameBookmark(_)
                 | Dialog::ConnectServer
                 | Dialog::SelectPattern
                 | Dialog::EditServer(_)

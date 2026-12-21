@@ -296,6 +296,7 @@ pub enum Dialog {
     ConnectServer,
     EditServer(String),
     MissingBookmark(PathBuf),
+    RenameBookmark(PathBuf),
     UnlockDevice {
         index: usize,
         retry: bool,

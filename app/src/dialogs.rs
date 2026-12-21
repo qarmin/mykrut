@@ -146,6 +146,7 @@ impl FileManager {
             Dialog::SelectPattern => "Select items matching",
             Dialog::ConnectServer => "Connect to server",
             Dialog::Compress(_) => "Compress",
+            Dialog::RenameBookmark(_) => "Rename bookmark",
             _ => "Rename",
         };
         let label = match dialog_kind {
@@ -173,7 +174,9 @@ impl FileManager {
             body.splice(0..0, self.compress_options(cx));
         } else if *dialog_kind == Dialog::SelectPattern {
             body.insert(1, muted("dialog-pattern-hint", PATTERN_HINT));
-        } else if let Some(hint) = NameHint::of(&self.dialog_text).filter(|_| *dialog_kind != Dialog::ConnectServer) {
+        } else if let Some(hint) = NameHint::of(&self.dialog_text)
+            .filter(|_| !matches!(dialog_kind, Dialog::ConnectServer | Dialog::RenameBookmark(_)))
+        {
             body.insert(1, muted("dialog-name-hint", hint.text()));
         }
         dismissable(dialog(cx, "dialog", title, body), Msg::DialogCancel)

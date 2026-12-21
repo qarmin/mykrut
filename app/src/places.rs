@@ -301,7 +301,7 @@ impl FileManager {
         }
     }
 
-    fn save_bookmarks(&self) {
+    pub(crate) fn save_bookmarks(&self) {
         if let Err(e) = crate::bookmarks::save(&self.bookmarks) {
             tracing::warn!(error = %e, "could not save bookmarks");
         }

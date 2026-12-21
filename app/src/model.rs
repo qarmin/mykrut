@@ -290,18 +290,7 @@ impl FileManager {
             | Msg::DragEnd { .. }
             | Msg::BackgroundDown => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
-            Msg::BookmarkMenu(x, y, path) => {
-                self.menu = Some(MenuState {
-                    at: (x, y),
-                    actions: vec![crate::menu::Action::RemoveBookmark],
-                    default_app: None,
-                    bookmark: Some(path),
-                    all_archives: false,
-                    templates: Vec::new(),
-                    user_actions: Vec::new(),
-                    scripts: Vec::new(),
-                });
-            }
+            Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),

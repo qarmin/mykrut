@@ -57,6 +57,9 @@ pub enum Action {
     MakeLink,
     SortBy(SortKey),
     RemoveBookmark,
+    RenameBookmark,
+    MoveBookmarkUp,
+    MoveBookmarkDown,
     SelectAll,
     SelectMatching,
     InvertSelection,
@@ -119,7 +122,10 @@ impl Action {
             Self::EmptyTrash => MenuItem::new("Empty trash").divided().destructive(),
             Self::MountImage => MenuItem::new("Mount disk image"),
             Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
-            Self::RemoveBookmark => MenuItem::new("Remove bookmark").destructive(),
+            Self::RenameBookmark => MenuItem::new("Rename..."),
+            Self::MoveBookmarkUp => MenuItem::new("Move up"),
+            Self::MoveBookmarkDown => MenuItem::new("Move down"),
+            Self::RemoveBookmark => MenuItem::new("Remove bookmark").divided().destructive(),
             Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
             Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
             Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
@@ -241,7 +247,10 @@ impl FileManager {
             return Task::none();
         };
         match (action, menu.bookmark) {
-            (Action::RemoveBookmark, Some(path)) => self.apply(Msg::RemoveBookmark(path)),
+            (
+                Action::RemoveBookmark | Action::RenameBookmark | Action::MoveBookmarkUp | Action::MoveBookmarkDown,
+                Some(path),
+            ) => self.bookmark_action(action, path),
             (Action::NewFromTemplate(i), _) => match menu.templates.into_iter().nth(usize::from(i)) {
                 Some(template) => {
                     let name = template
@@ -404,9 +413,13 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
-            Action::RemoveBookmark | Action::NewFromTemplate(_) | Action::RunScript(_) | Action::RunUserAction(_) => {
-                Task::none()
-            }
+            Action::RemoveBookmark
+            | Action::RenameBookmark
+            | Action::MoveBookmarkUp
+            | Action::MoveBookmarkDown
+            | Action::NewFromTemplate(_)
+            | Action::RunScript(_)
+            | Action::RunUserAction(_) => Task::none(),
         }
     }
 }

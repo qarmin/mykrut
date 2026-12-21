@@ -70,6 +70,9 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
         .assets(crate::icons::assets(shared));
     h.send(Msg::Refresh);
     h.settle();
+    // Folder counts arrive on their own; a test starts once they are in, like the screens do.
+    h.wait_until(std::time::Duration::from_secs(20), |app| app.counts_pending() == 0);
+    h.settle();
     h
 }
 

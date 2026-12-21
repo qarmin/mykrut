@@ -3,6 +3,7 @@ mod archive;
 mod band;
 mod band_edge;
 mod behavior;
+mod bookmark_edit;
 mod bookmarks;
 mod bulk;
 mod cli;
@@ -90,6 +91,8 @@ mod tests_place_drop;
 mod tests_band;
 #[cfg(test)]
 mod tests_behavior;
+#[cfg(test)]
+mod tests_bookmarks;
 #[cfg(test)]
 mod tests_counts;
 #[cfg(test)]
