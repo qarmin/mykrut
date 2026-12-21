@@ -1,14 +1,11 @@
-use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Key, Space, ViewCx},
-    widgets::{ElementExt, button, dialog, muted, progress_bar, row, text_input},
+    widgets::{ElementExt, button, dialog, muted, row, text_input},
 };
 
 use crate::{
     archive::ArchiveFormat,
-    format_util::human_size,
     model::{Dialog, FileManager, Msg},
-    transfer::Transfer,
 };
 
 const PATTERN_HINT: &str =
@@ -292,92 +289,6 @@ impl FileManager {
                 [muted("dialog-hint", hint), field, buttons],
             ),
             Msg::DialogCancel,
-        )
-    }
-
-    pub(crate) fn transfer_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
-        let verb = if transfer.op == Op::Copy { "Copying" } else { "Moving" };
-        if let Some(existing) = &transfer.conflict {
-            let name = existing
-                .file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-            let text = format!("\"{name}\" already exists in the destination.");
-            let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
-                button(cx, key, label.to_owned())
-                    .secondary()
-                    .on_press(Msg::ConflictAnswer(c, remember))
-            };
-            let buttons = row(
-                cx,
-                "conflict-buttons",
-                Space::Sm,
-                [
-                    choice("conflict-replace", "Replace", Conflict::Overwrite, false),
-                    choice("conflict-skip", "Skip", Conflict::Skip, false),
-                    choice("conflict-both", "Keep both", Conflict::KeepBoth, false),
-                ],
-            );
-            let all = row(
-                cx,
-                "conflict-all",
-                Space::Sm,
-                [
-                    choice("conflict-replace-all", "Replace all", Conflict::Overwrite, true),
-                    choice("conflict-skip-all", "Skip all", Conflict::Skip, true),
-                    button(cx, "conflict-cancel", "Cancel")
-                        .danger()
-                        .on_press(Msg::TransferCancel),
-                ],
-            );
-            return dismissable(
-                dialog(
-                    cx,
-                    "transfer",
-                    "File exists",
-                    [muted("conflict-text", text), buttons, all],
-                ),
-                Msg::TransferCancel,
-            );
-        }
-        let p = &transfer.progress;
-        let current = p
-            .current
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let detail = format!(
-            "{} of {} files, {} of {}",
-            p.files_done,
-            p.files_total,
-            human_size(p.bytes_done),
-            human_size(p.bytes_total)
-        );
-        let buttons = row(
-            cx,
-            "transfer-buttons",
-            Space::Sm,
-            [
-                button(cx, "transfer-pause", if transfer.paused { "Resume" } else { "Pause" })
-                    .secondary()
-                    .on_press(Msg::TransferPause),
-                button(cx, "transfer-cancel", "Cancel")
-                    .danger()
-                    .on_press(Msg::TransferCancel),
-            ],
-        );
-        dismissable(
-            dialog(
-                cx,
-                "transfer",
-                verb,
-                [
-                    muted("transfer-current", current),
-                    progress_bar("transfer-bar", verb, p.fraction()),
-                    muted("transfer-detail", detail),
-                    muted("transfer-speed", transfer.speed_text().unwrap_or_default()),
-                    buttons,
-                ],
-            ),
-            Msg::TransferCancel,
         )
     }
 }

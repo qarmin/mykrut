@@ -46,6 +46,7 @@ mod tab;
 mod tab_mgmt;
 mod thumbs;
 mod transfer;
+mod transfer_ui;
 mod udisks;
 mod undo;
 mod view;

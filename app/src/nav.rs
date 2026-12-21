@@ -25,7 +25,7 @@ impl FileManager {
             };
         }
         if self.dialog.is_some()
-            || self.transfer.is_some()
+            || self.conflicting().is_some()
             || self.properties.is_some()
             || self.settings_open
             || self.open_with.is_some()
@@ -35,7 +35,10 @@ impl FileManager {
                 self.properties = None;
                 self.settings_open = false;
                 self.open_with = None;
-                return self.apply(Msg::TransferCancel);
+                return match self.conflicting().map(|t| t.id) {
+                    Some(id) => self.apply(Msg::TransferCancel(id)),
+                    None => Task::none(),
+                };
             }
             return Task::none();
         }

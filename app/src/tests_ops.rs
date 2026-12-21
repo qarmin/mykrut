@@ -45,7 +45,7 @@ fn copy_and_paste_into_another_folder() {
     h.press_key(Key::Char('c'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.press_key(Key::Char('v'), Modifiers::CTRL).unwrap();
-    wait_for(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "copy", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(dir.join("a.txt").exists());
     assert!(h.app().status().contains("Copied 1"), "{}", h.app().status());
@@ -60,7 +60,7 @@ fn cut_and_paste_moves_the_file() {
     h.press_key(Key::Char('x'), Modifiers::CTRL).unwrap();
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_for(&mut h, "move", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "move", |app| app.transfers.is_empty() && !app.tab().loading);
     assert!(dest.join("a.txt").exists());
     assert!(!dir.join("a.txt").exists());
     assert!(h.app().clipboard.is_none());
@@ -74,7 +74,7 @@ fn pasting_into_the_same_folder_keeps_both() {
     select_by_name(&mut h, "a.txt");
     h.send(Msg::Copy);
     h.send(Msg::Paste);
-    wait_for(&mut h, "copy", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "copy", |app| app.transfers.is_empty() && !app.tab().loading);
     let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
     assert_eq!(names.len(), 3, "{names:?}");
     assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
@@ -90,19 +90,15 @@ fn conflict_dialog_replaces_or_skips() {
     h.send(Msg::Copy);
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_for(&mut h, "conflict", |app| {
-        app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
-    });
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     h.click("conflict-skip").unwrap();
-    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
 
     h.send(Msg::Paste);
-    wait_for(&mut h, "conflict", |app| {
-        app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
-    });
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     h.click("conflict-replace").unwrap();
-    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -116,11 +112,9 @@ fn cancelling_a_conflict_aborts_the_batch() {
     h.send(Msg::Copy);
     go(&mut h, &dest);
     h.send(Msg::Paste);
-    wait_for(&mut h, "conflict", |app| {
-        app.transfer.as_ref().is_some_and(|t| t.conflict.is_some())
-    });
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     h.click("conflict-cancel").unwrap();
-    wait_for(&mut h, "done", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -468,7 +462,7 @@ fn files_dropped_from_another_application_are_copied_here() {
     h.drop_files("t0-files-pane", vec![outside.join("dropped.txt")])
         .unwrap();
     wait_for(&mut h, "copy", |app| {
-        app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1
+        app.transfers.is_empty() && !app.tab().loading && app.tab().len() == 1
     });
     assert_eq!(fs::read(dest.join("dropped.txt")).unwrap(), b"from outside");
     assert!(outside.join("dropped.txt").exists());
@@ -548,7 +542,7 @@ fn undo_reverts_rename_move_and_create() {
     go(&mut h, &dest);
     h.send(Msg::Paste);
     wait_for(&mut h, "move", |app| {
-        app.transfer.is_none() && !app.tab().loading && app.tab().len() == 1
+        app.transfers.is_empty() && !app.tab().loading && app.tab().len() == 1
     });
     assert!(dest.join("renamed.txt").exists());
     h.send(Msg::Undo);

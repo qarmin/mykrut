@@ -118,6 +118,7 @@ impl FileManager {
             }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
+            .with_children(self.transfer_panel(cx))
             .child(self.status_bar(cx))
             .on_shortcut(move |key, modifiers| {
                 if key == Key::Tab && !modifiers.ctrl {
@@ -153,8 +154,8 @@ impl FileManager {
         if let Some(state) = &self.open_with {
             root = root.child(Self::open_with_dialog(cx, state));
         }
-        if let Some(transfer) = &self.transfer {
-            root = root.child(Self::transfer_dialog(cx, transfer));
+        if let Some(transfer) = self.conflicting() {
+            root = root.child(Self::conflict_dialog(cx, transfer));
         }
         root
     }

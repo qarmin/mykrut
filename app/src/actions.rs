@@ -3,8 +3,7 @@ use zelazo::app::Task;
 
 use crate::{
     model::{Dialog, FileManager, Msg},
-    transfer::{ClipboardJob, Transfer, summary_text},
-    undo::UndoOp,
+    transfer::{ClipboardJob, Transfer},
 };
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
@@ -42,13 +41,12 @@ impl FileManager {
 
     pub(crate) fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
         self.status_note = None;
-        self.transfer = Some(Transfer::start(job, dest, self.inbox.clone()));
+        self.next_transfer_id += 1;
+        let transfer = Transfer::start(self.next_transfer_id, job, dest, self.inbox.clone());
+        self.transfers.push(transfer);
     }
 
     fn paste(&mut self) -> Task<Msg> {
-        if self.transfer.is_some() {
-            return Task::none();
-        }
         if let Some(job) = self.clipboard.clone() {
             self.begin_transfer(job);
             return Task::none();
@@ -66,23 +64,20 @@ impl FileManager {
             Msg::Paste => return self.paste(),
             Msg::ToOtherPane(is_move) => {
                 let paths = self.tab().selected_paths();
-                if let (Some(other), false) = (self.other_pane(), paths.is_empty() || self.transfer.is_some()) {
+                if let (Some(other), false) = (self.other_pane(), paths.is_empty()) {
                     let dest = self.tab_at(other).current.clone();
                     let op = if is_move { Op::Move } else { Op::Copy };
                     self.begin_transfer_to(ClipboardJob { paths, op }, dest);
                 }
             }
             Msg::DropFiles(paths) => {
-                if !paths.is_empty()
-                    && !paths.iter().any(|p| crate::mock::outside_sandbox(p))
-                    && self.transfer.is_none()
-                {
+                if !paths.is_empty() && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
             Msg::PasteFiles(paths) => {
                 let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
-                if !paths.is_empty() && self.transfer.is_none() {
+                if !paths.is_empty() {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
@@ -114,51 +109,12 @@ impl FileManager {
                 });
             }
             Msg::EmptyTrash => self.dialog = Some(Dialog::ConfirmEmptyTrash),
-            Msg::TransferProgress(progress) => {
-                if let Some(t) = &mut self.transfer {
-                    t.advance(progress);
-                }
-            }
-            Msg::TransferConflict(path) => {
-                if let Some(t) = &mut self.transfer {
-                    t.conflict = Some(path);
-                }
-            }
-            Msg::ConflictAnswer(choice, remember) => {
-                if let Some(t) = &mut self.transfer {
-                    t.answer(choice, remember);
-                }
-            }
-            Msg::TransferCancel => {
-                if let Some(t) = &mut self.transfer {
-                    t.cancel();
-                }
-            }
-            Msg::TransferPause => {
-                if let Some(t) = &mut self.transfer {
-                    t.toggle_pause();
-                }
-            }
-            Msg::TransferDone(summary) => {
-                let op = self.transfer.take().map_or(Op::Copy, |t| t.op);
-                if op == Op::Move && !summary.cancelled {
-                    self.clipboard = None;
-                }
-                if let Some(first) = summary.errors.first() {
-                    self.error = Some(first.clone());
-                }
-                self.status_note = Some(summary_text(op, &summary));
-                if !summary.dests.is_empty() {
-                    self.record(if op == Op::Move {
-                        UndoOp::Move { pairs: summary.dests }
-                    } else {
-                        UndoOp::Copy {
-                            dests: summary.dests.iter().map(|(_, d)| d.clone()).collect(),
-                        }
-                    });
-                }
-                return self.reload_all();
-            }
+            Msg::TransferProgress(..)
+            | Msg::TransferConflict(..)
+            | Msg::ConflictAnswer(..)
+            | Msg::TransferCancel(_)
+            | Msg::TransferPause(_)
+            | Msg::TransferDone(..) => return self.apply_transfer_event(msg),
             _ => {}
         }
         Task::none()

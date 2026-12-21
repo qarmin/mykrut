@@ -1,0 +1,193 @@
+//! Copies and moves that run side by side: a panel above the status bar with one entry each, and the question about
+//! an existing file for the first one that asks.
+
+use mykrut_core::{Conflict, copy_progress::Op};
+use zelazo::{
+    app::{Element, Space, Task, ViewCx},
+    widgets::{button, column, dialog, muted, progress_bar, row},
+};
+
+use crate::{
+    format_util::human_size,
+    model::{FileManager, Msg},
+    transfer::{Transfer, summary_text},
+    undo::UndoOp,
+    view::fill,
+};
+
+impl FileManager {
+    fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
+        self.transfers.iter_mut().find(|t| t.id == id)
+    }
+
+    /// The transfer whose question about an existing file is shown; the others wait for theirs.
+    pub(crate) fn conflicting(&self) -> Option<&Transfer> {
+        self.transfers.iter().find(|t| t.conflict.is_some())
+    }
+
+    pub(crate) fn apply_transfer_event(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::TransferProgress(id, progress) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.advance(progress);
+                }
+            }
+            Msg::TransferConflict(id, path) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.conflict = Some(path);
+                }
+            }
+            Msg::ConflictAnswer(choice, remember) => {
+                if let Some(t) = self.transfers.iter_mut().find(|t| t.conflict.is_some()) {
+                    t.answer(choice, remember);
+                }
+            }
+            Msg::TransferCancel(id) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.cancel();
+                }
+            }
+            Msg::TransferPause(id) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.toggle_pause();
+                }
+            }
+            Msg::TransferDone(id, summary) => return self.transfer_done(id, &summary),
+            _ => {}
+        }
+        Task::none()
+    }
+
+    fn transfer_done(&mut self, id: u64, summary: &crate::transfer::Summary) -> Task<Msg> {
+        let Some(at) = self.transfers.iter().position(|t| t.id == id) else {
+            return Task::none();
+        };
+        let op = self.transfers.remove(at).op;
+        if op == Op::Move && !summary.cancelled {
+            self.clipboard = None;
+        }
+        if let Some(first) = summary.errors.first() {
+            self.error = Some(first.clone());
+        }
+        self.status_note = Some(summary_text(op, summary));
+        if !summary.dests.is_empty() {
+            self.record(if op == Op::Move {
+                UndoOp::Move {
+                    pairs: summary.dests.clone(),
+                }
+            } else {
+                UndoOp::Copy {
+                    dests: summary.dests.iter().map(|(_, d)| d.clone()).collect(),
+                }
+            });
+        }
+        self.reload_all()
+    }
+
+    /// One entry per running transfer, newest last; nothing when none runs.
+    pub(crate) fn transfer_panel(&self, cx: &ViewCx) -> Option<Element<Msg>> {
+        if self.transfers.is_empty() {
+            return None;
+        }
+        let entries = self.transfers.iter().map(|t| Self::transfer_entry(cx, t));
+        Some(column(cx, "transfers", Space::Sm, entries))
+    }
+
+    fn transfer_entry(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
+        let id = transfer.id;
+        let key = |part: &str| format!("transfer-{id}-{part}");
+        let verb = if transfer.op == Op::Copy { "Copying" } else { "Moving" };
+        let p = &transfer.progress;
+        let current = p
+            .current
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let mut detail = format!(
+            "{} of {} files, {} of {}",
+            p.files_done,
+            p.files_total,
+            human_size(p.bytes_done),
+            human_size(p.bytes_total)
+        );
+        if let Some(speed) = transfer.speed_text() {
+            detail = format!("{detail} - {speed}");
+        }
+        if !current.is_empty() {
+            detail = format!("{detail} - {current}");
+        }
+        let head = row(
+            cx,
+            &key("head"),
+            Space::Sm,
+            [
+                fill(muted(&key("label"), format!("{verb} {}", transfer.label))),
+                button(cx, key("pause"), if transfer.paused { "Resume" } else { "Pause" })
+                    .secondary()
+                    .on_press(Msg::TransferPause(id)),
+                button(cx, key("cancel"), "Cancel")
+                    .danger()
+                    .on_press(Msg::TransferCancel(id)),
+            ],
+        );
+        column(
+            cx,
+            &format!("transfer-{id}"),
+            Space::Xs,
+            [
+                head,
+                progress_bar(&key("bar"), verb, p.fraction()),
+                muted(&key("detail"), detail),
+            ],
+        )
+    }
+
+    pub(crate) fn conflict_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
+        let name = transfer
+            .conflict
+            .as_ref()
+            .and_then(|existing| existing.file_name())
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let text = format!("\"{name}\" already exists in the destination.");
+        let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
+            button(cx, key, label.to_owned())
+                .secondary()
+                .on_press(Msg::ConflictAnswer(c, remember))
+        };
+        let buttons = row(
+            cx,
+            "conflict-buttons",
+            Space::Sm,
+            [
+                choice("conflict-replace", "Replace", Conflict::Overwrite, false),
+                choice("conflict-skip", "Skip", Conflict::Skip, false),
+                choice("conflict-both", "Keep both", Conflict::KeepBoth, false),
+            ],
+        );
+        let all = row(
+            cx,
+            "conflict-all",
+            Space::Sm,
+            [
+                choice("conflict-replace-all", "Replace all", Conflict::Overwrite, true),
+                choice("conflict-skip-all", "Skip all", Conflict::Skip, true),
+                button(cx, "conflict-cancel", "Cancel")
+                    .danger()
+                    .on_press(Msg::TransferCancel(transfer.id)),
+            ],
+        );
+        crate::dialogs::dismissable(
+            dialog(
+                cx,
+                "transfer",
+                "File exists",
+                [
+                    muted("conflict-what", transfer.label.clone()),
+                    muted("conflict-text", text),
+                    buttons,
+                    all,
+                ],
+            ),
+            Msg::TransferCancel(transfer.id),
+        )
+    }
+}

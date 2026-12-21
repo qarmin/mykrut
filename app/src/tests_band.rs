@@ -147,7 +147,7 @@ fn dragging_a_selected_row_onto_the_other_pane_moves_it_there() {
     h.settle();
     h.drag(key.as_str(), "t1-files-pane").unwrap();
     crate::tests::wait_for(&mut h, "move", |app| {
-        app.transfer.is_none() && dest.join("f01.txt").exists()
+        app.transfers.is_empty() && dest.join("f01.txt").exists()
     });
     assert!(!dir.join("f01.txt").exists(), "same device: moved");
     assert!(dir.join("f00.txt").exists());
@@ -166,7 +166,7 @@ fn dragging_an_unselected_row_still_draws_a_band() {
     h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
     h.settle();
     assert_eq!(names(&h).len(), 3);
-    assert!(h.app().transfer.is_none());
+    assert!(h.app().transfers.is_empty());
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -188,7 +188,7 @@ fn dragging_a_selected_row_onto_a_folder_moves_it_inside() {
     h.drag(format!("t0-row-{file}").as_str(), format!("t0-row-{folder}").as_str())
         .unwrap();
     crate::tests::wait_for(&mut h, "move", |app| {
-        app.transfer.is_none() && dest.join("f01.txt").exists()
+        app.transfers.is_empty() && dest.join("f01.txt").exists()
     });
     assert!(!dir.join("f01.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
@@ -307,7 +307,7 @@ fn files_dragged_onto_another_tab_go_to_its_folder() {
     assert_eq!(h.app().drop_tab, Some(1));
     h.release(Selector::Point(onto.0, onto.1)).unwrap();
     crate::tests::wait_for(&mut h, "move", |app| {
-        app.transfer.is_none() && dest.join("f01.txt").exists()
+        app.transfers.is_empty() && dest.join("f01.txt").exists()
     });
     assert!(!dir.join("f01.txt").exists());
     assert_eq!(h.app().drop_tab, None);

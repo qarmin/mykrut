@@ -83,13 +83,13 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| Where progress shows | yes, a progress window or sidebar-bottom list, one row per operation | yes, a popover in the header bar, one row per operation | yes, a status area with every running operation and its percent, history of finished ones | partial, one modal dialog per operation |
+| Where progress shows | yes, a progress window or sidebar-bottom list, one row per operation | yes, a popover in the header bar, one row per operation | yes, a status area with every running operation and its percent, history of finished ones | yes, a panel above the status bar with one entry per operation (what goes where, bar, files and bytes, speed, time left, pause, cancel); a question about an existing file is a dialog; no history of finished ones |
 | What it shows | yes, current file, percent, speed, time left | yes, current file, percent, speed, time left | partial, item count, folders and percent; no speed or time left (to confirm) | yes, current file name, bar, "N of M files, X of Y bytes", speed and time left (moving average, pauses not counted) |
 | Pause and cancel | partial, cancel; pause not available | partial, cancel only | yes, pause / resume and cancel | yes, Pause / Resume and Cancel |
 | Conflict handling | yes, replace, skip, rename, apply to all | yes, replace, skip, rename, apply to all | yes, replace, skip, keep both, apply to all | yes, overwrite, skip, keep both (`name (1)`), cancel, apply to all |
 | Folder over folder | yes, merge | yes, merge | yes, merge (to confirm) | yes, merge silently |
 | Move on one device | yes, rename | yes, rename | yes, rename | yes, `rename`, falls back to copy and delete across devices |
-| Several operations at once | yes, queued | yes, run in parallel | yes, run in parallel | partial, one operation at a time |
+| Several operations at once | yes, queued | yes, run in parallel | yes, run in parallel | yes, run in parallel, each on its own thread |
 | Undo | partial, last trash or move | yes, Ctrl+Z / Ctrl+Shift+Z for most operations | partial, undo of the last operation from its notification | yes, undo / redo stack, Ctrl+Z / Ctrl+Y; permanent delete is not undoable |
 | Trash | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, delete permanently | yes, restore, empty, Shift+Del with confirmation |
 | Archives | partial, extract through the archive manager, compress as action | yes, extract and compress built in (gnome-autoar) | yes, extract (with password) and compress built in | yes, extract here, compress to zip / 7z / tar, built in |

@@ -64,7 +64,9 @@ pub struct FileManager {
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
     pub window_title: String,
-    pub transfer: Option<Transfer>,
+    /// Copies and moves running now, oldest first.
+    pub transfers: Vec<Transfer>,
+    pub next_transfer_id: u64,
     pub thumbs: Thumbs,
     pub item_size: u32,
     pub row_px: f32,
@@ -176,7 +178,8 @@ impl FileManager {
             inbox,
             clipboard: None,
             window_title: String::new(),
-            transfer: None,
+            transfers: Vec::new(),
+            next_transfer_id: 0,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),

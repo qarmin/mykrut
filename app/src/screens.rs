@@ -120,7 +120,7 @@ fn conflict(h: &mut Harness<FileManager>, home: &Path) {
     h.send(Msg::Copy);
     go(h, &home.join("Desktop"));
     h.send(Msg::Paste);
-    h.wait_until(WAIT, |a| a.transfer.as_ref().is_some_and(|t| t.conflict.is_some()));
+    h.wait_until(WAIT, |a| a.conflicting().is_some());
 }
 
 pub const ALL: &[Screen] = &[
@@ -384,7 +384,8 @@ impl FileManager {
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);
                 transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);
-                self.transfer = Some(transfer);
+                transfer.label = format!("{} items to Backup", transfer.progress.files_total);
+                self.transfers = vec![transfer];
             }
         }
     }

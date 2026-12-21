@@ -204,7 +204,7 @@ impl FileManager {
         if dragging {
             self.status_note = None;
         }
-        if !dragging || pane_w <= 0.0 || self.transfer.is_some() {
+        if !dragging || pane_w <= 0.0 {
             return Task::none();
         }
         let paths = self.tab().selected_paths();

@@ -82,7 +82,11 @@ pub struct ClipboardJob {
 
 /// A copy or move running on a worker thread, as seen from the UI thread.
 pub struct Transfer {
+    /// Tells this transfer's messages from those of the others running at the same time.
+    pub id: u64,
     pub op: Op,
+    /// What goes where, such as "3 items to Documents".
+    pub label: String,
     pub progress: ProgressView,
     pub conflict: Option<PathBuf>,
     pub paused: bool,
@@ -97,7 +101,9 @@ impl Transfer {
     pub fn preview(op: Op, progress: ProgressView) -> Self {
         let (answers, _) = channel();
         Self {
+            id: 0,
             op,
+            label: String::new(),
             progress,
             conflict: None,
             paused: false,
@@ -108,12 +114,14 @@ impl Transfer {
         }
     }
 
-    pub fn start(job: ClipboardJob, dest: PathBuf, inbox: Inbox<Msg>) -> Self {
+    pub fn start(id: u64, job: ClipboardJob, dest: PathBuf, inbox: Inbox<Msg>) -> Self {
         let cancel = CancelFlag::new();
         let pause = PauseFlag::new();
         let (answers, replies) = channel();
         let transfer = Self {
+            id,
             op: job.op,
+            label: label_of(&job.paths, &dest),
             progress: ProgressView::default(),
             conflict: None,
             paused: false,
@@ -122,7 +130,7 @@ impl Transfer {
             pause: pause.clone(),
             answers,
         };
-        std::thread::spawn(move || work(&job, &dest, &cancel, &pause, &replies, &inbox));
+        std::thread::spawn(move || work(id, &job, &dest, &cancel, &pause, &replies, &inbox));
         transfer
     }
 
@@ -167,7 +175,21 @@ impl Transfer {
     }
 }
 
+/// "notes.txt to Documents" for one item, "3 items to Documents" for more.
+fn label_of(paths: &[PathBuf], dest: &Path) -> String {
+    let name = |p: &Path| {
+        p.file_name()
+            .map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
+    };
+    let what = match paths {
+        [one] => name(one),
+        many => format!("{} items", many.len()),
+    };
+    format!("{what} to {}", name(dest))
+}
+
 fn work(
+    id: u64,
     job: &ClipboardJob,
     dest: &Path,
     cancel: &CancelFlag,
@@ -176,10 +198,13 @@ fn work(
     inbox: &Inbox<Msg>,
 ) {
     if let Err(e) = crate::mock_chaos::gate("copy") {
-        inbox.send(Msg::TransferDone(Summary {
-            errors: vec![e],
-            ..Summary::default()
-        }));
+        inbox.send(Msg::TransferDone(
+            id,
+            Summary {
+                errors: vec![e],
+                ..Summary::default()
+            },
+        ));
         return;
     }
     let mut remembered: Option<Conflict> = None;
@@ -197,7 +222,7 @@ fn work(
         if let Some(choice) = remembered {
             return choice;
         }
-        inbox.send(Msg::TransferConflict(existing.to_path_buf()));
+        inbox.send(Msg::TransferConflict(id, existing.to_path_buf()));
         match replies.recv() {
             Ok((choice, remember)) => {
                 if remember {
@@ -209,9 +234,9 @@ fn work(
         }
     };
     let outcome = copy_progress::run_with(&job.paths, dest, job.op, cancel, pause, resolver, |p| {
-        inbox.send(Msg::TransferProgress(p.into()));
+        inbox.send(Msg::TransferProgress(id, p.into()));
     });
-    inbox.send(Msg::TransferDone(outcome.into()));
+    inbox.send(Msg::TransferDone(id, outcome.into()));
 }
 
 pub fn summary_text(op: Op, summary: &Summary) -> String {
@@ -246,5 +271,18 @@ mod tests {
         assert_eq!(transfer.speed_text().as_deref(), Some("9.54 MB/s, 3 s left"));
         transfer.toggle_pause();
         assert_eq!(transfer.speed_text().as_deref(), Some("Paused"));
+    }
+
+    #[test]
+    fn the_label_names_one_item_or_counts_several() {
+        let dest = Path::new("/home/u/Documents");
+        assert_eq!(
+            label_of(&[PathBuf::from("/a/notes.txt")], dest),
+            "notes.txt to Documents"
+        );
+        assert_eq!(
+            label_of(&[PathBuf::from("/a/x"), PathBuf::from("/a/y")], dest),
+            "2 items to Documents"
+        );
     }
 }

@@ -11,7 +11,7 @@ fn files_from_the_system_clipboard_are_pasted_into_the_current_folder() {
     let dest = dir.join("sub");
     let mut h = harness(&dest);
     h.send(Msg::PasteFiles(vec![dir.join("a.txt"), dir.join("missing.txt")]));
-    wait_for(&mut h, "paste", |app| app.transfer.is_none() && !app.tab().loading);
+    wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(!dest.join("missing.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
@@ -30,5 +30,61 @@ fn the_window_title_follows_the_current_folder() {
         Some(format!("{} - mykrut", dest.display()))
     );
     assert_eq!(h.runtime_mut().take_title(), None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
+    let dir = fixture("two-transfers");
+    let first_dest = dir.join("sub");
+    let second_dest = dir.join("other");
+    fs::create_dir(&second_dest).unwrap();
+    fs::write(first_dest.join("a.txt"), b"old").unwrap();
+    let mut h = harness(&first_dest);
+    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
+    assert!(
+        h.rect("transfer-1-bar").is_ok(),
+        "the waiting copy has its entry in the panel"
+    );
+    h.send(Msg::Go(second_dest.clone()));
+    wait_for(&mut h, "second folder", |app| !app.tab().loading);
+    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    wait_for(&mut h, "second copy", |app| {
+        app.transfers.len() == 1 && second_dest.join("a.txt").exists()
+    });
+    assert_eq!(
+        h.app().transfers.first().map(|t| t.id),
+        Some(1),
+        "the first still waits"
+    );
+    h.click("conflict-skip").unwrap();
+    wait_for(&mut h, "first copy", |app| {
+        app.transfers.is_empty() && !app.tab().loading
+    });
+    assert_eq!(fs::read(first_dest.join("a.txt")).unwrap(), b"old");
+    assert!(
+        h.rect("transfers").is_err(),
+        "the panel goes away with the last transfer"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_transfer_in_the_panel_pauses_and_cancels_by_its_own_buttons() {
+    let dir = fixture("panel-buttons");
+    let dest = dir.join("sub");
+    fs::write(dest.join("a.txt"), b"old").unwrap();
+    let mut h = harness(&dest);
+    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
+    h.send(Msg::TransferPause(1));
+    h.settle();
+    assert!(h.app().transfers.first().is_some_and(|t| t.paused));
+    assert_eq!(h.text("transfer-1-pause").as_deref(), Some("Resume"));
+    h.send(Msg::TransferCancel(1));
+    wait_for(&mut h, "cancelled", |app| app.transfers.is_empty());
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
     fs::remove_dir_all(&dir).unwrap();
 }
