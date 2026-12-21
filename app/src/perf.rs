@@ -75,6 +75,14 @@ fn large_directory() {
         "key-down frame     {:>8.2} ms avg over {steps}",
         ms(t) / f64::from(steps)
     );
+    if std::env::var_os("PERF_STAGES").is_some() {
+        let profile = h
+            .profile(30, |h, _| {
+                h.press_key(Key::Down, Modifiers::NONE).unwrap();
+            })
+            .unwrap();
+        println!("key-down stages:\n{profile}");
+    }
 
     let t = Instant::now();
     h.send(Msg::SelectAll);
@@ -95,6 +103,14 @@ fn large_directory() {
         "grid scroll frame  {:>8.2} ms avg over {steps}",
         ms(t) / f64::from(steps)
     );
+    if std::env::var_os("PERF_STAGES").is_some() {
+        let profile = h
+            .profile(30, |h, _| {
+                h.scroll("grid-0", 0.0, 280.0).unwrap();
+            })
+            .unwrap();
+        println!("grid scroll stages:\n{profile}");
+    }
     h.send(Msg::ToggleView);
     h.settle();
     h.send(Msg::ToggleSplit);

@@ -265,10 +265,10 @@ impl FileManager {
         for (path, bytes) in base {
             tab.selected.insert(path, bytes);
         }
-        let chosen: Vec<(std::path::PathBuf, u64)> = hits
+        let chosen: Vec<(std::path::PathBuf, crate::selection::Picked)> = hits
             .iter()
             .filter_map(|&i| tab.entry(i))
-            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+            .map(|e| (e.path.clone(), crate::selection::Picked::of(e)))
             .collect();
         for (path, bytes) in chosen {
             tab.selected.insert(path, bytes);

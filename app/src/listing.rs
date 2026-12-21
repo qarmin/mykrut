@@ -1,8 +1,12 @@
 use std::cmp::Ordering;
 
-use lexical_sort::natural_lexical_cmp;
 use mykrut_core::FileEntry;
-use rayon::slice::ParallelSliceMut;
+use rayon::{
+    iter::{IntoParallelRefIterator, ParallelIterator},
+    slice::ParallelSliceMut,
+};
+
+use crate::natural;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SortKey {
@@ -79,7 +83,23 @@ impl SortKey {
     }
 }
 
-fn compare(a: &FileEntry, b: &FileEntry, key: SortKey, descending: bool) -> Ordering {
+/// An entry with the folded form of its name, see [`natural`].
+struct Keyed<'a> {
+    entry: &'a FileEntry,
+    folded: Box<str>,
+}
+
+fn keyed(all: &[FileEntry]) -> Vec<Keyed<'_>> {
+    all.par_iter()
+        .map(|entry| Keyed {
+            entry,
+            folded: natural::fold(entry.name()),
+        })
+        .collect()
+}
+
+fn compare(x: &Keyed, y: &Keyed, key: SortKey, descending: bool) -> Ordering {
+    let (a, b) = (x.entry, y.entry);
     let dirs = b.is_dir().cmp(&a.is_dir());
     if dirs != Ordering::Equal {
         return dirs;
@@ -91,24 +111,61 @@ fn compare(a: &FileEntry, b: &FileEntry, key: SortKey, descending: bool) -> Orde
         SortKey::Kind => a.mime.cmp(&b.mime),
     };
     let primary = if descending { primary.reverse() } else { primary };
-    let by_name = natural_lexical_cmp(a.name(), b.name());
-    primary.then(if descending && key == SortKey::Name {
-        by_name.reverse()
-    } else {
-        by_name
+    primary.then_with(|| {
+        let by_name = natural::cmp(&x.folded, &y.folded, a.name(), b.name());
+        if descending && key == SortKey::Name {
+            by_name.reverse()
+        } else {
+            by_name
+        }
     })
 }
 
 /// Indices into `all` of the entries to show: directories first, then by the key, ties by natural name order.
 pub fn arrange(all: &[FileEntry], show_hidden: bool, key: SortKey, descending: bool) -> Vec<u32> {
-    let mut order: Vec<u32> = (0..all.len() as u32)
-        .filter(|&i| show_hidden || all.get(i as usize).is_some_and(|e| !e.is_hidden))
+    arrange_keyed(&keyed(all), 0, show_hidden, key, descending)
+}
+
+/// [`arrange`] of `keys[from..]`, giving indices into the whole `keys`.
+fn arrange_keyed(keys: &[Keyed], from: usize, show_hidden: bool, key: SortKey, descending: bool) -> Vec<u32> {
+    let mut order: Vec<u32> = (from as u32..keys.len() as u32)
+        .filter(|&i| show_hidden || keys.get(i as usize).is_some_and(|k| !k.entry.is_hidden))
         .collect();
-    order.par_sort_by(|&a, &b| match (all.get(a as usize), all.get(b as usize)) {
+    order.par_sort_by(|&a, &b| match (keys.get(a as usize), keys.get(b as usize)) {
         (Some(x), Some(y)) => compare(x, y, key, descending),
         _ => Ordering::Equal,
     });
     order
+}
+
+/// `order` (already arranged) with the entries `all[from..]` merged in: a chunk of a streamed listing is sorted on its
+/// own and merged in linear time instead of sorting the whole growing listing again.
+pub fn merge_tail(
+    all: &[FileEntry],
+    order: &[u32],
+    from: usize,
+    show_hidden: bool,
+    key: SortKey,
+    descending: bool,
+) -> Vec<u32> {
+    let keys = keyed(all);
+    let added = arrange_keyed(&keys, from, show_hidden, key, descending);
+    if order.is_empty() {
+        return added;
+    }
+    let mut merged = Vec::with_capacity(order.len() + added.len());
+    let (mut old, mut new) = (order.iter().copied().peekable(), added.into_iter().peekable());
+    while let (Some(&a), Some(&b)) = (old.peek(), new.peek()) {
+        let take_new = match (keys.get(a as usize), keys.get(b as usize)) {
+            (Some(x), Some(y)) => compare(x, y, key, descending) == Ordering::Greater,
+            _ => false,
+        };
+        let next = if take_new { new.next() } else { old.next() };
+        merged.extend(next);
+    }
+    merged.extend(old);
+    merged.extend(new);
+    merged
 }
 
 #[cfg(test)]
@@ -178,5 +235,31 @@ mod tests {
         let v = vec![new, old];
         assert_eq!(names_of(&v, &arrange(&v, true, SortKey::Modified, false)), ["z", "a"]);
         assert_eq!(names_of(&v, &arrange(&v, true, SortKey::Modified, true)), ["a", "z"]);
+    }
+
+    #[test]
+    fn merging_streamed_chunks_gives_the_same_order_as_one_sort() {
+        let v: Vec<FileEntry> = (0..300u64)
+            .map(|i| {
+                let name = format!("{}f{}", if i % 11 == 0 { "." } else { "" }, (i * 37) % 101);
+                let mut e = entry(&name, i % 7 == 0, (i * 13) % 17);
+                e.mtime = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs((i * 29) % 23);
+                e
+            })
+            .collect();
+        for key in SortKey::ALL {
+            for (hidden, descending) in [(false, false), (true, true), (true, false)] {
+                let mut order = Vec::new();
+                for (from, end) in [(0, 40), (40, 41), (41, 170), (170, 300)] {
+                    order = merge_tail(&v[..end], &order, from, hidden, key, descending);
+                }
+                let whole = arrange(&v, hidden, key, descending);
+                assert_eq!(
+                    names_of(&v, &order),
+                    names_of(&v, &whole),
+                    "{key:?} {hidden} {descending}"
+                );
+            }
+        }
     }
 }

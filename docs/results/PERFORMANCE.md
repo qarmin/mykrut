@@ -8,6 +8,8 @@ cargo test --release -p mykrut large_directory -- --ignored --nocapture
 cargo test --release -p mykrut thumbnail_throughput -- --ignored --nocapture
 ```
 
+`PERF_STAGES=1` also prints where the time of a key-down and a grid scroll frame goes (view, layout, scene, raster; `Harness::profile`). `perf` needs `perf_event_paranoid` below 2, which the container does not allow, so the stage split and temporary timers are the profiling tools here.
+
 ## Directory with 100 000 files (list view, 900x600 window)
 
 | step | first measurement | after fixes |
@@ -56,6 +58,32 @@ A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the d
 Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cache gave 192 ms), first frame 6.3 ms, scroll frame 3.2 ms, grid scroll frame 4.5 ms, split scroll frame 3.5 ms; thumbnails 141 / 564 / 1474 per second on 1 / 4 / all threads, cache hit 23 us. All within noise of the numbers above (the grid scroll frame is about 0.3 ms slower than before, the list frames are the same); no regression to fix.
 
 After chunked listing appends, drag and drop handlers on every row and cell, and the per-pane toolbar (100k files): `list_sync` 56.6 ms, first frame 5.4 ms, scroll frame 3.1 ms, grid scroll frame 4.5 ms, split scroll frame 4.0 ms (was 3.5-3.6, one `cx.size` lookup per visible row for the drop handler); no regression worth fixing.
+
+## Local zelazo (`update`) and imagia 0.3, 12 core machine
+
+A different machine than above (12 cores), so compare the columns with each other, not with the tables above. "before" is the first run after switching to the local path dependencies, "after" the state now.
+
+| step | before | after |
+|---|---|---|
+| `list_sync` | 57 ms | 57 ms |
+| open tab + list + settle | 290 ms | 223 ms |
+| first frame | 7.5 ms | 6.5 ms |
+| three re-sorts | 113 ms | 63 ms |
+| toggle hidden files | 33 ms | 18 ms |
+| scroll frame | 7.0 ms | 6.2 ms |
+| keyboard step + frame | 56 ms | 6.1 ms |
+| select all + frame | 64 ms | 38 ms |
+| switch to grid | 165 ms | 22 ms |
+| grid scroll frame | 61 ms | 7.1 ms |
+| split scroll frame | 36 ms | 7.3 ms |
+| thumbnails 1 / 4 / 12 threads | 101 / 390 / 605 per s | not re-measured |
+
+What changed:
+
+- The status bar listed the selected entries by scanning the whole listing with a hash lookup per entry (`selected_entries`, 28 ms at 100k) and read every selected folder with `read_dir` on every frame. `Selection` now keeps the kind of each item next to its size, so the summary is O(selection), and folder item counts are read once per folder until the next listing. This was 49 of the 55 ms of the key-down view stage.
+- Sorting compared names with `natural_lexical_cmp`, which transliterates both names on every comparison; the folded name is now made once per entry in parallel (`natural.rs`, the same order, tested against lexical-sort) before the sort.
+- Chunks of a streamed listing are sorted on their own and merged into the order (`listing::merge_tail`) instead of sorting the growing listing again, and the cursor stays on its entry.
+- The raster stage (4-4.5 ms of the CPU renderer in the harness) is now most of a frame.
 
 ## Ideas not done yet
 

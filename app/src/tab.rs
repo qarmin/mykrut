@@ -13,7 +13,7 @@ use crate::{
     listing::{self, Sort},
     model::Msg,
     search::Search,
-    selection::Selection,
+    selection::{Picked, Selection},
 };
 
 const TYPEAHEAD_RESET: Duration = Duration::from_millis(1000);
@@ -125,6 +125,7 @@ impl Tab {
         self.listing_token += 1;
         self.loading = true;
         self.partial = false;
+        self.selected.forget_counts();
         let (token, tab, path) = (self.listing_token, self.id, self.current.clone());
         Task::stream(move |sender| Msg::Listed {
             tab,
@@ -219,6 +220,28 @@ impl Tab {
         self.cursor = None;
     }
 
+    /// Adds a chunk of a listing being streamed; the order is merged, the cursor and anchor stay on their entries.
+    pub fn append(&mut self, entries: &[FileEntry], show_hidden: bool) {
+        let from = self.all.len();
+        let entry_at = |row: Option<usize>, order: &[u32]| row.and_then(|r| order.get(r).copied());
+        let (cursor, anchor) = (entry_at(self.cursor, &self.order), entry_at(self.anchor, &self.order));
+        self.all.extend_from_slice(entries);
+        self.order = listing::merge_tail(
+            &self.all,
+            &self.order,
+            from,
+            show_hidden,
+            self.sort.key,
+            self.sort.descending,
+        );
+        let row_of = |entry: Option<u32>| entry.and_then(|e| self.order.iter().position(|&i| i == e));
+        (self.cursor, self.anchor) = (row_of(cursor), row_of(anchor));
+        self.folders += entries
+            .iter()
+            .filter(|e| e.is_dir() && (show_hidden || !e.is_hidden))
+            .count();
+    }
+
     pub fn len(&self) -> usize {
         self.order.len()
     }
@@ -269,37 +292,36 @@ impl Tab {
     /// `COUNTED_FOLDERS` of them (each one is a directory read).
     fn selection_summary(&self) -> Option<String> {
         use crate::format_util::human_size;
-        let selected = self.selected_entries();
-        let (folders, files): (Vec<&FileEntry>, Vec<&FileEntry>) = selected.iter().partition(|e| e.is_dir());
-        if selected.is_empty() {
+        if self.selected.is_empty() {
             return None;
         }
+        let dirs = self.selected.folder_count();
+        let files = self.selected.len() - dirs;
         let bytes = human_size(self.selected.bytes());
-        let items_in = |dirs: &[&FileEntry]| {
-            (dirs.len() <= COUNTED_FOLDERS).then(|| {
-                let count: usize = dirs
-                    .iter()
-                    .map(|d| std::fs::read_dir(&d.path).map_or(0, std::iter::Iterator::count))
-                    .sum();
-                format!("containing {count} {}", if count == 1 { "item" } else { "items" })
-            })
-        };
+        let inside = (dirs <= COUNTED_FOLDERS).then(|| {
+            let count = self.selected.items_in_folders();
+            format!("containing {count} {}", if count == 1 { "item" } else { "items" })
+        });
         let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-        let text = match (folders.as_slice(), files.as_slice()) {
-            ([], [file]) => format!("{} selected ({bytes})", file.name()),
-            ([folder], []) => match items_in(&[folder]) {
-                Some(inside) => format!("{} selected ({inside})", folder.name()),
-                None => format!("{} selected", folder.name()),
+        let name = |path: &Path| {
+            path.file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+        };
+        let text = match (self.selected.single(), dirs, files) {
+            (Some((path, picked)), _, _) if !picked.dir => format!("{} selected ({bytes})", name(path)),
+            (Some((path, _)), _, _) => match inside {
+                Some(inside) => format!("{} selected ({inside})", name(path)),
+                None => format!("{} selected", name(path)),
             },
-            (dirs, []) => {
-                let head = format!("{} selected", plural(dirs.len(), "folder", "folders"));
-                items_in(dirs).map_or(head.clone(), |inside| format!("{head} ({inside})"))
+            (None, dirs, 0) => {
+                let head = format!("{} selected", plural(dirs, "folder", "folders"));
+                inside.map_or(head.clone(), |inside| format!("{head} ({inside})"))
             }
-            ([], many) => format!("{} selected ({bytes})", plural(many.len(), "file", "files")),
-            (dirs, many) => {
-                let head = format!("{} selected", plural(dirs.len(), "folder", "folders"));
-                let head = items_in(dirs).map_or(head.clone(), |inside| format!("{head} ({inside})"));
-                format!("{head}, {} ({bytes})", plural(many.len(), "file", "files"))
+            (None, 0, files) => format!("{} selected ({bytes})", plural(files, "file", "files")),
+            (None, dirs, files) => {
+                let head = format!("{} selected", plural(dirs, "folder", "folders"));
+                let head = inside.map_or(head.clone(), |inside| format!("{head} ({inside})"));
+                format!("{head}, {} ({bytes})", plural(files, "file", "files"))
             }
         };
         Some(text)
@@ -334,10 +356,7 @@ impl Tab {
     }
 
     pub fn select_row(&mut self, row: usize, modifiers: Modifiers) {
-        let Some((path, bytes)) = self
-            .entry(row)
-            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
-        else {
+        let Some((path, bytes)) = self.entry(row).map(|e| (e.path.clone(), Picked::of(e))) else {
             return;
         };
         self.cursor = Some(row);
@@ -347,11 +366,11 @@ impl Tab {
             if !modifiers.ctrl {
                 self.selected.clear();
             }
-            let range: Vec<(PathBuf, u64)> = self
+            let range: Vec<(PathBuf, Picked)> = self
                 .entries()
                 .skip(lo)
                 .take(hi - lo + 1)
-                .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
+                .map(|e| (e.path.clone(), Picked::of(e)))
                 .collect();
             for (p, b) in range {
                 self.selected.insert(p, b);
@@ -386,10 +405,7 @@ impl Tab {
     }
 
     pub fn select_all(&mut self) {
-        let all: Vec<(PathBuf, u64)> = self
-            .entries()
-            .map(|e| (e.path.clone(), if e.is_dir() { 0 } else { e.size }))
-            .collect();
+        let all: Vec<(PathBuf, Picked)> = self.entries().map(|e| (e.path.clone(), Picked::of(e))).collect();
         self.selected.clear();
         for (p, b) in all {
             self.selected.insert(p, b);

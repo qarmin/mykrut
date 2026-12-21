@@ -42,7 +42,7 @@ pub struct FileManager {
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
     pub band: Option<crate::band::Band>,
-    pub band_base: Option<Vec<(std::path::PathBuf, u64)>>,
+    pub band_base: Option<Vec<(std::path::PathBuf, crate::selection::Picked)>>,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
     pub drag_files: bool,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.

@@ -25,14 +25,14 @@ impl FileManager {
         else {
             return Task::none();
         };
+        target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
         if target.partial {
-            target.all.extend_from_slice(entries);
+            target.append(entries, hidden);
         } else {
             target.all = entries.to_vec();
+            target.rebuild(hidden);
         }
         target.partial = true;
-        target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
-        target.rebuild(hidden);
         self.pump_thumbnails()
     }
 
