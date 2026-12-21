@@ -61,7 +61,7 @@ fn new_window_opens_the_selected_folders_or_the_current_one_from_the_menu() {
     let dir = fixture("new-window");
     fs::create_dir(dir.join("sub2")).unwrap();
     let mut h = harness(&dir);
-    let opened = || crate::spawn::OPENED_WINDOWS.with(|o| o.take());
+    let opened = || crate::spawn::OPENED_WINDOWS.with(std::cell::RefCell::take);
     select_row(&mut h, "sub", Modifiers::NONE);
     select_row(&mut h, "sub2", Modifiers::CTRL);
     let index = actions_for(true, false)
@@ -75,7 +75,7 @@ fn new_window_opens_the_selected_folders_or_the_current_one_from_the_menu() {
     assert_eq!(opened(), [dir.join("sub"), dir.join("sub2")]);
     select_row(&mut h, "a.txt", Modifiers::NONE);
     h.send(Msg::OpenInNewWindow);
-    assert_eq!(opened(), [dir.clone()]);
+    assert_eq!(opened(), std::slice::from_ref(&dir));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
