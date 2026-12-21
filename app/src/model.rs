@@ -84,6 +84,7 @@ pub struct FileManager {
     pub action_dirs: Vec<PathBuf>,
     pub thumb_size_index: u8,
     pub settings_open: bool,
+    pub settings_page: crate::settings_ui::SettingsPage,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
@@ -431,6 +432,7 @@ impl FileManager {
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
             Msg::OpenSettings
             | Msg::CloseSettings
+            | Msg::SettingsPage(_)
             | Msg::SetDarkTheme(_)
             | Msg::SetThumbSize(_)
             | Msg::SetItemSize(_)
@@ -441,6 +443,7 @@ impl FileManager {
                 return self.apply_settings(&msg);
             }
             Msg::SetSingleClick(_) | Msg::SetFoldersFirst(_) | Msg::RowClick(_) => return self.apply_behavior(&msg),
+            Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),
             Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {
                 return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));

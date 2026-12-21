@@ -51,6 +51,9 @@ pub struct PersistedSettings {
     pub single_click: bool,
     #[serde(default = "default_true")]
     pub folders_first: bool,
+    /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
+    #[serde(default)]
+    pub executable_scripts: u8,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
@@ -148,6 +151,7 @@ impl Default for PersistedSettings {
             show_menu_bar: true,
             single_click: false,
             folders_first: true,
+            executable_scripts: 0,
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),

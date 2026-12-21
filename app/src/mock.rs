@@ -265,6 +265,11 @@ pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&readonly, std::fs::Permissions::from_mode(0o444))?;
+        let script = docs.join("script.sh");
+        let mut body = b"#!/bin/sh\n".to_vec();
+        body.extend(std::fs::read(&script)?);
+        write(&script, &body)?;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))?;
     }
     let _ = std::os::unix::fs::symlink("notes.txt", docs.join("link-to-notes"));
     let _ = std::os::unix::fs::symlink("/nonexistent/target", docs.join("broken-link"));

@@ -1,14 +1,16 @@
 use mykrut_core::ThumbSize;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
+    ir::{Dimension, FlexDirection, LayoutStyle, Size},
     theme::Theme,
-    widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider},
+    widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider, tabs},
 };
 
 use crate::{
     dialogs::dismissable,
     icons::IconStyle,
     model::{FileManager, Msg},
+    script_prompt::ScriptAction,
 };
 
 const THUMB_SIZES: [ThumbSize; 4] = [
@@ -17,6 +19,30 @@ const THUMB_SIZES: [ThumbSize; 4] = [
     ThumbSize::XLarge,
     ThumbSize::XxLarge,
 ];
+
+/// Height of the tallest page, so the dialog does not change size when another tab is chosen.
+const PAGE_MIN_HEIGHT: f32 = 330.0;
+
+/// The tabs of the settings dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsPage {
+    #[default]
+    Appearance,
+    Views,
+    Behavior,
+}
+
+impl SettingsPage {
+    pub const ALL: [Self; 3] = [Self::Appearance, Self::Views, Self::Behavior];
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Appearance => "Appearance",
+            Self::Views => "Views",
+            Self::Behavior => "Behavior",
+        }
+    }
+}
 
 pub fn thumb_size_from_index(index: u8) -> ThumbSize {
     THUMB_SIZES
@@ -51,6 +77,7 @@ impl FileManager {
         match msg {
             Msg::OpenSettings => self.settings_open = true,
             Msg::CloseSettings => self.settings_open = false,
+            Msg::SettingsPage(page) => self.settings_page = *page,
             Msg::SetDarkTheme(dark) => {
                 self.dark_theme = *dark;
                 self.persist();
@@ -95,6 +122,43 @@ impl FileManager {
     }
 
     pub(crate) fn settings_dialog(&self, cx: &ViewCx) -> Element<Msg> {
+        let page = match self.settings_page {
+            SettingsPage::Appearance => self.appearance_page(cx),
+            SettingsPage::Views => self.views_page(cx),
+            SettingsPage::Behavior => self.behavior_page(cx),
+        };
+        let content = Element::container("set-page")
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                gap: cx.space(Space::Md),
+                min_size: Size {
+                    width: Dimension::Auto,
+                    height: Dimension::Px(PAGE_MIN_HEIGHT),
+                },
+                ..LayoutStyle::default()
+            })
+            .with_children(page);
+        let selected = SettingsPage::ALL
+            .iter()
+            .position(|p| *p == self.settings_page)
+            .unwrap_or(0);
+        let pages = tabs(cx, "set-pages", SettingsPage::ALL.map(SettingsPage::label), selected)
+            .on_select(content, |i| {
+                Msg::SettingsPage(SettingsPage::ALL.get(i).copied().unwrap_or_default())
+            });
+        let body = [
+            pages,
+            row(
+                cx,
+                "set-buttons",
+                Space::Sm,
+                [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
+            ),
+        ];
+        dismissable(dialog(cx, "settings-dialog", "Settings", body), Msg::CloseSettings)
+    }
+
+    fn appearance_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
         let theme = radio_group(
             cx,
             "set-theme",
@@ -104,15 +168,6 @@ impl FileManager {
         )
         .horizontal()
         .on_select(|i| Msg::SetDarkTheme(i == 0));
-        let thumbs = radio_group(
-            cx,
-            "set-thumbs",
-            "Thumbnail size",
-            ["128", "256", "512", "1024"],
-            Some(usize::from(self.thumb_size_index)),
-        )
-        .horizontal()
-        .on_select(|i| Msg::SetThumbSize(i as u8));
         let icons = radio_group(
             cx,
             "set-icons",
@@ -122,10 +177,29 @@ impl FileManager {
         )
         .horizontal()
         .on_select(|i| Msg::SetIconStyle(IconStyle::ALL.get(i).copied().unwrap_or_default()));
+        vec![
+            label("set-theme-title", "Theme"),
+            theme,
+            label("set-icons-title", "File icons"),
+            icons,
+            label("set-window-title", "Window"),
+            checkbox(cx, "set-menu-bar", "Show the menu bar", self.show_menu_bar).on_toggle(Msg::SetMenuBar),
+        ]
+    }
+
+    fn views_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
+        let thumbs = radio_group(
+            cx,
+            "set-thumbs",
+            "Thumbnail size",
+            ["128", "256", "512", "1024"],
+            Some(usize::from(self.thumb_size_index)),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetThumbSize(i as u8));
         let item = slider("set-item", "Item size", f64::from(self.item_size), 64.0..=256.0)
             .step(16.0)
             .on_change(|v| Msg::SetItemSize(v as u32));
-        let hidden = checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden);
         let column = |i: usize, key: &str, name: &str| {
             checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true))
                 .on_toggle(move |v| Msg::SetColumn(i, v))
@@ -140,15 +214,9 @@ impl FileManager {
                 column(2, "set-col-kind", "Type"),
             ],
         );
-        let body = [
-            label("set-theme-title", "Theme"),
-            theme,
-            label("set-thumb-title", "Thumbnail size (px)"),
-            thumbs,
-            label("set-item-title", "Grid item size"),
-            item,
-            label("set-behavior-title", "Behavior"),
-            hidden,
+        vec![
+            label("set-files-title", "Files"),
+            checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden),
             checkbox(
                 cx,
                 "set-folders-first",
@@ -156,6 +224,28 @@ impl FileManager {
                 self.behavior.folders_first,
             )
             .on_toggle(Msg::SetFoldersFirst),
+            label("set-col-title", "List columns"),
+            columns,
+            label("set-item-title", "Grid item size"),
+            item,
+            label("set-thumb-title", "Thumbnail size (px)"),
+            thumbs,
+            muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
+        ]
+    }
+
+    fn behavior_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
+        let scripts = radio_group(
+            cx,
+            "set-scripts",
+            "Executable text files",
+            ScriptAction::ALL.map(ScriptAction::label),
+            ScriptAction::ALL.iter().position(|a| *a == self.behavior.scripts),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetScriptAction(ScriptAction::ALL.get(i).copied().unwrap_or_default()));
+        vec![
+            label("set-behavior-title", "Opening"),
             checkbox(
                 cx,
                 "set-single-click",
@@ -163,9 +253,9 @@ impl FileManager {
                 self.behavior.single_click,
             )
             .on_toggle(Msg::SetSingleClick),
-            checkbox(cx, "set-menu-bar", "Show the menu bar", self.show_menu_bar).on_toggle(Msg::SetMenuBar),
-            label("set-icons-title", "File icons"),
-            icons,
+            label("set-scripts-title", "Executable text files"),
+            scripts,
+            label("set-refresh-title", "Folders"),
             checkbox(
                 cx,
                 "set-auto-refresh",
@@ -173,16 +263,6 @@ impl FileManager {
                 self.auto_refresh,
             )
             .on_toggle(Msg::SetAutoRefresh),
-            label("set-col-title", "List columns"),
-            columns,
-            muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
-            row(
-                cx,
-                "set-buttons",
-                Space::Sm,
-                [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
-            ),
-        ];
-        dismissable(dialog(cx, "settings-dialog", "Settings", body), Msg::CloseSettings)
+        ]
     }
 }

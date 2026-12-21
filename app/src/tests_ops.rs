@@ -376,12 +376,14 @@ fn settings_dialog_changes_theme_and_thumbnail_size() {
     h.press_key(Key::Char(','), Modifiers::CTRL).unwrap();
     h.settle();
     assert!(h.app().settings_open);
-    h.click("set-thumbs-1").unwrap();
-    h.settle();
-    assert_eq!(h.app().thumbs.size, mykrut_core::ThumbSize::Large);
     h.click("set-theme-1").unwrap();
     h.settle();
     assert!(!h.app().dark_theme);
+    h.click("set-pages-tab-1").unwrap();
+    h.settle();
+    h.click("set-thumbs-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().thumbs.size, mykrut_core::ThumbSize::Large);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.save_png(std::path::Path::new("../tmp/screenshot_settings.png"))
         .unwrap();

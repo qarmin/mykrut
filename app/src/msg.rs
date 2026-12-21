@@ -200,6 +200,9 @@ pub enum Msg {
     StartCompress,
     OpenSettings,
     CloseSettings,
+    SettingsPage(crate::settings_ui::SettingsPage),
+    SetScriptAction(crate::script_prompt::ScriptAction),
+    RunScript(crate::script_prompt::ScriptChoice),
     SetDarkTheme(bool),
     SetThumbSize(u8),
     SetItemSize(u32),
@@ -269,6 +272,8 @@ pub enum Dialog {
     SelectPattern,
     ConfirmEmptyTrash,
     ConfirmOpen(Vec<PathBuf>),
+    /// Opening an executable script asks whether to run it.
+    RunScript(PathBuf),
     RemotePassword {
         uri: String,
         retry: bool,

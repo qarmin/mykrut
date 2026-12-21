@@ -40,6 +40,7 @@ mod preview;
 mod props;
 mod remote;
 mod screens;
+mod script_prompt;
 mod search;
 mod search_walk;
 mod selection;
@@ -96,6 +97,8 @@ mod tests_grid;
 mod tests_more;
 #[cfg(test)]
 mod tests_screens;
+#[cfg(test)]
+mod tests_scripts;
 #[cfg(test)]
 mod tests_search;
 #[cfg(test)]

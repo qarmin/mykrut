@@ -91,11 +91,16 @@ fn folders_mix_with_files_when_the_setting_is_off_and_it_is_saved() {
     assert_eq!(names(&h), ["sub", "a.txt", "zz.txt"]);
     h.send(Msg::OpenSettings);
     h.settle();
+    h.click("set-pages-tab-1").unwrap();
+    h.settle();
     h.click("set-folders-first").unwrap();
     h.settle();
     assert_eq!(names(&h), ["a.txt", "sub", "zz.txt"]);
     assert!(!crate::settings::load().folders_first);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("set-pages-tab-2").unwrap();
+    h.settle();
+    assert_eq!(h.app().settings_page, crate::settings_ui::SettingsPage::Behavior);
     h.click("set-single-click").unwrap();
     h.settle();
     assert!(h.app().behavior.single_click);

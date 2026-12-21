@@ -83,6 +83,7 @@ impl FileManager {
             dark_theme: persisted.dark_theme,
             thumb_size_index: persisted.thumb_size,
             settings_open: false,
+            settings_page: crate::settings_ui::SettingsPage::default(),
             bookmarks: crate::bookmarks::load(),
             servers: crate::servers::load(),
             properties: None,

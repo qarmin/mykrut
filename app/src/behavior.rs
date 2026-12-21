@@ -12,6 +12,7 @@ pub struct Behavior {
     /// A plain click opens an item (Nemo and cosmic-files option); Ctrl and Shift clicks still only select.
     pub single_click: bool,
     pub folders_first: bool,
+    pub scripts: crate::script_prompt::ScriptAction,
 }
 
 impl Behavior {
@@ -19,6 +20,7 @@ impl Behavior {
         Self {
             single_click: settings.single_click,
             folders_first: settings.folders_first,
+            scripts: crate::script_prompt::ScriptAction::from_index(settings.executable_scripts),
         }
     }
 }

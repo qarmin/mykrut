@@ -18,7 +18,8 @@ impl FileManager {
             let path = entry.path.clone();
             return self.tab_mut().navigate(path, true);
         }
-        open_external(&entry.path);
+        let path = entry.path.clone();
+        self.open_file(&path);
         Task::none()
     }
 
@@ -43,9 +44,7 @@ impl FileManager {
                 if files.len() >= BULK_OPEN_CONFIRM_AT {
                     self.dialog = Some(Dialog::ConfirmOpen(files));
                 } else {
-                    for path in &files {
-                        open_external(path);
-                    }
+                    self.open_files(&files);
                 }
                 Task::none()
             }
@@ -86,10 +85,12 @@ impl FileManager {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
             Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
             Dialog::ConfirmOpen(paths) => {
-                for path in paths {
-                    open_external(path);
-                }
+                self.open_files(paths);
                 return Task::none();
+            }
+            Dialog::RunScript(_) => {
+                self.dialog = Some(dialog);
+                return self.apply_script(&Msg::RunScript(crate::script_prompt::ScriptChoice::Run));
             }
             _ => {}
         }
@@ -204,7 +205,8 @@ impl FileManager {
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::Network(_)
                 | Dialog::TransferHistory
-                | Dialog::ConfirmOpen(_) => Ok((String::new(), None)),
+                | Dialog::ConfirmOpen(_)
+                | Dialog::RunScript(_) => Ok((String::new(), None)),
             };
             match result {
                 Ok((note, op)) => Msg::Done { note, op },
@@ -253,10 +255,6 @@ fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
         .open(&path)
         .map(|_| path)
         .map_err(|e| format!("{name}: {e}"))
-}
-
-pub(crate) fn open_external(path: &Path) {
-    crate::spawn::open_file(path);
 }
 
 fn block_on<T>(future: impl std::future::Future<Output = Result<T, mykrut_core::FileOpError>>) -> Result<T, String> {

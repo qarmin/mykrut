@@ -55,6 +55,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Rubber band | yes, also from the empty space between icons | yes | yes | yes, list and grid, outline disappears on release |
 | Click model | yes, double click (single click optional) | yes, double click (single click option was removed) | yes, double click or single click option | yes, double click or Enter opens, single click selects; "Open items with a single click" in the settings opens on a plain click (Ctrl / Shift clicks and drags still only select or move) |
 | Modifier clicks | yes, Ctrl toggles, Shift ranges | yes | yes | yes |
+| Executable text files | yes, asks: run, run in terminal, display (setting: ask, run, display) | yes, asks or runs or displays (setting) | to confirm | yes, a script with a shebang and the executable bit asks: Run, Run in Terminal, Display; setting Ask / Run / Open as text on the Behavior tab; binaries run directly; several files opened at once never run a script unasked |
 | Keyboard | yes, arrows, Home / End, Page keys, type-to-find | partial, typing starts a search instead of jumping to a name | yes, arrows; type to search, enter a path or select the first match (setting) | yes, same, Shift extends, type-to-find |
 | Select all, invert, by pattern | yes, all, invert, pattern (Ctrl+S) | yes, all, invert (Ctrl+Shift+I), pattern (Ctrl+S) | partial, select all only | yes, Ctrl+A, Ctrl+Shift+I, Ctrl+S with `*`, `?`, `[...]` and several patterns separated by `;`, case ignored; also in the empty-space menu |
 | Auto scroll while dragging | yes | yes | to confirm | yes, a rubber band or dragged files held near or past the top or bottom edge scroll the list or grid, faster the further out |
@@ -143,7 +144,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Settings storage | yes, dconf / gsettings keys | yes, gsettings | yes, cosmic-config files | yes, one TOML file in the config directory, edited in the settings dialog (Ctrl+,) or by hand |
-| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | partial, one dialog: theme, thumbnail size, item size, hidden files, folders first, single click, menu bar, icon style, automatic refresh, columns; no tabs, so it is at its height limit |
+| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | yes, a dialog with tabs: Appearance (theme, icon style, menu bar), Views (hidden files, folders first, columns, grid item size, thumbnail size), Behavior (single click, executable text files, automatic refresh) |
 | Folder watching | yes, always | yes, always | yes, always (notify with debouncing) | partial, off by default to keep big folders fast, opt-in inotify |
 | Large folders | partial | partial | to confirm | yes, first 2000 entries shown at once, the rest streams in chunks; 100k files measured |
 | Keyboard shortcuts configurable | partial, GTK accelerators | no | no | partial, `~/.config/mykrut/data/shortcuts.toml` binds key chords (`"Ctrl+Alt+N" = "new-window"`) to any menu bar command before the built-in keys, and the menu bar shows them; no editor in the settings |

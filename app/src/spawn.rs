@@ -146,23 +146,37 @@ pub fn open_window(dir: &Path) -> bool {
     }
 }
 
+/// What kind of program a file with an executable bit is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Runnable {
+    Binary,
+    /// A text file starting with a shebang; Nautilus and Nemo ask before running these.
+    Script,
+}
+
 /// A regular file with an executable bit that starts with the ELF magic or a shebang; the magic check keeps data files
 /// that merely carry the bit (FAT and NTFS mounts mark everything) from being run.
-pub fn is_runnable_executable(path: &Path) -> bool {
+pub fn runnable(path: &Path) -> Option<Runnable> {
     use std::{io::Read, os::unix::fs::PermissionsExt};
 
-    let Ok(meta) = std::fs::metadata(path) else {
-        return false;
-    };
+    let meta = std::fs::metadata(path).ok()?;
     if !meta.is_file() || meta.permissions().mode() & 0o111 == 0 {
-        return false;
+        return None;
     }
     let mut head = [0u8; 4];
-    let Ok(read) = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)) else {
-        return false;
-    };
+    let read = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).ok()?;
     let head = head.get(..read).unwrap_or_default();
-    head.starts_with(b"\x7fELF") || head.starts_with(b"#!")
+    if head.starts_with(b"\x7fELF") {
+        Some(Runnable::Binary)
+    } else if head.starts_with(b"#!") {
+        Some(Runnable::Script)
+    } else {
+        None
+    }
+}
+
+pub fn is_runnable_executable(path: &Path) -> bool {
+    runnable(path).is_some()
 }
 
 /// Runs a runnable executable detached in its own folder, otherwise hands the file to the desktop's default handler.
@@ -170,9 +184,110 @@ pub fn open_file(path: &Path) {
     if refuse_in_mock("opening") {
         return;
     }
-    if is_runnable_executable(path) {
-        let cwd = path.parent().unwrap_or_else(|| Path::new("/"));
-        match Command::new(path)
+    if is_runnable_executable(path) && run_detached(path) {
+        return;
+    }
+    open_default(path);
+}
+
+/// How a file was handed to the outside, as recorded by tests instead of starting a process.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    Default,
+    Run,
+    Terminal,
+}
+
+#[cfg(test)]
+thread_local! {
+    pub static LAUNCHED: std::cell::RefCell<Vec<(Launch, PathBuf)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+fn record(launch: Launch, path: &Path) -> bool {
+    LAUNCHED.with(|launched| launched.borrow_mut().push((launch, path.to_path_buf())));
+    true
+}
+
+/// Hands the file to the desktop's default handler, also when it is executable (a script shown in a text editor).
+pub fn open_default(path: &Path) {
+    if refuse_in_mock("opening") {
+        return;
+    }
+    #[cfg(test)]
+    record(Launch::Default, path);
+    #[cfg(not(test))]
+    if let Err(e) = opener::open(path) {
+        warn!(error = %e, path = %path.display(), "open failed");
+    }
+}
+
+/// Runs the program detached in its own folder; false when it could not start.
+pub fn run_executable(path: &Path) -> bool {
+    !refuse_in_mock("running a program") && run_detached(path)
+}
+
+#[cfg(test)]
+fn run_detached(path: &Path) -> bool {
+    record(Launch::Run, path)
+}
+
+#[cfg(not(test))]
+fn run_detached(path: &Path) -> bool {
+    let cwd = path.parent().unwrap_or_else(|| Path::new("/"));
+    match Command::new(path)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(_) => true,
+        Err(e) => {
+            warn!(error = %e, path = %path.display(), "could not run the executable");
+            false
+        }
+    }
+}
+
+/// How an emulator is told which program to run; most take `-e`, the exceptions are listed.
+const TERMINAL_RUN_FLAGS: &[(&str, &[&str])] = &[
+    ("gnome-terminal", &["--"]),
+    ("xfce4-terminal", &["-x"]),
+    ("terminator", &["-x"]),
+    ("kitty", &[]),
+    ("foot", &[]),
+    ("wezterm", &["start", "--"]),
+];
+const DEFAULT_RUN_FLAG: &[&str] = &["-e"];
+
+pub fn terminal_run_args(terminal: &str) -> &'static [&'static str] {
+    TERMINAL_RUN_FLAGS
+        .iter()
+        .find(|(name, _)| *name == terminal)
+        .map_or(DEFAULT_RUN_FLAG, |(_, flags)| flags)
+}
+
+/// Runs the program inside the first terminal emulator found, in the program's folder.
+pub fn run_in_terminal(path: &Path) {
+    if refuse_in_mock("running a program in a terminal") {
+        return;
+    }
+    #[cfg(test)]
+    record(Launch::Terminal, path);
+    #[cfg(not(test))]
+    spawn_in_terminal(path);
+}
+
+#[cfg(not(test))]
+fn spawn_in_terminal(path: &Path) {
+    let cwd = path.parent().unwrap_or_else(|| Path::new("/"));
+    let custom = std::env::var("TERMINAL").ok();
+    for terminal in terminal_candidates(custom.as_deref()) {
+        match Command::new(&terminal)
+            .args(terminal_run_args(&terminal))
+            .arg(path)
             .current_dir(cwd)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -180,12 +295,11 @@ pub fn open_file(path: &Path) {
             .spawn()
         {
             Ok(_) => return,
-            Err(e) => warn!(error = %e, "could not run the executable, using the default handler"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => warn!(error = %e, terminal, "terminal spawn failed"),
         }
     }
-    if let Err(e) = opener::open(path) {
-        warn!(error = %e, path = %path.display(), "open failed");
-    }
+    error!("no terminal emulator found on $PATH");
 }
 
 /// Starts a user script on `selected` in `current`; a thread waits for it so it leaves no zombie behind. False when it
@@ -245,6 +359,14 @@ mod tests {
         assert!(!is_runnable_executable(&file(&dir, "data.txt", b"hello", 0o755)));
         assert!(!is_runnable_executable(&file(&dir, "plain", b"#!/bin/sh\n", 0o644)));
         assert!(!is_runnable_executable(&dir));
+        assert_eq!(
+            runnable(&file(&dir, "prog2", b"\x7fELF....", 0o755)),
+            Some(Runnable::Binary)
+        );
+        assert_eq!(
+            runnable(&file(&dir, "script2", b"#!/bin/sh\n", 0o755)),
+            Some(Runnable::Script)
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -259,6 +381,14 @@ mod tests {
             Some("x-terminal-emulator")
         );
         assert_eq!(terminal_candidates(None).len(), TERMINAL_CANDIDATES.len());
+    }
+
+    #[test]
+    fn every_known_terminal_is_told_which_program_to_run() {
+        assert_eq!(terminal_run_args("gnome-terminal"), ["--"]);
+        assert_eq!(terminal_run_args("kitty"), [] as [&str; 0]);
+        assert_eq!(terminal_run_args("xterm"), ["-e"]);
+        assert_eq!(terminal_run_args("my-own-term"), ["-e"]);
     }
 
     #[test]

@@ -4,12 +4,17 @@
 use std::{path::Path, time::Duration};
 
 use mykrut_core::Op;
-use zelazo::{app::Modifiers, test::Harness, widgets::DropdownInput};
+use zelazo::{
+    app::{Key, Modifiers},
+    test::Harness,
+    widgets::DropdownInput,
+};
 
 use crate::{
     folder_pick::PickMsg,
     model::{Dialog, FileManager, Msg},
     network::{NetworkHost, NetworkState},
+    settings_ui::SettingsPage,
     transfer::{ProgressView, Transfer},
 };
 
@@ -54,6 +59,9 @@ pub mod id {
     pub const UNLOCK: &str = "unlock";
     pub const PROPERTIES: &str = "properties";
     pub const SETTINGS: &str = "settings";
+    pub const SETTINGS_VIEWS: &str = "settings-views";
+    pub const SETTINGS_BEHAVIOR: &str = "settings-behavior";
+    pub const RUN_SCRIPT: &str = "run-script";
     pub const OPEN_WITH: &str = "open-with";
     pub const CONFLICT: &str = "conflict";
     pub const PROGRESS: &str = "progress";
@@ -328,6 +336,14 @@ pub const ALL: &[Screen] = &[
         },
     },
     Screen {
+        id: id::RUN_SCRIPT,
+        about: "the question before an executable text file runs",
+        build: |h, home| {
+            with_selection(h, home, &["script.sh"]);
+            let _ = h.press_key(Key::Enter, Modifiers::NONE);
+        },
+    },
+    Screen {
         id: id::EMPTY_TRASH,
         about: "the empty trash confirmation",
         build: |h, _| h.send(Msg::EmptyTrash),
@@ -400,6 +416,24 @@ pub const ALL: &[Screen] = &[
         build: |h, home| {
             documents(h, home);
             h.send(Msg::OpenSettings);
+        },
+    },
+    Screen {
+        id: id::SETTINGS_VIEWS,
+        about: "the views page of the settings dialog",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::OpenSettings);
+            h.send(Msg::SettingsPage(SettingsPage::Views));
+        },
+    },
+    Screen {
+        id: id::SETTINGS_BEHAVIOR,
+        about: "the behavior page of the settings dialog",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::OpenSettings);
+            h.send(Msg::SettingsPage(SettingsPage::Behavior));
         },
     },
     Screen {

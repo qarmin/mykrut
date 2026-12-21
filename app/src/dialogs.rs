@@ -106,6 +106,7 @@ impl FileManager {
             }
             Dialog::Network(state) => return Self::network_view(cx, state),
             Dialog::TransferHistory => return self.transfer_history_view(cx),
+            Dialog::RunScript(path) => return Self::script_dialog(cx, path),
             Dialog::ConfirmOpen(paths) => {
                 return Self::confirm_view(
                     cx,
