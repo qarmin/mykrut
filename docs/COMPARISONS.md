@@ -35,7 +35,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | History | yes, back / forward / up, Alt+arrows | yes, back / forward, Alt+arrows | yes, back / forward, history menu | yes, per tab and per pane, Alt+arrows, Backspace is up |
 | Sidebar | yes, places, devices, bookmarks, tree mode | partial, places, bookmarks, devices, other locations; no tree | partial, home, recents, favorites, devices, networks, trash; no tree | yes, places, bookmarks, devices with usage bars, servers; Places / Tree switch (Home and File System, lazy subfolders, current folder revealed, a row menu: open, new tab, new window, terminal, bookmark, copy path, properties; dropped files go into the row's folder, resting expands it); tree rows have no icons |
 | Bookmarks | yes, Ctrl+D, edit dialog | yes, Ctrl+D | yes, add to sidebar, rename the label | yes, Ctrl+D, context menu to add; a bookmark's menu renames its label, moves it up or down, removes it |
-| Recent files | yes | yes, Recent | yes, Recents (can be hidden) | yes, "Recent" in the sidebar lists the freedesktop recently used files (newest first, by time of use); no removing from the list |
+| Recent files | yes | yes, Recent | yes, Recents (can be hidden) | yes, "Recent" in the sidebar lists the freedesktop recently used files (newest first, by time of use); "Remove from recent" in the item menu, "Clear list" in the bar and the background menu (the files stay) |
 | Open item location from search or trash | yes | yes | yes, open item location | yes, "Open item location" |
 | Window size, maximized | yes | yes | yes (to confirm) | partial, both restored; window position is not |
 

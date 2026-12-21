@@ -8,11 +8,21 @@ use crate::{
     folder_pick::PickMsg,
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, MenuState, Msg},
+    recent_edit::RecentMsg,
 };
 
 /// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
 const MAX_TEMPLATES: usize = 10;
 const MAX_SCRIPTS: usize = 10;
+const NOT_IN_RECENT: [Action; 7] = [
+    Action::Paste,
+    Action::NewFolder,
+    Action::NewFile,
+    Action::Refresh,
+    Action::OpenTerminal,
+    Action::OpenAsRoot,
+    Action::AddBookmark,
+];
 
 /// What the selection allows, for the enabled state and the wording of the entries.
 #[derive(Clone, Copy)]
@@ -63,6 +73,8 @@ pub enum Action {
     SelectAll,
     SelectMatching,
     InvertSelection,
+    ForgetRecent,
+    ClearRecent,
     /// The template at this index of `MenuState::templates`.
     NewFromTemplate(u8),
     /// The script at this index of `MenuState::scripts`.
@@ -126,6 +138,8 @@ impl Action {
             Self::MoveBookmarkUp => MenuItem::new("Move up"),
             Self::MoveBookmarkDown => MenuItem::new("Move down"),
             Self::RemoveBookmark => MenuItem::new("Remove bookmark").divided().destructive(),
+            Self::ForgetRecent => MenuItem::new("Remove from recent"),
+            Self::ClearRecent => MenuItem::new("Clear recent files").destructive(),
             Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
             Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
             Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
@@ -343,6 +357,14 @@ impl FileManager {
         if row.is_some() && image {
             actions.insert(1, Action::MountImage);
         }
+        if self.in_recent() {
+            // The recent files belong to no folder, so what acts on the current folder is left out.
+            actions.retain(|a| !NOT_IN_RECENT.contains(a));
+            match row {
+                Some(_) => actions.insert(2, Action::ForgetRecent),
+                None => actions = vec![Action::ClearRecent],
+            }
+        }
         self.menu = Some(MenuState {
             at: (x, y),
             actions,
@@ -426,6 +448,8 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
+            Action::ForgetRecent => self.apply(Msg::Recent(RecentMsg::ForgetSelected)),
+            Action::ClearRecent => self.apply(Msg::Recent(RecentMsg::Clear)),
             Action::RemoveBookmark
             | Action::RenameBookmark
             | Action::MoveBookmarkUp

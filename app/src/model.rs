@@ -504,6 +504,7 @@ impl FileManager {
             | Msg::OpenWithRun => return self.apply_open_with(msg),
             Msg::Pick(pick) => return self.apply_pick(pick),
             Msg::Tree(msg) => return self.apply_tree(msg),
+            Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)

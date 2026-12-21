@@ -84,6 +84,7 @@ pub mod id {
     pub const SIDE_TREE: &str = "side-tree";
     pub const SIDE_TREE_MENU: &str = "side-tree-menu";
     pub const SIDE_TREE_DROP: &str = "side-tree-drop";
+    pub const RECENT_MENU: &str = "recent-menu";
 }
 
 pub struct Screen {

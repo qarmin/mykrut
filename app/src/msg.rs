@@ -201,6 +201,7 @@ pub enum Msg {
     StartBulkRename,
     Bulk(crate::bulk::BulkMsg),
     Tree(crate::side_tree::TreeMsg),
+    Recent(crate::recent_edit::RecentMsg),
     Extract,
     ExtractNeedsPassword {
         archives: Vec<PathBuf>,

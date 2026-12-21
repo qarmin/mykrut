@@ -44,6 +44,16 @@ const TREE_MENU_AT: (f32, f32) = (60.0, 160.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::RECENT_MENU,
+        about: "the menu of a recently used file: open, open its location, remove from recent",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::ShowRecent);
+            h.wait_until(WAIT, |a| a.tab().search.as_ref().is_some_and(|s| !s.searching));
+            h.send(Msg::OpenMenu(TREE_MENU_AT.0 + 300.0, TREE_MENU_AT.1, Some(0)));
+        },
+    },
+    Screen {
         id: id::SIDE_TREE,
         about: "the sidebar as a folder tree: Home expanded down to the current folder, Pictures expanded",
         build: side_tree,

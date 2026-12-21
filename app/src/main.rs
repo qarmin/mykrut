@@ -46,6 +46,7 @@ mod preview;
 mod props;
 mod props_tabs;
 mod props_view;
+mod recent_edit;
 mod remote;
 mod screens;
 mod screens_more;

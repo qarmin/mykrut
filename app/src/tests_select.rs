@@ -183,6 +183,23 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
     );
     h.rect("recent-title").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.context_click("t0-row-0").unwrap();
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let forget = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::ForgetRecent)
+        .unwrap();
+    h.send(crate::model::Msg::MenuPick(forget));
+    crate::tests::wait_for(&mut h, "newer.txt forgotten", |app| app.tab().len() == 1);
+    let left = mykrut_core::recent::read(&list, 10).unwrap();
+    assert_eq!(left.len(), 1);
+    assert!(dir.join("newer.txt").exists(), "the file itself stays");
+
+    h.click("recent-clear").unwrap();
+    crate::tests::wait_for(&mut h, "list cleared", |app| app.tab().len() == 0);
+    assert!(mykrut_core::recent::read(&list, 10).unwrap().is_empty());
     h.click("search-close").unwrap();
     h.settle();
     assert!(h.app().tab().search.is_none());

@@ -254,6 +254,10 @@ impl FileManager {
                 [
                     fill(muted("recent-title", "Recently used files")),
                     muted("search-status", format!("{} files", self.tab().len())),
+                    button(cx, "recent-clear", "Clear list")
+                        .ghost()
+                        .disabled(self.tab().len() == 0)
+                        .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear)),
                     button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose),
                 ],
             );
