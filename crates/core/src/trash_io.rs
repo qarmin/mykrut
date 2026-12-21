@@ -232,11 +232,17 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
         return Err(TrashError::DestinationExists(orig));
     }
 
-    std::fs::rename(trashed, &orig).map_err(|source| TrashError::Rename {
-        from: trashed.to_path_buf(),
-        to: orig.clone(),
-        source,
-    })?;
+    match crate::rename_no_replace(trashed, &orig) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(TrashError::DestinationExists(orig)),
+        Err(source) => {
+            return Err(TrashError::Rename {
+                from: trashed.to_path_buf(),
+                to: orig,
+                source,
+            });
+        }
+    }
 
     // Delete the sidecar. If it fails, log but don't fail the restore.
     if let Some(info_dir) = trash_info_dir()

@@ -326,7 +326,8 @@ fn rename(src: &Path, dest: &Path) -> std::io::Result<()> {
     if FORCE_EXDEV.get() {
         return Err(std::io::Error::from_raw_os_error(libc::EXDEV));
     }
-    std::fs::rename(src, dest)
+    // a conflict was resolved before (Overwrite removed the destination), so anything there now appeared meanwhile
+    crate::rename_no_replace(src, dest)
 }
 
 /// Bytes per `std::io::copy` call: small enough for cancel and progress to answer within a moment on a slow disk.

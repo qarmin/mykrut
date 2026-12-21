@@ -99,12 +99,22 @@ pub async fn rename_in_place(src: &Path, new_name: &str) -> Result<PathBuf, File
     if dest == src {
         return Ok(dest);
     }
-    if let Ok(existing) = fs::symlink_metadata(&dest).await
-        && !is_case_change_of_itself(src, &existing, new_name).await
-    {
-        return Err(FileOpError::DestExists(dest));
+    let case_change = match fs::symlink_metadata(&dest).await {
+        Ok(existing) if is_case_change_of_itself(src, &existing, new_name).await => true,
+        Ok(_) => return Err(FileOpError::DestExists(dest)),
+        Err(_) => false,
+    };
+    if case_change {
+        fs::rename(src, &dest).await?;
+    } else {
+        let (from, to) = (src.to_path_buf(), dest.clone());
+        match tokio::task::spawn_blocking(move || crate::rename_no_replace(&from, &to)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(FileOpError::DestExists(dest)),
+            Ok(Err(e)) => return Err(e.into()),
+            Err(join) => return Err(std::io::Error::other(join).into()),
+        }
     }
-    fs::rename(src, &dest).await?;
     info!(from = %src.display(), to = %dest.display(), "rename");
     Ok(dest)
 }

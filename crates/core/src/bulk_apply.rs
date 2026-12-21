@@ -28,7 +28,7 @@ pub fn apply(pairs: &[(PathBuf, PathBuf)]) -> Result<(), BulkApplyError> {
     let mut staged: Vec<(&Path, PathBuf, &Path)> = Vec::with_capacity(pairs.len());
     for (from, to) in pairs {
         let temp = temp_beside(from);
-        if let Err(source) = std::fs::rename(from, &temp) {
+        if let Err(source) = crate::rename_no_replace(from, &temp) {
             restore(&staged, 0);
             return Err(BulkApplyError::Io {
                 path: from.clone(),
@@ -39,14 +39,16 @@ pub fn apply(pairs: &[(PathBuf, PathBuf)]) -> Result<(), BulkApplyError> {
     }
     for (done, (_, temp, to)) in staged.iter().enumerate() {
         // a source of this batch was moved away above, so anything at `to` now came from outside
-        let failure = if std::fs::symlink_metadata(to).is_ok() {
-            Some(BulkApplyError::Exists(to.to_path_buf()))
-        } else {
-            std::fs::rename(temp, to).err().map(|source| BulkApplyError::Io {
-                path: to.to_path_buf(),
-                source,
-            })
-        };
+        let failure = crate::rename_no_replace(temp, to).err().map(|source| {
+            if source.kind() == std::io::ErrorKind::AlreadyExists {
+                BulkApplyError::Exists(to.to_path_buf())
+            } else {
+                BulkApplyError::Io {
+                    path: to.to_path_buf(),
+                    source,
+                }
+            }
+        });
         if let Some(err) = failure {
             restore(&staged, done);
             return Err(err);
@@ -59,12 +61,12 @@ pub fn apply(pairs: &[(PathBuf, PathBuf)]) -> Result<(), BulkApplyError> {
 /// to the original.
 fn restore(staged: &[(&Path, PathBuf, &Path)], committed: usize) {
     for (_, temp, to) in staged.iter().take(committed).rev() {
-        if let Err(err) = std::fs::rename(to, temp) {
+        if let Err(err) = crate::rename_no_replace(to, temp) {
             warn!(?err, to = %to.display(), "bulk rename rollback");
         }
     }
     for (from, temp, _) in staged.iter().rev() {
-        if let Err(err) = std::fs::rename(temp, from) {
+        if let Err(err) = crate::rename_no_replace(temp, from) {
             warn!(?err, from = %from.display(), "bulk rename rollback");
         }
     }
