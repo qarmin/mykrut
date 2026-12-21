@@ -1,21 +1,8 @@
-use std::{
-    path::{Path, PathBuf},
-    time::{Duration, Instant},
-};
+use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 use tokio::fs;
-use tracing::{debug, info, warn};
-
-use crate::copy_progress::CancelFlag;
-
-/// Running totals streamed from [`deep_count`] while it walks a tree.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct DeepCountStats {
-    pub files: u64,
-    pub folders: u64,
-    pub bytes: u64,
-}
+use tracing::{info, warn};
 
 #[derive(Debug, Error)]
 pub enum FileOpError {
@@ -161,70 +148,6 @@ pub fn set_permissions(path: &Path, mode: u32) -> Result<(), FileOpError> {
     std::fs::set_permissions(path, perms)?;
     info!(path = %path.display(), mode = format!("{:o}", mode & 0o7777), "chmod");
     Ok(())
-}
-
-/// Recursive size + file/folder count for a directory, with cancellation
-/// and live progress updates.
-///
-/// - Symlinks are not followed.
-/// - Walks in parallel using jwalk (which sits on top of rayon).
-/// - Permission-denied / I/O errors on individual entries are logged and
-///   skipped; only the partial counts are returned.
-/// - `progress` is invoked at most ~every 120 ms with the running totals.
-///
-/// The root directory itself is not counted as a folder; only its descendants.
-pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountStats) + Send + Sync) -> DeepCountStats {
-    let mut stats = DeepCountStats::default();
-    let mut last_emit = Instant::now();
-    let emit_every = Duration::from_millis(120);
-
-    // Skip the pseudo-filesystems mounted under `/` when summing from above
-    // them: their files report bogus/huge apparent sizes (e.g. /proc/kcore is
-    // ~128 TB) that would wreck a folder total. Pruning at "/" leaves them
-    // intact if the user navigates straight into /proc and asks for its size.
-    let walk = jwalk::WalkDir::new(root)
-        .follow_links(false)
-        .skip_hidden(false)
-        .process_read_dir(|_, dir, (), children| {
-            if dir == Path::new("/") {
-                children.retain(|c| {
-                    c.as_ref()
-                        .map_or(true, |e| !matches!(e.file_name.to_str(), Some("proc" | "sys")))
-                });
-            }
-        });
-
-    for entry in walk {
-        if cancel.is_cancelled() {
-            break;
-        }
-        let entry = match entry {
-            Ok(e) => e,
-            Err(err) => {
-                debug!(?err, "deep-count skipped entry");
-                continue;
-            }
-        };
-        // Don't double-count the root itself.
-        if entry.depth() == 0 {
-            continue;
-        }
-        let ft = entry.file_type();
-        if ft.is_dir() && !ft.is_symlink() {
-            stats.folders += 1;
-        } else if ft.is_file() {
-            stats.files += 1;
-            match entry.metadata() {
-                Ok(m) => stats.bytes += m.len(),
-                Err(err) => debug!(?err, path = %entry.path().display(), "metadata read failed"),
-            }
-        }
-        if last_emit.elapsed() >= emit_every {
-            progress(stats);
-            last_emit = Instant::now();
-        }
-    }
-    stats
 }
 
 /// Produce a unique destination filename inside `dest_dir` for `src_name`.

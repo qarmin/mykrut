@@ -7,6 +7,7 @@ pub mod bulk_rename;
 pub mod checksum;
 pub mod completion;
 pub mod copy_progress;
+pub mod deep_count;
 pub mod disk_space;
 pub mod file_ops;
 pub mod icon_map;
@@ -35,9 +36,10 @@ pub use copy_progress::{
     CancelFlag, Conflict, CopyError, CopyOutcome, Op, PauseFlag, Progress, prescan, run as run_copy,
     run_with as run_copy_with,
 };
+pub use deep_count::{DeepCountStats, deep_count};
 pub use file_ops::{
-    DeepCountStats, FileOpError, create_directory, deep_count, delete_permanently, move_to_trash, rename_in_place,
-    set_permissions, unique_destination, validate_name,
+    FileOpError, create_directory, delete_permanently, move_to_trash, rename_in_place, set_permissions,
+    unique_destination, validate_name,
 };
 pub use icon_map::{icon_for_entry, icon_for_mime, icon_for_xdg_user_dir};
 pub use local_fs::LocalFs;
