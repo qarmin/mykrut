@@ -227,7 +227,12 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             .create_new(true)
             .open(dest)
             .map_err(|e| creation_error(e, dest))?;
+        let (done_before, total_before) = (self.bytes_done, self.bytes_total);
         let copied = self.copy_data(&input, &mut output, src, emitter);
+        // a file that grew or shrank since the prescan: the total follows what was really copied, so the progress
+        // neither passes the end nor stops short of it
+        let counted = self.bytes_done - done_before;
+        self.bytes_total = (total_before + counted).saturating_sub(meta.len()).max(self.bytes_done);
         if !matches!(copied, Ok(true)) {
             // a cancelled or truncated file under the final name would look like a finished copy
             drop(output);
@@ -277,6 +282,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 }
                 pos += n;
                 self.bytes_done += n;
+                self.bytes_total = self.bytes_total.max(self.bytes_done);
                 self.emit(emitter, src.to_path_buf(), false);
             }
         }

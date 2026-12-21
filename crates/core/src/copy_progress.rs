@@ -348,6 +348,12 @@ where
         }
     }
 
+    if cancel.is_cancelled() {
+        cancelled = true;
+    }
+    // Files that changed size between the prescan and their copy, skipped ones and failed ones leave the prescan
+    // total off; a finished run ends at its end.
+    let bytes_total = if cancelled { state.bytes_total } else { state.bytes_done };
     emitter.maybe_emit(
         Progress {
             op,
@@ -355,14 +361,10 @@ where
             files_done: state.files_done,
             files_total: state.files_total,
             bytes_done: state.bytes_done,
-            bytes_total: state.bytes_total,
+            bytes_total,
         },
         true,
     );
-
-    if cancel.is_cancelled() {
-        cancelled = true;
-    }
     let errors = std::mem::take(&mut state.errors);
     let skipped = state.skipped;
     info!(count, errors = errors.len(), cancelled, skipped, "copy/move done");
