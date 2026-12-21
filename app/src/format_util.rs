@@ -33,15 +33,28 @@ pub fn human_duration(d: std::time::Duration) -> String {
     }
 }
 
-/// Minimal "YYYY-MM-DD HH:MM" formatter - no chrono dep.
-/// Good enough for MVP; replace with `time` crate later if locale matters.
+/// "YYYY-MM-DD HH:MM" in the local time zone (the C library's, so `TZ` and `/etc/localtime` apply).
 pub fn human_mtime(t: SystemTime) -> String {
     let Ok(dur) = t.duration_since(UNIX_EPOCH) else {
         return String::new();
     };
     let total = dur.as_secs() as i64;
-    let (y, mo, d, h, mi) = epoch_to_ymdhm(total);
+    ymdhm_text(total + local_offset(total))
+}
+
+fn ymdhm_text(secs: i64) -> String {
+    let (y, mo, d, h, mi) = epoch_to_ymdhm(secs);
     format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}")
+}
+
+/// Seconds east of UTC at the moment `secs`, daylight saving included; 0 when the C library cannot tell.
+fn local_offset(secs: i64) -> i64 {
+    let time: libc::time_t = secs;
+    // SAFETY: an all-zero `tm` is a valid value of the plain C struct, which localtime_r fills in.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: both pointers come from live locals; localtime_r is the reentrant variant and keeps no reference.
+    let filled = unsafe { libc::localtime_r(&raw const time, &raw mut tm) };
+    if filled.is_null() { 0 } else { tm.tm_gmtoff }
 }
 
 // Convert a UNIX timestamp to (year, month, day, hour, minute) in UTC.
@@ -111,6 +124,18 @@ mod tests {
 
     #[test]
     fn mtime_unix_epoch() {
-        assert_eq!(human_mtime(UNIX_EPOCH), "1970-01-01 00:00");
+        assert_eq!(ymdhm_text(0), "1970-01-01 00:00");
+        assert_eq!(ymdhm_text(951_825_600), "2000-02-29 12:00");
+    }
+
+    #[test]
+    fn mtime_is_shifted_by_the_local_offset() {
+        let at = 1_700_000_000;
+        let offset = local_offset(at);
+        assert!(offset.abs() <= 14 * 3600, "{offset}");
+        assert_eq!(
+            human_mtime(UNIX_EPOCH + std::time::Duration::from_secs(at as u64)),
+            ymdhm_text(at + offset)
+        );
     }
 }
