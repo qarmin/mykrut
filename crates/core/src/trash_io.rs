@@ -112,9 +112,24 @@ pub fn deletion_time(trashed: &Path) -> Option<SystemTime> {
 }
 
 /// Replaces the modification time of top-level trashed entries with the time they were deleted.
+/// Runs on every folder listing, so the can is looked up once per parent folder, not per entry.
 pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
-    for entry in entries.iter_mut().filter(|e| TrashCan::of_item(&e.path).is_some()) {
-        if let Some(time) = deletion_time(&entry.path) {
+    let mut last: Option<(Vec<u8>, bool)> = None;
+    for entry in entries {
+        let bytes = entry.path.as_os_str().as_bytes();
+        let parent = bytes
+            .iter()
+            .rposition(|&b| b == b'/')
+            .map_or(&[][..], |slash| bytes.get(..slash).unwrap_or_default());
+        let in_can = match &last {
+            Some((p, in_can)) if p.as_slice() == parent => *in_can,
+            _ => {
+                let in_can = TrashCan::of_item(&entry.path).is_some();
+                last = Some((parent.to_vec(), in_can));
+                in_can
+            }
+        };
+        if in_can && let Some(time) = deletion_time(&entry.path) {
             entry.mtime = time;
         }
     }

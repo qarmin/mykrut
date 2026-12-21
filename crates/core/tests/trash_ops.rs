@@ -61,6 +61,20 @@ fn a_volume_trash_resolves_relative_paths_and_restores(root: &Path) {
     assert!(trash_io::is_in_trash(&item));
     assert!(!trash_io::is_in_trash(&vol.join("docs")));
     assert!(trash_io::deletion_time(&item).is_some());
+    fs::write(vol.join("docs/plain.txt"), b"plain").unwrap();
+    let mut entries = mykrut_core::LocalFs::list_sync(&vol.join("docs")).unwrap();
+    entries.extend(mykrut_core::LocalFs::list_sync(&can.join("files")).unwrap());
+    let before: Vec<_> = entries.iter().map(|e| e.mtime).collect();
+    trash_io::apply_deletion_times(&mut entries);
+    for (entry, old) in entries.iter().zip(before) {
+        let expected = if entry.path == item {
+            trash_io::deletion_time(&item).unwrap()
+        } else {
+            old
+        };
+        assert_eq!(entry.mtime, expected, "{}", entry.path.display());
+    }
+    fs::remove_file(vol.join("docs/plain.txt")).unwrap();
     assert_eq!(
         trash_io::original_path_for(&item).unwrap(),
         vol.join("docs/report%.txt")
