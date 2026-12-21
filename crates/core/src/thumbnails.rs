@@ -25,10 +25,13 @@ use md5::{Digest, Md5};
 use thiserror::Error;
 use tracing::{debug, warn};
 
+mod cache_file;
 mod media;
 #[cfg(test)]
 mod tests;
 
+use cache_file::write_png;
+pub use cache_file::{Origin, is_cache_fresh};
 pub use media::{generate_audio, generate_pdf, generate_video, render_pdf_page, video_frame};
 
 #[derive(Debug, Error)]
@@ -110,7 +113,20 @@ impl ThumbSize {
 }
 
 pub fn cache_root() -> Option<PathBuf> {
-    Some(dirs::cache_dir()?.join("thumbnails"))
+    Some(cache_home()?.join("thumbnails"))
+}
+
+#[cfg(not(test))]
+fn cache_home() -> Option<PathBuf> {
+    dirs::cache_dir()
+}
+
+/// Tests keep away from the user's real thumbnail cache.
+#[cfg(test)]
+fn cache_home() -> Option<PathBuf> {
+    // the workspace root without `..`, so paths below it compare equal before and after canonicalising
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2)?;
+    Some(workspace.join("tmp/test_out/core/cache"))
 }
 
 /// True if `path` already lives inside the freedesktop thumbnail cache.
@@ -167,16 +183,6 @@ pub fn too_small_path_for(uri: &str, size: ThumbSize) -> Option<PathBuf> {
     Some(cache_root()?.join("too-small").join(size.dir()).join(md5_hex(uri)))
 }
 
-/// True if `thumb` exists and is at least as recent as the source's mtime.
-/// (Strict spec-compliance would read the PNG tEXt `Thumb::MTime` chunk; the
-/// mtime heuristic is good enough for now and matches most file managers.)
-pub fn is_cache_fresh(thumb: &Path, source_mtime: SystemTime) -> bool {
-    match std::fs::metadata(thumb).and_then(|m| m.modified()) {
-        Ok(tm) => tm >= source_mtime,
-        Err(_) => false,
-    }
-}
-
 /// Decode an image file and write a `size`-px thumbnail to the freedesktop cache.
 /// Returns the path to the cached thumbnail. Re-uses an existing fresh cache entry.
 pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
@@ -220,7 +226,14 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    write_png(&thumb.image, &target)?;
+    write_png(
+        &thumb.image,
+        &target,
+        Origin {
+            uri: &uri,
+            mtime: src_mtime,
+        },
+    )?;
 
     debug!(target = %target.display(), source = %canonical.display(), "thumbnail written");
     Ok(target)
@@ -307,18 +320,14 @@ fn classify(src: &Path) -> Kind {
     Kind::Other
 }
 
-fn write_png(image: &Image, target: &Path) -> Result<()> {
-    let bytes = image.to_png()?;
-    std::fs::write(target, bytes).map_err(|source| ThumbnailError::Save {
-        path: target.to_path_buf(),
-        source,
-    })
-}
-
 /// Downsizes to fit `size` (never enlarges) and writes a PNG.
-fn write_fitted(image: &Image, size: ThumbSize, target: &Path) -> Result<()> {
+fn write_fitted(image: &Image, size: ThumbSize, target: &Path, origin: Origin<'_>) -> Result<()> {
     let dim = size.pixels();
-    write_png(&image.resize_to_fit(dim, dim, imagia::ops::Filter::Lanczos3)?, target)
+    write_png(
+        &image.resize_to_fit(dim, dim, imagia::ops::Filter::Lanczos3)?,
+        target,
+        origin,
+    )
 }
 
 fn mark_failed(src: &Path, app_name: &str) -> Result<()> {

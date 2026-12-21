@@ -100,9 +100,36 @@ fn generate_image_creates_thumbnail() {
     let opened = imagia::decode_file(&thumb).unwrap();
     assert!(opened.width() <= 128 && opened.height() <= 128);
 
-    // Re-generate: should hit the cache (mtime ≥ source).
+    // Re-generate: should hit the cache (Thumb::MTime is the source's).
     let again = generate_image(&src, ThumbSize::Normal).unwrap();
     assert_eq!(again, thumb);
+
+    // What the freedesktop specification asks of every thumbnail: the origin chunks and mode 0600.
+    let text = imagia::png_text::read(&fs::read(&thumb).unwrap()).unwrap();
+    let canonical = fs::canonicalize(&src).unwrap();
+    let mtime = fs::metadata(&canonical).unwrap().modified().unwrap();
+    let secs = mtime
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        .to_string();
+    assert!(
+        text.contains(&("Thumb::URI".to_owned(), file_uri(&canonical))),
+        "{text:?}"
+    );
+    assert!(text.contains(&("Thumb::MTime".to_owned(), secs)), "{text:?}");
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(fs::metadata(&thumb).unwrap().permissions().mode() & 0o777, 0o600);
+    // A source replaced by an older file (a restored backup) makes the thumbnail stale, not only a newer one.
+    let older = mtime - std::time::Duration::from_hours(24);
+    fs::File::options()
+        .write(true)
+        .open(&src)
+        .unwrap()
+        .set_modified(older)
+        .unwrap();
+    assert!(!is_cache_fresh(&thumb, older));
+    assert!(is_cache_fresh(&thumb, mtime));
 
     let _ = fs::remove_dir_all(&dir);
     // Clean up cache entry so the test is self-contained.

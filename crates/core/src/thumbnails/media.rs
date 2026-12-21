@@ -1,9 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use imagia::{ColorType, Image};
-use tracing::{debug, warn};
+use tracing::debug;
 
-use super::{Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, is_cache_fresh, write_fitted, write_png};
+use super::{
+    Origin, Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, is_cache_fresh, write_fitted, write_png,
+};
 
 /// Seconds into a video the preview frame is taken from, when the video is that long.
 const VIDEO_FRAME_SEEK_SECS: &str = "1";
@@ -105,7 +107,15 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     // pixelated when downsized into the XL gallery tile.
     let scale = (size.pixels() as f32 / 512.0).clamp(0.25, 2.0);
     let image = render_pdf_page(&canonical, scale)?;
-    write_fitted(&image, size, &target)?;
+    write_fitted(
+        &image,
+        size,
+        &target,
+        Origin {
+            uri: &uri,
+            mtime: src_mtime,
+        },
+    )?;
     debug!(target = %target.display(), "pdf thumbnail written");
     Ok(target)
 }
@@ -150,7 +160,15 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         path: canonical.clone(),
         source,
     })?;
-    write_fitted(&image, size, &target)?;
+    write_fitted(
+        &image,
+        size,
+        &target,
+        Origin {
+            uri: &uri,
+            mtime: src_mtime,
+        },
+    )?;
 
     debug!(target = %target.display(), source = %canonical.display(), "audio thumbnail written");
     Ok(target)
@@ -170,11 +188,14 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         std::fs::create_dir_all(p)?;
     }
 
+    let mut frame = target.as_os_str().to_owned();
+    frame.push(".frame.png");
+    let frame = PathBuf::from(frame);
     let status = std::process::Command::new("ffmpegthumbnailer")
         .arg("-i")
         .arg(&canonical)
         .arg("-o")
-        .arg(&target)
+        .arg(&frame)
         .arg("-s")
         .arg(size.pixels().to_string())
         .arg("-q")
@@ -187,15 +208,18 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         .stderr(std::process::Stdio::null())
         .status();
 
-    match status {
-        Ok(s) if s.success() && target.exists() => {
+    let origin = Origin {
+        uri: &uri,
+        mtime: src_mtime,
+    };
+    let result = match status {
+        Ok(s) if s.success() && frame.exists() => {
             // Bake the film-strip overlay into the cached PNG so the gallery
             // can tell at a glance which thumbnails are videos.
-            if let Err(err) = apply_film_strip(&target) {
-                warn!(?err, target = %target.display(), "film strip overlay failed");
-            }
-            debug!(target = %target.display(), "video thumbnail written");
-            Ok(target)
+            with_film_strip(&frame, &target, origin).map(|()| {
+                debug!(target = %target.display(), "video thumbnail written");
+                target
+            })
         }
         Ok(s) => Err(ThumbnailError::ToolFailed {
             tool: "ffmpegthumbnailer",
@@ -203,22 +227,25 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         }),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(ThumbnailError::ToolMissing("ffmpegthumbnailer")),
         Err(err) => Err(err.into()),
-    }
+    };
+    let _ = std::fs::remove_file(&frame);
+    result
 }
 
 /// Paint a film-strip border onto the freshly rendered video thumbnail:
 /// solid black bars on the left + right edges with evenly-spaced light
 /// "sprocket holes". Mirrors the Nemo / GNOME-Files convention so users
 /// can tell videos apart from images at a glance.
-fn apply_film_strip(target: &Path) -> Result<()> {
-    let decoded = imagia::decode_file(target)?;
+fn with_film_strip(frame: &Path, target: &Path, origin: Origin<'_>) -> Result<()> {
+    let decoded = imagia::decode_file(frame)?;
     let (w, h) = (decoded.width(), decoded.height());
     let mut img = Rgba8 {
         width: w,
         data: decoded.into_rgba8(),
     };
     if w < 24 || h < 24 {
-        return Ok(()); // too small to make sense
+        // too small for a strip to make sense
+        return write_png(&Image::from_u8(w, h, ColorType::Rgba, img.data)?, target, origin);
     }
 
     // Strip width: ~9 % of image width, clamped to a sensible range.
@@ -266,7 +293,7 @@ fn apply_film_strip(target: &Path) -> Result<()> {
     }
 
     let (h, data) = (h, img.data);
-    write_png(&Image::from_u8(w, h, ColorType::Rgba, data)?, target)
+    write_png(&Image::from_u8(w, h, ColorType::Rgba, data)?, target, origin)
 }
 
 struct Rgba8 {
