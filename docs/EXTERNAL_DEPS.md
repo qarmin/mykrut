@@ -52,7 +52,7 @@ State of the local zelazo checkout (branch `update`) and the local imagia checko
 - No convenient `Image` constructor from a ready RGBA buffer with a stride; for zelazo `zelazo-scene` had to be added just for `Rgba8Image`.
 - No API "thumbnail to a size in memory and on disk in one call": `generate_or_fail` writes a PNG into the freedesktop cache and then it is decoded a second time into memory.
 - `imagia::Batch` was considered for thumbnail jobs and not used: the limit of jobs in flight in `thumbs.rs` already bounds the threads, and `Batch` would delay the results of single items. A variant returning results as a stream would be more convenient.
-- The `raw` feature is on: +0.7 MB (38.9 to 39.6 MB), +1 minute of compile time. The release size of 37-40 MB is mostly wgpu, all imagia codecs and hayro; neither zelazo nor imagia offers an easy way to slim down for a file manager (a few formats are enough).
+- The `raw` feature is on: +0.7 MB (38.9 to 39.6 MB), +1 minute of compile time. The release size of 37-40 MB is mostly wgpu, the imagia decoders and hayro. mykrut lists the imagia codecs one by one instead of `common`, which would also build the vendored rav1e AVIF encoder (`avif-encode`) that a file manager never uses.
 
 ## Other dependencies (with workarounds)
 
