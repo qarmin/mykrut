@@ -29,6 +29,8 @@ pub enum FileOpError {
     IntoItself(PathBuf),
     #[error("special file (pipe, socket or device) not copied: {0}")]
     SpecialFile(PathBuf),
+    #[error("the target file system does not allow this name (FAT and exFAT refuse \\ : * ? \" < > |): {0}")]
+    NameNotAllowed(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]

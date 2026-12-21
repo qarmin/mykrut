@@ -160,7 +160,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             let created = match std::fs::create_dir(dest) {
                 Ok(()) => true,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dest.is_dir() => false,
-                Err(e) => return Err(e.into()),
+                Err(e) => return Err(creation_error(e, dest)),
             };
             for entry in std::fs::read_dir(src)? {
                 let entry = match entry {
@@ -225,7 +225,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let input = std::fs::File::open(src)?;
         // O_EXCL: the destination was resolved before (a free name or a temporary one), so a symlink that raced into
         // place is refused instead of written through.
-        let mut output = std::fs::OpenOptions::new().write(true).create_new(true).open(dest)?;
+        let mut output = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(dest)
+            .map_err(|e| creation_error(e, dest))?;
         let copied = self.copy_data(&input, &mut output, src, emitter);
         if !matches!(copied, Ok(true)) {
             // a cancelled or truncated file under the final name would look like a finished copy
@@ -290,7 +294,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     fn copy_symlink(src: &Path, dest: &Path) -> Result<(), FileOpError> {
         let target = std::fs::read_link(src)?;
         #[cfg(unix)]
-        std::os::unix::fs::symlink(target, dest)?;
+        std::os::unix::fs::symlink(target, dest).map_err(|e| creation_error(e, dest))?;
         #[cfg(windows)]
         {
             let _ = target;
@@ -454,6 +458,15 @@ fn refuse_special(src: &Path, meta: &Metadata) -> Result<(), FileOpError> {
     Ok(())
 }
 
+/// Creating an entry fails with EINVAL only for a name the file system cannot store (FAT, exFAT, NTFS via ntfs3).
+fn creation_error(e: std::io::Error, dest: &Path) -> FileOpError {
+    if e.raw_os_error() == Some(libc::EINVAL) {
+        FileOpError::NameNotAllowed(dest.to_path_buf())
+    } else {
+        e.into()
+    }
+}
+
 /// A hidden name beside `dest` for the data that replaces it.
 fn part_path(dest: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -475,4 +488,18 @@ const COPY_CHUNK: u64 = 4 << 20;
 
 fn is_same_entry(a: &Metadata, b: &Metadata) -> bool {
     a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_einval_on_create_means_a_refused_name() {
+        let dest = Path::new("/mnt/stick/a:b");
+        let refused = creation_error(std::io::Error::from_raw_os_error(libc::EINVAL), dest);
+        assert!(matches!(refused, FileOpError::NameNotAllowed(p) if p == dest));
+        let denied = creation_error(std::io::Error::from_raw_os_error(libc::EACCES), dest);
+        assert!(matches!(denied, FileOpError::Io(_)));
+    }
 }
