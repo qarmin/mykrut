@@ -243,3 +243,55 @@ fn profiled_frames(h: &mut zelazo::test::Harness<crate::model::FileManager>, ste
         h.frame().unwrap();
     }
 }
+
+/// Where the start of a window on a big folder goes: model, harness (fonts, theme), listing, folder counts.
+#[test]
+#[ignore = "benchmark, needs PERF_DIR with many files"]
+fn startup_split() {
+    use zelazo::test::Harness;
+    let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
+    let dir = dir.canonicalize().unwrap();
+    crate::tests::isolate_cache();
+    let t = Instant::now();
+    let mut app = crate::model::FileManager::new(dir);
+    app.tab_mut().mode = crate::tab::ViewMode::List;
+    println!("FileManager::new   {:>8.1} ms", ms(t));
+    let inbox = app.inbox.clone();
+    let shared = app.thumbs.shared.clone();
+    let t = Instant::now();
+    let theme = crate::settings_ui::theme_for(app.dark_theme, app.text_scale());
+    let mut h = Harness::new(app)
+        .theme(theme)
+        .size(900, 600)
+        .listen(&inbox)
+        .assets(crate::icons::assets(shared));
+    println!("Harness::new       {:>8.1} ms", ms(t));
+    let t = Instant::now();
+    h.send(Msg::Refresh);
+    println!("Refresh dispatch   {:>8.1} ms", ms(t));
+    let t = Instant::now();
+    h.settle();
+    println!("settle (listing)   {:>8.1} ms", ms(t));
+    let t = Instant::now();
+    h.wait_until(std::time::Duration::from_secs(20), |app| app.counts_pending() == 0);
+    println!("folder counts      {:>8.1} ms", ms(t));
+    let t = Instant::now();
+    h.frame().unwrap();
+    println!("first frame        {:>8.1} ms", ms(t));
+}
+
+/// The listing of a big folder from `Msg::Refresh` until it settles, for a profiler (callgrind
+/// `--toggle-collect='*profiled_listing*'` on the `rdebug` test binary with `listing_profile --ignored`).
+#[test]
+#[ignore = "profiling target, needs PERF_DIR with many files"]
+fn listing_profile() {
+    let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
+    let mut h = harness(&dir.canonicalize().unwrap());
+    profiled_listing(&mut h);
+}
+
+#[inline(never)]
+fn profiled_listing(h: &mut zelazo::test::Harness<crate::model::FileManager>) {
+    h.send(Msg::Refresh);
+    h.settle();
+}
