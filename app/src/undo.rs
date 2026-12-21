@@ -1,6 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
-use mykrut_core::trash_io::restore_by_original;
+use mykrut_core::{CancelFlag, Op, trash_io::restore_by_original};
 use zelazo::app::Task;
 
 use crate::model::{FileManager, Msg};
@@ -30,10 +33,48 @@ pub enum UndoOp {
 }
 
 fn rename_path(from: &Path, to: &Path) -> Result<(), String> {
+    match mykrut_core::rename_no_replace(from, to) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(format!("{} already exists", to.display())),
+        Err(e) if e.kind() == ErrorKind::CrossesDevices => move_across(from, to),
+        Err(e) => Err(format!("{}: {e}", from.display())),
+    }
+}
+
+/// A move back over a file system boundary: copy and remove through the transfer engine, then give the result the
+/// recorded name (the engine keeps the source name and avoids clashes).
+fn move_across(from: &Path, to: &Path) -> Result<(), String> {
     if std::fs::symlink_metadata(to).is_ok() {
         return Err(format!("{} already exists", to.display()));
     }
-    std::fs::rename(from, to).map_err(|e| format!("{}: {e}", from.display()))
+    let dest_dir = to
+        .parent()
+        .ok_or_else(|| format!("{} has no parent folder", to.display()))?;
+    let outcome = mykrut_core::run_copy(&[from.to_path_buf()], dest_dir, Op::Move, &CancelFlag::new(), |_| {});
+    if let Some(err) = outcome.errors.first() {
+        return Err(format!("{}: {}", err.path.display(), err.message));
+    }
+    match outcome.dests.first() {
+        Some((_, landed)) if landed != to => {
+            mykrut_core::rename_no_replace(landed, to).map_err(|e| format!("{}: {e}", landed.display()))
+        }
+        Some(_) => Ok(()),
+        None => Err(format!("{} was not moved", from.display())),
+    }
+}
+
+/// Every pair at once through temporary names, so names exchanged inside the batch (a -> b, b -> a) can be reversed.
+fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
+    mykrut_core::bulk_apply::apply(pairs).map_err(|e| e.to_string())
+}
+
+fn rename_pairs(ops: &[UndoOp]) -> Option<Vec<(PathBuf, PathBuf)>> {
+    ops.iter()
+        .map(|op| match op {
+            UndoOp::Rename { from, to } => Some((from.clone(), to.clone())),
+            _ => None,
+        })
+        .collect()
 }
 
 fn trash(paths: &[PathBuf]) -> Result<(), String> {
@@ -55,7 +96,10 @@ impl UndoOp {
             Self::Trash { paths } => restore(paths),
             Self::Move { pairs } => pairs.iter().try_for_each(|(src, dest)| rename_path(dest, src)),
             Self::Copy { dests } => trash(dests),
-            Self::Batch(ops) => ops.iter().rev().try_for_each(Self::undo),
+            Self::Batch(ops) => match rename_pairs(ops) {
+                Some(pairs) => rename_all(&pairs.into_iter().map(|(from, to)| (to, from)).collect::<Vec<_>>()),
+                None => ops.iter().rev().try_for_each(Self::undo),
+            },
         }
     }
 
@@ -66,7 +110,10 @@ impl UndoOp {
             Self::Trash { paths } => trash(paths),
             Self::Move { pairs } => pairs.iter().try_for_each(|(src, dest)| rename_path(src, dest)),
             Self::Copy { dests } => restore(dests),
-            Self::Batch(ops) => ops.iter().try_for_each(Self::redo),
+            Self::Batch(ops) => match rename_pairs(ops) {
+                Some(pairs) => rename_all(&pairs),
+                None => ops.iter().try_for_each(Self::redo),
+            },
         }
     }
 }
@@ -144,5 +191,73 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = crate::tests::test_root().join(format!("undo-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_batch_of_renames_that_swaps_names_undoes_and_redoes() {
+        let dir = scratch("swap");
+        let (a, b) = (dir.join("a"), dir.join("b"));
+        fs::write(&a, "was a").unwrap();
+        fs::write(&b, "was b").unwrap();
+        let pairs = vec![(a.clone(), b.clone()), (b.clone(), a.clone())];
+        rename_all(&pairs).unwrap();
+        let op = UndoOp::Batch(
+            pairs
+                .into_iter()
+                .map(|(from, to)| UndoOp::Rename { from, to })
+                .collect(),
+        );
+        assert_eq!(fs::read_to_string(&a).unwrap(), "was b");
+        op.undo().unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "was a");
+        assert_eq!(fs::read_to_string(&b).unwrap(), "was b");
+        op.redo().unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "was b");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn undo_never_replaces_a_file_created_meanwhile() {
+        let dir = scratch("clobber");
+        let (old, new) = (dir.join("old"), dir.join("new"));
+        fs::write(&new, "renamed").unwrap();
+        fs::write(&old, "made later").unwrap();
+        let err = UndoOp::Rename {
+            from: old.clone(),
+            to: new,
+        }
+        .undo()
+        .unwrap_err();
+        assert!(err.contains("already exists"), "{err}");
+        assert_eq!(fs::read_to_string(&old).unwrap(), "made later");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_cross_device_fallback_restores_the_recorded_name() {
+        let dir = scratch("across");
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::create_dir_all(dir.join("dest/tree (1)")).unwrap();
+        fs::write(dir.join("dest/tree (1)/f"), "inside").unwrap();
+        fs::create_dir_all(dir.join("dest/tree")).unwrap();
+        move_across(&dir.join("dest/tree (1)"), &dir.join("src/tree")).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("src/tree/f")).unwrap(), "inside");
+        assert!(!dir.join("dest/tree (1)").exists());
+        assert!(move_across(&dir.join("dest/tree"), &dir.join("src/tree")).is_err());
+        fs::remove_dir_all(dir).unwrap();
     }
 }
