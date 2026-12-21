@@ -166,6 +166,12 @@ impl Command {
     }
 
     pub(crate) fn item(self, app: &FileManager) -> MenuItem {
+        let step_label = |verb: &str, op: Option<&crate::undo::UndoOp>| match op {
+            Some(op) => format!("{verb} {}", op.what()),
+            None => verb.to_owned(),
+        };
+        let undo_label = step_label("Undo", app.undo_stack.last());
+        let redo_label = step_label("Redo", app.redo_stack.last());
         let (label, keys): (&str, &str) = match self {
             Self::NewWindow => ("New window", ""),
             Self::NewTab => ("New tab", "Ctrl+T"),
@@ -174,8 +180,8 @@ impl Command {
             Self::ConnectServer => ("Connect to server...", ""),
             Self::Properties => ("Properties", "Ctrl+I"),
             Self::CloseTab => ("Close tab", "Ctrl+W"),
-            Self::Undo => ("Undo", "Ctrl+Z"),
-            Self::Redo => ("Redo", "Ctrl+Y"),
+            Self::Undo => (undo_label.as_str(), "Ctrl+Z"),
+            Self::Redo => (redo_label.as_str(), "Ctrl+Y"),
             Self::Cut => ("Cut", "Ctrl+X"),
             Self::Copy => ("Copy", "Ctrl+C"),
             Self::Paste => ("Paste", "Ctrl+V"),
@@ -239,6 +245,8 @@ impl Command {
             Self::Paste => app.clipboard.is_none(),
             Self::CloseTab => app.tabs.len() < 2,
             Self::Transfers => app.transfer_history.is_empty(),
+            Self::Undo => app.undo_stack.is_empty(),
+            Self::Redo => app.redo_stack.is_empty(),
             _ => false,
         })
     }
@@ -322,6 +330,8 @@ impl FileManager {
             self.clipboard.is_some(),
             self.tabs.len() < 2,
             self.transfer_history.is_empty(),
+            self.undo_stack.last().map(crate::undo::UndoOp::what),
+            self.redo_stack.last().map(crate::undo::UndoOp::what),
             self.bookmarks
                 .entries
                 .iter()

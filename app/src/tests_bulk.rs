@@ -40,6 +40,12 @@ fn f2_on_several_items_renames_them_by_find_and_replace() {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "Trip 2.jpg")
     });
     assert!(dir.join("Trip 1.jpg").exists() && dir.join("notes.txt").exists() && dir.join("sub").is_dir());
+    h.click("menubar-1").unwrap();
+    h.settle();
+    assert_eq!(h.text("menubar-1-menu-item-0-label").unwrap(), "Undo rename");
+    assert_eq!(h.text("menubar-1-menu-item-1-label").unwrap(), "Redo");
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
     h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
     wait_for(&mut h, "undo", |app| {
         !app.tab().loading && app.tab().entries().any(|e| e.name() == "IMG_1.jpg")

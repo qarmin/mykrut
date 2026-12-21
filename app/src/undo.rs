@@ -89,6 +89,22 @@ fn restore(paths: &[PathBuf]) -> Result<(), String> {
 }
 
 impl UndoOp {
+    /// What the step did, for the Undo and Redo entries of the Edit menu.
+    pub fn what(&self) -> &'static str {
+        match self {
+            Self::Rename { .. } => "rename",
+            Self::Create { .. } => "create",
+            Self::Trash { .. } => "move to trash",
+            Self::Move { .. } => "move",
+            Self::Copy { .. } => "copy",
+            Self::Batch(ops) => {
+                let mut kinds = ops.iter().map(Self::what);
+                let first = kinds.next().unwrap_or("changes");
+                if kinds.all(|k| k == first) { first } else { "changes" }
+            }
+        }
+    }
+
     pub fn undo(&self) -> Result<(), String> {
         match self {
             Self::Rename { from, to } => rename_path(to, from),
@@ -205,6 +221,21 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_step_is_named_by_what_all_its_parts_did() {
+        let rename = || UndoOp::Rename {
+            from: PathBuf::from("a"),
+            to: PathBuf::from("b"),
+        };
+        let create = || UndoOp::Create {
+            path: PathBuf::from("c"),
+        };
+        assert_eq!(UndoOp::Batch(vec![rename(), rename()]).what(), "rename");
+        assert_eq!(UndoOp::Batch(vec![create()]).what(), "create");
+        assert_eq!(UndoOp::Batch(vec![rename(), create()]).what(), "changes");
+        assert_eq!(UndoOp::Batch(Vec::new()).what(), "changes");
     }
 
     #[test]
