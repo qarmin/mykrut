@@ -147,7 +147,7 @@ impl FileManager {
                 .iter()
                 .enumerate()
                 .map(|(i, host)| {
-                    button(cx, &format!("network-host-{i}"), host.name.clone())
+                    button(cx, format!("network-host-{i}"), host.name.clone())
                         .align(TextAlign::Start)
                         .ghost()
                         .on_press(Msg::NetworkOpen(host.uri.clone()))

@@ -38,6 +38,8 @@ pub enum AppError {
     UnknownOption { arg: String },
     #[error("--explore is not supported yet")]
     ExploreUnsupported,
+    #[error("--film is not supported yet")]
+    FilmUnsupported,
     #[error(transparent)]
     Cli(#[from] CliError),
     #[error(transparent)]
@@ -162,6 +164,7 @@ pub fn run() -> Result<()> {
             cli::serve(Server::new(headless(&dir, &common, &options)?), how)?;
         }
         Mode::Explore(_) => return Err(AppError::ExploreUnsupported),
+        Mode::Film(_) => return Err(AppError::FilmUnsupported),
     }
     crate::mock::cleanup();
     Ok(())

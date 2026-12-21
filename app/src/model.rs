@@ -156,7 +156,10 @@ impl FileManager {
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size)),
             item_size: persisted.grid_px.clamp(64, 256),
-            row_px: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1).round(),
+            row_px: persisted
+                .list_row_px
+                .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1)
+                .round(),
             themed_text_size: 0,
             row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
             item_exact: persisted.grid_px.clamp(64, 256) as f32,
@@ -438,7 +441,8 @@ impl FileManager {
             Msg::MenuPick(index) => {
                 let menu = self.menu.take();
                 let action = menu.as_ref().and_then(|m| m.actions.get(index).copied());
-                if let (Some(crate::menu::Action::RemoveBookmark), Some(path)) = (action, menu.and_then(|m| m.bookmark)) {
+                if let (Some(crate::menu::Action::RemoveBookmark), Some(path)) = (action, menu.and_then(|m| m.bookmark))
+                {
                     return self.apply(Msg::RemoveBookmark(path));
                 }
                 return action.map_or_else(Task::none, |a| self.run_action(a));
@@ -603,7 +607,9 @@ impl FileManager {
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
-            Msg::ApplyTheme => return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale())),
+            Msg::ApplyTheme => {
+                return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));
+            }
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
             Msg::SearchOpen
             | Msg::SearchClose

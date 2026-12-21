@@ -9,7 +9,7 @@ version = "0.1.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
-zelazo = { git = "https://github.com/qarmin/zelazo", branch = "fxes", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "wayland-csd", "system-fonts", "svg", "protocol", "test"] }
+zelazo = { path = "../zelazo/crates/zelazo", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "wayland-csd", "system-fonts", "svg", "protocol", "test"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -29,7 +29,7 @@ trash = "5"
 opener = "0.9"
 serde = { version = "1", features = ["derive"] }
 toml = "1.1"
-imagia = { version = "0.2.0", features = ["common", "resize", "catch-panics", "metadata", "raw"] }
+imagia = { path = "../imagia", features = ["common", "resize", "catch-panics", "metadata", "raw"] }
 md-5 = "0.11"
 hayro = "0.10"
 lofty = "0.26"
@@ -40,6 +40,10 @@ lexical-sort = "0.3"
 rayon = "1"
 zbus = "6"
 futures-lite = "2"
+
+# zelazo's crates ask for imagia from crates.io; the patch makes them and mykrut share the local checkout
+[patch.crates-io]
+imagia = { path = "../imagia" }
 
 [profile.release]
 opt-level = 3

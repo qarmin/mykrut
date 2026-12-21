@@ -11,4 +11,5 @@
 - Thumbnails are loaded asynchronously by imagia under a memory budget, so a folder with 100k files does not block the UI (numbers in `docs/PERFORMANCE.md`).
 - Devices are managed through `lsblk` and `udisksctl`.
 - `--mock` (`MYKRUT_MOCK=1`, `just mock`) runs on generated sample data and touches no real files, so destructive operations can be tried safely.
-- zelazo is a git dependency; problems found in it and in imagia are collected in `docs/EXTERNAL_DEPS.md`.
+- zelazo and imagia are path dependencies on the local checkouts next to this repo, so mykrut can drive changes in both libraries without waiting for a push or a release; problems found in them are collected in `docs/EXTERNAL_DEPS.md`.
+- imagia is the only image library (decoding, thumbnails, EXIF) and zelazo-svg (through imagia) the only SVG one. Two image crates stay in the tree transitively and are accepted: `png` and `zune-jpeg` come with hayro (the PDF first-page renderer forces `vello_cpu/png`, and `zune-jpeg` decodes JPEG streams inside PDFs; replacing them means forking hayro or writing a PDF renderer), and `tiny-skia` comes with winit's Adwaita title bar on GNOME Wayland (zelazo's `wayland-csd` feature; without it GNOME shows a bare frame).

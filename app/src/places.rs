@@ -76,7 +76,7 @@ impl FileManager {
         context: Option<PlaceMenu>,
     ) -> Element<Msg> {
         let key = format!("place-{index}");
-        let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start);
+        let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start).ellipsis();
         b = if active { b.secondary() } else { b.ghost() };
         let b = b
             .with_icon(icons::themed(format!("{key}-icon"), icon, 18))

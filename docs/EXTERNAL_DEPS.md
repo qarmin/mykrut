@@ -1,6 +1,6 @@
 # External dependencies: only what is still not fixed
 
-State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (node hover only from the wheel, `Harness::wait_until`, `assert_no_visual_change`, Alt/Meta in `Modifiers`, `Button::align`, `dialog_with_width`, the umbrella crate `zelazo`) were removed from here. This file is a living list: when something is fixed, its entry disappears. zelazo and imagia come first (they are the author's own), then the other dependencies with workarounds, because a fix there takes a long way. Raw notes: `tmp/ZELAZO_NOTES.md`.
+State of the local zelazo checkout (branch `update`) and the local imagia checkout (0.3.0), both path dependencies. Things that were fixed (node hover only from the wheel, `Harness::wait_until`, `assert_no_visual_change`, Alt/Meta in `Modifiers`, `Button::align`, `dialog_with_width`, the umbrella crate `zelazo`) were removed from here. This file is a living list: when something is fixed, its entry disappears. zelazo and imagia come first (they are the author's own), then the other dependencies with workarounds, because a fix there takes a long way. Raw notes: `tmp/ZELAZO_NOTES.md`.
 
 ## zelazo
 
@@ -45,14 +45,14 @@ State of zelazo on the `fxes` branch and imagia 0.2.0. Things that were fixed (n
 - **A delay "on the application clock" (`Task::after`) does not fit work in a worker thread**: listing is a `Task::run` on a thread, so the delay is a `thread::sleep` in the mock. For applications with worker threads it is the only way; worth saying so explicitly (and that harness tests should not set the delay globally).
 - **Transient states (loading, copy progress) are hard to show on screen without a race.** The solution in mykrut: an explicit `Msg::Preview(..)`. Worth describing this pattern, or giving `Harness` a way to hold `Task::run` until `release()`.
 - Missing: how to make `--screen` in a window (`--gui`) instead of without one; how to combine `cli::Common` with own options (here own options are parsed before `common.take`); that `just lint` with `-D warnings` does not cover integration tests without `--all-targets`.
-- Inaccuracy: section 2 mentions `cargo upgrade --incompatible allow`, while the example assumes `path = "../zelazo/..."`, which does not work in an application outside the repository (here `git` plus `branch = "fxes"`).
+- Inaccuracy: section 2 mentions `cargo upgrade --incompatible allow`, while the example assumes `path = "../zelazo/..."`, which works for an application outside the repository only together with `[patch.crates-io] imagia = { path = "../imagia" }`: zelazo's crates ask for imagia from crates.io, and without the patch they get the published release, which lacks the API they use (`ops::orient_u8`), so `zelazo-video` fails to compile.
 
 ## imagia
 
 - No convenient `Image` constructor from a ready RGBA buffer with a stride; for zelazo `zelazo-scene` had to be added just for `Rgba8Image`.
 - No API "thumbnail to a size in memory and on disk in one call": `generate_or_fail` writes a PNG into the freedesktop cache and then it is decoded a second time into memory.
 - `imagia::Batch` was considered for thumbnail jobs and not used: the limit of jobs in flight in `thumbs.rs` already bounds the threads, and `Batch` would delay the results of single items. A variant returning results as a stream would be more convenient.
-- The `raw` feature is on: +0.7 MB (38.9 to 39.6 MB), +1 minute of compile time. The release size of 37-40 MB is mostly wgpu, resvg, all imagia codecs and hayro; neither zelazo nor imagia offers an easy way to slim down for a file manager (a few formats are enough).
+- The `raw` feature is on: +0.7 MB (38.9 to 39.6 MB), +1 minute of compile time. The release size of 37-40 MB is mostly wgpu, all imagia codecs and hayro; neither zelazo nor imagia offers an easy way to slim down for a file manager (a few formats are enough).
 
 ## Other dependencies (with workarounds)
 

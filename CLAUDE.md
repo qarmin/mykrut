@@ -1,6 +1,6 @@
 # mykrut
 
-Linux file manager in Rust on the zelazo GUI framework (git dependency) with imagia for all image work. No `image` crate, no other image crates.
+Linux file manager in Rust on the zelazo GUI framework with imagia for all image work. Both are path dependencies on the local checkouts `../zelazo` and `../imagia` (a `[patch.crates-io]` makes zelazo use the same imagia); a mykrut build needs them next to this repo, and changes to them are committed in their own repos. No `image` crate, no other image crates.
 
 ## Layout
 

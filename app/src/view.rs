@@ -1,7 +1,9 @@
 use zelazo::{
     app::{App, Element, Key, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
-    widgets::{ElementExt, Split, button, checkbox, muted, row, separator, split_view, text_input, with_tooltip, slider},
+    widgets::{
+        ElementExt, Split, button, checkbox, muted, row, separator, slider, split_view, text_input, with_tooltip,
+    },
 };
 
 use crate::{

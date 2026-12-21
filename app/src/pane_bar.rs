@@ -57,18 +57,18 @@ impl FileManager {
                 continue;
             }
             if i + 1 == hidden {
-                crumbs.push(
-                    button(cx, &format!("{pre}crumb-more"), "...")
-                        .ghost()
-                        .on_press(pane_msg(active, ti, Msg::Go(acc.clone()))),
-                );
+                crumbs.push(button(cx, format!("{pre}crumb-more"), "...").ghost().on_press(pane_msg(
+                    active,
+                    ti,
+                    Msg::Go(acc.clone()),
+                )));
                 continue;
             }
             let label = match component {
                 std::path::Component::RootDir => "/".to_owned(),
                 other => other.as_os_str().to_string_lossy().into_owned(),
             };
-            crumbs.push(button(cx, &format!("{pre}crumb-{i}"), label).ghost().on_press(pane_msg(
+            crumbs.push(button(cx, format!("{pre}crumb-{i}"), label).ghost().on_press(pane_msg(
                 active,
                 ti,
                 Msg::Go(acc.clone()),

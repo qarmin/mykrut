@@ -29,7 +29,7 @@ Performance numbers (100k file folder, thumbnails) are in `docs/results/PERFORMA
 ## Build & run
 
 ```bash
-# needs a recent stable Rust (imagia requires 1.99); zelazo is a git dependency
+# needs a recent stable Rust (imagia requires 1.99) and the zelazo and imagia checkouts next to this repository (../zelazo, ../imagia)
 cargo build --release
 # binary: target/release/mykrut
 ```

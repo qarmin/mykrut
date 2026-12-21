@@ -5,7 +5,8 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 ## Foundation and build
 
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
-- CI: build with the new git dependencies (zelazo, imagia from crates.io); consider a `cargo update -p zelazo-app` recipe for tracking `master`.
+- CI: zelazo and imagia are path dependencies on sibling checkouts, so a CI build must clone both next to mykrut (or switch back to git dependencies once the needed changes are pushed).
+- `--film` (zelazo films from a TOML script) is rejected with `FilmUnsupported`: `cli::film_plain` needs a `Fn() -> Harness` that can be called from several threads, while `headless` builds a mock sandbox and returns a `Result`.
 - Window size is restored at start (`prepare` closure of `run_app` sets the harness size) and saved by a 2 s timer from the size the view saw; the maximized state is restored (`WindowOptions::maximized` and `maximized_report` in zelazo); missing: window position (no winit event is wired, Wayland gives none anyway).
 
 ## UI components (port from the old `.slint` files)

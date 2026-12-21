@@ -142,10 +142,7 @@ impl FileManager {
                 foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE)),
                 ..Style::default()
             })
-            .child(
-                Element::text(format!("{id}-label"), label)
-                    .style(list_text_style()),
-            )
+            .child(Element::text(format!("{id}-label"), label).style(list_text_style()))
             .with_children(arrow.map(|name| icons::mono(format!("{id}-arrow"), name, SORT_ARROW)))
             .on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
     }
@@ -269,7 +266,11 @@ impl FileManager {
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
             [
-                icons::for_entry(format!("{pre}row-{index}-icon"), entry, (ICON as f32 * zoom).round() as u32),
+                icons::for_entry(
+                    format!("{pre}row-{index}-icon"),
+                    entry,
+                    (ICON as f32 * zoom).round() as u32,
+                ),
                 fill(cell(
                     "name",
                     display_name(entry.name()).into_owned(),
@@ -350,9 +351,13 @@ impl FileManager {
             ))
             .child(name)
             .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0] * zoom))))
-            .with_children(
-                show_modified.then(|| cell("modified", human_mtime(entry.mtime), column_layout(self.col_widths[1] * zoom))),
-            )
+            .with_children(show_modified.then(|| {
+                cell(
+                    "modified",
+                    human_mtime(entry.mtime),
+                    column_layout(self.col_widths[1] * zoom),
+                )
+            }))
             .with_children(show_kind.then(|| {
                 cell(
                     "kind",
