@@ -59,6 +59,8 @@ pub enum PropsMsg {
     CopyChecksum,
     App(usize),
     SetDefault,
+    /// The "Apply to enclosed items" checkbox of a folder's Permissions tab.
+    Enclosed(bool),
 }
 
 /// A single regular file: what the Open With and Checksum tabs work on.
@@ -185,6 +187,11 @@ impl FileManager {
             return Task::none();
         };
         match msg {
+            PropsMsg::Enclosed(on) => {
+                if let Some(enclosed) = &mut props.enclosed {
+                    *enclosed = on;
+                }
+            }
             PropsMsg::Page(page) => {
                 props.page = page;
                 let Some(file) = &props.file else {

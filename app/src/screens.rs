@@ -89,6 +89,7 @@ pub mod id {
     pub const EXTRACT_TO: &str = "extract-to";
     pub const LIST_COLUMNS: &str = "list-columns";
     pub const HEADER_MENU: &str = "header-menu";
+    pub const PROPERTIES_FOLDER_PERMISSIONS: &str = "properties-folder-permissions";
 }
 
 pub struct Screen {

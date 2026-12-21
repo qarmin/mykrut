@@ -31,6 +31,8 @@ pub struct Properties {
     pub counting: bool,
     /// Path and permission bits being edited; only for a single selected item.
     pub chmod: Option<(PathBuf, u32)>,
+    /// For a single folder: whether Apply also changes everything inside it (`chmod_tree`).
+    pub enclosed: Option<bool>,
     /// Owner and permission text rows of a single item, shown above the permission checkboxes.
     pub owner_rows: Vec<(String, String)>,
     pub page: PropsPage,
@@ -154,6 +156,10 @@ impl Properties {
             [entry] => Some((entry.path.clone(), entry.permissions.mode & 0o777)),
             _ => None,
         };
+        let enclosed = match entries {
+            [entry] if entry.is_dir() && !entry.is_symlink => Some(false),
+            _ => None,
+        };
         let file = match entries {
             [entry] if !entry.is_dir() && entry.path.is_file() => Some(FileFacts {
                 path: entry.path.clone(),
@@ -170,6 +176,7 @@ impl Properties {
             counts: None,
             counting,
             chmod,
+            enclosed,
             owner_rows,
             page: PropsPage::General,
             file,
@@ -237,9 +244,15 @@ impl FileManager {
                 }
             }
             Msg::PropsApplyMode => {
-                let Some((path, mode)) = self.properties.take().and_then(|p| p.chmod.clone()) else {
+                let Some(props) = self.properties.take() else {
                     return Task::none();
                 };
+                let Some((path, mode)) = props.chmod.clone() else {
+                    return Task::none();
+                };
+                if props.enclosed == Some(true) {
+                    return Task::run(move || Msg::Finished(crate::chmod_tree::apply(&path, mode).message()));
+                }
                 return Task::run(move || match mykrut_core::set_permissions(&path, mode) {
                     Ok(()) => Msg::Finished(Ok(format!("Permissions set to {mode:03o}"))),
                     Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),

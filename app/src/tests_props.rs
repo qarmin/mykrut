@@ -98,3 +98,45 @@ fn several_items_show_only_the_general_facts_without_tabs() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_s_permissions_go_down_to_its_content_when_asked() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("props-enclosed");
+    let sub = dir.join("sub");
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(sub.join("doc.txt"), b"x").unwrap();
+    fs::set_permissions(sub.join("doc.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+    fs::write(sub.join("run.sh"), b"x").unwrap();
+    fs::set_permissions(sub.join("run.sh"), fs::Permissions::from_mode(0o755)).unwrap();
+    let mode = |p: &std::path::Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    let mut h = harness(&dir);
+    h.click("t0-row-0").unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let key = tab_key(&h, PropsPage::Permissions);
+    h.click(key.as_str()).unwrap();
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("perm-2-4").unwrap();
+    h.click("props-enclosed").unwrap();
+    h.settle();
+    assert_eq!(h.app().properties.as_ref().unwrap().enclosed, Some(true));
+    h.click("props-chmod").unwrap();
+    wait_for(&mut h, "the tree changed", |_| mode(&sub.join("run.sh")) == 0o751);
+    assert_eq!(mode(&sub), 0o751);
+    assert_eq!(mode(&sub.join("doc.txt")), 0o640);
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_file_s_permissions_tab_has_no_enclosed_choice() {
+    let dir = fixture("props-no-enclosed");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    assert_eq!(h.app().properties.as_ref().unwrap().enclosed, None);
+    fs::remove_dir_all(&dir).unwrap();
+}

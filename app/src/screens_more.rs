@@ -48,6 +48,16 @@ const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::PROPERTIES_FOLDER_PERMISSIONS,
+        about: "the Permissions tab of a folder, with the choice to apply to the enclosed items ticked",
+        build: |h, home| {
+            with_selection(h, home, &["projects"]);
+            h.send(Msg::ShowProperties);
+            h.send(Msg::Props(PropsMsg::Page(PropsPage::Permissions)));
+            h.send(Msg::Props(PropsMsg::Enclosed(true)));
+        },
+    },
+    Screen {
         id: id::LIST_COLUMNS,
         about: "the list with the Permissions, Owner and Group columns shown and Type hidden",
         build: |h, home| {

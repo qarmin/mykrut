@@ -122,6 +122,13 @@ impl FileManager {
         let mut body = lines(cx, "own", &props.owner_rows);
         if let Some((_, mode)) = &props.chmod {
             body.push(Self::permission_grid(cx, *mode));
+            if let Some(enclosed) = props.enclosed {
+                body.push(
+                    checkbox(cx, "props-enclosed", "Apply to enclosed files and folders", enclosed)
+                        .on_toggle(|on| Msg::Props(PropsMsg::Enclosed(on))),
+                );
+                body.push(muted("props-enclosed-note", "Files keep their own execute permission"));
+            }
             body.push(row(
                 cx,
                 "props-chmod-row",
