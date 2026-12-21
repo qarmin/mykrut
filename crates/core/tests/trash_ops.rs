@@ -1,0 +1,131 @@
+//! Trash and permanent delete on real folders below the workspace `tmp/test_out/`, with `XDG_DATA_HOME` pointing
+//! there too, so the user's own trash is never touched.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
+use std::{
+    ffi::OsStr,
+    fs,
+    os::unix::{ffi::OsStrExt, fs::symlink},
+    path::{Path, PathBuf},
+};
+
+use mykrut_core::{
+    file_ops::{delete_permanently, move_to_trash},
+    trash_io::{self, TrashError},
+};
+
+fn root() -> PathBuf {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test_out/core_trash");
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    root.canonicalize().unwrap()
+}
+
+fn trashed(name: &OsStr) -> PathBuf {
+    trash_io::trash_files_dir().unwrap().join(name)
+}
+
+// One test, so the environment is set before anything else in this binary reads it.
+#[tokio::test]
+async fn trash_restore_and_delete() {
+    let root = root();
+    // SAFETY: the only test of this binary sets it first, on a single-threaded runtime, before anything reads the environment.
+    unsafe { std::env::set_var("XDG_DATA_HOME", root.join("data")) };
+    let work = root.join("work");
+    fs::create_dir_all(&work).unwrap();
+
+    trash_and_restore_keeps_content(&work);
+    restore_refuses_an_occupied_place(&work);
+    odd_names_come_back_byte_for_byte(&work);
+    undo_finds_the_item_by_its_original_path(&work);
+    delete_removes_a_link_not_its_target(&work).await;
+    empty_trash_removes_everything();
+}
+
+fn trash_and_restore_keeps_content(work: &Path) {
+    let file = work.join("note.txt");
+    fs::write(&file, b"hello").unwrap();
+    let dir = work.join("folder");
+    fs::create_dir_all(dir.join("inner")).unwrap();
+    fs::write(dir.join("inner/deep.txt"), b"deep").unwrap();
+
+    assert_eq!(move_to_trash([&file, &dir]).unwrap(), 2);
+    assert!(!file.exists() && !dir.exists());
+    let in_trash = trashed(OsStr::new("note.txt"));
+    assert!(trash_io::is_in_trash(&in_trash));
+    assert_eq!(trash_io::original_path_for(&in_trash).unwrap(), file);
+    assert!(trash_io::deletion_time(&in_trash).is_some());
+
+    assert_eq!(trash_io::restore(&in_trash).unwrap(), file);
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
+    assert_eq!(trash_io::restore(&trashed(OsStr::new("folder"))).unwrap(), dir);
+    assert_eq!(fs::read(dir.join("inner/deep.txt")).unwrap(), b"deep");
+    assert!(
+        trash_io::original_path_for(&in_trash).is_err(),
+        "the sidecar went with the restore"
+    );
+}
+
+fn restore_refuses_an_occupied_place(work: &Path) {
+    let file = work.join("taken.txt");
+    fs::write(&file, b"old").unwrap();
+    move_to_trash([&file]).unwrap();
+    fs::write(&file, b"new").unwrap();
+    let in_trash = trashed(OsStr::new("taken.txt"));
+    assert!(matches!(
+        trash_io::restore(&in_trash),
+        Err(TrashError::DestinationExists(_))
+    ));
+    assert_eq!(fs::read(&file).unwrap(), b"new", "the new file is kept");
+    assert_eq!(
+        fs::read(&in_trash).unwrap(),
+        b"old",
+        "the trashed one stays in the trash"
+    );
+}
+
+fn odd_names_come_back_byte_for_byte(work: &Path) {
+    let name = OsStr::from_bytes(b"100% sure #1 \xff\xfe .txt");
+    let file = work.join(name);
+    fs::write(&file, b"odd").unwrap();
+    move_to_trash([&file]).unwrap();
+    assert!(!file.exists());
+    let in_trash = trashed(name);
+    assert_eq!(trash_io::original_path_for(&in_trash).unwrap(), file);
+    assert_eq!(trash_io::restore(&in_trash).unwrap(), file);
+    assert_eq!(fs::read(&file).unwrap(), b"odd");
+}
+
+fn undo_finds_the_item_by_its_original_path(work: &Path) {
+    let file = work.join("undo.txt");
+    fs::write(&file, b"undo").unwrap();
+    move_to_trash([&file]).unwrap();
+    trash_io::restore_by_original(&file).unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"undo");
+    assert!(matches!(
+        trash_io::restore_by_original(&work.join("never-trashed")),
+        Err(TrashError::NotInTrash(_))
+    ));
+}
+
+async fn delete_removes_a_link_not_its_target(work: &Path) {
+    let target = work.join("kept");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("precious.txt"), b"keep").unwrap();
+    let link = work.join("link-to-kept");
+    symlink(&target, &link).unwrap();
+    let tree = work.join("tree");
+    fs::create_dir_all(tree.join("a/b")).unwrap();
+    fs::write(tree.join("a/b/c.txt"), b"c").unwrap();
+
+    let gone = work.join("never-there");
+    assert_eq!(delete_permanently([&link, &tree, &gone]).await.unwrap(), 2);
+    assert!(fs::symlink_metadata(&link).is_err() && !tree.exists());
+    assert_eq!(fs::read(target.join("precious.txt")).unwrap(), b"keep");
+}
+
+fn empty_trash_removes_everything() {
+    assert!(trash_io::empty_trash().unwrap() >= 1, "taken.txt was still there");
+    let left: Vec<_> = fs::read_dir(trash_io::trash_files_dir().unwrap()).unwrap().collect();
+    assert!(left.is_empty(), "{left:?}");
+}
