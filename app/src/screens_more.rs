@@ -8,6 +8,7 @@ use zelazo::{
 
 use crate::{
     bulk::{BulkMode, BulkMsg, TextCase},
+    columns::Column,
     folder_pick::PickMsg,
     model::{FileManager, Msg},
     props_tabs::{PropsMsg, PropsPage},
@@ -42,7 +43,29 @@ fn side_tree(h: &mut Harness<FileManager>, home: &std::path::Path) {
 /// Where the tree row menu opens; fixed because a screen must not query rects before opening a menu.
 const TREE_MENU_AT: (f32, f32) = (60.0, 160.0);
 
+/// Where the list header menu opens: over the Modified header at 1100x700.
+const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
+
 pub const MORE: &[Screen] = &[
+    Screen {
+        id: id::LIST_COLUMNS,
+        about: "the list with the Permissions, Owner and Group columns shown and Type hidden",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::SetColumn(Column::Kind, false));
+            for column in [Column::Permissions, Column::Owner, Column::Group] {
+                h.send(Msg::SetColumn(column, true));
+            }
+        },
+    },
+    Screen {
+        id: id::HEADER_MENU,
+        about: "right click on the list header: show or hide each column",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::OpenHeaderMenu(HEADER_MENU_AT.0, HEADER_MENU_AT.1));
+        },
+    },
     Screen {
         id: id::EXTRACT_TO,
         about: "the folder chooser of Extract to... for an archive in Downloads",

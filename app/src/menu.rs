@@ -33,6 +33,7 @@ struct ItemContext {
     /// How many items are selected when all of them are folders, else 0.
     folders: usize,
     sort: Sort,
+    columns: [bool; crate::columns::COUNT],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,6 +68,7 @@ pub enum Action {
     CopyPath,
     MakeLink,
     SortBy(SortKey),
+    ToggleColumn(crate::columns::Column),
     RemoveBookmark,
     RenameBookmark,
     MoveBookmarkUp,
@@ -93,6 +95,7 @@ impl Action {
             all_archives,
             folders,
             sort,
+            columns,
         } = *ctx;
         match self {
             Self::Open => {
@@ -178,6 +181,7 @@ impl Action {
                 let item = MenuItem::new(format!("Sort by {}{arrow}", key.label().to_lowercase()));
                 if key == SortKey::Name { item.divided() } else { item }
             }
+            Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
             Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
         }
     }
@@ -231,7 +235,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             SelectMatching,
             InvertSelection,
         ];
-        actions.extend(SortKey::ALL.map(SortBy));
+        actions.extend(SortKey::MENU.map(SortBy));
         actions.extend([NewWindow, OpenTerminal, OpenAsRoot]);
         actions
     }
@@ -252,6 +256,7 @@ impl FileManager {
                 all_archives: false,
                 folders: 1,
                 sort: self.tab().sort,
+                columns: self.columns,
             },
             None => ItemContext {
                 can_paste,
@@ -259,6 +264,7 @@ impl FileManager {
                 all_archives: menu.all_archives,
                 folders: if folders == selection.len() { folders } else { 0 },
                 sort: self.tab().sort,
+                columns: self.columns,
             },
         };
         let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
@@ -452,6 +458,7 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
+            Action::ToggleColumn(column) => self.apply(Msg::SetColumn(column, !self.column_shown(column))),
             Action::ForgetRecent => self.apply(Msg::Recent(RecentMsg::ForgetSelected)),
             Action::ClearRecent => self.apply(Msg::Recent(RecentMsg::Clear)),
             Action::RemoveBookmark
@@ -477,6 +484,7 @@ mod tests {
             all_archives: false,
             folders: 0,
             sort: Sort::default(),
+            columns: [false; crate::columns::COUNT],
         };
         let menu = MenuState {
             at: (0.0, 0.0),

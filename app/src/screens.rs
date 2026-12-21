@@ -87,6 +87,8 @@ pub mod id {
     pub const RECENT_MENU: &str = "recent-menu";
     pub const SETTINGS_SHORTCUTS: &str = "settings-shortcuts";
     pub const EXTRACT_TO: &str = "extract-to";
+    pub const LIST_COLUMNS: &str = "list-columns";
+    pub const HEADER_MENU: &str = "header-menu";
 }
 
 pub struct Screen {

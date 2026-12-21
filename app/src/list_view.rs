@@ -1,3 +1,4 @@
+use mykrut_core::FileEntry;
 use zelazo::{
     app::{Element, FileDrop, Space, ViewCx},
     ir::{
@@ -8,6 +9,7 @@ use zelazo::{
 
 use crate::{
     band::BandLayout,
+    columns::Column,
     format_util::{display_name, human_mtime, human_size, kind_text},
     icons,
     listing::SortKey,
@@ -61,17 +63,12 @@ impl FileManager {
         self.row_px / crate::view::ROW_HEIGHT
     }
 
-    /// The type column is dropped in split view, where panes are too narrow for it.
-    fn visible_columns(&self) -> [bool; 3] {
-        let [size, modified, kind] = self.columns;
-        [size, modified, kind && self.split.is_none()]
-    }
-
     /// A fixed-width header whose left edge drags the column width.
-    fn sized_header(&self, ti: usize, pre: &str, column: usize, key: SortKey) -> Element<Msg> {
+    fn sized_header(&self, ti: usize, pre: &str, column: Column) -> Element<Msg> {
         let zoom = self.list_zoom();
-        let width = self.col_widths.get(column).copied().unwrap_or(100.0) * zoom;
-        let grab = Element::new(format!("{pre}grab-{column}"), Role::Group)
+        let width = self.column_width(column) * zoom;
+        let index = column.index();
+        let grab = Element::new(format!("{pre}grab-{index}"), Role::Group)
             .named("Resize column")
             .layout(LayoutStyle {
                 size: Size {
@@ -86,13 +83,13 @@ impl FileManager {
         let cell = fill(self.header_cell(
             ti,
             pre,
-            key,
+            column.sort_key(),
             &LayoutStyle {
                 grow: 1.0,
                 ..LayoutStyle::default()
             },
         ));
-        Element::container(format!("{pre}colhead-{column}"))
+        Element::container(format!("{pre}colhead-{index}"))
             .layout(LayoutStyle {
                 direction: FlexDirection::Row,
                 align_items: Align::Stretch,
@@ -156,23 +153,20 @@ impl FileManager {
             grow: 1.0,
             ..LayoutStyle::default()
         };
-        let [show_size, show_modified, show_kind] = self.visible_columns();
         let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
-        if show_size {
-            cells.push(self.sized_header(ti, &pre, 0, SortKey::Size));
-        }
-        if show_modified {
-            cells.push(self.sized_header(ti, &pre, 1, SortKey::Modified));
-        }
-        if show_kind {
-            cells.push(self.sized_header(ti, &pre, 2, SortKey::Kind));
-        }
+        cells.extend(
+            self.visible_columns()
+                .into_iter()
+                .map(|column| self.sized_header(ti, &pre, column)),
+        );
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
-        let header = header.map_node(|mut n| {
-            n.layout.padding = Edges::symmetric(0.0, 9.0);
-            n.layout.overflow_x = Overflow::Clip;
-            n
-        });
+        let header = header
+            .map_node(|mut n| {
+                n.layout.padding = Edges::symmetric(0.0, 9.0);
+                n.layout.overflow_x = Overflow::Clip;
+                n
+            })
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenHeaderMenu(p.window_x, p.window_y)));
         let mut list = virtual_list(cx, &files_key, "Files", tab.len(), self.row_px);
         if let Some(y) = tab.edge_scroll {
             list = list.scroll_to(tab.reveal, y);
@@ -235,17 +229,11 @@ impl FileManager {
         let tab = self.tab_at(ti);
         let pre = format!("t{ti}-");
         let active = ti == self.active;
-        let [show_size, show_modified, show_kind] = self.visible_columns();
         let zoom = self.list_zoom();
         let Some(entry) = tab.entry(index) else {
             return Element::container(format!("{pre}row-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
-        let size = if entry.is_dir() {
-            self.folder_size_text(entry)
-        } else {
-            human_size(entry.size)
-        };
         let cell = |key: &str, text: String, layout: LayoutStyle| {
             Element::text(format!("{pre}row-{index}-{key}"), text)
                 .layout(LayoutStyle {
@@ -345,20 +333,24 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(name)
-            .with_children(show_size.then(|| cell("size", size, column_layout(self.col_widths[0] * zoom))))
-            .with_children(show_modified.then(|| {
+            .with_children(self.visible_columns().into_iter().map(|column| {
                 cell(
-                    "modified",
-                    human_mtime(entry.mtime),
-                    column_layout(self.col_widths[1] * zoom),
+                    column.key(),
+                    self.cell_text(column, entry),
+                    column_layout(self.column_width(column) * zoom),
                 )
             }))
-            .with_children(show_kind.then(|| {
-                cell(
-                    "kind",
-                    kind_text(entry.mime, entry.is_dir()),
-                    column_layout(self.col_widths[2] * zoom),
-                )
-            }))
+    }
+
+    fn cell_text(&self, column: Column, entry: &FileEntry) -> String {
+        match column {
+            Column::Size if entry.is_dir() => self.folder_size_text(entry),
+            Column::Size => human_size(entry.size),
+            Column::Modified => human_mtime(entry.mtime),
+            Column::Kind => kind_text(entry.mime, entry.is_dir()),
+            Column::Permissions => crate::columns::permissions_text(entry),
+            Column::Owner => crate::columns::owner_text(entry),
+            Column::Group => crate::columns::group_text(entry),
+        }
     }
 }

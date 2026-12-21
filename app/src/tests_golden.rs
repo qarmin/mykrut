@@ -31,6 +31,17 @@ fn is_volatile(key: &str, text: &str) -> bool {
     date || key == "status-free" || key.ends_with("-usage")
 }
 
+/// The Owner and Group cells of the list name whoever runs the tests.
+fn is_owner_cell(key: &str) -> bool {
+    let owner = crate::columns::Column::Owner.key();
+    let group = crate::columns::Column::Group.key();
+    key.contains("-row-")
+        && key
+            .rsplit('-')
+            .next()
+            .is_some_and(|last| last == owner || last == group)
+}
+
 /// The trash lives under the process-wide `XDG_DATA_HOME` that parallel tests also fill, so its content is not stable;
 /// its path is below the checkout (`test_root`), so the breadcrumbs of a trash screen depend on where that is.
 fn is_shared_trash(screen: &str, key: &str) -> bool {
@@ -59,7 +70,11 @@ fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
     for node in h.tree().unwrap().nodes.iter().filter(|n| n.visible) {
         let key = node.key.as_str();
         let name = node.name.as_deref().unwrap_or("");
-        let text = node.text.as_deref().unwrap_or("");
+        let text = if is_owner_cell(key) {
+            "<owner>"
+        } else {
+            node.text.as_deref().unwrap_or("")
+        };
         if is_volatile(key, text) || is_shared_trash(screen, key) {
             continue;
         }

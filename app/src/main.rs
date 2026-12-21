@@ -8,6 +8,7 @@ mod bookmarks;
 mod bulk;
 mod bulk_view;
 mod cli;
+mod columns;
 mod default_app;
 mod devices;
 mod dialogs;
@@ -111,6 +112,8 @@ mod tests_behavior;
 mod tests_bookmarks;
 #[cfg(test)]
 mod tests_bulk;
+#[cfg(test)]
+mod tests_columns;
 #[cfg(test)]
 mod tests_counts;
 #[cfg(test)]

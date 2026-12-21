@@ -93,9 +93,9 @@ pub struct FileManager {
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
     pub preview: Option<crate::preview::Preview>,
-    /// Visibility of the Size, Modified and Type columns.
-    pub columns: [bool; 3],
-    pub col_widths: [f32; 3],
+    /// Visibility and width of the optional list columns, by `columns::Column::index`.
+    pub columns: [bool; crate::columns::COUNT],
+    pub col_widths: [f32; crate::columns::COUNT],
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,
@@ -293,6 +293,7 @@ impl FileManager {
             | Msg::DragEnd { .. }
             | Msg::BackgroundDown => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
+            Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),

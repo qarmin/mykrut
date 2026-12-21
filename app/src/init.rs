@@ -6,7 +6,7 @@ use zelazo::{app::Inbox, raster::SharedAssets};
 
 use crate::{
     listing::Sort,
-    model::{FileManager, MAX_COLUMN, MIN_COLUMN, SCRIPTS_SUBDIR, SPLIT_RATIO_RANGE},
+    model::{FileManager, SCRIPTS_SUBDIR, SPLIT_RATIO_RANGE},
     places::standard_places,
     settings_ui::thumb_size_from_index,
     tab::{Tab, ViewMode},
@@ -93,12 +93,8 @@ impl FileManager {
             servers: crate::servers::load(),
             properties: None,
             preview: None,
-            columns: [
-                persisted.col_size_visible,
-                persisted.col_modified_visible,
-                persisted.col_kind_visible,
-            ],
-            col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
+            columns: crate::columns::shown_in(&persisted),
+            col_widths: crate::columns::widths_in(&persisted),
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,

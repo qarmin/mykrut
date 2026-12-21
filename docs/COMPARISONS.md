@@ -15,7 +15,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| List view | yes, columns chosen in preferences, resizable | yes, columns chosen per folder, header click sorts | yes, name, modified, size; header click sorts | yes, Name always, Size / Modified / Type toggleable, resizable, header click sorts |
+| List view | yes, columns chosen in preferences, resizable | yes, columns chosen per folder, header click sorts | yes, name, modified, size; header click sorts | yes, Name always, Size / Modified / Type / Permissions / Owner / Group toggleable in the settings and the header right-click menu, resizable, header click sorts (owner and group by id); a split pane shows only Size and Modified |
 | Grid / icon view | yes, icons with captions, several caption modes | yes, icons with captions | yes, grid with captions, icon size and spacing settings | yes, fixed-width cells, free width shared as gaps, clicks in the gaps hit the background |
 | Compact view | yes | no, removed in GTK4 Nautilus | no | partial, small icons with the name beside them in as many columns as fit, scrolled vertically (Nemo's compact view scrolls sideways); View menu, zoom follows the list row height |
 | Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+/- and Ctrl+wheel | yes, Ctrl+/-, Ctrl+0 default size | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |

@@ -191,8 +191,8 @@ fn hidden_columns_disappear_from_header_and_rows() {
     let mut h = harness(&dir);
     h.rect("t0-sort-1").unwrap();
     h.rect("t0-row-0-kind").unwrap();
-    h.send(Msg::SetColumn(0, false));
-    h.send(Msg::SetColumn(2, false));
+    h.send(Msg::SetColumn(crate::columns::Column::Size, false));
+    h.send(Msg::SetColumn(crate::columns::Column::Kind, false));
     h.settle();
     h.rect("t0-sort-1").unwrap_err();
     h.rect("t0-row-0-size").unwrap_err();

@@ -7,6 +7,7 @@ use zelazo::{
 };
 
 use crate::{
+    columns::Column,
     dialogs::dismissable,
     dir_counts::CountItems,
     icons::IconStyle,
@@ -101,8 +102,8 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
-            Msg::ResizeColumn(index, width) => {
-                if let Some(slot) = self.col_widths.get_mut(*index) {
+            Msg::ResizeColumn(column, width) => {
+                if let Some(slot) = self.col_widths.get_mut(column.index()) {
                     *slot = width.clamp(crate::model::MIN_COLUMN, crate::model::MAX_COLUMN);
                     self.persist();
                 }
@@ -117,8 +118,8 @@ impl FileManager {
                 crate::icons::set_style(*style);
                 self.persist();
             }
-            Msg::SetColumn(index, visible) => {
-                if let Some(slot) = self.columns.get_mut(*index) {
+            Msg::SetColumn(column, visible) => {
+                if let Some(slot) = self.columns.get_mut(column.index()) {
                     *slot = *visible;
                     self.persist();
                 }
@@ -215,20 +216,19 @@ impl FileManager {
         let item = slider("set-item", "Item size", f64::from(self.item_size), 64.0..=256.0)
             .step(16.0)
             .on_change(|v| Msg::SetItemSize(v as u32));
-        let column = |i: usize, key: &str, name: &str| {
-            checkbox(cx, key, name, self.columns.get(i).copied().unwrap_or(true))
-                .on_toggle(move |v| Msg::SetColumn(i, v))
+        let column = |column: Column| {
+            checkbox(
+                cx,
+                &format!("set-col-{}", column.key()),
+                column.label(),
+                self.column_shown(column),
+            )
+            .on_toggle(move |v| Msg::SetColumn(column, v))
         };
-        let columns = row(
-            cx,
-            "set-columns",
-            Space::Md,
-            [
-                column(0, "set-col-size", "Size"),
-                column(1, "set-col-modified", "Modified"),
-                column(2, "set-col-kind", "Type"),
-            ],
-        );
+        let (first, second) = Column::ALL.split_at(Column::ALL.len() / 2);
+        let columns = [("set-columns", first), ("set-columns-more", second)]
+            .map(|(key, part)| row(cx, key, Space::Md, part.iter().map(|c| column(*c))));
+        let [columns, more_columns] = columns;
         vec![
             label("set-files-title", "Files"),
             checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden),
@@ -241,6 +241,7 @@ impl FileManager {
             .on_toggle(Msg::SetFoldersFirst),
             label("set-col-title", "List columns"),
             columns,
+            more_columns,
             label("set-item-title", "Grid item size"),
             item,
             label("set-thumb-title", "Thumbnail size (px)"),

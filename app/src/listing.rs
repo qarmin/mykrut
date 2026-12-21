@@ -14,7 +14,13 @@ pub enum SortKey {
     Size,
     Modified,
     Kind,
+    Permissions,
+    Owner,
+    Group,
 }
+
+/// rwx for owner, group and others plus setuid, setgid and sticky; the file type bits above are left out.
+const PERMISSION_BITS: u32 = 0o7777;
 
 /// How a folder is ordered: by what, and whether reversed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +64,17 @@ impl Sort {
 }
 
 impl SortKey {
-    pub const ALL: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
+    pub const ALL: [Self; 7] = [
+        Self::Name,
+        Self::Size,
+        Self::Modified,
+        Self::Kind,
+        Self::Permissions,
+        Self::Owner,
+        Self::Group,
+    ];
+    /// The keys offered in the empty-space menu; the others are picked from the header of their optional column.
+    pub const MENU: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
 
     pub fn from_index(index: u8) -> Self {
         Self::ALL.get(usize::from(index)).copied().unwrap_or(Self::Name)
@@ -70,6 +86,9 @@ impl SortKey {
             Self::Size => 1,
             Self::Modified => 2,
             Self::Kind => 3,
+            Self::Permissions => 4,
+            Self::Owner => 5,
+            Self::Group => 6,
         }
     }
 
@@ -79,6 +98,9 @@ impl SortKey {
             Self::Size => "Size",
             Self::Modified => "Modified",
             Self::Kind => "Type",
+            Self::Permissions => "Permissions",
+            Self::Owner => "Owner",
+            Self::Group => "Group",
         }
     }
 }
@@ -118,6 +140,10 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         SortKey::Size => a.size.cmp(&b.size),
         SortKey::Modified => a.mtime.cmp(&b.mtime),
         SortKey::Kind => a.mime.cmp(&b.mime),
+        SortKey::Permissions => (a.permissions.mode & PERMISSION_BITS).cmp(&(b.permissions.mode & PERMISSION_BITS)),
+        // by id, not name: a name lookup per comparison is too slow for big folders and ids rarely differ in one
+        SortKey::Owner => a.permissions.uid.cmp(&b.permissions.uid),
+        SortKey::Group => a.permissions.gid.cmp(&b.permissions.gid),
     };
     let primary = if descending { primary.reverse() } else { primary };
     primary.then_with(|| {

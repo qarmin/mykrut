@@ -83,7 +83,7 @@ impl FileManager {
         settings.folders_first = self.behavior.folders_first;
         settings.executable_scripts = self.behavior.scripts.index();
         settings.count_items = self.dir_counts.mode.index();
-        settings.col_widths = self.col_widths;
+        settings.col_widths = self.col_widths.to_vec();
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.sidebar_tree = self.side_tree.mode == crate::side_tree::SidebarMode::Tree;
         settings.split_ratio = self.split_ratio;
@@ -92,6 +92,9 @@ impl FileManager {
             settings.col_size_visible,
             settings.col_modified_visible,
             settings.col_kind_visible,
+            settings.col_permissions_visible,
+            settings.col_owner_visible,
+            settings.col_group_visible,
         ] = self.columns;
         settings.view_mode = self.default_view.index();
         settings.folder_views = self

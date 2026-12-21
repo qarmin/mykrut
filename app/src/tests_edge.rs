@@ -203,7 +203,7 @@ fn dragging_a_column_edge_resizes_it_and_rows_follow() {
     assert!((h.app().col_widths[0] - 90.0).abs() > 1.0);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.save_png(std::path::Path::new("../tmp/columns.png")).unwrap();
-    h.send(Msg::ResizeColumn(0, 90.0));
+    h.send(Msg::ResizeColumn(crate::columns::Column::Size, 90.0));
     fs::remove_dir_all(&dir).unwrap();
 }
 
