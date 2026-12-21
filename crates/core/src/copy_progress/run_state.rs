@@ -3,6 +3,7 @@ use std::{
     io::Read,
     os::unix::fs::{FileTypeExt, MetadataExt},
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
 
@@ -35,7 +36,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     ///
     /// When `dest` is the source itself (pasted into its own folder, or reached through a symlinked folder) the
     /// resolver is not asked: replacing it would delete the only copy, so a copy keeps both and a move skips.
-    fn resolve_dest(&mut self, dest: &Path, same_entry: bool) -> Result<Option<PathBuf>, FileOpError> {
+    fn resolve_dest(&mut self, dest: &Path, same_entry: bool, src_is_dir: bool) -> Result<Option<Target>, FileOpError> {
         let answer = match (same_entry, self.op) {
             (false, _) => (self.resolver)(dest),
             (true, Op::Copy) => Conflict::KeepBoth,
@@ -55,11 +56,22 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let name = dest
                     .file_name()
                     .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                Ok(Some(unique_destination(parent, &name)))
+                Ok(Some(Target {
+                    path: unique_destination(parent, &name),
+                    replace: false,
+                }))
             }
             Conflict::Overwrite => {
-                remove_recursive(dest)?;
-                Ok(Some(dest.to_path_buf()))
+                let dest_is_dir = std::fs::symlink_metadata(dest).is_ok_and(|m| m.file_type().is_dir());
+                // rename replaces a file but not a folder, so only folders go away before the new data is in place
+                let replace = !src_is_dir && !dest_is_dir;
+                if !replace {
+                    remove_recursive(dest)?;
+                }
+                Ok(Some(Target {
+                    path: dest.to_path_buf(),
+                    replace,
+                }))
             }
         }
     }
@@ -85,10 +97,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         }
         let meta = std::fs::symlink_metadata(src)?;
         let ft = meta.file_type();
-        // Opening a pipe blocks until a writer comes and a device never ends, so neither is read like a file.
-        if ft.is_fifo() || ft.is_socket() || ft.is_block_device() || ft.is_char_device() {
-            return Err(FileOpError::SpecialFile(src.to_path_buf()));
-        }
+        refuse_special(src, &meta)?;
 
         // Resolve a pre-existing destination. Directory-into-existing-directory
         // is a silent merge (children get resolved individually as we recurse);
@@ -97,21 +106,45 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let same_entry = dest_meta.as_ref().is_some_and(|d| is_same_entry(&meta, d));
         let dest_is_dir = dest_meta.as_ref().is_some_and(|m| m.file_type().is_dir());
         let merge_dirs = !same_entry && dest_is_dir && ft.is_dir() && !ft.is_symlink();
-        let dest_buf;
-        let dest: &Path = if dest_meta.is_some() && !merge_dirs {
-            match self.resolve_dest(dest, same_entry)? {
-                Some(d) => {
-                    dest_buf = d;
-                    &dest_buf
-                }
+        let target = if dest_meta.is_some() && !merge_dirs {
+            match self.resolve_dest(dest, same_entry, ft.is_dir())? {
+                Some(t) => t,
                 None => return Ok(None),
             }
+        } else {
+            Target {
+                path: dest.to_path_buf(),
+                replace: false,
+            }
+        };
+        self.copy_to(src, &meta, &target, emitter)
+    }
+
+    /// Copies `src` to an already resolved destination. A replaced file is written under a temporary name first and
+    /// renamed over the old one at the end, so a failed or cancelled copy leaves the old file intact.
+    fn copy_to<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        meta: &Metadata,
+        target: &Target,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Option<PathBuf>, FileOpError> {
+        refuse_special(src, meta)?;
+        let ft = meta.file_type();
+        let dest = target.path.as_path();
+        let part;
+        let write_to = if target.replace {
+            part = part_path(dest);
+            part.as_path()
         } else {
             dest
         };
 
         if ft.is_symlink() {
-            Self::copy_symlink(src, dest)?;
+            Self::copy_symlink(src, write_to)?;
+            if target.replace {
+                finish_replace(write_to, dest)?;
+            }
             self.files_done += 1;
             // Force on file boundary so the UI count stays accurate even for fast tiny files.
             self.emit(emitter, src.to_path_buf(), true);
@@ -150,8 +183,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             return Ok(Some(dest.to_path_buf()));
         }
 
-        if !self.copy_file_chunked(src, dest, &meta, emitter)? {
+        if !self.copy_file_chunked(src, write_to, meta, emitter)? {
             return Ok(None);
+        }
+        if target.replace {
+            finish_replace(write_to, dest)?;
         }
         self.files_done += 1;
         self.emit(emitter, src.to_path_buf(), true);
@@ -160,7 +196,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
 
     /// Copies the data in chunks through `std::io::copy`, which uses `copy_file_range` (in-kernel, reflinks on
     /// btrfs and XFS) and falls back to reading and writing. Returns `false` when cancelled; the partial file is
-    /// removed then.
+    /// removed then, and on a read or write error too.
     fn copy_file_chunked<F: FnMut(Progress)>(
         &mut self,
         src: &Path,
@@ -182,7 +218,15 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let _ = std::fs::remove_file(dest);
                 return Ok(false);
             }
-            let n = std::io::copy(&mut (&input).take(COPY_CHUNK), &mut output)?;
+            let n = match std::io::copy(&mut (&input).take(COPY_CHUNK), &mut output) {
+                Ok(n) => n,
+                Err(e) => {
+                    // a truncated file under the final name would look like a finished copy
+                    drop(output);
+                    let _ = std::fs::remove_file(dest);
+                    return Err(e.into());
+                }
+            };
             if n == 0 {
                 break;
             }
@@ -231,6 +275,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let dest_meta = std::fs::symlink_metadata(dest).ok();
         let same_entry = dest_meta.as_ref().is_some_and(|d| is_same_entry(&src_meta, d));
         let dest_is_dir = dest_meta.as_ref().is_some_and(|m| m.file_type().is_dir());
+        let mut replace = false;
         let dest_buf;
         let dest: &Path = if dest_meta.is_some() {
             if src_is_dir && dest_is_dir && !same_entry {
@@ -244,9 +289,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 }
                 return Ok(None);
             }
-            match self.resolve_dest(dest, same_entry)? {
-                Some(d) => {
-                    dest_buf = d;
+            match self.resolve_dest(dest, same_entry, src_is_dir)? {
+                Some(t) => {
+                    replace = t.replace;
+                    dest_buf = t.path;
                     &dest_buf
                 }
                 None => return Ok(None),
@@ -255,7 +301,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             dest
         };
 
-        match rename(src, dest) {
+        match rename(src, dest, replace) {
             Ok(()) => {
                 // Same-FS rename is instant - bump counts approximately.
                 let meta = std::fs::symlink_metadata(dest)?;
@@ -283,7 +329,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
                 debug!("EXDEV fallback to copy+remove");
                 let errors_before = self.errors.len();
-                self.copy_entry(src, dest, emitter)?;
+                let target = Target {
+                    path: dest.to_path_buf(),
+                    replace,
+                };
+                self.copy_to(src, &src_meta, &target, emitter)?;
                 // Delete the source ONLY if the copy fully succeeded and was not
                 // cancelled. copy_entry now collects per-child errors instead of
                 // returning Err, so a grown error count means part of the tree
@@ -321,13 +371,50 @@ thread_local! {
     pub(super) static FORCE_EXDEV: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-fn rename(src: &Path, dest: &Path) -> std::io::Result<()> {
+/// Without `replace` the destination was free when the conflict was resolved, so anything there now appeared
+/// meanwhile and is kept.
+fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<()> {
     #[cfg(test)]
     if FORCE_EXDEV.get() {
         return Err(std::io::Error::from_raw_os_error(libc::EXDEV));
     }
-    // a conflict was resolved before (Overwrite removed the destination), so anything there now appeared meanwhile
-    crate::rename_no_replace(src, dest)
+    if replace {
+        std::fs::rename(src, dest)
+    } else {
+        crate::rename_no_replace(src, dest)
+    }
+}
+
+/// Where a conflict sends an entry; `replace` means a file is there and is replaced only once the new one is
+/// complete.
+struct Target {
+    path: PathBuf,
+    replace: bool,
+}
+
+/// Opening a pipe blocks until a writer comes and a device never ends, so neither is read like a file.
+fn refuse_special(src: &Path, meta: &Metadata) -> Result<(), FileOpError> {
+    let ft = meta.file_type();
+    if ft.is_fifo() || ft.is_socket() || ft.is_block_device() || ft.is_char_device() {
+        return Err(FileOpError::SpecialFile(src.to_path_buf()));
+    }
+    Ok(())
+}
+
+/// A hidden name beside `dest` for the data that replaces it.
+fn part_path(dest: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let mut name = std::ffi::OsString::from(".");
+    name.push(dest.file_name().unwrap_or_default());
+    name.push(format!(".mykrut-part-{}-{n}", std::process::id()));
+    dest.with_file_name(name)
+}
+
+fn finish_replace(part: &Path, dest: &Path) -> std::io::Result<()> {
+    std::fs::rename(part, dest).inspect_err(|_| {
+        let _ = std::fs::remove_file(part);
+    })
 }
 
 /// Bytes per `std::io::copy` call: small enough for cancel and progress to answer within a moment on a slow disk.
