@@ -74,6 +74,8 @@ pub enum Msg {
     CloseMenu,
     MenuPick(usize),
     PathEdited(String),
+    /// Tab in the location field: complete the folder name being typed.
+    CompletePath,
     PathSubmit(String),
     Shortcut(Key, Modifiers, Nav),
     StartNewFolder,

@@ -1,5 +1,5 @@
 use zelazo::{
-    app::{Element, Space, ViewCx},
+    app::{Element, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, LayoutStyle, Overflow},
     widgets::{ElementExt, button, row, text_input},
 };
@@ -8,6 +8,17 @@ use crate::{
     list_view::pane_msg,
     model::{FileManager, Msg},
 };
+
+/// Key of the location field: alone in the window toolbar, after the `t{tab}-` prefix in a pane bar.
+pub const PATH_FIELD: &str = "path";
+/// How many candidate folders the status line names when Tab cannot decide.
+const SHOWN_CANDIDATES: usize = 8;
+
+/// The focused node is a location field, of the toolbar or of a pane.
+pub fn is_path_field(key: &str) -> bool {
+    key.strip_suffix(PATH_FIELD)
+        .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('-'))
+}
 
 /// Longer paths show `...` (a jump to the first hidden folder) and the last folders, so the end stays visible. These
 /// counts hold until the strip has been laid out once and its real width is known.
@@ -94,7 +105,7 @@ impl FileManager {
     pub(crate) fn pane_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         let (tab, active, pre) = (self.tab_at(ti), ti == self.active, format!("t{ti}-"));
         let location = if active && tab.editing_path {
-            text_input(cx, &format!("{pre}path"), "Location", tab.path_text.clone())
+            text_input(cx, &format!("{pre}{PATH_FIELD}"), "Location", tab.path_text.clone())
                 .build()
                 .on_input(Msg::PathEdited)
                 .on_submit(|text| Msg::PathSubmit(text.to_owned()))
@@ -151,5 +162,52 @@ mod tests {
         assert_eq!(crumbs_that_fit(&chars, 2000.0), 5);
         assert_eq!(crumbs_that_fit(&chars, 210.0), 2);
         assert_eq!(crumbs_that_fit(&chars, 1.0), 1);
+    }
+}
+
+impl FileManager {
+    /// Completes the folder name at the end of the location text and puts the caret after it.
+    pub(crate) fn complete_path(&mut self) -> Task<Msg> {
+        let home = dirs::home_dir();
+        let hidden = self.show_hidden;
+        let tab = self.tab_mut();
+        let Some(done) = mykrut_core::completion::complete_path(&tab.path_text, home.as_deref(), hidden) else {
+            self.status_note = Some("No folder matches".to_owned());
+            return Task::none();
+        };
+        let unchanged = done.text == tab.path_text;
+        tab.path_text = done.text;
+        let caret = tab.path_text.chars().count();
+        self.status_note = (unchanged && done.candidates.len() > 1).then(|| {
+            let mut names = done
+                .candidates
+                .iter()
+                .take(SHOWN_CANDIDATES)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ");
+            if done.candidates.len() > SHOWN_CANDIDATES {
+                names.push_str(", ...");
+            }
+            names
+        });
+        let pane_key = format!("t{}-{PATH_FIELD}", self.active);
+        Task::batch([
+            Task::select_text(PATH_FIELD, caret, caret),
+            Task::select_text(pane_key, caret, caret),
+        ])
+    }
+}
+
+#[cfg(test)]
+mod path_field_tests {
+    use super::is_path_field;
+
+    #[test]
+    fn location_fields_are_told_apart_from_other_keys() {
+        assert!(is_path_field("path"));
+        assert!(is_path_field("t1-path"));
+        assert!(!is_path_field("xpath"));
+        assert!(!is_path_field("dialog-name"));
     }
 }

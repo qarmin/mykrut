@@ -422,11 +422,12 @@ impl FileManager {
                 return action.map_or_else(Task::none, |a| self.run_action(a));
             }
             Msg::PathEdited(text) => self.tab_mut().path_text = text,
+            Msg::CompletePath => return self.complete_path(),
             Msg::EditPath => {
                 let tab = self.tab_mut();
                 tab.editing_path = true;
                 tab.path_text = tab.current.display().to_string();
-                return Task::focus("path");
+                return Task::focus(crate::pane_bar::PATH_FIELD);
             }
             Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
                 return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));

@@ -28,7 +28,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | mykrut |
 |---|---|---|
 | Path bar | yes, breadcrumbs or text (Ctrl+L) | yes, breadcrumbs that fold into `...`, Ctrl+L edits as text |
-| Location completion | yes, Tab completes | no |
+| Location completion | yes, Tab completes | yes, Tab completes folder names (any case if no exact match, `~` for home), a second Tab names the candidates in the status line; no dropdown |
 | History | yes, back / forward / up, Alt+arrows | yes, per tab and per pane, Alt+arrows, Backspace is up |
 | Sidebar | yes, places, devices, bookmarks, tree mode | partial, places, bookmarks, devices with usage bars, servers; no tree mode |
 | Bookmarks | yes, Ctrl+D, edit dialog | yes, Ctrl+D, context menu to add |

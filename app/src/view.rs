@@ -89,6 +89,7 @@ impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         self.note_window_size(cx);
         let typing = cx.focused().is_some_and(|f| f.takes_text);
+        let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
         let nav = self.nav_geometry(cx);
         let body = split_view(
             "body",
@@ -120,7 +121,7 @@ impl FileManager {
             .child(self.status_bar(cx))
             .on_shortcut(move |key, modifiers| {
                 if key == Key::Tab && !modifiers.ctrl {
-                    return None;
+                    return (in_path && !modifiers.shift).then_some(Msg::CompletePath);
                 }
                 let editing_key = matches!(
                     key,
@@ -288,10 +289,15 @@ impl FileManager {
 
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
         let location = if self.tab().editing_path {
-            text_input(cx, "path", "Location", self.tab().path_text.clone())
-                .build()
-                .on_input(Msg::PathEdited)
-                .on_submit(|text| Msg::PathSubmit(text.to_owned()))
+            text_input(
+                cx,
+                crate::pane_bar::PATH_FIELD,
+                "Location",
+                self.tab().path_text.clone(),
+            )
+            .build()
+            .on_input(Msg::PathEdited)
+            .on_submit(|text| Msg::PathSubmit(text.to_owned()))
         } else {
             self.breadcrumbs(cx, self.active, "")
         };

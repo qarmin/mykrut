@@ -88,3 +88,30 @@ fn invert_selection_flips_every_shown_item_and_the_menu_offers_it() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn tab_in_the_location_field_completes_a_folder_name() {
+    let dir = mykrut_test_dir("complete-path");
+    for sub in ["subway", "submarine", "other"] {
+        fs::create_dir(dir.join(sub)).unwrap();
+    }
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('l'), Modifiers::CTRL).unwrap();
+    h.settle();
+    let typed = format!("{}/subw", dir.display());
+    h.send(crate::model::Msg::PathEdited(typed));
+    h.settle();
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().path_text, format!("{}/subway/", dir.display()));
+    h.send(crate::model::Msg::PathEdited(format!("{}/su", dir.display())));
+    h.settle();
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().path_text, format!("{}/sub", dir.display()));
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().status().contains("submarine, subway"), "{}", h.app().status());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = fs::remove_dir_all(&dir);
+}
