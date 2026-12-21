@@ -371,7 +371,7 @@ impl FileManager {
             "status-bar",
             Space::Md,
             [
-                fill(muted("status", self.status())),
+                fill(muted("status", self.status()).ellipsis()),
                 self.history_button(cx),
                 free,
                 self.zoom_slider(cx),
@@ -387,7 +387,7 @@ impl FileManager {
         button(
             cx,
             "status-history",
-            format!("Finished transfers ({})", self.transfer_history.len()),
+            format!("Transfers ({})", self.transfer_history.len()),
         )
         .ghost()
         .on_press(Msg::ShowTransferHistory)
