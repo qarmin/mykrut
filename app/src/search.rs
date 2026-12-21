@@ -3,19 +3,22 @@ use std::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-use mykrut_core::{FileEntry, LocalFs};
-use walkdir::WalkDir;
+use mykrut_core::{
+    FileEntry, LocalFs,
+    search_filter::{DateFilter, KindFilter},
+};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{ElementExt, button, muted, row, text_input},
+    widgets::{DropdownState, ElementExt, button, checkbox, dropdown, muted, row, text_input},
 };
 
 use crate::{
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
+    search_walk::{Criteria, spawn_walk},
     view::fill,
 };
 
@@ -23,13 +26,15 @@ use crate::{
 const MAX_RECENT: usize = 500;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
-const MAX_RESULTS: usize = 5_000;
-const BATCH: usize = 200;
+const KIND_WIDTH: f32 = 130.0;
+const DATE_WIDTH: f32 = 140.0;
 
 pub struct Search {
     /// The recently used files instead of a query: no search field, ordered by when they were used.
     pub recent: Option<RecentView>,
-    pub query: String,
+    pub criteria: Criteria,
+    pub kind_menu: DropdownState,
+    pub date_menu: DropdownState,
     pub generation: Arc<AtomicU64>,
     pub searching: bool,
     /// The folder listing that was replaced by the results.
@@ -45,53 +50,19 @@ impl Search {
     pub fn new(stash: Vec<FileEntry>) -> Self {
         Self {
             recent: None,
-            query: String::new(),
+            criteria: Criteria::default(),
+            kind_menu: DropdownState {
+                selected: Some(0),
+                ..DropdownState::default()
+            },
+            date_menu: DropdownState {
+                selected: Some(0),
+                ..DropdownState::default()
+            },
             generation: Arc::new(AtomicU64::new(0)),
             searching: false,
             stash,
         }
-    }
-}
-
-fn walk(
-    root: &std::path::Path,
-    query: &str,
-    show_hidden: bool,
-    generation: &AtomicU64,
-    mine: u64,
-    send: &dyn Fn(Vec<FileEntry>),
-) {
-    let needle = query.to_lowercase();
-    let mut batch = Vec::new();
-    let mut found = 0usize;
-    let mut last = Instant::now();
-    let walker = WalkDir::new(root)
-        .min_depth(1)
-        .into_iter()
-        .filter_entry(|e| show_hidden || !e.file_name().to_string_lossy().starts_with('.'));
-    for item in walker.filter_map(Result::ok) {
-        if generation.load(Ordering::Acquire) != mine || found >= MAX_RESULTS {
-            break;
-        }
-        if !item.file_name().to_string_lossy().to_lowercase().contains(&needle) {
-            continue;
-        }
-        let Ok(mut entry) = LocalFs::entry_for(item.path()) else {
-            continue;
-        };
-        entry.display_name = item
-            .path()
-            .strip_prefix(root)
-            .map_or_else(|_| entry.display_name.clone(), |p| p.display().to_string());
-        batch.push(entry);
-        found += 1;
-        if batch.len() >= BATCH || (last.elapsed() > Duration::from_millis(60) && !batch.is_empty()) {
-            send(std::mem::take(&mut batch));
-            last = Instant::now();
-        }
-    }
-    if generation.load(Ordering::Acquire) == mine && !batch.is_empty() {
-        send(batch);
     }
 }
 
@@ -161,23 +132,22 @@ impl FileManager {
             Msg::SearchOpen => return self.open_search(),
             Msg::ShowRecent => return self.open_recent(),
             Msg::SearchClose => self.close_search(),
-            Msg::SearchEdited(text) => {
-                let hidden = self.show_hidden;
-                let tab = self.tab_mut();
-                let Some(search) = &mut tab.search else {
-                    return Task::none();
-                };
-                search.query = text;
-                let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
-                search.searching = !search.query.trim().is_empty();
-                tab.all.clear();
-                tab.rebuild(hidden);
-                let id = tab.id;
-                if search_is_empty(tab) {
-                    return Task::none();
-                }
-                return Task::timer("search-debounce", DEBOUNCE, Msg::SearchStart { tab: id, generation });
+            Msg::SearchEdited(text) => return self.restart_search(|search| search.criteria.query = text),
+            Msg::SearchKind(input) => {
+                return self.restart_search(|search| {
+                    if let Some(i) = search.kind_menu.apply(input) {
+                        search.criteria.kind = KindFilter::ALL.get(i).copied().unwrap_or_default();
+                    }
+                });
             }
+            Msg::SearchDate(input) => {
+                return self.restart_search(|search| {
+                    if let Some(i) = search.date_menu.apply(input) {
+                        search.criteria.date = DateFilter::ALL.get(i).copied().unwrap_or_default();
+                    }
+                });
+            }
+            Msg::SearchContents(on) => return self.restart_search(|search| search.criteria.contents = on),
             Msg::SearchStart { tab, generation } => {
                 let hidden = self.show_hidden;
                 if let Some(t) = self.tabs.iter().find(|t| t.id == tab)
@@ -186,7 +156,7 @@ impl FileManager {
                 {
                     return spawn_walk(
                         t.current.clone(),
-                        search.query.trim().to_owned(),
+                        search.criteria.clone(),
                         hidden,
                         search.generation.clone(),
                         generation,
@@ -223,6 +193,37 @@ impl FileManager {
         Task::none()
     }
 
+    /// Applies `change` and starts the search again after a pause, unless the criteria stayed the same, as they do
+    /// when a dropdown only opens or closes.
+    fn restart_search(&mut self, change: impl FnOnce(&mut Search)) -> Task<Msg> {
+        let hidden = self.show_hidden;
+        let tab = self.tab_mut();
+        let Some(search) = &mut tab.search else {
+            return Task::none();
+        };
+        let before = search.criteria.clone();
+        change(search);
+        if search.criteria == before {
+            return Task::none();
+        }
+        let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
+        search.searching = !search.criteria.is_empty();
+        let searching = search.searching;
+        tab.all.clear();
+        tab.rebuild(hidden);
+        if !searching {
+            return Task::none();
+        }
+        Task::timer(
+            "search-debounce",
+            DEBOUNCE,
+            Msg::SearchStart {
+                tab: tab.id,
+                generation,
+            },
+        )
+    }
+
     pub(crate) fn search_bar(&self, cx: &ViewCx) -> Element<Msg> {
         let Some(search) = &self.tab().search else {
             return Element::container("no-search");
@@ -250,10 +251,34 @@ impl FileManager {
             Space::Sm,
             [
                 fill(
-                    text_input(cx, "search", "Search in this folder and below", search.query.clone())
-                        .build()
-                        .on_input(Msg::SearchEdited),
+                    text_input(
+                        cx,
+                        "search",
+                        "Search in this folder and below",
+                        search.criteria.query.clone(),
+                    )
+                    .build()
+                    .on_input(Msg::SearchEdited),
                 ),
+                dropdown(
+                    cx,
+                    "search-kind",
+                    "Type",
+                    &KindFilter::ALL.map(|k| k.label().to_owned()),
+                    search.kind_menu,
+                    KIND_WIDTH,
+                    Msg::SearchKind,
+                ),
+                dropdown(
+                    cx,
+                    "search-date",
+                    "Modified",
+                    &DateFilter::ALL.map(|d| d.label().to_owned()),
+                    search.date_menu,
+                    DATE_WIDTH,
+                    Msg::SearchDate,
+                ),
+                checkbox(cx, "search-contents", "Contents", search.criteria.contents).on_toggle(Msg::SearchContents),
                 muted("search-status", status),
                 button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose),
             ],
@@ -276,28 +301,4 @@ fn recent_entries(files: Vec<mykrut_core::recent::RecentFile>) -> Vec<FileEntry>
             Some(entry)
         })
         .collect()
-}
-
-fn search_is_empty(tab: &crate::tab::Tab) -> bool {
-    tab.search.as_ref().is_none_or(|s| s.query.trim().is_empty())
-}
-
-fn spawn_walk(
-    root: std::path::PathBuf,
-    query: String,
-    hidden: bool,
-    generation: Arc<AtomicU64>,
-    mine: u64,
-    tab: u64,
-) -> Task<Msg> {
-    Task::stream(move |sender| {
-        walk(&root, &query, hidden, &generation, mine, &|hits| {
-            sender.send(Msg::SearchBatch {
-                tab,
-                generation: mine,
-                hits,
-            });
-        });
-        Msg::SearchDone { tab, generation: mine }
-    })
 }

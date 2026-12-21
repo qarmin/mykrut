@@ -588,6 +588,9 @@ impl FileManager {
             | Msg::SearchClose
             | Msg::ShowRecent
             | Msg::SearchEdited(_)
+            | Msg::SearchKind(_)
+            | Msg::SearchDate(_)
+            | Msg::SearchContents(_)
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }
             | Msg::SearchDone { .. } => return self.apply_search(msg),

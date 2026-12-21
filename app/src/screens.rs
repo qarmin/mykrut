@@ -4,7 +4,7 @@
 use std::{path::Path, time::Duration};
 
 use mykrut_core::Op;
-use zelazo::{app::Modifiers, test::Harness};
+use zelazo::{app::Modifiers, test::Harness, widgets::DropdownInput};
 
 use crate::{
     model::{Dialog, FileManager, Msg},
@@ -38,6 +38,7 @@ pub mod id {
     pub const NEW_FOLDER: &str = "new-folder";
     pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RECENT: &str = "recent";
+    pub const SEARCH_FILTERS: &str = "search-filters";
     pub const RENAME: &str = "rename";
     pub const DELETE: &str = "delete";
     pub const EMPTY_TRASH: &str = "empty-trash";
@@ -216,6 +217,17 @@ pub const ALL: &[Screen] = &[
             documents(h, home);
             h.send(Msg::ShowRecent);
             h.wait_until(WAIT, |a| a.tab().search.as_ref().is_some_and(|s| !s.searching));
+        },
+    },
+    Screen {
+        id: id::SEARCH_FILTERS,
+        about: "search below the home folder narrowed to documents, with the type list open",
+        build: |h, _home| {
+            h.send(Msg::SearchOpen);
+            h.send(Msg::SearchEdited("e".to_owned()));
+            h.send(Msg::SearchKind(DropdownInput::Pick(2)));
+            h.wait_until(WAIT, |a| a.tab().search.as_ref().is_some_and(|s| !s.searching));
+            h.send(Msg::SearchKind(DropdownInput::Toggle));
         },
     },
     Screen {

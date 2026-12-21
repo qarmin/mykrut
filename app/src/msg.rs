@@ -1,7 +1,10 @@
 use std::{path::PathBuf, sync::Arc};
 
 use mykrut_core::{Conflict, FileEntry};
-use zelazo::app::{Key, Modifiers};
+use zelazo::{
+    app::{Key, Modifiers},
+    widgets::DropdownInput,
+};
 
 use crate::{
     listing::SortKey,
@@ -214,6 +217,9 @@ pub enum Msg {
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
     ShowRecent,
     SearchEdited(String),
+    SearchKind(DropdownInput),
+    SearchDate(DropdownInput),
+    SearchContents(bool),
     SearchStart {
         tab: u64,
         generation: u64,

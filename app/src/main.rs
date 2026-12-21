@@ -34,6 +34,7 @@ mod props;
 mod remote;
 mod screens;
 mod search;
+mod search_walk;
 mod selection;
 mod servers;
 mod settings;
@@ -76,6 +77,8 @@ mod tests_grid;
 mod tests_more;
 #[cfg(test)]
 mod tests_screens;
+#[cfg(test)]
+mod tests_search;
 #[cfg(test)]
 mod tests_select;
 #[cfg(test)]
