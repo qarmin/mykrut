@@ -79,6 +79,7 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         screens::id::SPLIT,
         screens::id::CONFLICT,
         screens::id::COPY_TO,
+        screens::id::COPY_TO_NEW,
         screens::id::SETTINGS,
     ] {
         let mut h = harness(&home);
@@ -110,6 +111,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::CONFLICT,
         screens::id::PROPERTIES,
         screens::id::COPY_TO,
+        screens::id::COPY_TO_NEW,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

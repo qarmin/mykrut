@@ -114,3 +114,41 @@ fn the_dialog_goes_up_with_backspace_and_closes_with_escape_without_copying() {
     assert!(h.app().transfers.is_empty());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_new_folder_made_in_the_dialog_is_chosen_and_takes_the_copy() {
+    let dir = fixture("copy-to-new");
+    let mut h = harness(&dir);
+    select(&mut h, "a.txt");
+    h.send(Msg::Pick(crate::folder_pick::PickMsg::Start(
+        mykrut_core::copy_progress::Op::Copy,
+    )));
+    pick_listed(&mut h);
+    h.click("pick-new").unwrap();
+    h.settle();
+    h.type_text(crate::folder_pick_view::NEW_NAME_KEY, "sub").unwrap();
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the name is refused", |app| {
+        app.folder_pick.as_ref().is_some_and(|p| p.new_error.is_some())
+    });
+    no_diagnostics(&mut h);
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    let pick = h.app().folder_pick.as_ref().expect("Escape closes only the name field");
+    assert!(pick.new_name.is_none());
+
+    h.click("pick-new").unwrap();
+    h.settle();
+    h.type_text(crate::folder_pick_view::NEW_NAME_KEY, "fresh").unwrap();
+    h.click("pick-new-create").unwrap();
+    wait_for(&mut h, "the new folder listed and chosen", |app| {
+        app.folder_pick
+            .as_ref()
+            .is_some_and(|p| !p.loading && p.new_name.is_none() && p.destination() == dir.join("fresh"))
+    });
+    no_diagnostics(&mut h);
+    h.click("pick-ok").unwrap();
+    wait_for(&mut h, "copy finished", |app| app.transfers.is_empty());
+    assert_eq!(fs::read(dir.join("fresh/a.txt")).unwrap(), b"hello");
+    fs::remove_dir_all(&dir).unwrap();
+}

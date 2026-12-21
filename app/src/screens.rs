@@ -71,6 +71,7 @@ pub mod id {
     pub const MENU_BAR: &str = "menu-bar";
     pub const COMPACT: &str = "compact";
     pub const COPY_TO: &str = "copy-to";
+    pub const COPY_TO_NEW: &str = "copy-to-new";
 }
 
 pub struct Screen {
@@ -215,6 +216,20 @@ pub const ALL: &[Screen] = &[
             h.send(Msg::Pick(PickMsg::Go(home.to_path_buf())));
             h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
             h.send(Msg::Pick(PickMsg::Choose(1)));
+        },
+    },
+    Screen {
+        id: id::COPY_TO_NEW,
+        about: "the Copy to dialog with the name field of a new folder and a name that is taken",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::Pick(PickMsg::Start(Op::Copy)));
+            h.send(Msg::Pick(PickMsg::Go(home.to_path_buf())));
+            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
+            h.send(Msg::Pick(PickMsg::NewFolder));
+            h.send(Msg::Pick(PickMsg::NewName("Documents".to_owned())));
+            h.send(Msg::Pick(PickMsg::CreateFolder));
+            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| p.new_error.is_some()));
         },
     },
     Screen {

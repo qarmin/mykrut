@@ -12,6 +12,7 @@ mod dialogs;
 mod dir_counts;
 mod file_actions;
 mod folder_pick;
+mod folder_pick_view;
 mod format_util;
 mod fs_atomic;
 mod grid_view;
