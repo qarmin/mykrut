@@ -57,6 +57,10 @@ A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the d
 
 Where a frame goes (callgrind instruction counts, deterministic, so load does not matter; `frame_profile` in `app/src/perf.rs` on the `rdebug` build, 30 key-down plus 30 scroll frames over the 100k listing, about 19 M instructions per frame): CPU raster of the damaged area 62% (vello_cpu fine rasterising 33%, strip generation 12%), layout 33% (taffy flexbox), building the view 20% (the list rows 11%), key dispatch 12% (the parts overlap, since layout and the view run inside the dispatch of a key). No single function stands out: `memcpy` is the largest leaf with 7%, spread over the canvas flush, the handler table and `Element::adopt`. A faster frame needs less raster (smaller damage on scroll) or less layout (the rows are fixed height and could skip taffy), not a local fix.
 
+## Listing a big folder (instruction counts)
+
+`Msg::Refresh` of the 100k folder until it settles (`listing_profile` in `app/src/perf.rs` under callgrind on the `rdebug` build; `startup_split` prints the wall time of each start step, about 270 ms for this step on an idle machine, model and harness creation are under 1 ms each): 789 M instructions. `trash_io::apply_deletion_times` looked up the trash can of every entry (15%); once per folder now: 688 M. What is left: merging each streamed chunk into the order 46% (`listing::merge_tail` builds the sort keys of the whole listing again for every chunk, so about 500k name foldings instead of 100k), the listing itself on the task (read_dir, lstat, entries) about 25%, cloning the entries of the chunks and the final listing about 13%.
+
 ## Re-measured on zelazo `fxes` (umbrella crate)
 
 Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cache gave 192 ms), first frame 6.3 ms, scroll frame 3.2 ms, grid scroll frame 4.5 ms, split scroll frame 3.5 ms; thumbnails 141 / 564 / 1474 per second on 1 / 4 / all threads, cache hit 23 us. All within noise of the numbers above (the grid scroll frame is about 0.3 ms slower than before, the list frames are the same); no regression to fix.
@@ -82,7 +86,9 @@ A different machine than above (12 cores), so compare the columns with each othe
 | switch to grid | 165 ms | 22 ms | 15 ms |
 | grid scroll frame | 61 ms | 7.1 ms | 7.1 ms |
 | split scroll frame | 36 ms | 7.3 ms | 7.7 ms |
-| thumbnails 1 / 4 / 12 threads | 101 / 390 / 605 per s | not re-measured | 75 / 374 / 636 per s |
+| thumbnails 1 / 4 / 12 threads | 101 / 390 / 605 per s | 78-94 / 346-373 / 555-619 per s (load average under 2 at the start) | 75 / 374 / 636 per s |
+
+Re-measured on the same machine after the core and zelazo work of the parallel loops (load average under 2 at the start, three runs): `list_sync` 54 ms, open + list + settle 205-210 ms, first frame 6.9 ms, three re-sorts 57 ms, toggle hidden 18 ms, scroll frame 6.1 ms, key-down 6.1 ms, window raster 1.7 ms each, select all 34 ms, switch to grid 14.4 ms, grid scroll frame 6.8-7.3 ms, split scroll frame 8.0 ms (was 7.7). No row moved beyond noise.
 
 The frame rows render every frame whole and check the repaint of the damaged regions against it, as the tests do (`Raster::Checked`); the "window raster" rows repaint only the damaged regions (`Raster::Incremental`, what a CPU window does): a key-down damages the two changed rows and the status line, so the raster stage (about 4.5 of the 6 ms) mostly goes away. Runs under a load average of 6 to 12 (other builds on the machine) were 15 to 30% slower in every row; compare only runs on an idle machine. The single-thread thumbnail rate moves between 66 and 101 per s from run to run on this machine; imagia's `thumbnail_file` alone takes 8.5 ms on one 12 MP JPEG, the same before and after imagia's resize fix.
 
@@ -108,6 +114,6 @@ Both measured as two builds run alternately in the same minute (12 core machine,
 
 ## Ideas not done yet
 
-- Append the listing in several chunks (today: the first 2000 entries, then the complete listing replaces them) and measure on a real network filesystem.
+- Measure the chunked listing on a real network file system.
 - Move `Selection` / `order` rebuilds off the UI thread above ~500k entries (sort of 100k takes 12 ms with `par_sort_by`, so it only matters far beyond that).
 - `imagia::Batch` to cap the decode threads of the thumbnail jobs when the window and other work compete for cores.
