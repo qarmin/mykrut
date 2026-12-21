@@ -12,7 +12,7 @@ use tracing::{debug, warn};
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     sparse::{self, Segment},
-    tree::{HardLinks, first_mount_point, remove_moved_source, remove_recursive},
+    tree::{HardLinks, first_mount_point, remove_recursive, remove_tree_forcing_own_folders},
 };
 use crate::file_ops::{FileOpError, unique_destination};
 
@@ -337,7 +337,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let errors_before = self.errors.len();
                 self.copy_entry(src, dest, emitter)?;
                 if !self.cancel.is_cancelled() && self.errors.len() == errors_before {
-                    remove_moved_source(src)?;
+                    remove_tree_forcing_own_folders(src)?;
                     return Ok(Some(dest.to_path_buf()));
                 }
                 return Ok(None);
@@ -398,7 +398,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
                     Ok(None)
                 } else {
-                    remove_moved_source(src)?;
+                    remove_tree_forcing_own_folders(src)?;
                     Ok(Some(dest.to_path_buf()))
                 }
             }

@@ -57,7 +57,7 @@ where
     Ok(count)
 }
 
-/// Delete a list of paths permanently. Dirs are removed recursively.
+/// Delete a list of paths permanently. Dirs are removed recursively, read-only folders of the user's own included.
 pub async fn delete_permanently<P, I>(paths: I) -> Result<usize, FileOpError>
 where
     P: AsRef<Path>,
@@ -74,9 +74,11 @@ where
             }
             Err(e) => return Err(e.into()),
         };
-        let ft = meta.file_type();
-        if ft.is_dir() && !ft.is_symlink() {
-            fs::remove_dir_all(p).await?;
+        if meta.file_type().is_dir() {
+            let dir = p.to_path_buf();
+            tokio::task::spawn_blocking(move || crate::copy_progress::tree::remove_tree_forcing_own_folders(&dir))
+                .await
+                .map_err(std::io::Error::other)??;
         } else {
             fs::remove_file(p).await?;
         }
@@ -335,6 +337,20 @@ mod tests {
         let n = delete_permanently([&target]).await.unwrap();
         assert_eq!(n, 1);
         assert!(!target.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn delete_permanently_removes_read_only_folders_of_the_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tmp();
+        let locked = dir.join("tree/locked");
+        fs::create_dir_all(&locked).unwrap();
+        fs::write(locked.join("f.txt"), b"x").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+        let n = delete_permanently([dir.join("tree")]).await.unwrap();
+        assert_eq!(n, 1);
+        assert!(!dir.join("tree").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 

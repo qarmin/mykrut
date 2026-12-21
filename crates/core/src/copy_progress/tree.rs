@@ -34,9 +34,10 @@ pub(super) fn first_mount_point(root: &Path) -> Option<PathBuf> {
         .map(walkdir::DirEntry::into_path)
 }
 
-/// Removes the source of a move that was copied. A rename on one file system moves read-only folders with their
-/// contents, so the copy-and-delete fallback makes such folders writable first instead of failing half-way.
-pub(super) fn remove_moved_source(p: &Path) -> std::io::Result<()> {
+/// Removes a tree the user moved or deleted. A rename on one file system moves read-only folders with their contents
+/// and the user asked for the tree to go, so read-only folders of the user's own are made writable first instead of
+/// failing half-way (a Go module cache, an unpacked archive of read-only folders).
+pub(crate) fn remove_tree_forcing_own_folders(p: &Path) -> std::io::Result<()> {
     match remove_recursive(p) {
         Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
             make_folders_writable(p);

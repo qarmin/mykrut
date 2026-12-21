@@ -23,7 +23,7 @@ mod space;
 mod sparse;
 #[cfg(test)]
 mod tests;
-mod tree;
+pub(crate) mod tree;
 
 use run_state::RunState;
 
