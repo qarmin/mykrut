@@ -91,13 +91,19 @@ fn large_directory() {
         h.scroll("files-0", 0.0, 280.0).unwrap();
         h.frame().unwrap();
     }
-    println!("scroll frame, window {:>6.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "scroll frame, window {:>6.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
     let t = Instant::now();
     for _ in 0..steps {
         h.press_key(Key::Down, Modifiers::NONE).unwrap();
         h.frame().unwrap();
     }
-    println!("key-down, window   {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    println!(
+        "key-down, window   {:>8.2} ms avg over {steps}",
+        ms(t) / f64::from(steps)
+    );
     h.set_raster(zelazo::test::Raster::Checked);
 
     let t = Instant::now();
@@ -214,4 +220,26 @@ fn thumbnail_throughput() {
         ms(t),
         ms(t) * 1000.0 / ok as f64
     );
+}
+
+/// Frames only, for a profiler: `valgrind --tool=callgrind --collect-atstart=no --toggle-collect='*profiled_frames*'`
+/// on the `rdebug` test binary with `frame_profile --ignored`.
+#[test]
+#[ignore = "profiling target, needs PERF_DIR with many files"]
+fn frame_profile() {
+    let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
+    let mut h = harness(&dir.canonicalize().unwrap());
+    h.frame().unwrap();
+    h.set_raster(zelazo::test::Raster::Incremental);
+    profiled_frames(&mut h, 30);
+}
+
+#[inline(never)]
+fn profiled_frames(h: &mut zelazo::test::Harness<crate::model::FileManager>, steps: u32) {
+    for _ in 0..steps {
+        h.press_key(Key::Down, Modifiers::NONE).unwrap();
+        h.frame().unwrap();
+        h.scroll("files-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
 }
