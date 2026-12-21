@@ -211,6 +211,13 @@ impl FileManager {
                 BandLayout::List { row_h: self.row_px },
                 crate::band_edge::Viewport::of(cx, &files_key),
             ))
+            .on_drop(crate::band::drop_handler(
+                active,
+                ti,
+                origin,
+                BandLayout::List { row_h: self.row_px },
+                Self::pane_width(cx, ti),
+            ))
             .on_files(drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));

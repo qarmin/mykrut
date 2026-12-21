@@ -71,10 +71,12 @@ fn content_height(layout: BandLayout, len: usize) -> f64 {
 }
 
 impl FileManager {
-    /// Starts the ticks when the pointer enters an edge zone; a tick that finds it gone ends them.
-    pub(crate) fn band_edge_moved(&mut self, edge: Edge) -> Task<Msg> {
+    /// Starts the ticks when the pointer of a band or of dragged files enters an edge zone; a tick that finds it gone
+    /// ends them.
+    pub(crate) fn band_edge_moved(&mut self, edge: Edge, layout: BandLayout) -> Task<Msg> {
         self.band_edge = edge;
-        if edge.speed == 0.0 || self.band_ticking || self.band.is_none() {
+        self.band_edge_layout = Some(layout);
+        if edge.speed == 0.0 || self.band_ticking || (self.band.is_none() && !self.drag_files) {
             return Task::none();
         }
         self.band_ticking = true;
@@ -82,18 +84,24 @@ impl FileManager {
     }
 
     pub(crate) fn band_edge_tick(&mut self) -> Task<Msg> {
-        let Some(mut band) = self.band.filter(|_| self.band_edge.speed != 0.0) else {
+        let held = self.band.is_some() || self.drag_files;
+        let Some(layout) = self.band_edge_layout.filter(|_| held && self.band_edge.speed != 0.0) else {
             self.band_ticking = false;
             return Task::none();
         };
-        let max = (content_height(band.layout, self.tab().len()) - f64::from(self.band_edge.view_h)).max(0.0);
+        let max = (content_height(layout, self.tab().len()) - f64::from(self.band_edge.view_h)).max(0.0);
         let target = (self.band_edge.scroll + f64::from(self.band_edge.speed)).clamp(0.0, max);
         let moved = (target - self.band_edge.scroll) as f32;
         if moved.abs() >= MIN_MOVE {
-            band.cur.1 += moved;
             self.band_edge.scroll = target;
-            self.band = Some(band);
-            self.select_band(band);
+            if let Some(mut band) = self.band {
+                band.cur.1 += moved;
+                self.band = Some(band);
+                self.select_band(band);
+            }
+            if let Some(ghost) = self.drag_ghost.as_mut().filter(|_| self.drag_files) {
+                ghost.1 += moved;
+            }
             let tab = self.tab_mut();
             tab.edge_scroll = Some(target);
             tab.reveal += 1;
@@ -103,6 +111,7 @@ impl FileManager {
 
     pub(crate) fn band_edge_stop(&mut self) {
         self.band_edge = Edge::default();
+        self.band_edge_layout = None;
         self.tab_mut().edge_scroll = None;
     }
 }

@@ -200,6 +200,7 @@ impl FileManager {
         let over_tab = self.drop_tab.take();
         self.drop_target = None;
         self.band = None;
+        self.band_edge_stop();
         if dragging {
             self.status_note = None;
         }

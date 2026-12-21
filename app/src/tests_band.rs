@@ -352,3 +352,33 @@ fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn dragged_files_held_below_the_list_scroll_it_and_still_land_on_release() {
+    let dir = many("drag-edge", 60);
+    fs::create_dir(dir.join("zz-folder")).unwrap();
+    let mut h = harness(&dir);
+    h.click("t0-row-2").unwrap();
+    let from = h.rect("t0-row-2").unwrap();
+    let list = h.rect("files-0").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(from.x + 40.0, list.y + list.height + 10.0).unwrap();
+    assert!(h.app().drag_files);
+    h.advance(3_000);
+    h.settle();
+    assert!(
+        h.app().tab().edge_scroll.is_some_and(|y| y > 0.0),
+        "the list scrolled under the dragged files"
+    );
+    assert_eq!(h.app().tab().selected.len(), 1, "dragging files selects nothing new");
+    h.release(Selector::Point(from.x + 40.0, list.y + list.height + 10.0))
+        .unwrap();
+    h.settle();
+    assert!(
+        !h.app().drag_files,
+        "the release ended the drag although the pressed row scrolled away"
+    );
+    assert!(h.app().tab().edge_scroll.is_none());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

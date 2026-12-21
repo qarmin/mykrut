@@ -49,6 +49,7 @@ pub struct FileManager {
     pub band: Option<crate::band::Band>,
     pub band_base: Option<Vec<(std::path::PathBuf, crate::selection::Picked)>>,
     pub band_edge: crate::band_edge::Edge,
+    pub band_edge_layout: Option<crate::band::BandLayout>,
     /// An edge tick is scheduled; it reschedules itself while the band is held in an edge zone.
     pub band_ticking: bool,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
@@ -163,6 +164,7 @@ impl FileManager {
             band: None,
             band_base: None,
             band_edge: crate::band_edge::Edge::default(),
+            band_edge_layout: None,
             band_ticking: false,
             templates_dir: dirs::template_dir(),
             scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
@@ -395,8 +397,8 @@ impl FileManager {
                     ));
                 } else {
                     self.band_step(at, delta, layout);
-                    return self.band_edge_moved(edge);
                 }
+                return self.band_edge_moved(edge, layout);
             }
             Msg::BandEdgeTick => return self.band_edge_tick(),
             Msg::BandEnd => {
