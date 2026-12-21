@@ -313,3 +313,42 @@ fn files_dragged_onto_another_tab_go_to_its_folder() {
     assert_eq!(h.app().drop_tab, None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
+    let dir = many("band-edge", 60);
+    let mut h = harness(&dir);
+    let from = h.rect("t0-row-2").unwrap();
+    let list = h.rect("files-0").unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(from.x + 40.0, list.y + list.height + 40.0).unwrap();
+    let before = h.app().tab().selected.len();
+    h.advance(3_000);
+    h.settle();
+    let after = h.app().tab().selected.len();
+    assert!(
+        after > before,
+        "selection grew from {before} to {after} as the list scrolled"
+    );
+    assert!(h.app().tab().edge_scroll.is_some_and(|y| y > 0.0));
+    let last = h.app().tab().len() - 1;
+    assert!(
+        h.app().tab().cursor == Some(last),
+        "held long enough the band reaches the last row, cursor {:?}",
+        h.app().tab().cursor
+    );
+    let released = h
+        .release(Selector::Point(from.x + 40.0, list.y + list.height + 40.0))
+        .unwrap();
+    h.settle();
+    assert!(h.app().band.is_none(), "{released:?}");
+    assert!(h.app().tab().edge_scroll.is_none());
+    assert!(h.app().tab().selected.len() >= after);
+    let ticks_after_release = h.advance(1_000);
+    assert!(
+        ticks_after_release <= 1,
+        "the ticks stop once the band ends: {ticks_after_release}"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

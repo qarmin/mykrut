@@ -174,7 +174,9 @@ impl FileManager {
             n
         });
         let mut list = virtual_list(cx, &files_key, "Files", tab.len(), self.row_px);
-        if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
+        if let Some(y) = tab.edge_scroll {
+            list = list.scroll_to(tab.reveal, y);
+        } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
             let height = cx.viewport(&files_key).map_or(400.0, |s| s.height - 2.0);
             let y = Tab::reveal_offset(row, self.row_px, cx.scroll(&files_key).y, height);
             list = list.scroll_to(tab.reveal, y);
@@ -207,6 +209,7 @@ impl FileManager {
                 ti,
                 origin,
                 BandLayout::List { row_h: self.row_px },
+                crate::band_edge::Viewport::of(cx, &files_key),
             ))
             .on_files(drop_message);
         if tab.in_trash() {
@@ -341,6 +344,7 @@ impl FileManager {
                 ti,
                 (0.0, index as f32 * self.row_px),
                 BandLayout::List { row_h: self.row_px },
+                crate::band_edge::Viewport::of(cx, &files_key(ti)),
             ))
             .on_drop(crate::band::drop_handler(
                 active,

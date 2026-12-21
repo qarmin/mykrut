@@ -48,6 +48,9 @@ pub struct FileManager {
     pub status_note: Option<String>,
     pub band: Option<crate::band::Band>,
     pub band_base: Option<Vec<(std::path::PathBuf, crate::selection::Picked)>>,
+    pub band_edge: crate::band_edge::Edge,
+    /// An edge tick is scheduled; it reschedules itself while the band is held in an edge zone.
+    pub band_ticking: bool,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
     pub drag_files: bool,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
@@ -159,6 +162,8 @@ impl FileManager {
             status_note: None,
             band: None,
             band_base: None,
+            band_edge: crate::band_edge::Edge::default(),
+            band_ticking: false,
             templates_dir: dirs::template_dir(),
             scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
             drag_files: false,
@@ -376,7 +381,12 @@ impl FileManager {
                     return self.open_entry(row);
                 }
             }
-            Msg::Band { at, delta, layout } => {
+            Msg::Band {
+                at,
+                delta,
+                layout,
+                edge,
+            } => {
                 if self.drag_files {
                     self.drag_ghost = Some(at);
                     let count = self.tab().selected.len();
@@ -385,9 +395,14 @@ impl FileManager {
                     ));
                 } else {
                     self.band_step(at, delta, layout);
+                    return self.band_edge_moved(edge);
                 }
             }
-            Msg::BandEnd => self.band = None,
+            Msg::BandEdgeTick => return self.band_edge_tick(),
+            Msg::BandEnd => {
+                self.band = None;
+                self.band_edge_stop();
+            }
             Msg::ZoomReset => {
                 match self.tab().mode {
                     ViewMode::List => self.set_row_px(ROW_HEIGHT),

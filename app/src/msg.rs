@@ -47,7 +47,10 @@ pub enum Msg {
         at: (f32, f32),
         delta: (f32, f32),
         layout: crate::band::BandLayout,
+        edge: crate::band_edge::Edge,
     },
+    /// The pane scrolls a step under a rubber band held near its edge.
+    BandEdgeTick,
     /// A drag that began on a selected row ended `x` pixels from the left edge of a pane `pane_w` wide.
     DragEnd {
         at: (f32, f32),

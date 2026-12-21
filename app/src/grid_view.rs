@@ -82,7 +82,9 @@ impl FileManager {
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
         let mut list = virtual_list(cx, &key, "Files", total_rows, row_h).of_items(cols, tab.len());
-        if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {
+        if let Some(y) = tab.edge_scroll {
+            list = list.scroll_to(tab.reveal, y);
+        } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {
             let y = Tab::reveal_span(
                 row as f64 * f64::from(row_h),
                 f64::from(row_h),
@@ -121,7 +123,13 @@ impl FileManager {
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
-            .on_drag(crate::band::drag_handler(active, ti, origin, layout))
+            .on_drag(crate::band::drag_handler(
+                active,
+                ti,
+                origin,
+                layout,
+                crate::band_edge::Viewport::of(cx, &key),
+            ))
             .on_files(crate::list_view::drop_message);
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
@@ -261,7 +269,13 @@ impl FileManager {
                 )
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, Some(index))))
-            .on_drag(crate::band::drag_handler(active, ti, (cell_x, cell_y), layout))
+            .on_drag(crate::band::drag_handler(
+                active,
+                ti,
+                (cell_x, cell_y),
+                layout,
+                crate::band_edge::Viewport::of(cx, &grid_key(ti)),
+            ))
             .on_drop(crate::band::drop_handler(
                 active,
                 ti,

@@ -66,6 +66,8 @@ pub struct Tab {
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
+    /// The offset a rubber band held at the edge scrolled to; it wins over revealing the cursor until the band ends.
+    pub edge_scroll: Option<f64>,
     /// How this folder is ordered: its own choice, else the default.
     pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
@@ -104,6 +106,7 @@ impl Tab {
             anchor: None,
             cursor: None,
             reveal: 0,
+            edge_scroll: None,
             sort: Sort::default(),
             locate: None,
             visible: 0..0,
@@ -412,6 +415,7 @@ impl Tab {
     pub fn select_row_keyboard(&mut self, row: usize, extend: bool) {
         self.select_row(row, if extend { Modifiers::SHIFT } else { Modifiers::NONE });
         self.cursor = Some(row);
+        self.edge_scroll = None;
         self.reveal += 1;
     }
 
@@ -448,6 +452,7 @@ impl Tab {
     pub fn move_cursor(&mut self, step: Step, cols: usize) {
         if let Some(row) = self.target_row(step, cols) {
             self.cursor = Some(row);
+            self.edge_scroll = None;
             self.reveal += 1;
         }
     }

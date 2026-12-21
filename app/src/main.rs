@@ -1,6 +1,7 @@
 mod actions;
 mod archive;
 mod band;
+mod band_edge;
 mod bookmarks;
 mod bulk;
 mod cli;

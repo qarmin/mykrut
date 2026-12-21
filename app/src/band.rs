@@ -7,6 +7,7 @@ use zelazo::{
 };
 
 use crate::{
+    band_edge::Viewport,
     list_view::pane_msg,
     model::{FileManager, Msg},
     transfer::ClipboardJob,
@@ -93,6 +94,7 @@ pub fn drag_handler(
     ti: usize,
     origin: (f32, f32),
     layout: BandLayout,
+    viewport: Viewport,
 ) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
     move |d| {
         pane_msg(
@@ -102,6 +104,7 @@ pub fn drag_handler(
                 at: (origin.0 + d.x, origin.1 + d.y),
                 delta: (d.dx, d.dy),
                 layout,
+                edge: viewport.edge_at(origin.1 + d.y),
             },
         )
     }
@@ -258,6 +261,11 @@ impl FileManager {
         band.cur = at;
         band.layout = layout;
         let band = *band;
+        self.select_band(band);
+    }
+
+    /// The selection is what it was when the band began plus every item the band touches.
+    pub(crate) fn select_band(&mut self, band: Band) {
         let hits = band.hits(self.tab().len());
         let base = self.band_base.clone().unwrap_or_default();
         let tab = self.tab_mut();

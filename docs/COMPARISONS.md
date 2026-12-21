@@ -56,7 +56,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Modifier clicks | yes, Ctrl toggles, Shift ranges | yes | yes | yes |
 | Keyboard | yes, arrows, Home / End, Page keys, type-to-find | partial, typing starts a search instead of jumping to a name | yes, arrows; type to search, enter a path or select the first match (setting) | yes, same, Shift extends, type-to-find |
 | Select all, invert, by pattern | yes, all, invert, pattern (Ctrl+S) | yes, all, invert (Ctrl+Shift+I), pattern (Ctrl+S) | partial, select all only | yes, Ctrl+A, Ctrl+Shift+I, Ctrl+S with `*`, `?`, `[...]` and several patterns separated by `;`, case ignored; also in the empty-space menu |
-| Auto scroll while dragging | yes | yes | to confirm | partial, scrolls with the wheel; no edge scroll |
+| Auto scroll while dragging | yes | yes | to confirm | partial, a rubber band held near or past the top or bottom edge scrolls the list or grid, faster the further out; dragged files do not scroll the pane yet |
 
 ## Context menu
 
