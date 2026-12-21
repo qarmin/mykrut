@@ -64,6 +64,8 @@ mod tests;
 mod tests_clipboard;
 #[cfg(test)]
 mod tests_ops;
+#[cfg(test)]
+mod tests_ops_more;
 
 #[cfg(test)]
 mod tests_band;

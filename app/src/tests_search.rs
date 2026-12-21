@@ -3,7 +3,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use zelazo::test::Selector;
+use zelazo::{
+    app::{Key, Modifiers},
+    test::Selector,
+};
 
 use crate::{
     model::{FileManager, Msg},
@@ -91,5 +94,67 @@ fn the_size_filter_keeps_files_of_the_chosen_class() {
     assert_eq!(hits(&mut h), ["big-log.txt", "small-log.txt"]);
     pick_option(&mut h, "search-size", 2);
     assert_eq!(hits(&mut h), ["big-log.txt"]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn search_finds_nested_files_and_close_restores_the_listing() {
+    let dir = fixture("search");
+    fs::create_dir_all(dir.join("sub/deeper")).unwrap();
+    fs::write(dir.join("sub/deeper/Needle.txt"), b"x").unwrap();
+    fs::write(dir.join("sub/other.txt"), b"x").unwrap();
+    fs::write(dir.join(".hidden-needle"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('f'), Modifiers::CTRL).unwrap();
+    h.settle();
+    h.send(Msg::SearchEdited("needle".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
+    });
+    let hit = h.app().tab().entry(0).unwrap();
+    assert_eq!(hit.name(), "sub/deeper/Needle.txt");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::SearchClose);
+    h.settle();
+    assert_eq!(h.app().tab().len(), 2);
+    assert!(h.app().tab().search.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_new_query_discards_results_of_the_old_one() {
+    let dir = fixture("search2");
+    fs::write(dir.join("alpha.txt"), b"x").unwrap();
+    fs::write(dir.join("beta.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("alpha".to_owned()));
+    h.send(Msg::SearchEdited("beta".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() >= 1
+    });
+    let names: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    assert_eq!(names, ["beta.txt"]);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn open_item_location_leaves_the_results_and_selects_the_hit_in_its_folder() {
+    let dir = fixture("locate");
+    fs::create_dir_all(dir.join("sub/deeper")).unwrap();
+    fs::write(dir.join("sub/deeper/Needle.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("needle".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
+    });
+    crate::tests_ops::pick(&mut h, 0, crate::menu::Action::OpenLocation);
+    wait_for(&mut h, "folder of the hit", |app| {
+        app.tab().search.is_none() && app.tab().selected.len() == 1 && !app.tab().loading
+    });
+    let tab = h.app().tab();
+    assert_eq!(tab.current, dir.join("sub/deeper"));
+    assert_eq!(tab.entry(tab.cursor.unwrap()).unwrap().name(), "Needle.txt");
     fs::remove_dir_all(&dir).unwrap();
 }

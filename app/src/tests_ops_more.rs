@@ -1,0 +1,234 @@
+use std::fs;
+
+use zelazo::app::{Key, Modifiers};
+
+use crate::{
+    model::{FileManager, Msg},
+    tests::{fixture, harness, wait_for},
+    tests_ops::{dir_with_dest, go, select_by_name},
+};
+
+#[test]
+fn bulk_rename_applies_the_pattern_and_can_be_undone() {
+    let dir = fixture("bulk");
+    for n in ["b.txt", "c.txt"] {
+        fs::write(dir.join(n), n).unwrap();
+    }
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "b.txt");
+    let c = h.app().tab().entries().position(|e| e.name() == "c.txt").unwrap();
+    h.send(Msg::RowDown {
+        row: c,
+        modifiers: Modifiers::CTRL,
+        clicks: 1,
+    });
+    h.settle();
+    h.press_key(Key::F(6), Modifiers::NONE).unwrap();
+    h.settle();
+    h.send(Msg::DialogInput(crate::bulk::DEFAULT_PATTERN.to_owned()));
+    h.settle();
+    h.rect("bulk-row-0").unwrap();
+    h.click("dialog-ok").unwrap();
+    wait_for(&mut h, "rename", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "b_001.txt")
+    });
+    assert!(dir.join("c_002.txt").exists() && !dir.join("b.txt").exists());
+    h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
+    wait_for(&mut h, "undo", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "b.txt")
+    });
+    assert!(dir.join("c.txt").exists() && !dir.join("b_001.txt").exists());
+    h.press_key(Key::Char('y'), Modifiers::CTRL).unwrap();
+    wait_for(&mut h, "redo", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "c_002.txt")
+    });
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn bulk_rename_rejects_duplicate_targets() {
+    let dir = fixture("bulkdup");
+    fs::write(dir.join("b.txt"), b"b").unwrap();
+    let paths = vec![dir.join("a.txt"), dir.join("b.txt")];
+    crate::bulk::plan(&paths, "same").unwrap_err();
+    crate::bulk::plan(&paths, "x{idx}").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn undo_reverts_rename_move_and_create() {
+    let (dir, dest) = dir_with_dest("undo");
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::StartRename);
+    h.send(Msg::DialogInput("renamed.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "rename", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt")
+    });
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undo", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt")
+    });
+    h.send(Msg::Redo);
+    wait_for(&mut h, "redo", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "renamed.txt")
+    });
+
+    select_by_name(&mut h, "renamed.txt");
+    h.send(Msg::Cut);
+    go(&mut h, &dest);
+    h.send(Msg::Paste);
+    wait_for(&mut h, "move", |app| {
+        app.transfers.is_empty() && !app.tab().loading && app.tab().len() == 1
+    });
+    assert!(dest.join("renamed.txt").exists());
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undo move", |app| !app.tab().loading && app.tab().len() == 0);
+    assert!(dir.join("renamed.txt").exists());
+    assert!(h.app().error.is_none(), "{:?}", h.app().error);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn compress_and_extract_round_trip() {
+    let dir = fixture("archive");
+    fs::write(dir.join("one.txt"), b"one").unwrap();
+    for name in ["pack.zip", "pack.tar.gz"] {
+        let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")], None).unwrap();
+        assert!(crate::archive::is_archive_path(&archive));
+        let out = crate::archive::extract(&archive, None).ok().unwrap();
+        assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");
+    }
+    let folders = |app: &FileManager| app.tab().entries().filter(|e| e.is_dir()).count();
+    let mut h = harness(&dir);
+    let before = folders(h.app());
+    select_by_name(&mut h, "pack.zip");
+    h.send(Msg::Extract);
+    wait_for(&mut h, "extract", |app| {
+        !app.tab().loading && folders(app) == before + 1
+    });
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn encrypted_archive_asks_for_password() {
+    use crate::archive::ExtractError;
+    let dir = fixture("encrypted");
+    fs::write(dir.join("a.txt"), b"hi").unwrap();
+    let made = std::process::Command::new("7z")
+        .current_dir(&dir)
+        .args(["a", "-psecret", "-mhe=on", "e.7z", "a.txt"])
+        .output();
+    if !made.is_ok_and(|o| o.status.success()) {
+        fs::remove_dir_all(&dir).unwrap();
+        return;
+    }
+    let archive = dir.join("e.7z");
+    assert!(matches!(
+        crate::archive::extract(&archive, None),
+        Err(ExtractError::NeedsPassword)
+    ));
+    assert!(matches!(
+        crate::archive::extract(&archive, Some("nope")),
+        Err(ExtractError::NeedsPassword)
+    ));
+    let out = crate::archive::extract(&archive, Some("secret")).ok().unwrap();
+    assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hi");
+
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "e.7z");
+    h.send(Msg::Extract);
+    wait_for(&mut h, "password dialog", |app| {
+        matches!(
+            app.dialog,
+            Some(crate::model::Dialog::ExtractPassword { retry: false, .. })
+        )
+    });
+    h.send(Msg::DialogInput("secret".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "extracted", |app| {
+        app.dialog.is_none() && app.error.is_none() && app.tab().entries().filter(|e| e.is_dir()).count() == 3
+    });
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn symlink_rows_get_an_emblem_over_the_icon() {
+    let dir = fixture("emblem");
+    std::os::unix::fs::symlink(dir.join("sub"), dir.join("link-to-sub")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let index = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.is_symlink))
+        .unwrap();
+    let icon = h.rect(format!("t0-row-{index}-icon").as_str()).unwrap();
+    let emblem = h.rect(format!("t0-row-{index}-icon-link").as_str()).unwrap();
+    assert!(emblem.width > 0.0 && emblem.width < icon.width);
+    assert!(emblem.x >= icon.x && emblem.y + emblem.height <= icon.y + icon.height + 0.5);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn scrolling_over_the_tab_strip_cycles_the_tabs() {
+    let (dir, _dest) = dir_with_dest("tab_scroll");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    h.scroll("tab-strip", 0.0, -40.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 0);
+    h.scroll("tab-strip", 0.0, 40.0).unwrap();
+    h.settle();
+    assert_eq!(h.app().active, 1);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_context_menu_opens_where_the_pointer_is_in_the_window() {
+    let (dir, _dest) = dir_with_dest("menu_at");
+    let mut h = harness(&dir);
+    h.settle();
+    let row = h.rect("t0-row-0").unwrap();
+    let (x, y) = (row.x + 30.0, row.y + 5.0);
+    h.context_click(zelazo::test::Selector::Point(x, y)).unwrap();
+    h.settle();
+    let at = h.app().menu.as_ref().expect("a menu").at;
+    assert!(
+        (at.0 - x).abs() < 0.5 && (at.1 - y).abs() < 0.5,
+        "{at:?} vs {:?}",
+        (x, y)
+    );
+    h.rect("context-menu").unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_sort_order_is_remembered_per_folder() {
+    let dir = fixture("sort_folder");
+    fs::create_dir_all(dir.join("other")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    h.send(Msg::SortBy(crate::listing::SortKey::Size));
+    h.send(Msg::SortBy(crate::listing::SortKey::Size));
+    h.settle();
+    let chosen = h.app().tab().sort;
+    assert_eq!(chosen.key, crate::listing::SortKey::Size);
+    assert!(chosen.descending);
+    h.send(Msg::Go(dir.join("other")));
+    wait_for(&mut h, "other folder", |app| {
+        app.tab().current.ends_with("other") && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().sort, crate::listing::Sort::default());
+    h.send(Msg::Go(dir.clone()));
+    wait_for(&mut h, "first folder", |app| {
+        app.tab().current == dir && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().sort, chosen);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
