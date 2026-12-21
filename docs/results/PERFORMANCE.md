@@ -53,6 +53,8 @@ imagia decodes JPEG with DCT-domain scaling (`thumbnail_file`), which is why a 1
 
 A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the damaged area) with the whole 100k listing loaded. The GPU path was not measured here (the harness rasterises on the CPU); F12 in the real window shows the same numbers with the GPU stages.
 
+Where a frame goes (callgrind instruction counts, deterministic, so load does not matter; `frame_profile` in `app/src/perf.rs` on the `rdebug` build, 30 key-down plus 30 scroll frames over the 100k listing, about 19 M instructions per frame): CPU raster of the damaged area 62% (vello_cpu fine rasterising 33%, strip generation 12%), layout 33% (taffy flexbox), building the view 20% (the list rows 11%), key dispatch 12% (the parts overlap, since layout and the view run inside the dispatch of a key). No single function stands out: `memcpy` is the largest leaf with 7%, spread over the canvas flush, the handler table and `Element::adopt`. A faster frame needs less raster (smaller damage on scroll) or less layout (the rows are fixed height and could skip taffy), not a local fix.
+
 ## Re-measured on zelazo `fxes` (umbrella crate)
 
 Same machine, release profile: `list_sync` 57.6 ms (a first run with a cold cache gave 192 ms), first frame 6.3 ms, scroll frame 3.2 ms, grid scroll frame 4.5 ms, split scroll frame 3.5 ms; thumbnails 141 / 564 / 1474 per second on 1 / 4 / all threads, cache hit 23 us. All within noise of the numbers above (the grid scroll frame is about 0.3 ms slower than before, the list frames are the same); no regression to fix.
