@@ -216,6 +216,17 @@ impl FileManager {
         self.properties = Some(props);
     }
 
+    /// The properties of a folder that is not listed in the files pane (a row of the sidebar tree).
+    pub(crate) fn show_properties_of(&mut self, path: &std::path::Path) {
+        match mykrut_core::LocalFs::entry_for(path) {
+            Ok(entry) => {
+                self.menu = None;
+                self.properties = Some(Properties::for_entries(&[&entry], &self.inbox));
+            }
+            Err(e) => self.status_note = Some(format!("{}: {e}", path.display())),
+        }
+    }
+
     pub(crate) fn apply_props(&mut self, msg: &Msg) -> Task<Msg> {
         match msg {
             Msg::ShowProperties => self.show_properties(),

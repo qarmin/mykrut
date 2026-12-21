@@ -315,6 +315,8 @@ pub struct MenuState {
     pub default_app: Option<String>,
     /// The bookmark a sidebar menu was opened on.
     pub bookmark: Option<std::path::PathBuf>,
+    /// The folder of the sidebar tree row a menu was opened on; its entries act on it instead of the selection.
+    pub folder: Option<std::path::PathBuf>,
     /// Every selected item is an archive; worked out when the menu opens, which needs the entries (MIME types).
     pub all_archives: bool,
     /// Actions defined by `.nemo_action` files that apply to the selection, with their labels, by index.

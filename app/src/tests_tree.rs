@@ -19,7 +19,7 @@ fn labels(h: &H) -> Vec<(usize, String)> {
         .collect()
 }
 
-fn tree_harness(dir: &std::path::Path) -> H {
+pub(crate) fn tree_harness(dir: &std::path::Path) -> H {
     let root = dir.to_path_buf();
     let mut h = harness_with(dir, move |app| {
         app.side_tree.set_roots(vec![("Root".to_owned(), root)]);

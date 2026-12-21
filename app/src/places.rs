@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
@@ -271,12 +271,7 @@ impl FileManager {
                     [entry] if entry.is_dir() => entry.path.clone(),
                     _ => tab.current.clone(),
                 };
-                let name = target
-                    .file_name()
-                    .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
-                self.bookmarks.upsert(&name, &target);
-                self.save_bookmarks();
-                self.status_note = Some(format!("Bookmarked {name}"));
+                self.bookmark_folder(&target);
             }
             Msg::RemoveBookmark(path) => {
                 self.bookmarks.remove_by_path(&path.display().to_string());
@@ -316,6 +311,15 @@ impl FileManager {
         } else {
             Vec::new()
         }
+    }
+
+    pub(crate) fn bookmark_folder(&mut self, target: &Path) {
+        let name = target
+            .file_name()
+            .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
+        self.bookmarks.upsert(&name, target);
+        self.save_bookmarks();
+        self.status_note = Some(format!("Bookmarked {name}"));
     }
 
     pub(crate) fn save_bookmarks(&self) {

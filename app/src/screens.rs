@@ -82,6 +82,8 @@ pub mod id {
     pub const BULK_REPLACE: &str = "bulk-replace";
     pub const BULK_CASE: &str = "bulk-case";
     pub const SIDE_TREE: &str = "side-tree";
+    pub const SIDE_TREE_MENU: &str = "side-tree-menu";
+    pub const SIDE_TREE_DROP: &str = "side-tree-drop";
 }
 
 pub struct Screen {

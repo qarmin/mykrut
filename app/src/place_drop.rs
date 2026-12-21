@@ -21,6 +21,16 @@ pub(crate) fn same_device(paths: &[PathBuf], dest: &Path) -> bool {
     paths.first().is_some_and(|path| dev(path) == dev(dest))
 }
 
+/// The accent border of a drop target while dragged files are over it.
+pub(crate) fn landing_border(entry: Element<Msg>, landing: bool) -> Element<Msg> {
+    entry.map_node(|mut n| {
+        if landing {
+            n.style.border = Some(Token::new(color::ACCENT));
+        }
+        n
+    })
+}
+
 impl FileManager {
     pub(crate) fn place_hover(&mut self, path: &Path, over: bool) {
         if over && self.drag_files {
@@ -34,17 +44,10 @@ impl FileManager {
     pub(crate) fn drop_spot(&self, entry: Element<Msg>, path: &Path) -> Element<Msg> {
         let landing = self.drag_files && self.drop_place.as_deref() == Some(path);
         let path = path.to_path_buf();
-        entry
-            .map_node(|mut n| {
-                if landing {
-                    n.style.border = Some(Token::new(color::ACCENT));
-                }
-                n
-            })
-            .on_hover(move |over| Msg::PlaceHover {
-                path: path.clone(),
-                over,
-            })
+        landing_border(entry, landing).on_hover(move |over| Msg::PlaceHover {
+            path: path.clone(),
+            over,
+        })
     }
 
     pub(crate) fn drop_on_place(&mut self, paths: Vec<PathBuf>, dest: PathBuf) -> Task<Msg> {

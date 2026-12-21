@@ -28,6 +28,7 @@ impl FileManager {
             actions,
             default_app: None,
             bookmark: Some(path),
+            folder: None,
             all_archives: false,
             templates: Vec::new(),
             user_actions: Vec::new(),

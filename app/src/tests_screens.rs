@@ -123,6 +123,8 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::COPY_TO,
         screens::id::COPY_TO_NEW,
         screens::id::SIDE_TREE,
+        screens::id::SIDE_TREE_MENU,
+        screens::id::SIDE_TREE_DROP,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

@@ -228,12 +228,21 @@ impl FileManager {
         let can_paste = self.clipboard.is_some();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
-        let ctx = ItemContext {
-            can_paste,
-            single: selection.len() == 1,
-            all_archives: menu.all_archives,
-            folders: if folders == selection.len() { folders } else { 0 },
-            sort: self.tab().sort,
+        let ctx = match menu.folder {
+            Some(_) => ItemContext {
+                can_paste,
+                single: true,
+                all_archives: false,
+                folders: 1,
+                sort: self.tab().sort,
+            },
+            None => ItemContext {
+                can_paste,
+                single: selection.len() == 1,
+                all_archives: menu.all_archives,
+                folders: if folders == selection.len() { folders } else { 0 },
+                sort: self.tab().sort,
+            },
         };
         let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
@@ -246,6 +255,9 @@ impl FileManager {
         let Some(action) = menu.actions.get(index).copied() else {
             return Task::none();
         };
+        if let Some(folder) = menu.folder {
+            return self.folder_action(action, folder);
+        }
         match (action, menu.bookmark) {
             (
                 Action::RemoveBookmark | Action::RenameBookmark | Action::MoveBookmarkUp | Action::MoveBookmarkDown,
@@ -336,6 +348,7 @@ impl FileManager {
             actions,
             default_app,
             bookmark: None,
+            folder: None,
             all_archives,
             templates,
             scripts,
@@ -442,6 +455,7 @@ mod tests {
             actions: vec![action],
             default_app: default_app.map(str::to_owned),
             bookmark: None,
+            folder: None,
             all_archives: false,
             templates,
             scripts: vec!["/s/Resize images.sh".into()],

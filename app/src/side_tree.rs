@@ -31,12 +31,21 @@ impl SidebarMode {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum TreeMsg {
     Mode(SidebarMode),
     Input(TreeInput),
     /// The subfolders of a folder, read on a worker; `None` when it could not be read.
     Listed(PathBuf, Option<Vec<Child>>),
+    /// A secondary click on the tree: the row under it, if any, and where in the window.
+    Menu {
+        row: Option<usize>,
+        at: (f32, f32),
+    },
+    /// Dragged files came onto the drop target of a row's folder or left it.
+    DropHover(PathBuf, bool),
+    /// Dragged files rested on a row's folder long enough to expand it.
+    Spring(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -103,6 +112,16 @@ impl SideTree {
     pub fn selected_row(&self) -> Option<usize> {
         let selected = self.selected.as_ref()?;
         self.paths.iter().position(|p| p == selected)
+    }
+
+    pub fn path_of(&self, row: usize) -> Option<&Path> {
+        self.paths.get(row).map(PathBuf::as_path)
+    }
+
+    pub(crate) fn expand_row(&mut self, path: &Path, hidden: bool) -> Task<Msg> {
+        let task = self.expand(path);
+        self.flatten(hidden);
+        task
     }
 
     pub fn pending(&self) -> usize {
@@ -256,6 +275,9 @@ impl FileManager {
                 self.persist();
                 return self.follow_tree();
             }
+            TreeMsg::Menu { row, at } => self.tree_menu(row, at),
+            TreeMsg::DropHover(path, over) => return self.tree_drop_hover(path, over),
+            TreeMsg::Spring(path) => return self.tree_spring(&path),
             TreeMsg::Listed(path, children) => {
                 tree.pending.remove(&path);
                 tree.children.insert(path, children.unwrap_or_default());
@@ -330,6 +352,6 @@ impl FileManager {
             .build(|input| Msg::Tree(TreeMsg::Input(input)));
         // Filling the column keeps the frame right before the sidebar's height was measured; `height` then only
         // decides how many rows are built.
-        crate::view::fill(view)
+        self.tree_with_targets(cx, view)
     }
 }
