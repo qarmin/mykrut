@@ -21,6 +21,7 @@ pub mod search_filter;
 pub mod templates;
 pub mod theme_names;
 pub mod thumbnails;
+pub mod trash_cans;
 pub mod trash_io;
 pub mod types;
 pub mod uid_map;

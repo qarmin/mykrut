@@ -14,6 +14,8 @@ use std::{
 use thiserror::Error;
 use tracing::{info, warn};
 
+use crate::trash_cans::{self, TrashCan};
+
 #[derive(Debug, Error)]
 pub enum TrashError {
     #[error("no XDG data dir")]
@@ -65,19 +67,28 @@ pub fn trash_info_dir() -> Option<PathBuf> {
     Some(trash_root()?.join("info"))
 }
 
+/// The `files/` folders of every trash can of this user (home first, then those of mounted volumes).
+pub fn trash_files_dirs() -> Vec<PathBuf> {
+    trash_cans::all().iter().map(TrashCan::files).collect()
+}
+
+/// Whether `p` is inside a trash can, the home one or one of a volume.
 pub fn is_in_trash(p: &Path) -> bool {
-    let Some(files) = trash_files_dir() else {
-        return false;
-    };
-    p.starts_with(&files)
+    p.ancestors().any(|a| TrashCan::of_item(a).is_some())
+}
+
+/// The sidecar of a top-level trashed item and the can it belongs to.
+fn info_of(trashed: &Path) -> Result<(TrashCan, PathBuf)> {
+    let name = trashed.file_name().ok_or(TrashError::NoFileName)?;
+    let can = TrashCan::of_item(trashed).ok_or_else(|| TrashError::NotInTrash(trashed.to_path_buf()))?;
+    let info = can.info().join(info_name(name));
+    Ok((can, info))
 }
 
 /// Parse the `.trashinfo` sidecar that XDG Trash spec writes next to every
 /// deleted item. Returns the original path on success.
 pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
-    let info_dir = trash_info_dir().ok_or(TrashError::NoDataDir)?;
-    let name = trashed.file_name().ok_or(TrashError::NoFileName)?;
-    let info_path = info_dir.join(info_name(name));
+    let (can, info_path) = info_of(trashed)?;
 
     let text = std::fs::read_to_string(&info_path).map_err(|source| TrashError::ReadInfo {
         path: info_path.clone(),
@@ -87,7 +98,7 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("Path=") {
             // Spec says URL-encoded. Most desktop apps just escape '%'.
-            return Ok(url_decode(rest));
+            return Ok(can.resolve(url_decode(rest)));
         }
     }
     Err(TrashError::NoPathLine(info_path))
@@ -95,17 +106,14 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
 
 /// The `DeletionDate=` of the `.trashinfo` sidecar of a trashed item (written in local time).
 pub fn deletion_time(trashed: &Path) -> Option<SystemTime> {
-    let text = std::fs::read_to_string(trash_info_dir()?.join(info_name(trashed.file_name()?))).ok()?;
+    let text = std::fs::read_to_string(info_of(trashed).ok()?.1).ok()?;
     let stamp = text.lines().find_map(|l| l.strip_prefix("DeletionDate="))?;
     parse_local_timestamp(stamp.trim())
 }
 
 /// Replaces the modification time of top-level trashed entries with the time they were deleted.
 pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
-    let Some(files) = trash_files_dir() else {
-        return;
-    };
-    for entry in entries.iter_mut().filter(|e| e.path.parent() == Some(files.as_path())) {
+    for entry in entries.iter_mut().filter(|e| TrashCan::of_item(&e.path).is_some()) {
         if let Some(time) = deletion_time(&entry.path) {
             entry.mtime = time;
         }
@@ -245,13 +253,10 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
     }
 
     // Delete the sidecar. If it fails, log but don't fail the restore.
-    if let Some(info_dir) = trash_info_dir()
-        && let Some(name) = trashed.file_name()
+    if let Ok((_, info_path)) = info_of(trashed)
+        && let Err(e) = std::fs::remove_file(&info_path)
     {
-        let info_path = info_dir.join(info_name(name));
-        if let Err(e) = std::fs::remove_file(&info_path) {
-            warn!(?e, info_path = %info_path.display(), "could not remove trashinfo sidecar");
-        }
+        warn!(?e, info_path = %info_path.display(), "could not remove trashinfo sidecar");
     }
 
     info!(trashed = %trashed.display(), restored = %orig.display(), "restore");

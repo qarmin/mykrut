@@ -40,6 +40,34 @@ async fn trash_restore_and_delete() {
     undo_finds_the_item_by_its_original_path(&work);
     delete_removes_a_link_not_its_target(&work).await;
     empty_trash_removes_everything();
+    a_volume_trash_resolves_relative_paths_and_restores(&root);
+}
+
+fn a_volume_trash_resolves_relative_paths_and_restores(root: &Path) {
+    let vol = root.join("vol");
+    // SAFETY: getuid has no preconditions.
+    let can = vol.join(format!(".Trash-{}", unsafe { libc::getuid() }));
+    fs::create_dir_all(can.join("files")).unwrap();
+    fs::create_dir_all(can.join("info")).unwrap();
+    fs::create_dir_all(vol.join("docs")).unwrap();
+    let item = can.join("files/report%.txt");
+    fs::write(&item, b"report").unwrap();
+    fs::write(
+        can.join("info/report%.txt.trashinfo"),
+        "[Trash Info]\nPath=docs/report%25.txt\nDeletionDate=2024-03-05T10:00:00\n",
+    )
+    .unwrap();
+
+    assert!(trash_io::is_in_trash(&item));
+    assert!(!trash_io::is_in_trash(&vol.join("docs")));
+    assert!(trash_io::deletion_time(&item).is_some());
+    assert_eq!(
+        trash_io::original_path_for(&item).unwrap(),
+        vol.join("docs/report%.txt")
+    );
+    assert_eq!(trash_io::restore(&item).unwrap(), vol.join("docs/report%.txt"));
+    assert_eq!(fs::read(vol.join("docs/report%.txt")).unwrap(), b"report");
+    assert!(!can.join("info/report%.txt.trashinfo").exists());
 }
 
 fn trash_and_restore_keeps_content(work: &Path) {
