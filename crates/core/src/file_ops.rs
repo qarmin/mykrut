@@ -224,21 +224,24 @@ pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountS
 }
 
 /// Produce a unique destination filename inside `dest_dir` for `src_name`.
-/// Strategy: `name.ext`, `name (1).ext`, `name (2).ext`, ...
-pub fn unique_destination(dest_dir: &Path, src_name: &str) -> PathBuf {
+/// Strategy: `name.ext`, `name (1).ext`, `name (2).ext`, ... Names that are not UTF-8 keep their bytes.
+pub fn unique_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
+    let src_name = src_name.as_ref();
     let direct = dest_dir.join(src_name);
     if !path_occupied(&direct) {
         return direct;
     }
 
-    let (stem, ext) = split_name(src_name);
+    let (stem, ext) = split_name(src_name.as_encoded_bytes());
     for n in 1..1_000_000 {
-        let candidate = if ext.is_empty() {
-            format!("{stem} ({n})")
-        } else {
-            format!("{stem} ({n}).{ext}")
-        };
-        let p = dest_dir.join(candidate);
+        let mut candidate = stem.to_vec();
+        candidate.extend_from_slice(format!(" ({n})").as_bytes());
+        if !ext.is_empty() {
+            candidate.push(b'.');
+            candidate.extend_from_slice(ext);
+        }
+        // SAFETY: pieces of an OsStr split at an ASCII '.', joined with ASCII text, stay valid encoded bytes.
+        let p = dest_dir.join(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(candidate) });
         if !path_occupied(&p) {
             return p;
         }
@@ -255,17 +258,14 @@ fn path_occupied(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
-#[expect(
-    clippy::string_slice,
-    reason = "`idx` comes from `rfind('.')`, so it is a valid char boundary and `idx + 1 <= len`"
-)]
-fn split_name(name: &str) -> (&str, &str) {
-    if let Some(idx) = name.rfind('.')
-        && idx > 0
-    {
-        return (&name[..idx], &name[idx + 1..]);
+fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
+    match name.iter().rposition(|&b| b == b'.') {
+        Some(idx) if idx > 0 => (
+            name.get(..idx).unwrap_or_default(),
+            name.get(idx + 1..).unwrap_or_default(),
+        ),
+        _ => (name, &[]),
     }
-    (name, "")
 }
 
 #[cfg(test)]
@@ -289,10 +289,17 @@ mod tests {
 
     #[test]
     fn split_name_handles_dotfile() {
-        assert_eq!(split_name("file.txt"), ("file", "txt"));
-        assert_eq!(split_name("nofile"), ("nofile", ""));
-        assert_eq!(split_name(".hidden"), (".hidden", ""));
-        assert_eq!(split_name("a.b.c"), ("a.b", "c"));
+        let split = |n: &str| {
+            let (stem, ext) = split_name(n.as_bytes());
+            (
+                String::from_utf8_lossy(stem).into_owned(),
+                String::from_utf8_lossy(ext).into_owned(),
+            )
+        };
+        assert_eq!(split("file.txt"), ("file".into(), "txt".into()));
+        assert_eq!(split("nofile"), ("nofile".into(), String::new()));
+        assert_eq!(split(".hidden"), (".hidden".into(), String::new()));
+        assert_eq!(split("a.b.c"), ("a.b".into(), "c".into()));
     }
 
     #[test]
@@ -308,6 +315,12 @@ mod tests {
 
         let d = unique_destination(&dir, "fresh.txt");
         assert_eq!(d.file_name().unwrap(), "fresh.txt");
+
+        use std::os::unix::ffi::OsStrExt;
+        let odd = std::ffi::OsStr::from_bytes(b"caf\xe9.txt");
+        fs::write(dir.join(odd), b"x").unwrap();
+        let d = unique_destination(&dir, odd);
+        assert_eq!(d.file_name().unwrap().as_bytes(), b"caf\xe9 (1).txt");
 
         let _ = fs::remove_dir_all(&dir);
     }

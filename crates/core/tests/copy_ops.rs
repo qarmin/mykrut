@@ -334,3 +334,14 @@ fn hard_links_inside_a_copied_folder_stay_one_file() {
     let last = last.into_inner().unwrap();
     assert_eq!((last.files_done, last.bytes_done), (3, last.bytes_total));
 }
+
+#[test]
+fn keep_both_keeps_the_bytes_of_a_name_that_is_not_utf8() {
+    use std::os::unix::ffi::OsStrExt;
+    let root = scratch("odd-keep-both");
+    let src = root.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+    fs::write(&src, b"x").unwrap();
+    let out = with(std::slice::from_ref(&src), &root, Op::Copy, Conflict::KeepBoth);
+    assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+    assert!(root.join(std::ffi::OsStr::from_bytes(b"caf\xe9 (1).txt")).exists());
+}

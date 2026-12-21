@@ -58,11 +58,8 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             Conflict::KeepBoth => {
                 let parent = dest.parent().unwrap_or_else(|| Path::new("."));
-                let name = dest
-                    .file_name()
-                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 Ok(Some(Target {
-                    path: unique_destination(parent, &name),
+                    path: unique_destination(parent, dest.file_name().unwrap_or_default()),
                     replace: false,
                 }))
             }
