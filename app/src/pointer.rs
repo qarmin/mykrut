@@ -21,7 +21,9 @@ impl FileManager {
                     self.drag_from = self.tab().current.clone();
                 }
                 self.drag_ghost = None;
-                if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
+                let plain = !modifiers.ctrl && !modifiers.shift;
+                self.plain_press = plain && clicks == 1;
+                if clicks >= 2 && plain && !self.behavior.single_click {
                     return self.open_entry(row);
                 }
             }

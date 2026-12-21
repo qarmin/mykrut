@@ -147,7 +147,22 @@ impl FileManager {
             thumbs,
             label("set-item-title", "Grid item size"),
             item,
+            label("set-behavior-title", "Behavior"),
             hidden,
+            checkbox(
+                cx,
+                "set-folders-first",
+                "Sort folders before files",
+                self.behavior.folders_first,
+            )
+            .on_toggle(Msg::SetFoldersFirst),
+            checkbox(
+                cx,
+                "set-single-click",
+                "Open items with a single click",
+                self.behavior.single_click,
+            )
+            .on_toggle(Msg::SetSingleClick),
             checkbox(cx, "set-menu-bar", "Show the menu bar", self.show_menu_bar).on_toggle(Msg::SetMenuBar),
             label("set-icons-title", "File icons"),
             icons,

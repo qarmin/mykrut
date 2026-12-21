@@ -17,7 +17,7 @@ impl FileManager {
 
     /// The head and then the middle chunks of a big folder while the rest is still being read; ignored once the listing is complete.
     pub(crate) fn listed_chunk(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
-        let hidden = self.show_hidden;
+        let shown = self.shown();
         let Some(target) = self
             .tabs
             .iter_mut()
@@ -32,10 +32,10 @@ impl FileManager {
             .copied()
             .unwrap_or(self.default_view);
         if target.partial {
-            target.append(entries, hidden);
+            target.append(entries, shown);
         } else {
             target.all = entries.to_vec();
-            target.rebuild(hidden);
+            target.rebuild(shown);
         }
         target.partial = true;
         self.pump_thumbnails()
@@ -48,7 +48,7 @@ impl FileManager {
         result: Result<Arc<Vec<FileEntry>>, String>,
         free_space: Option<DiskSpace>,
     ) -> Task<Msg> {
-        let hidden = self.show_hidden;
+        let shown = self.shown();
         let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
             return Task::none();
         };
@@ -69,7 +69,7 @@ impl FileManager {
                         .get(&target.current)
                         .copied()
                         .unwrap_or(self.default_view);
-                    target.rebuild(hidden);
+                    target.rebuild(shown);
                     target.select_located();
                 }
             }

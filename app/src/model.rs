@@ -94,6 +94,9 @@ pub struct FileManager {
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,
+    pub behavior: crate::behavior::Behavior,
+    /// The last press on a row was a single click without Ctrl or Shift, so its release may open the row.
+    pub plain_press: bool,
     pub keymap: crate::keymap::Keymap,
     pub menu_bar_state: zelazo::widgets::MenuBarState,
     pub icon_style: crate::icons::IconStyle,
@@ -131,10 +134,10 @@ impl FileManager {
         self.tabs.get_mut(index).expect("there is always a tab")
     }
 
-    fn rebuild_all(&mut self) {
-        let hidden = self.show_hidden;
+    pub(crate) fn rebuild_all(&mut self) {
+        let shown = self.shown();
         for tab in &mut self.tabs {
-            tab.rebuild(hidden);
+            tab.rebuild(shown);
         }
     }
 
@@ -253,10 +256,10 @@ impl FileManager {
                 self.persist();
             }
             Msg::SortBy(key) => {
-                let hidden = self.show_hidden;
+                let shown = self.shown();
                 let tab = self.tab_mut();
                 tab.sort = tab.sort.clicked(key);
-                tab.rebuild(hidden);
+                tab.rebuild(shown);
                 let (folder, sort) = (tab.current.clone(), tab.sort);
                 self.folder_sorts.insert(folder, sort);
                 self.persist();
@@ -434,6 +437,7 @@ impl FileManager {
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
+            Msg::SetSingleClick(_) | Msg::SetFoldersFirst(_) | Msg::RowClick(_) => return self.apply_behavior(&msg),
             Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {
                 return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));

@@ -322,6 +322,7 @@ impl FileManager {
                 )
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, Some(index))))
+            .on_press(pane_msg(active, ti, Msg::RowClick(index)))
             .on_drag(crate::band::drag_handler(
                 active,
                 ti,

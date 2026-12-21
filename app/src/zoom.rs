@@ -79,6 +79,8 @@ impl FileManager {
         settings.list_row_px = self.row_px;
         settings.auto_refresh = self.auto_refresh;
         settings.show_menu_bar = self.show_menu_bar;
+        settings.single_click = self.behavior.single_click;
+        settings.folders_first = self.behavior.folders_first;
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.split_ratio = self.split_ratio;

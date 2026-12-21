@@ -20,7 +20,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Compact view | yes | no, removed in GTK4 Nautilus | no | partial, small icons with the name beside them in as many columns as fit, scrolled vertically (Nemo's compact view scrolls sideways); View menu, zoom follows the list row height |
 | Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+/- and Ctrl+wheel | yes, Ctrl+/-, Ctrl+0 default size | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |
 | View and sort memory | yes, per folder (metadata in the folder) | yes, per folder (gvfs metadata) | partial, sort per folder is kept; view mode global (to confirm) | yes, sort and view (list or grid) per folder in the settings file; a folder never set opens in the view chosen last anywhere |
-| Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global |
+| Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global; "Sort folders before files" in the settings (on by default) |
 | Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | yes, bundled SVG icon set (colored or monochrome) or the system icon theme (freedesktop lookup with inheritance, shared-mime-info icon names; SVG preferred, PNG at the closest size) |
 | Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme, switch in settings |
 | HiDPI, mixed-DPI monitors | partial, known icon flicker on mixed DPI | yes, fractional scaling | yes, fractional scaling | yes, per-window scale factor from the toolkit |
@@ -52,7 +52,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Rubber band | yes, also from the empty space between icons | yes | yes | yes, list and grid, outline disappears on release |
-| Click model | yes, double click (single click optional) | yes, double click (single click option was removed) | yes, double click or single click option | yes, double click or Enter opens, single click selects |
+| Click model | yes, double click (single click optional) | yes, double click (single click option was removed) | yes, double click or single click option | yes, double click or Enter opens, single click selects; "Open items with a single click" in the settings opens on a plain click (Ctrl / Shift clicks and drags still only select or move) |
 | Modifier clicks | yes, Ctrl toggles, Shift ranges | yes | yes | yes |
 | Keyboard | yes, arrows, Home / End, Page keys, type-to-find | partial, typing starts a search instead of jumping to a name | yes, arrows; type to search, enter a path or select the first match (setting) | yes, same, Shift extends, type-to-find |
 | Select all, invert, by pattern | yes, all, invert, pattern (Ctrl+S) | yes, all, invert (Ctrl+Shift+I), pattern (Ctrl+S) | partial, select all only | yes, Ctrl+A, Ctrl+Shift+I, Ctrl+S with `*`, `?`, `[...]` and several patterns separated by `;`, case ignored; also in the empty-space menu |
@@ -142,7 +142,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Settings storage | yes, dconf / gsettings keys | yes, gsettings | yes, cosmic-config files | yes, one TOML file in the config directory, edited in the settings dialog (Ctrl+,) or by hand |
-| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | partial, one dialog: theme, thumbnail size and memory budget, icon style, menu bar, columns, automatic refresh |
+| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | partial, one dialog: theme, thumbnail size, item size, hidden files, folders first, single click, menu bar, icon style, automatic refresh, columns; no tabs, so it is at its height limit |
 | Folder watching | yes, always | yes, always | yes, always (notify with debouncing) | partial, off by default to keep big folders fast, opt-in inotify |
 | Large folders | partial | partial | to confirm | yes, first 2000 entries shown at once, the rest streams in chunks; 100k files measured |
 | Keyboard shortcuts configurable | partial, GTK accelerators | no | no | partial, `~/.config/mykrut/data/shortcuts.toml` binds key chords (`"Ctrl+Alt+N" = "new-window"`) to any menu bar command before the built-in keys, and the menu bar shows them; no editor in the settings |

@@ -87,7 +87,7 @@ impl FileManager {
 
     fn open_recent(&mut self) -> Task<Msg> {
         self.close_search();
-        let hidden = self.show_hidden;
+        let shown = self.shown();
         let tab = self.tab_mut();
         let mut search = Search::new(std::mem::take(&mut tab.all));
         search.recent = Some(RecentView { folder_sort: tab.sort });
@@ -99,7 +99,7 @@ impl FileManager {
             descending: true,
         };
         tab.selected.clear();
-        tab.rebuild(hidden);
+        tab.rebuild(shown);
         let id = tab.id;
         Task::stream(move |sender| {
             let files = mykrut_core::recent::list_path()
@@ -120,7 +120,7 @@ impl FileManager {
     }
 
     pub(crate) fn close_search(&mut self) {
-        let hidden = self.show_hidden;
+        let shown = self.shown();
         let tab = self.tab_mut();
         if let Some(search) = tab.search.take() {
             if let Some(view) = &search.recent {
@@ -129,7 +129,7 @@ impl FileManager {
             search.generation.fetch_add(1, Ordering::AcqRel);
             tab.all = search.stash;
             tab.selected.clear();
-            tab.rebuild(hidden);
+            tab.rebuild(shown);
         }
     }
 
@@ -178,7 +178,7 @@ impl FileManager {
                 }
             }
             Msg::SearchBatch { tab, generation, hits } => {
-                let hidden = self.show_hidden;
+                let shown = self.shown();
                 if let Some(t) = self.tabs.iter_mut().find(|t| t.id == tab)
                     && t.search
                         .as_ref()
@@ -187,7 +187,7 @@ impl FileManager {
                     let mut hits = hits;
                     mykrut_core::trash_io::apply_deletion_times(&mut hits);
                     t.all.extend(hits);
-                    t.rebuild(hidden);
+                    t.rebuild(shown);
                 }
             }
             Msg::SearchDone { tab, generation } => {
@@ -209,7 +209,7 @@ impl FileManager {
     /// Applies `change` and starts the search again after a pause, unless the criteria stayed the same, as they do
     /// when a dropdown only opens or closes.
     fn restart_search(&mut self, change: impl FnOnce(&mut Search)) -> Task<Msg> {
-        let hidden = self.show_hidden;
+        let shown = self.shown();
         let tab = self.tab_mut();
         let Some(search) = &mut tab.search else {
             return Task::none();
@@ -223,7 +223,7 @@ impl FileManager {
         search.searching = !search.criteria.is_empty();
         let searching = search.searching;
         tab.all.clear();
-        tab.rebuild(hidden);
+        tab.rebuild(shown);
         if !searching {
             return Task::none();
         }

@@ -218,6 +218,10 @@ pub enum Msg {
     SetIconStyle(crate::icons::IconStyle),
     SetAutoRefresh(bool),
     SetMenuBar(bool),
+    SetSingleClick(bool),
+    SetFoldersFirst(bool),
+    /// A press on a row ended without a drag.
+    RowClick(usize),
     MenuBar(zelazo::widgets::MenuBarInput),
     WatchChanged(PathBuf),
     WatchRefresh,

@@ -47,6 +47,10 @@ pub struct PersistedSettings {
     pub auto_refresh: bool,
     #[serde(default = "default_true")]
     pub show_menu_bar: bool,
+    #[serde(default)]
+    pub single_click: bool,
+    #[serde(default = "default_true")]
+    pub folders_first: bool,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
@@ -142,6 +146,8 @@ impl Default for PersistedSettings {
             folder_views: std::collections::BTreeMap::new(),
             auto_refresh: false,
             show_menu_bar: true,
+            single_click: false,
+            folders_first: true,
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),
