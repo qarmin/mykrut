@@ -143,6 +143,7 @@ impl FileManager {
             }
             Dialog::NewFolder => "New folder",
             Dialog::NewFile => "New file",
+            Dialog::NewFromTemplate(_) => "New document",
             Dialog::SelectPattern => "Select items matching",
             Dialog::ConnectServer => "Connect to server",
             Dialog::Compress(_) => "Compress",

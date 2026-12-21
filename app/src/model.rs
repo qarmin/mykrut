@@ -65,6 +65,8 @@ pub struct FileManager {
     pub undo_stack: Vec<UndoOp>,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
+    /// Where "new document" templates come from (the XDG templates folder).
+    pub templates_dir: Option<PathBuf>,
     pub thumb_size_index: u8,
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
@@ -144,6 +146,7 @@ impl FileManager {
             status_note: None,
             band: None,
             band_base: None,
+            templates_dir: dirs::template_dir(),
             drag_files: false,
             drag_ghost: None,
             drop_target: None,
@@ -408,19 +411,12 @@ impl FileManager {
                     default_app: None,
                     bookmark: Some(path),
                     all_archives: false,
+                    templates: Vec::new(),
                 });
             }
             Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
-            Msg::MenuPick(index) => {
-                let menu = self.menu.take();
-                let action = menu.as_ref().and_then(|m| m.actions.get(index).copied());
-                if let (Some(crate::menu::Action::RemoveBookmark), Some(path)) = (action, menu.and_then(|m| m.bookmark))
-                {
-                    return self.apply(Msg::RemoveBookmark(path));
-                }
-                return action.map_or_else(Task::none, |a| self.run_action(a));
-            }
+            Msg::MenuPick(index) => return self.pick_menu(index),
             Msg::PathEdited(text) => self.tab_mut().path_text = text,
             Msg::CompletePath => return self.complete_path(),
             Msg::EditPath => {

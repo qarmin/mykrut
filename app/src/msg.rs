@@ -232,19 +232,30 @@ pub enum Msg {
 pub enum Dialog {
     NewFolder,
     NewFile,
+    /// A new document as a copy of this template.
+    NewFromTemplate(PathBuf),
     SelectPattern,
     ConfirmEmptyTrash,
     ConfirmOpen(Vec<PathBuf>),
-    RemotePassword { uri: String, retry: bool },
+    RemotePassword {
+        uri: String,
+        retry: bool,
+    },
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
     BulkRename(Vec<PathBuf>),
     Compress(Vec<PathBuf>),
-    ExtractPassword { archives: Vec<PathBuf>, retry: bool },
+    ExtractPassword {
+        archives: Vec<PathBuf>,
+        retry: bool,
+    },
     ConnectServer,
     EditServer(String),
     MissingBookmark(PathBuf),
-    UnlockDevice { index: usize, retry: bool },
+    UnlockDevice {
+        index: usize,
+        retry: bool,
+    },
     Network(crate::network::NetworkState),
 }
 
@@ -257,4 +268,6 @@ pub struct MenuState {
     pub bookmark: Option<std::path::PathBuf>,
     /// Every selected item is an archive; worked out when the menu opens, which needs the entries (MIME types).
     pub all_archives: bool,
+    /// Templates offered by the `NewFromTemplate` entries, by index.
+    pub templates: Vec<std::path::PathBuf>,
 }

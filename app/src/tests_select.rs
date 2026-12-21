@@ -115,3 +115,32 @@ fn tab_in_the_location_field_completes_a_folder_name() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_empty_space_menu_makes_a_document_from_a_template() {
+    let dir = mykrut_test_dir("template-doc");
+    let templates = mykrut_test_dir("template-src");
+    fs::write(templates.join("Report.md"), b"# Report\n").unwrap();
+    fs::write(templates.join(".hidden"), b"").unwrap();
+    let mut h = crate::tests::harness_with(&dir, |app| app.templates_dir = Some(templates.clone()));
+    h.send(crate::model::Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let at = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::NewFromTemplate(0))
+        .unwrap();
+    assert_eq!(actions.get(at - 1), Some(&crate::menu::Action::NewFile));
+    assert!(!actions.contains(&crate::menu::Action::NewFromTemplate(1)));
+    h.send(crate::model::Msg::MenuPick(at));
+    h.settle();
+    assert_eq!(h.app().dialog_text, "Report.md");
+    h.click("dialog-ok").unwrap();
+    crate::tests::wait_for(&mut h, "the document", |app| {
+        app.tab().entries().any(|e| e.name() == "Report.md")
+    });
+    assert_eq!(fs::read(dir.join("Report.md")).unwrap(), b"# Report\n");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&templates);
+}

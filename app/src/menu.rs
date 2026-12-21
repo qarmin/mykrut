@@ -5,8 +5,11 @@ use zelazo::{
 
 use crate::{
     listing::{Sort, SortKey},
-    model::{FileManager, MenuState, Msg},
+    model::{Dialog, FileManager, MenuState, Msg},
 };
+
+/// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
+const MAX_TEMPLATES: usize = 10;
 
 /// What the selection allows, for the enabled state and the wording of the entries.
 #[derive(Clone, Copy)]
@@ -50,10 +53,13 @@ pub enum Action {
     SelectAll,
     SelectMatching,
     InvertSelection,
+    /// The template at this index of `MenuState::templates`.
+    NewFromTemplate(u8),
 }
 
 impl Action {
-    fn item(self, ctx: &ItemContext, default_app: Option<&str>) -> MenuItem {
+    fn item(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
+        let default_app = menu.default_app.as_deref();
         let ItemContext {
             can_paste,
             single,
@@ -98,6 +104,14 @@ impl Action {
             Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
             Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
             Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
+            Self::NewFromTemplate(index) => {
+                let name = menu
+                    .templates
+                    .get(usize::from(index))
+                    .and_then(|t| t.file_stem())
+                    .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+                MenuItem::new(format!("New {name}"))
+            }
             Self::SortBy(key) => {
                 let arrow = match (sort.key == key, sort.descending) {
                     (true, true) => " (descending)",
@@ -176,12 +190,31 @@ impl FileManager {
             folders: if folders == selection.len() { folders } else { 0 },
             sort: self.tab().sort,
         };
-        let items: Vec<MenuItem> = menu
-            .actions
-            .iter()
-            .map(|a| a.item(&ctx, menu.default_app.as_deref()))
-            .collect();
+        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
         context_menu(cx, "context-menu", menu.at, items, Msg::MenuPick, Msg::CloseMenu)
+    }
+
+    pub(crate) fn pick_menu(&mut self, index: usize) -> Task<Msg> {
+        let Some(menu) = self.menu.take() else {
+            return Task::none();
+        };
+        let Some(action) = menu.actions.get(index).copied() else {
+            return Task::none();
+        };
+        match (action, menu.bookmark) {
+            (Action::RemoveBookmark, Some(path)) => self.apply(Msg::RemoveBookmark(path)),
+            (Action::NewFromTemplate(i), _) => match menu.templates.into_iter().nth(usize::from(i)) {
+                Some(template) => {
+                    let name = template
+                        .file_name()
+                        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                    self.start_dialog(Dialog::NewFromTemplate(template), name);
+                    Task::none()
+                }
+                None => Task::none(),
+            },
+            _ => self.run_action(action),
+        }
     }
 
     pub(crate) fn open_menu(&mut self, x: f32, y: f32, row: Option<usize>) {
@@ -200,6 +233,14 @@ impl FileManager {
         let image = matches!(selected.as_slice(), [e] if crate::devices::is_disk_image(&e.path));
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
         let mut actions = actions_for(row.is_some(), self.tab().in_trash());
+        let templates = match (&self.templates_dir, row, self.tab().in_trash()) {
+            (Some(dir), None, false) => mykrut_core::templates::list(dir, MAX_TEMPLATES),
+            _ => Vec::new(),
+        };
+        if let Some(at) = actions.iter().position(|a| *a == Action::NewFile) {
+            let entries = (0..templates.len()).map(|i| Action::NewFromTemplate(i as u8));
+            actions.splice((at + 1)..=at, entries);
+        }
         if row.is_some() && self.tab().search.is_some() {
             actions.insert(1, Action::OpenLocation);
         }
@@ -212,6 +253,7 @@ impl FileManager {
             default_app,
             bookmark: None,
             all_archives,
+            templates,
         });
     }
 
@@ -271,47 +313,44 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
-            Action::RemoveBookmark => Task::none(),
+            Action::RemoveBookmark | Action::NewFromTemplate(_) => Task::none(),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, ItemContext};
+    use super::{Action, ItemContext, MenuState};
     use crate::listing::Sort;
+
+    fn label(action: Action, default_app: Option<&str>, templates: Vec<std::path::PathBuf>) -> String {
+        let ctx = ItemContext {
+            can_paste: false,
+            single: true,
+            all_archives: false,
+            folders: 0,
+            sort: Sort::default(),
+        };
+        let menu = MenuState {
+            at: (0.0, 0.0),
+            actions: vec![action],
+            default_app: default_app.map(str::to_owned),
+            bookmark: None,
+            all_archives: false,
+            templates,
+        };
+        action.item(&ctx, &menu).label
+    }
 
     #[test]
     fn open_label_names_the_default_app() {
-        assert_eq!(
-            Action::Open
-                .item(
-                    &ItemContext {
-                        can_paste: false,
-                        single: true,
-                        all_archives: false,
-                        folders: 0,
-                        sort: Sort::default()
-                    },
-                    None
-                )
-                .label,
-            "Open"
-        );
-        assert_eq!(
-            Action::Open
-                .item(
-                    &ItemContext {
-                        can_paste: false,
-                        single: true,
-                        all_archives: false,
-                        folders: 0,
-                        sort: Sort::default()
-                    },
-                    Some("Kate")
-                )
-                .label,
-            "Open with Kate"
-        );
+        assert_eq!(label(Action::Open, None, Vec::new()), "Open");
+        assert_eq!(label(Action::Open, Some("Kate"), Vec::new()), "Open with Kate");
+    }
+
+    #[test]
+    fn a_template_entry_is_named_after_the_file_without_its_extension() {
+        let templates = vec!["/t/Letter.odt".into(), "/t/Notes.md".into()];
+        assert_eq!(label(Action::NewFromTemplate(1), None, templates), "New Notes");
     }
 }

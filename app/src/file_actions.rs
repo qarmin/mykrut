@@ -186,6 +186,9 @@ impl FileManager {
                 Dialog::NewFile => {
                     create_file(&parent, &name).map(|path| ("File created".to_owned(), Some(UndoOp::Create { path })))
                 }
+                Dialog::NewFromTemplate(template) => mykrut_core::templates::create_from(&template, &parent, &name)
+                    .map(|path| ("Document created".to_owned(), Some(UndoOp::Create { path })))
+                    .map_err(|e| format!("{name}: {e}")),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_)

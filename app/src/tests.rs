@@ -48,8 +48,14 @@ pub(crate) fn isolate_cache() {
 }
 
 pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
+    harness_with(dir, |_| {})
+}
+
+/// [`harness`] with `adjust` applied to the model before the first frame (the harness gives no mutable model later).
+pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileManager)) -> Harness<FileManager> {
     isolate_cache();
     let mut app = FileManager::new(dir.to_path_buf());
+    adjust(&mut app);
     app.show_hidden = false;
     app.tab_mut().mode = crate::tab::ViewMode::List;
     let inbox = app.inbox.clone();
