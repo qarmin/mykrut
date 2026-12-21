@@ -49,6 +49,8 @@ Later added: the first 2000 entries of a bigger folder are shown while the rest 
 
 imagia decodes JPEG with DCT-domain scaling (`thumbnail_file`), which is why a 12 MP photo costs about 7 ms. The grid view keeps at most four jobs in flight (`MAX_IN_FLIGHT` in `app/src/thumbs.rs`), loads the visible items first and a margin of 60 items around them, keeps decoded RGBA (at most 256 px) in `SharedAssets` under a memory budget (`thumb_mem_budget_mb`, default 2 GiB, 0 = unlimited) and evicts items far from the viewport first.
 
+Where a thumbnail of a 12 MP JPEG goes (one thread, `tmp/ext/thumbbench`, best of runs): the DCT-scaled decode 8.7 ms, the resize to 128 px 0.3 ms, the PNG for the cache 1.0 ms. The scaled decode is as fast as libjpeg-turbo 2.1.5 (`djpeg -scale 1/8` of the same file 8.45 ms): at 1/8 only the entropy decoding is left, so there is nothing local to win there (a full decode is 36 ms against turbo's 22 ms, but thumbnails never do one). A JPEG whose EXIF thumbnail is at least the fitted size and of the same shape gives that one instead (imagia `thumbnail_image`): 8.2 ms -> 0.27 ms for 128 px from a 160x120 EXIF thumbnail. Camera thumbnails are usually 160x120, so this helps the 128 px size; phones that embed 512x384 also fill the default 512 px size.
+
 ## Frame cost
 
 A frame after a scroll step is 2.7 ms (layout diff + scene + CPU raster of the damaged area) with the whole 100k listing loaded. The GPU path was not measured here (the harness rasterises on the CPU); F12 in the real window shows the same numbers with the GPU stages.
