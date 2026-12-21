@@ -89,6 +89,19 @@ What changed:
 - Chunks of a streamed listing are sorted on their own and merged into the order (`listing::merge_tail`) instead of sorting the growing listing again, and the cursor stays on its entry.
 - The raster stage (4-4.5 ms of the CPU renderer in the harness) is now most of a frame.
 
+## Core: listing memory and copy speed (A/B in one run)
+
+Both measured as two builds run alternately in the same minute (12 core machine, load average 8 to 11 from other builds), so the comparison holds even though the absolute numbers are noisy. Harnesses: `tmp/ext/listbench` (`LocalFs::list_sync` of `tmp/perf_dir`, best of 7, RSS of the first listing, a clone of it) and `tmp/ext/copybench` (512 MiB file, page cache warm, ext4).
+
+| step | before | after |
+|---|---|---|
+| listing of 100k files, RSS | 37.7 MB | 33.9 MB |
+| clone of that listing | 12-21 ms | 8.5-13 ms |
+| `FileEntry` size | 112 B | 104 B |
+| copy of 512 MiB (ext4, cached) | ~3000 MB/s (64 KiB read/write loop) | ~3500 MB/s (`std::io::copy` in 4 MiB chunks, `copy_file_range`) |
+
+`FileEntry::mime` became a `&'static str` (the tables of `mime_guess` and `infer`), so a listing allocates one string less per file. On btrfs and XFS `copy_file_range` reflinks, so a copy on the same file system costs almost nothing there. Of `list_sync` (about 60 ms) `read_dir` takes about 21 ms and the parallel `lstat` about 24 ms; the rest is building the entries.
+
 ## Ideas not done yet
 
 - Append the listing in several chunks (today: the first 2000 entries, then the complete listing replaces them) and measure on a real network filesystem.
