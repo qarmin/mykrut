@@ -5,7 +5,10 @@
 use std::{
     ffi::OsStr,
     fs,
-    os::unix::{ffi::OsStrExt, fs::symlink},
+    os::unix::{
+        ffi::OsStrExt,
+        fs::{PermissionsExt, symlink},
+    },
     path::{Path, PathBuf},
 };
 
@@ -39,7 +42,7 @@ async fn trash_restore_and_delete() {
     odd_names_come_back_byte_for_byte(&work);
     undo_finds_the_item_by_its_original_path(&work);
     delete_removes_a_link_not_its_target(&work).await;
-    empty_trash_removes_everything();
+    empty_trash_removes_everything(&work);
     a_volume_trash_resolves_relative_paths_and_restores(&root);
 }
 
@@ -166,7 +169,12 @@ async fn delete_removes_a_link_not_its_target(work: &Path) {
     assert_eq!(fs::read(target.join("precious.txt")).unwrap(), b"keep");
 }
 
-fn empty_trash_removes_everything() {
+fn empty_trash_removes_everything(work: &Path) {
+    let locked = work.join("modcache/pkg@v1");
+    fs::create_dir_all(&locked).unwrap();
+    fs::write(locked.join("go.mod"), b"module pkg").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    move_to_trash([work.join("modcache")]).unwrap();
     assert!(trash_io::empty_trash().unwrap() >= 1, "taken.txt was still there");
     let left: Vec<_> = fs::read_dir(trash_io::trash_files_dir().unwrap()).unwrap().collect();
     assert!(left.is_empty(), "{left:?}");

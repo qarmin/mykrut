@@ -201,23 +201,35 @@ fn hex(b: u8) -> Option<u8> {
 /// top-level items were purged. Uses the `trash` crate's freedesktop-aware
 /// listing so it covers per-volume trash cans, not just the home one.
 ///
-/// Purges one item at a time rather than handing the whole list to
-/// `purge_all`: that function aborts on the *first* error (e.g. a stale
-/// `.trashinfo` sidecar whose file is already gone), which previously left
-/// everything after it untouched. A bad entry here is logged and skipped so
-/// the rest of the trash still gets emptied.
+/// Purges one item at a time: a bad entry (a stale `.trashinfo` sidecar whose file is already gone, a file that
+/// cannot be removed) is logged and skipped so the rest of the trash still gets emptied.
 pub fn empty_trash() -> Result<usize> {
     let items = trash::os_limited::list().map_err(TrashError::List)?;
     let mut count = 0;
     for item in items {
-        let name = item.name.to_string_lossy().into_owned();
-        match trash::os_limited::purge_all([item]) {
+        match purge(Path::new(&item.id)) {
             Ok(()) => count += 1,
-            Err(e) => warn!(name, ?e, "could not purge trash item, skipping"),
+            Err(e) => warn!(name = %item.name.to_string_lossy(), ?e, "could not purge trash item, skipping"),
         }
     }
     info!(count, "emptied trash");
     Ok(count)
+}
+
+/// Removes a trashed item and then its `.trashinfo`. The `trash` crate's `purge_all` stops inside a read-only
+/// folder (a trashed Go module cache), so folders go through the removal that makes the user's folders writable.
+fn purge(info_file: &Path) -> std::io::Result<()> {
+    let (Some(can), Some(stem)) = (info_file.parent().and_then(Path::parent), info_file.file_stem()) else {
+        return Err(std::io::Error::other("trash info file outside a trash can"));
+    };
+    let file = can.join("files").join(stem);
+    match std::fs::symlink_metadata(&file) {
+        Ok(meta) if meta.is_dir() => crate::copy_progress::tree::remove_tree_forcing_own_folders(&file)?,
+        Ok(_) => std::fs::remove_file(&file)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    std::fs::remove_file(info_file)
 }
 
 /// Restore the most-recently-trashed item whose original location was `orig`.
