@@ -72,7 +72,11 @@ impl FileManager {
                 button(cx, "dialog-cancel", "Cancel")
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                ok_button.on_press(Msg::DialogOk),
+                if danger {
+                    ok_button.on_press(Msg::DialogOk).destructive()
+                } else {
+                    ok_button.on_press(Msg::DialogOk)
+                },
             ],
         );
         dismissable(

@@ -67,7 +67,7 @@ impl Action {
             }
             Self::OpenWith => MenuItem::new("Open with..."),
             Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
-            Self::Trash => MenuItem::new("Move to trash").shortcut("Del"),
+            Self::Trash => MenuItem::new("Move to trash").shortcut("Del").destructive(),
             Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
             Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
             Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
@@ -88,11 +88,13 @@ impl Action {
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
             Self::OpenAsRoot => MenuItem::new("Open as root"),
             Self::Restore => MenuItem::new("Restore"),
-            Self::DeletePermanently => MenuItem::new("Delete permanently...").shortcut("Shift+Del"),
-            Self::EmptyTrash => MenuItem::new("Empty trash").divided(),
+            Self::DeletePermanently => MenuItem::new("Delete permanently...")
+                .shortcut("Shift+Del")
+                .destructive(),
+            Self::EmptyTrash => MenuItem::new("Empty trash").divided().destructive(),
             Self::MountImage => MenuItem::new("Mount disk image"),
             Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
-            Self::RemoveBookmark => MenuItem::new("Remove bookmark"),
+            Self::RemoveBookmark => MenuItem::new("Remove bookmark").destructive(),
             Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
             Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
             Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
