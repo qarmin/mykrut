@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/core", "app"]
+exclude = ["vendor"]
 resolver = "3"
 
 [workspace.package]
@@ -45,6 +46,8 @@ roxmltree = "0.21.3"
 # zelazo's crates ask for imagia from crates.io; the patch makes them and mykrut share the local checkout
 [patch.crates-io]
 imagia = { path = "../imagia" }
+# hayro 0.10 on zelazo's vello_cpu 0.5 without png, resampling through imagia instead of pic-scale (docs/EXTERNAL_DEPS.md)
+hayro = { path = "vendor/hayro" }
 
 [profile.release]
 opt-level = 3
