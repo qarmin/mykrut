@@ -87,23 +87,32 @@ pub fn themed<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg
     }
 }
 
-pub type Assets = SharedAssets<SvgAssets>;
+pub type Assets = SharedAssets<SvgAssets<SharedAssets>>;
 
 pub fn assets(shared: SharedAssets) -> Assets {
-    shared.or(SvgAssets::from(SVG_FILES.clone()))
+    shared.or(SvgAssets::from(SVG_FILES.clone()).or(PNG_ICONS.clone()))
 }
 
 /// Size the theme is asked for; SVG files are drawn at whatever size the view shows them.
 const SYSTEM_LOOKUP_PX: u32 = 64;
-const SYSTEM_FORMATS: &[IconFormat] = &[IconFormat::Svg];
+const SYSTEM_FORMATS: &[IconFormat] = &[IconFormat::Svg, IconFormat::Png];
 const SYSTEM_PREFIX: &str = "s-";
 
-/// The system theme and, per icon asked for, the name of the theme file in [`SVG_FILES`] (`None`: the theme has
-/// no SVG for it).
+/// PNG icons of the system theme found so far (SVG ones go to [`SVG_FILES`]), shared like those.
+static PNG_ICONS: LazyLock<SharedAssets> = LazyLock::new(SharedAssets::new);
+
+/// A theme file stored for drawing, by the source an image node names it with.
+#[derive(Clone, Debug)]
+enum ThemeIcon {
+    Svg(String),
+    Png(String),
+}
+
+/// The system theme and, per icon asked for, its stored file (`None`: the theme has no usable file for it).
 struct SystemIcons {
     themes: IconThemes,
     mime: MimeIcons,
-    found: Mutex<HashMap<String, Option<String>>>,
+    found: Mutex<HashMap<String, Option<ThemeIcon>>>,
 }
 
 fn system() -> &'static SystemIcons {
@@ -125,7 +134,7 @@ fn system() -> &'static SystemIcons {
 }
 
 impl SystemIcons {
-    fn resolve(&self, cache_key: &str, names: impl FnOnce() -> Vec<String>) -> Option<String> {
+    fn resolve(&self, cache_key: &str, names: impl FnOnce() -> Vec<String>) -> Option<ThemeIcon> {
         if let Some(found) = self.found.lock().unwrap_or_else(PoisonError::into_inner).get(cache_key) {
             return found.clone();
         }
@@ -136,10 +145,21 @@ impl SystemIcons {
             .lookup(&names, SYSTEM_LOOKUP_PX, 1, SYSTEM_FORMATS)
             .and_then(|file| {
                 let name = format!("{SYSTEM_PREFIX}{}", file.path.display());
-                if !SVG_FILES.contains(&name) {
-                    SVG_FILES.add_lazily(name.clone(), std::fs::read(&file.path).ok()?);
+                match file.format {
+                    IconFormat::Svg => {
+                        if !SVG_FILES.contains(&name) {
+                            SVG_FILES.add_lazily(name.clone(), std::fs::read(&file.path).ok()?);
+                        }
+                        Some(ThemeIcon::Svg(name))
+                    }
+                    IconFormat::Png => {
+                        let source = match PNG_ICONS.source(&name) {
+                            Some(source) => source,
+                            None => PNG_ICONS.replace_png(&name, std::fs::read(&file.path).ok()?).ok()?,
+                        };
+                        Some(ThemeIcon::Png(source))
+                    }
                 }
-                Some(name)
             });
         self.found
             .lock()
@@ -148,13 +168,13 @@ impl SystemIcons {
         file
     }
 
-    fn logical(&self, logical: &str) -> Option<String> {
+    fn logical(&self, logical: &str) -> Option<ThemeIcon> {
         self.resolve(logical, || {
             names_for_logical(logical).iter().map(|s| (*s).to_owned()).collect()
         })
     }
 
-    fn entry(&self, entry: &FileEntry) -> Option<String> {
+    fn entry(&self, entry: &FileEntry) -> Option<ThemeIcon> {
         if entry.file_type == FileType::Directory {
             return self.logical(icon_for_entry(entry));
         }
@@ -163,8 +183,11 @@ impl SystemIcons {
     }
 }
 
-fn from_file<Msg>(key: impl Into<String>, file: &str, size: u32) -> Element<Msg> {
-    let source = SvgSource::new(file, size, size).colors().to_string();
+fn from_file<Msg>(key: impl Into<String>, file: &ThemeIcon, size: u32) -> Element<Msg> {
+    let source = match file {
+        ThemeIcon::Svg(name) => SvgSource::new(name, size, size).colors().to_string(),
+        ThemeIcon::Png(source) => source.clone(),
+    };
     Element::image(key.into(), source).layout(fixed_square(size))
 }
 

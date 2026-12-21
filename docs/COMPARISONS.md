@@ -21,7 +21,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Item zoom | yes, Ctrl+wheel and Ctrl+/-, per view | yes, Ctrl+/- and Ctrl+wheel | yes, Ctrl+/-, Ctrl+0 default size | yes, Ctrl+wheel, touchpad pinch, Ctrl+/-, Ctrl+0 reset; grid item size and list row height are kept apart |
 | View and sort memory | yes, per folder (metadata in the folder) | yes, per folder (gvfs metadata) | partial, sort per folder is kept; view mode global (to confirm) | yes, sort and view (list or grid) per folder in the settings file; a folder never set opens in the view chosen last anywhere |
 | Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global |
-| Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | yes, bundled SVG icon set (colored or monochrome) or the system icon theme (freedesktop lookup with inheritance, shared-mime-info icon names; SVG files only, a PNG-only icon falls back to the bundled one) |
+| Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | yes, bundled SVG icon set (colored or monochrome) or the system icon theme (freedesktop lookup with inheritance, shared-mime-info icon names; SVG preferred, PNG at the closest size) |
 | Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme, switch in settings |
 | HiDPI, mixed-DPI monitors | partial, known icon flicker on mixed DPI | yes, fractional scaling | yes, fractional scaling | yes, per-window scale factor from the toolkit |
 
