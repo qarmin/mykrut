@@ -107,7 +107,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Drag between panes, tabs, folders | yes, also onto sidebar places | yes, onto folders, tabs and sidebar places | yes, onto folders and tabs (to confirm) | yes, onto the other pane, a folder row (accent border), a tab label, a sidebar place, bookmark, mounted device or tree folder (Trash trashes them) |
 | Drop from other applications | yes | yes | yes | yes, files dropped in are copied into the folder |
 | Drag out to other applications | yes | yes | yes | no, the toolkit has no drag source |
-| Drag ghost, spring-loaded folders | yes | yes, folders open while hovering | partial, drag icon; spring loading to confirm | yes, a label with the item count follows the pointer; a folder or tab label the files rest on for 0.7 s opens, and the opened folder takes the files on its background too |
+| Drag ghost, spring-loaded folders | yes | yes, folders open while hovering | partial, drag icon; spring loading to confirm | yes, a label with the item count follows the pointer anywhere in the window; a folder or tab label the files rest on for 0.7 s opens, and the opened folder takes the files on its background too |
 
 ## Thumbnails and preview
 

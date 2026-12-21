@@ -3,7 +3,7 @@
 use mykrut_core::copy_progress::Op;
 use zelazo::{
     app::{DragMove, Element, Task},
-    ir::{BORDER_WIDTH, Dimension, Edges, LayoutStyle, Position, Size, Style, Token, tokens::color},
+    ir::{BORDER_WIDTH, Dimension, Edges, Layer, LayoutStyle, Position, Size, Style, Token, tokens::color},
 };
 
 use crate::{
@@ -198,6 +198,8 @@ pub fn ghost(at: (f32, f32), count: usize) -> Element<Msg> {
             border: Some(Token::new(color::ACCENT)),
             ..Style::default()
         })
+        // Above the panes and unclipped, so the label follows the pointer over the sidebar and the other pane too.
+        .layer(Layer::Drag)
         .child(Element::text("drag-ghost-label", text))
 }
 
