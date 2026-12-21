@@ -47,18 +47,10 @@ pub fn plan(paths: &[PathBuf], pattern: &str) -> Result<Vec<(PathBuf, PathBuf)>,
     Ok(pairs)
 }
 
-/// Renames through temporary names so that names may be exchanged inside the batch.
+/// Renames through temporary names so that names may be exchanged inside the batch; a failure restores every name.
 pub fn apply(paths: &[PathBuf], pattern: &str) -> Result<Vec<UndoOp>, String> {
     let pairs: Vec<_> = plan(paths, pattern)?.into_iter().filter(|(f, t)| f != t).collect();
-    let mut staged = Vec::new();
-    for (i, (from, to)) in pairs.iter().enumerate() {
-        let tmp = from.with_file_name(format!(".mykrut-rename-{}-{i}", std::process::id()));
-        std::fs::rename(from, &tmp).map_err(|e| format!("{}: {e}", from.display()))?;
-        staged.push((tmp, to.clone()));
-    }
-    for (tmp, to) in &staged {
-        std::fs::rename(tmp, to).map_err(|e| format!("{}: {e}", to.display()))?;
-    }
+    mykrut_core::bulk_apply::apply(&pairs).map_err(|e| e.to_string())?;
     Ok(pairs
         .into_iter()
         .map(|(from, to)| UndoOp::Rename { from, to })

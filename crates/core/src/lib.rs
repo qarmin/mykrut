@@ -2,6 +2,7 @@
 //!
 //! No UI dependencies - this crate is pure logic, async I/O, and data model.
 
+pub mod bulk_apply;
 pub mod bulk_rename;
 pub mod completion;
 pub mod copy_progress;
