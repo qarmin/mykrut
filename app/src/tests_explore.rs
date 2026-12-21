@@ -23,7 +23,7 @@ pub fn outside_jail(path: &Path) -> bool {
 }
 
 fn sandbox(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir()
+    let dir = crate::tests::test_root()
         .join(format!("mykrut-explore-{name}-{}", std::process::id()))
         .join("root");
     let _ = fs::remove_dir_all(dir.parent().unwrap_or(&dir));

@@ -4,8 +4,17 @@ use zelazo::test::Harness;
 
 use crate::model::{FileManager, Msg};
 
+/// Where tests put their files: below the workspace `tmp/`, on the same file system as the trash `isolate_cache` sets
+/// up, so a test that trashes a file never reaches a trash on another mount.
+pub(crate) fn test_root() -> std::path::PathBuf {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tmp/test_out/app");
+    fs::create_dir_all(&root).unwrap();
+    // the trash records canonical paths, and undo looks the original path up there
+    root.canonicalize().unwrap()
+}
+
 pub(crate) fn fixture(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("mykrut-{name}-{}", std::process::id()));
+    let dir = crate::tests::test_root().join(format!("mykrut-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("sub")).unwrap();
     fs::write(dir.join("a.txt"), b"hello").unwrap();
@@ -16,7 +25,7 @@ pub(crate) fn fixture(name: &str) -> std::path::PathBuf {
 pub(crate) fn isolate_cache() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
+        let cache = crate::tests::test_root().join(format!("mykrut-cache-{}", std::process::id()));
         // SAFETY: runs once before any harness is built; tests only read the variable afterwards.
         unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
         // SAFETY: as above.
@@ -30,7 +39,7 @@ pub(crate) fn isolate_cache() {
             static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             *c = Some(
-                std::env::temp_dir()
+                crate::tests::test_root()
                     .join(format!("mykrut-cache-{}", std::process::id()))
                     .join(format!("cfg{n}")),
             );

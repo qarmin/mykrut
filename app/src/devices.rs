@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn gvfs_mounts_are_listed_without_hidden_entries() {
-        let root = std::env::temp_dir().join(format!("mykrut-gvfs-list-{}", std::process::id()));
+        let root = crate::tests::test_root().join(format!("mykrut-gvfs-list-{}", std::process::id()));
         std::fs::create_dir_all(root.join("mtp:host=Phone")).unwrap();
         std::fs::create_dir_all(root.join(".hidden")).unwrap();
         let found = gvfs_mounts(&root);

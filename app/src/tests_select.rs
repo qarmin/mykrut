@@ -14,9 +14,7 @@ fn folder(name: &str) -> std::path::PathBuf {
 }
 
 fn mykrut_test_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../tmp/test_out/app")
-        .join(format!("{name}-{}", std::process::id()));
+    let dir = crate::tests::test_root().join(format!("{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir

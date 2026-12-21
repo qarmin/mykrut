@@ -44,7 +44,7 @@ mod tests {
 
     #[test]
     fn write_atomic_replaces_contents() {
-        let dir = std::env::temp_dir().join(format!("fm-atomic-{}", std::process::id()));
+        let dir = crate::tests::test_root().join(format!("fm-atomic-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let target = dir.join("cfg.toml");
 

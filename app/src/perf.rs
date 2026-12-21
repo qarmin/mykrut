@@ -171,7 +171,7 @@ fn thumbnail_throughput() {
     println!("generated {count} jpegs {w}x{h} in {:.1} s", t.elapsed().as_secs_f64());
 
     for (label, threads) in [("1 thread", 1usize), ("4 threads", 4), ("all cores", 0)] {
-        let cache = std::env::temp_dir().join(format!("mykrut-cache-{}", std::process::id()));
+        let cache = crate::tests::test_root().join(format!("mykrut-cache-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(cache.join("thumbnails"));
         let _ = std::fs::remove_dir_all(cache.join("mykrut"));
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().unwrap();

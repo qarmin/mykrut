@@ -31,12 +31,27 @@ fn is_volatile(key: &str, text: &str) -> bool {
     date || key == "status-free" || key.ends_with("-usage")
 }
 
-/// The trash lives under the process-wide `XDG_DATA_HOME` that parallel tests also fill, so its content is not stable.
+/// The trash lives under the process-wide `XDG_DATA_HOME` that parallel tests also fill, so its content is not stable;
+/// its path is below the checkout (`test_root`), so the breadcrumbs of a trash screen depend on where that is.
 fn is_shared_trash(screen: &str, key: &str) -> bool {
-    screen == "trash" && (key.starts_with("t0-") || key.starts_with("files-") || key == "status")
+    let trash_screen = screen == screens::id::TRASH || screen == screens::id::EMPTY_TRASH;
+    (screen == screens::id::TRASH && (key.starts_with("t0-") || key.starts_with("files-") || key == "status"))
+        || (trash_screen && key.starts_with("crumb"))
+}
+
+/// The owner of the sandbox files is whoever runs the tests.
+fn this_owner() -> String {
+    // SAFETY: getuid and getgid cannot fail and touch no memory.
+    let (uid, gid) = unsafe { (libc::getuid(), libc::getgid()) };
+    format!(
+        "{}:{}",
+        mykrut_core::uid_map::format_user(uid),
+        mykrut_core::uid_map::format_group(gid)
+    )
 }
 
 fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
+    let owner = this_owner();
     let mut out = String::new();
     for node in h.tree().unwrap().nodes.iter().filter(|n| n.visible) {
         let key = node.key.as_str();
@@ -45,7 +60,9 @@ fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
         if is_volatile(key, text) || is_shared_trash(screen, key) {
             continue;
         }
-        let line = format!("{key} {:?} {name:?} {text:?}", node.role).replace(root, "<root>");
+        let line = format!("{key} {:?} {name:?} {text:?}", node.role)
+            .replace(root, "<root>")
+            .replace(&owner, "<owner>");
         let _ = writeln!(out, "{}", line.replace(&std::process::id().to_string(), "<pid>"));
     }
     out
@@ -54,6 +71,7 @@ fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
 #[test]
 fn every_screen_matches_its_golden_tree() {
     isolate_cache();
+    // the crumb keys in the trees count path components, so the root stays at the short, fixed depth of the temp dir
     let root = std::env::temp_dir().join(format!("mykrut-golden-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let home = root.join("home").join("user");

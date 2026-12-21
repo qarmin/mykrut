@@ -265,7 +265,7 @@ mod tests {
 
     #[test]
     fn mounted_share_is_found_in_the_gvfs_directory() {
-        let root = std::env::temp_dir().join(format!("mykrut-gvfs-{}", std::process::id()));
+        let root = crate::tests::test_root().join(format!("mykrut-gvfs-{}", std::process::id()));
         std::fs::create_dir_all(root.join("sftp:host=10.0.0.5,user=me")).unwrap();
         std::fs::create_dir_all(root.join("smb-share:server=NAS,share=public")).unwrap();
         assert_eq!(

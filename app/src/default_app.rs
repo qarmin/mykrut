@@ -397,7 +397,7 @@ mod tests {
 
     #[test]
     fn desktop_entry_is_parsed_and_hidden_ones_are_not_shown() {
-        let dir = std::env::temp_dir().join(format!("mykrut-desktop-{}", std::process::id()));
+        let dir = crate::tests::test_root().join(format!("mykrut-desktop-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shown = dir.join("a.desktop");
         std::fs::write(

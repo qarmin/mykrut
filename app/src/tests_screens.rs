@@ -13,7 +13,7 @@ use crate::{
 
 fn sandbox(name: &str) -> (PathBuf, PathBuf) {
     isolate_cache();
-    let root = std::env::temp_dir().join(format!("mykrut-screens-{name}-{}", std::process::id()));
+    let root = crate::tests::test_root().join(format!("mykrut-screens-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let home = root.join("home").join("user");
     std::fs::create_dir_all(&home).unwrap();

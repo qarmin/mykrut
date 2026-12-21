@@ -161,7 +161,7 @@ mod tests {
 
     #[test]
     fn only_elf_and_shebang_files_with_the_executable_bit_are_run() {
-        let dir = std::env::temp_dir().join(format!("mykrut-spawn-{}", std::process::id()));
+        let dir = crate::tests::test_root().join(format!("mykrut-spawn-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         assert!(is_runnable_executable(&file(&dir, "prog", b"\x7fELF....", 0o755)));
         assert!(is_runnable_executable(&file(&dir, "script", b"#!/bin/sh\n", 0o755)));
