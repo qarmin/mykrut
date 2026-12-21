@@ -57,6 +57,30 @@ fn several_selected_folders_open_in_several_tabs() {
 }
 
 #[test]
+fn new_window_opens_the_selected_folders_or_the_current_one_from_the_menu() {
+    let dir = fixture("new-window");
+    fs::create_dir(dir.join("sub2")).unwrap();
+    let mut h = harness(&dir);
+    let opened = || crate::spawn::OPENED_WINDOWS.with(|o| o.take());
+    select_row(&mut h, "sub", Modifiers::NONE);
+    select_row(&mut h, "sub2", Modifiers::CTRL);
+    let index = actions_for(true, false)
+        .iter()
+        .position(|a| *a == Action::NewWindow)
+        .unwrap();
+    let row = h.app().tab().entries().position(|e| e.name() == "sub");
+    h.send(Msg::OpenMenu(120.0, 120.0, row));
+    h.send(Msg::MenuPick(index));
+    h.settle();
+    assert_eq!(opened(), [dir.join("sub"), dir.join("sub2")]);
+    select_row(&mut h, "a.txt", Modifiers::NONE);
+    h.send(Msg::OpenInNewWindow);
+    assert_eq!(opened(), [dir.clone()]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
     let dir = fixture("zip-password");
     let items = [dir.join("a.txt")];

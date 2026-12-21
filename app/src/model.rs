@@ -428,7 +428,9 @@ impl FileManager {
             Msg::ApplyTheme => {
                 return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));
             }
-            Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab => return self.apply_places(msg),
+            Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab | Msg::OpenInNewWindow => {
+                return self.apply_places(msg);
+            }
             Msg::SearchOpen
             | Msg::SearchClose
             | Msg::ShowRecent

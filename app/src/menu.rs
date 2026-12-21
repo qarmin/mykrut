@@ -38,6 +38,7 @@ pub enum Action {
     Properties,
     AddBookmark,
     NewTab,
+    NewWindow,
     BulkRename,
     Extract,
     Compress,
@@ -91,6 +92,11 @@ impl Action {
                 "Open in new tab"
             })
             .disabled(folders == 0),
+            Self::NewWindow => MenuItem::new(if folders > 1 {
+                "Open in new windows"
+            } else {
+                "Open in new window"
+            }),
             Self::CopyPath => MenuItem::new(if single { "Copy path" } else { "Copy paths" }),
             Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
@@ -140,8 +146,8 @@ impl Action {
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, Cut, DeletePermanently, EmptyTrash, Extract,
-        InvertSelection, NewFile, NewFolder, NewTab, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties,
-        Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
+        InvertSelection, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal, OpenWith, Paste,
+        Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -150,6 +156,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             Open,
             OpenWith,
             NewTab,
+            NewWindow,
             Rename,
             BulkRename,
             Extract,
@@ -181,7 +188,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             InvertSelection,
         ];
         actions.extend(SortKey::ALL.map(SortBy));
-        actions.extend([OpenTerminal, OpenAsRoot]);
+        actions.extend([NewWindow, OpenTerminal, OpenAsRoot]);
         actions
     }
 }
@@ -335,6 +342,7 @@ impl FileManager {
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
+            Action::NewWindow => self.apply(Msg::OpenInNewWindow),
             Action::Extract => self.apply(Msg::Extract),
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),

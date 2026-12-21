@@ -222,6 +222,8 @@ pub enum Msg {
     AddBookmark,
     RemoveBookmark(PathBuf),
     OpenInNewTab,
+    /// The selected folders, or the current one when none is selected, each in a window of its own.
+    OpenInNewWindow,
     SearchOpen,
     SearchClose,
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.

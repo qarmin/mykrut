@@ -68,6 +68,9 @@ enum PlaceMenu {
     Bookmark(PathBuf),
 }
 
+/// One click must not flood the desktop with windows.
+const MAX_NEW_WINDOWS: usize = 8;
+
 impl FileManager {
     fn place_button(
         cx: &ViewCx,
@@ -264,6 +267,18 @@ impl FileManager {
                     loads.push(self.tab_mut().navigate(path, false));
                 }
                 return Task::batch(loads);
+            }
+            Msg::OpenInNewWindow => {
+                self.menu = None;
+                let mut folders = self.selected_folders();
+                if folders.is_empty() {
+                    folders.push(self.tab().current.clone());
+                }
+                folders.truncate(MAX_NEW_WINDOWS);
+                let opened = folders.iter().filter(|f| crate::spawn::open_window(f)).count();
+                if opened < folders.len() {
+                    self.status_note = Some("Could not open a new window".to_owned());
+                }
             }
             _ => {}
         }

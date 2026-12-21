@@ -104,6 +104,48 @@ pub fn open_as_root(dir: &Path) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Folders `open_window` would have opened: tests never start a process.
+    pub static OPENED_WINDOWS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Opens `dir` in a new window, a separate process of this program (shared state goes through the settings files and
+/// the system clipboard). False when it could not start or in mock mode.
+pub fn open_window(dir: &Path) -> bool {
+    if refuse_in_mock("opening a new window") {
+        return false;
+    }
+    #[cfg(test)]
+    {
+        OPENED_WINDOWS.with(|opened| opened.borrow_mut().push(dir.to_path_buf()));
+        true
+    }
+    #[cfg(not(test))]
+    {
+        let Ok(exe) = std::env::current_exe() else {
+            error!("cannot resolve the executable for a new window");
+            return false;
+        };
+        match Command::new(sanitize_exe(exe))
+            .arg(dir)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::inherit())
+            .spawn()
+        {
+            Ok(_) => {
+                info!(dir = %dir.display(), "new window started");
+                true
+            }
+            Err(e) => {
+                error!(error = %e, "new window failed");
+                false
+            }
+        }
+    }
+}
+
 /// A regular file with an executable bit that starts with the ELF magic or a shebang; the magic check keeps data files
 /// that merely carry the bit (FAT and NTFS mounts mark everything) from being run.
 pub fn is_runnable_executable(path: &Path) -> bool {
