@@ -15,6 +15,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Split view: the window toolbar and sidebar act on the active pane (each pane has its own back/forward/up and breadcrumbs); each pane bar has its own view-mode toggle and folds a long path into `...` plus the last 3 folders (8 in the window toolbar); the number of crumbs follows the real width of the strip from the previous frame (`crumbs_that_fit`, an estimate from the character count since there is no text measuring in the view).
 - Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).
 - Context menus (copy, cut, paste, rename, trash, delete permanently, restore in the trash, open with, compress exist);; "Copy path" uses the text clipboard, "Open in new tabs" opens every selected folder, the trash entry of the sidebar has "Empty trash" on right click.
+- Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 
 ## File operations (glue to port off Slint)
 

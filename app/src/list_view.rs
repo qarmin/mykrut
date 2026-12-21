@@ -181,7 +181,9 @@ impl FileManager {
             let y = Tab::reveal_offset(row, self.row_px, cx.scroll(&files_key).y, height);
             list = list.scroll_to(tab.reveal, y);
         }
-        let mut rows = list.build(|i| self.file_row(cx, ti, i));
+        let mut rows = list
+            .build(|i| self.file_row(cx, ti, i))
+            .on_visible(move |range| Msg::GridVisible { tab: ti, range });
         if let Some(ghost) = self.drag_ghost_for(ti) {
             rows = rows.child(ghost);
         }
@@ -240,7 +242,7 @@ impl FileManager {
         };
         let selected = tab.selected.contains(&entry.path);
         let size = if entry.is_dir() {
-            String::new()
+            self.folder_size_text(entry)
         } else {
             human_size(entry.size)
         };

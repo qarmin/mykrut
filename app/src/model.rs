@@ -68,6 +68,7 @@ pub struct FileManager {
     pub transfer_history: std::collections::VecDeque<crate::transfer::Finished>,
     pub next_transfer_id: u64,
     pub thumbs: Thumbs,
+    pub dir_counts: crate::dir_counts::DirCounts,
     pub item_size: u32,
     pub row_px: f32,
     pub row_exact: f32,
@@ -163,7 +164,12 @@ impl FileManager {
         text
     }
 
+    /// Starts the background work for what the panes show: thumbnails and folder item counts.
     pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
+        Task::batch([self.pump_counts(), self.pump_grid_thumbnails()])
+    }
+
+    fn pump_grid_thumbnails(&mut self) -> Task<Msg> {
         let shown: Vec<usize> = match self.split {
             Some(pair) => pair.to_vec(),
             None => vec![self.active.min(self.tabs.len() - 1)],
@@ -258,6 +264,7 @@ impl FileManager {
                 self.show_hidden = value;
                 self.rebuild_all();
                 self.persist();
+                return self.pump_thumbnails();
             }
             Msg::SortBy(key) => {
                 let shown = self.shown();
@@ -267,6 +274,7 @@ impl FileManager {
                 let (folder, sort) = (tab.current.clone(), tab.sort);
                 self.folder_sorts.insert(folder, sort);
                 self.persist();
+                return self.pump_thumbnails();
             }
             Msg::RowDown { .. }
             | Msg::Band { .. }
@@ -425,6 +433,7 @@ impl FileManager {
                 return self.pump_thumbnails();
             }
             Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::DirCounted(_) | Msg::SetCountItems(_) => return self.apply_counts(msg),
             Msg::ThumbReady { path, ready } => {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();

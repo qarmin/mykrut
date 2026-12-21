@@ -166,6 +166,8 @@ pub enum Msg {
         ready: Option<Ready>,
     },
     ThumbTick,
+    DirCounted(crate::dir_counts::Counted),
+    SetCountItems(crate::dir_counts::CountItems),
     Zoom(i32),
     ZoomBy(f32),
     SetZoom(f32),

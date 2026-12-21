@@ -9,6 +9,7 @@ mod cli;
 mod default_app;
 mod devices;
 mod dialogs;
+mod dir_counts;
 mod file_actions;
 mod folder_pick;
 mod format_util;
@@ -84,6 +85,8 @@ mod tests_pick;
 mod tests_band;
 #[cfg(test)]
 mod tests_behavior;
+#[cfg(test)]
+mod tests_counts;
 #[cfg(test)]
 mod tests_edge;
 #[cfg(test)]

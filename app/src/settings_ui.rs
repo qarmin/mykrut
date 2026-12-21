@@ -8,6 +8,7 @@ use zelazo::{
 
 use crate::{
     dialogs::dismissable,
+    dir_counts::CountItems,
     icons::IconStyle,
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
@@ -263,6 +264,16 @@ impl FileManager {
                 self.auto_refresh,
             )
             .on_toggle(Msg::SetAutoRefresh),
+            label("set-count-title", "Count items in folders"),
+            radio_group(
+                cx,
+                "set-count",
+                "Count items in folders",
+                CountItems::ALL.map(CountItems::label),
+                CountItems::ALL.iter().position(|c| *c == self.dir_counts.mode),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetCountItems(CountItems::ALL.get(i).copied().unwrap_or_default())),
         ]
     }
 }

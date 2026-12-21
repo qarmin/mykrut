@@ -83,6 +83,8 @@ impl Screen {
     pub fn show(&self, h: &mut Harness<FileManager>, home: &Path) {
         (self.build)(h, home);
         h.settle();
+        h.wait_until(WAIT, |app| app.counts_pending() == 0);
+        h.settle();
     }
 }
 

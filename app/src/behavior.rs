@@ -43,6 +43,7 @@ impl FileManager {
                 self.behavior.folders_first = on;
                 self.rebuild_all();
                 self.persist();
+                return self.pump_thumbnails();
             }
             Msg::RowClick(row) if self.behavior.single_click && self.plain_press => {
                 self.plain_press = false;
