@@ -27,12 +27,17 @@ fn copy_path_puts_the_selected_paths_on_the_text_clipboard() {
     let dir = fixture("copy-path");
     let mut h = harness(&dir);
     select_row(&mut h, "a.txt", Modifiers::NONE);
-    let index = actions_for(true, false)
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt");
+    h.send(Msg::OpenMenu(120.0, 120.0, row));
+    let index = h
+        .app()
+        .menu
+        .as_ref()
+        .unwrap()
+        .actions
         .iter()
         .position(|a| *a == Action::CopyPath)
         .unwrap();
-    let row = h.app().tab().entries().position(|e| e.name() == "a.txt");
-    h.send(Msg::OpenMenu(120.0, 120.0, row));
     h.send(Msg::MenuPick(index));
     h.settle();
     assert_eq!(h.clipboard().as_deref(), Some(dir.join("a.txt").to_str().unwrap()));
