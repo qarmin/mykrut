@@ -287,10 +287,12 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
         Msg::ExtractNeedsPassword {
             archives: vec![dir.join("a.7z")],
             retry: false,
+            into: None,
         },
         Msg::ExtractNeedsPassword {
             archives: vec![dir.join("a.7z")],
             retry: true,
+            into: None,
         },
     ];
     for (i, opener) in openers.into_iter().enumerate() {

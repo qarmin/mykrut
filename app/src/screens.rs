@@ -86,6 +86,7 @@ pub mod id {
     pub const SIDE_TREE_DROP: &str = "side-tree-drop";
     pub const RECENT_MENU: &str = "recent-menu";
     pub const SETTINGS_SHORTCUTS: &str = "settings-shortcuts";
+    pub const EXTRACT_TO: &str = "extract-to";
 }
 
 pub struct Screen {
@@ -121,12 +122,12 @@ pub fn catalog() -> String {
 
 pub(crate) const WAIT: Duration = Duration::from_secs(10);
 
-fn go(h: &mut Harness<FileManager>, path: &Path) {
+pub(crate) fn go(h: &mut Harness<FileManager>, path: &Path) {
     h.send(Msg::Go(path.to_path_buf()));
     h.wait_until(WAIT, |app| !app.tab().loading);
 }
 
-fn select(h: &mut Harness<FileManager>, names: &[&str]) {
+pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
     for (i, name) in names.iter().enumerate() {
         let Some(row) = h.app().tab().entries().position(|e| e.name() == *name) else {
             continue;
@@ -400,6 +401,7 @@ const BASE: &[Screen] = &[
             h.send(Msg::ExtractNeedsPassword {
                 archives: vec![home.join("Downloads/sample.tar")],
                 retry: true,
+                into: None,
             });
         },
     },

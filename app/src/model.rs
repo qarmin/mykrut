@@ -331,18 +331,12 @@ impl FileManager {
                 [] => {}
             },
             Msg::Extract => {
-                let archives: Vec<PathBuf> = self
-                    .tab()
-                    .selected_entries()
-                    .iter()
-                    .filter(|e| crate::archive::is_archive_entry(e))
-                    .map(|e| e.path.clone())
-                    .collect();
-                return self.extract_task(archives, None);
+                let archives = self.selected_archives();
+                return self.extract_task(archives, None, None);
             }
-            Msg::ExtractNeedsPassword { archives, retry } => {
+            Msg::ExtractNeedsPassword { archives, retry, into } => {
                 self.status_note = None;
-                self.start_dialog(Dialog::ExtractPassword { archives, retry }, String::new());
+                self.start_dialog(Dialog::ExtractPassword { archives, retry, into }, String::new());
             }
             Msg::MakeLink => return self.make_links_task(),
             Msg::StartCompress => {

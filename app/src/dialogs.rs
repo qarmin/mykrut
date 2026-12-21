@@ -133,7 +133,7 @@ impl FileManager {
                 let name = self.devices.get(*index).map_or_else(String::new, |d| d.name.clone());
                 return self.password_dialog(cx, &name, *retry, PasswordKind::Disk);
             }
-            Dialog::ExtractPassword { archives, retry } => {
+            Dialog::ExtractPassword { archives, retry, .. } => {
                 let name = archives
                     .first()
                     .and_then(|p| p.file_name())

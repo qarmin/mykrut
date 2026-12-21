@@ -207,6 +207,8 @@ pub enum Msg {
     ExtractNeedsPassword {
         archives: Vec<PathBuf>,
         retry: bool,
+        /// The folder chosen by "Extract to..."; `None` extracts next to each archive.
+        into: Option<PathBuf>,
     },
     StartCompress,
     MakeLink,
@@ -297,6 +299,7 @@ pub enum Dialog {
     ExtractPassword {
         archives: Vec<PathBuf>,
         retry: bool,
+        into: Option<PathBuf>,
     },
     ConnectServer,
     EditServer(String),

@@ -44,6 +44,16 @@ const TREE_MENU_AT: (f32, f32) = (60.0, 160.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::EXTRACT_TO,
+        about: "the folder chooser of Extract to... for an archive in Downloads",
+        build: |h, home| {
+            crate::screens::go(h, &home.join("Downloads"));
+            crate::screens::select(h, &["sample.tar"]);
+            h.send(Msg::Pick(PickMsg::StartExtract));
+            h.wait_until(WAIT, |a| a.folder_pick.as_ref().is_some_and(|p| !p.loading));
+        },
+    },
+    Screen {
         id: id::SETTINGS_SHORTCUTS,
         about: "the shortcuts page of the settings, waiting for the new keys of New window",
         build: |h, home| {

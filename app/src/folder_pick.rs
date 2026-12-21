@@ -1,5 +1,6 @@
-//! "Copy to..." and "Move to...": a dialog that browses folders and starts a copy or move of the selection into the
-//! chosen one, like the folder choosers of Nautilus and cosmic-files.
+//! "Copy to...", "Move to..." and "Extract to...": a dialog that browses folders and starts a copy or move of the
+//! selection, or the extraction of the selected archives, into the chosen one, like the folder choosers of Nautilus
+//! and cosmic-files.
 
 use std::path::{Path, PathBuf};
 
@@ -13,9 +14,18 @@ use crate::{
 
 pub(crate) const LIST_KEY: &str = "pick-list";
 
+/// What the chosen folder is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickGoal {
+    Transfer(Op),
+    Extract,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PickMsg {
     Start(Op),
+    /// "Extract to...": the selected archives go into a folder of their own inside the chosen one.
+    StartExtract,
     Go(PathBuf),
     Up,
     Listed {
@@ -54,7 +64,7 @@ impl Blocked {
 }
 
 pub struct FolderPick {
-    pub op: Op,
+    pub goal: PickGoal,
     pub paths: Vec<PathBuf>,
     pub dir: PathBuf,
     pub folders: Vec<String>,
@@ -83,7 +93,9 @@ impl FolderPick {
         let dest = self.destination();
         if self.paths.iter().any(|p| dest.starts_with(p)) {
             Some(Blocked::IntoItself)
-        } else if self.op == Op::Move && self.paths.iter().all(|p| p.parent() == Some(dest.as_path())) {
+        } else if self.goal == PickGoal::Transfer(Op::Move)
+            && self.paths.iter().all(|p| p.parent() == Some(dest.as_path()))
+        {
             Some(Blocked::AlreadyThere)
         } else {
             None
@@ -117,10 +129,11 @@ fn list_folders(dir: &Path, hidden: bool) -> Result<Vec<String>, String> {
     Ok(names.into_iter().map(|(_, name)| name).collect())
 }
 
-pub(crate) fn op_verb(op: Op) -> &'static str {
-    match op {
-        Op::Copy => "Copy",
-        Op::Move => "Move",
+pub(crate) fn goal_verb(goal: PickGoal) -> &'static str {
+    match goal {
+        PickGoal::Transfer(Op::Copy) => "Copy",
+        PickGoal::Transfer(Op::Move) => "Move",
+        PickGoal::Extract => "Extract",
     }
 }
 
@@ -157,14 +170,17 @@ impl FileManager {
 
     pub(crate) fn apply_pick(&mut self, msg: PickMsg) -> Task<Msg> {
         match msg {
-            PickMsg::Start(op) => {
-                let paths = self.tab().selected_paths();
+            PickMsg::Start(_) | PickMsg::StartExtract => {
+                let (goal, paths) = match msg {
+                    PickMsg::Start(op) => (PickGoal::Transfer(op), self.tab().selected_paths()),
+                    _ => (PickGoal::Extract, self.selected_archives()),
+                };
                 if paths.is_empty() || self.tab().in_trash() {
                     return Task::none();
                 }
                 self.menu = None;
                 self.folder_pick = Some(FolderPick {
-                    op,
+                    goal,
                     paths,
                     dir: PathBuf::new(),
                     folders: Vec::new(),
@@ -227,13 +243,10 @@ impl FileManager {
                 };
                 let dest = pick.destination();
                 self.pick_last_dir = Some(dest.clone());
-                self.begin_transfer_to(
-                    ClipboardJob {
-                        paths: pick.paths,
-                        op: pick.op,
-                    },
-                    dest,
-                );
+                match pick.goal {
+                    PickGoal::Transfer(op) => self.begin_transfer_to(ClipboardJob { paths: pick.paths, op }, dest),
+                    PickGoal::Extract => return self.extract_task(pick.paths, None, Some(dest)),
+                }
             }
             PickMsg::Cancel => self.folder_pick = None,
             PickMsg::Key(key, modifiers) => return self.pick_key(key, modifiers),
@@ -348,11 +361,11 @@ fn make_folder(path: PathBuf) -> Result<PathBuf, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Blocked, FolderPick, Op};
+    use super::{Blocked, FolderPick, Op, PickGoal};
 
     fn pick(op: Op, dir: &str, folders: &[&str], chosen: Option<usize>) -> FolderPick {
         FolderPick {
-            op,
+            goal: PickGoal::Transfer(op),
             paths: vec!["/a/docs".into(), "/a/notes.txt".into()],
             dir: dir.into(),
             folders: folders.iter().map(|f| (*f).to_owned()).collect(),

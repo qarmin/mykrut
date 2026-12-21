@@ -55,6 +55,7 @@ pub enum Action {
     NewWindow,
     BulkRename,
     Extract,
+    ExtractTo,
     Compress,
     OpenTerminal,
     OpenAsRoot,
@@ -124,6 +125,7 @@ impl Action {
             Self::CopyPath => MenuItem::new(if single { "Copy path" } else { "Copy paths" }),
             Self::MakeLink => MenuItem::new(if single { "Make link" } else { "Make links" }),
             Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
+            Self::ExtractTo => MenuItem::new("Extract to...").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
             Self::OpenAsRoot => MenuItem::new("Open as root"),
@@ -184,8 +186,8 @@ impl Action {
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
-        InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal,
-        OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
+        ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot,
+        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -198,6 +200,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             Rename,
             BulkRename,
             Extract,
+            ExtractTo,
             Compress,
             Trash,
             DeletePermanently,
@@ -321,7 +324,7 @@ impl FileManager {
         let mut actions = actions_for(row.is_some(), self.tab().in_trash());
         // Inapplicable entries are left out instead of greyed, so the item menu still fits a 700 px window.
         actions.retain(|action| match action {
-            Action::Extract => all_archives,
+            Action::Extract | Action::ExtractTo => all_archives,
             Action::BulkRename => selected.len() > 1,
             _ => true,
         });
@@ -435,6 +438,7 @@ impl FileManager {
             Action::NewTab => self.apply(Msg::OpenInNewTab),
             Action::NewWindow => self.apply(Msg::OpenInNewWindow),
             Action::Extract => self.apply(Msg::Extract),
+            Action::ExtractTo => self.apply(Msg::Pick(PickMsg::StartExtract)),
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
             Action::OpenTerminal => {

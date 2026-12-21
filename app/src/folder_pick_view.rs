@@ -12,7 +12,7 @@ use zelazo::{
 };
 
 use crate::{
-    folder_pick::{FolderPick, LIST_KEY, PickMsg, op_verb},
+    folder_pick::{FolderPick, LIST_KEY, PickGoal, PickMsg, goal_verb},
     icons,
     model::{FileManager, Msg},
 };
@@ -63,11 +63,13 @@ impl FileManager {
 
     pub(crate) fn folder_pick_dialog(&self, cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {
         let count = pick.paths.len();
-        let title = format!(
-            "{} {count} {} to",
-            op_verb(pick.op),
-            if count == 1 { "item" } else { "items" }
-        );
+        let things = match (pick.goal, count) {
+            (PickGoal::Extract, 1) => "archive",
+            (PickGoal::Extract, _) => "archives",
+            (_, 1) => "item",
+            _ => "items",
+        };
+        let title = format!("{} {count} {things} to", goal_verb(pick.goal));
         let has_parent = pick.dir.parent().is_some_and(|p| !crate::mock::outside_sandbox(p));
         let up = button(cx, "pick-up", "Up")
             .secondary()
@@ -98,7 +100,7 @@ impl FileManager {
             (None, Some(why)) => why.text().to_owned(),
             (None, None) => format!("Into {}", pick.destination().display()),
         };
-        let confirm = button(cx, "pick-ok", op_verb(pick.op))
+        let confirm = button(cx, "pick-ok", goal_verb(pick.goal))
             .primary()
             .disabled(blocked.is_some() || pick.error.is_some())
             .on_press(Msg::Pick(PickMsg::Confirm));

@@ -152,3 +152,39 @@ fn a_new_folder_made_in_the_dialog_is_chosen_and_takes_the_copy() {
     assert_eq!(fs::read(dir.join("fresh/a.txt")).unwrap(), b"hello");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn extract_to_puts_the_archive_into_a_folder_of_its_own_inside_the_chosen_one() {
+    let dir = fixture("extract-to");
+    crate::archive::compress(&dir, "pack.tar.gz", &[dir.join("a.txt")], None).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::Refresh);
+    wait_for(&mut h, "archive listed", |app| {
+        app.tab().entries().any(|e| e.name() == "pack.tar.gz")
+    });
+    select(&mut h, "pack.tar.gz");
+    let row = row_of(&h, "pack.tar.gz");
+    h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
+    h.settle();
+    h.click(Find::text("Extract to...")).unwrap();
+    pick_listed(&mut h);
+    no_diagnostics(&mut h);
+    h.rect(Find::text("Extract 1 archive to")).unwrap();
+    let sub = h
+        .app()
+        .folder_pick
+        .as_ref()
+        .unwrap()
+        .folders
+        .iter()
+        .position(|f| f == "sub")
+        .unwrap();
+    h.click(format!("pick-row-{sub}").as_str()).unwrap();
+    h.settle();
+    h.click("pick-ok").unwrap();
+    wait_for(&mut h, "extracted", |_| dir.join("sub/pack/a.txt").exists());
+    assert!(h.app().folder_pick.is_none());
+    assert_eq!(fs::read(dir.join("sub/pack/a.txt")).unwrap(), b"hello");
+    assert!(!dir.join("pack").exists(), "nothing extracted next to the archive");
+    fs::remove_dir_all(&dir).unwrap();
+}
