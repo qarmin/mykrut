@@ -336,6 +336,7 @@ impl FileManager {
                 self.status_note = None;
                 self.start_dialog(Dialog::ExtractPassword { archives, retry }, String::new());
             }
+            Msg::MakeLink => return self.make_links_task(),
             Msg::StartCompress => {
                 let paths = self.tab().selected_paths();
                 if !paths.is_empty() {

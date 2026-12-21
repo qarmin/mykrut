@@ -46,6 +46,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Two-pane split | yes, F3, each pane has its own location | no | no | yes, F3, each pane has its own history and path bar |
 | Move or copy to the other pane | yes, menu and drag | no, copy to / move to through a folder chooser | no, copy to / move to dialogs | yes, Shift+F5 copy, Shift+F6 move, drag |
 | Copy to / move to a chosen folder | partial, Copy to / Move to submenus with Home, Desktop and the other pane only (to confirm) | yes, folder chooser dialog | yes, folder chooser dialogs | yes, item menu and Edit menu open a folder chooser: places column, folder list (click chooses, double click or Enter goes in, Backspace up), refuses a folder into itself and a move into the same folder, starts in the other pane or the last destination |
+| Make link | yes, "Make Link" in the item menu | partial, "Create Link" only with a hidden setting or Ctrl+M (to confirm) | to confirm | yes, "Make link" in the item menu and the Edit menu: "Link to NAME" beside the selection (relative target, `(1)` on a clash), undoable |
 | Several windows | yes | yes | yes, new window | partial, "Open in new window" in the item and background menus starts another mykrut process; files move between windows through the system clipboard, not by dragging |
 
 ## Selection and clicking

@@ -21,6 +21,7 @@ mod keymap;
 mod list_view;
 mod listing;
 mod logging;
+mod make_link;
 mod menu;
 mod menu_bar_ui;
 mod mock;
@@ -68,6 +69,8 @@ mod tests;
 
 #[cfg(test)]
 mod tests_clipboard;
+#[cfg(test)]
+mod tests_link;
 #[cfg(test)]
 mod tests_menus;
 #[cfg(test)]

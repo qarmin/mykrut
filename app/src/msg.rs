@@ -198,6 +198,7 @@ pub enum Msg {
         retry: bool,
     },
     StartCompress,
+    MakeLink,
     OpenSettings,
     CloseSettings,
     SettingsPage(crate::settings_ui::SettingsPage),

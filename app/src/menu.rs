@@ -54,6 +54,7 @@ pub enum Action {
     Restore,
     DeletePermanently,
     CopyPath,
+    MakeLink,
     SortBy(SortKey),
     RemoveBookmark,
     SelectAll,
@@ -106,6 +107,7 @@ impl Action {
                 "Open in new window"
             }),
             Self::CopyPath => MenuItem::new(if single { "Copy path" } else { "Copy paths" }),
+            Self::MakeLink => MenuItem::new(if single { "Make link" } else { "Make links" }),
             Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
@@ -162,8 +164,8 @@ impl Action {
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
-        InvertSelection, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal, OpenWith,
-        Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
+        InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot, OpenTerminal,
+        OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -184,6 +186,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             CopyTo,
             MoveTo,
             CopyPath,
+            MakeLink,
             Paste,
             AddBookmark,
             NewFolder,
@@ -281,6 +284,12 @@ impl FileManager {
         let image = matches!(selected.as_slice(), [e] if crate::devices::is_disk_image(&e.path));
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
         let mut actions = actions_for(row.is_some(), self.tab().in_trash());
+        // Inapplicable entries are left out instead of greyed, so the item menu still fits a 700 px window.
+        actions.retain(|action| match action {
+            Action::Extract => all_archives,
+            Action::BulkRename => selected.len() > 1,
+            _ => true,
+        });
         let templates = match (&self.templates_dir, row, self.tab().in_trash()) {
             (Some(dir), None, false) => mykrut_core::templates::list(dir, MAX_TEMPLATES),
             _ => Vec::new(),
@@ -369,6 +378,7 @@ impl FileManager {
             Action::CopyTo => self.apply(Msg::Pick(PickMsg::Start(Op::Copy))),
             Action::MoveTo => self.apply(Msg::Pick(PickMsg::Start(Op::Move))),
             Action::CopyPath => self.copy_paths_as_text(),
+            Action::MakeLink => self.apply(Msg::MakeLink),
             Action::Paste => self.apply(Msg::Paste),
             Action::NewFolder => self.apply(Msg::StartNewFolder),
             Action::NewFile => self.apply(Msg::StartNewFile),

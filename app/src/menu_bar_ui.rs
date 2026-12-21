@@ -29,6 +29,7 @@ pub enum Command {
     Paste,
     CopyTo,
     MoveTo,
+    MakeLink,
     SelectAll,
     SelectMatching,
     InvertSelection,
@@ -75,6 +76,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::Paste, "paste"),
     (Command::CopyTo, "copy-to"),
     (Command::MoveTo, "move-to"),
+    (Command::MakeLink, "make-link"),
     (Command::SelectAll, "select-all"),
     (Command::SelectMatching, "select-matching"),
     (Command::InvertSelection, "invert-selection"),
@@ -123,6 +125,7 @@ const EDIT: &[Command] = &[
     Command::Paste,
     Command::CopyTo,
     Command::MoveTo,
+    Command::MakeLink,
     Command::SelectAll,
     Command::SelectMatching,
     Command::InvertSelection,
@@ -162,7 +165,7 @@ impl Command {
             .map(|(command, _)| *command)
     }
 
-    fn item(self, app: &FileManager) -> MenuItem {
+    pub(crate) fn item(self, app: &FileManager) -> MenuItem {
         let (label, keys): (&str, &str) = match self {
             Self::NewWindow => ("New window", ""),
             Self::NewTab => ("New tab", "Ctrl+T"),
@@ -178,6 +181,7 @@ impl Command {
             Self::Paste => ("Paste", "Ctrl+V"),
             Self::CopyTo => ("Copy to...", ""),
             Self::MoveTo => ("Move to...", ""),
+            Self::MakeLink => ("Make link", ""),
             Self::SelectAll => ("Select all", "Ctrl+A"),
             Self::SelectMatching => ("Select items matching...", "Ctrl+S"),
             Self::InvertSelection => ("Invert selection", "Ctrl+Shift+I"),
@@ -229,7 +233,7 @@ impl Command {
         let item = if first_of_group { item.divided() } else { item };
         item.disabled(match self {
             Self::Rename => self_count(app) != 1,
-            Self::Trash | Self::Cut | Self::Copy | Self::CopyTo | Self::MoveTo | Self::Properties => {
+            Self::Trash | Self::Cut | Self::Copy | Self::CopyTo | Self::MoveTo | Self::MakeLink | Self::Properties => {
                 self_count(app) == 0
             }
             Self::Paste => app.clipboard.is_none(),
@@ -255,6 +259,7 @@ impl Command {
             Self::Paste => Msg::Paste,
             Self::CopyTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Copy)),
             Self::MoveTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Move)),
+            Self::MakeLink => Msg::MakeLink,
             Self::SelectAll => Msg::SelectAll,
             Self::SelectMatching => Msg::StartSelectPattern,
             Self::InvertSelection => Msg::InvertSelection,
