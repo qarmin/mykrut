@@ -50,8 +50,8 @@ fn bulk_rename_rejects_duplicate_targets() {
     let dir = fixture("bulkdup");
     fs::write(dir.join("b.txt"), b"b").unwrap();
     let paths = vec![dir.join("a.txt"), dir.join("b.txt")];
-    crate::bulk::plan(&paths, "same").unwrap_err();
-    crate::bulk::plan(&paths, "x{idx}").unwrap();
+    crate::bulk::plan(&paths, &crate::bulk::Rule::Template("same".to_owned())).unwrap_err();
+    crate::bulk::plan(&paths, &crate::bulk::Rule::Template("x{idx}".to_owned())).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
 

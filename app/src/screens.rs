@@ -77,6 +77,8 @@ pub mod id {
     pub const PROPERTIES_PERMISSIONS: &str = "properties-permissions";
     pub const PROPERTIES_OPEN_WITH: &str = "properties-open-with";
     pub const PROPERTIES_CHECKSUM: &str = "properties-checksum";
+    pub const BULK_REPLACE: &str = "bulk-replace";
+    pub const BULK_CASE: &str = "bulk-case";
 }
 
 pub struct Screen {

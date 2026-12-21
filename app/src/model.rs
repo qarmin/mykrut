@@ -37,6 +37,7 @@ pub struct FileManager {
     pub default_view: ViewMode,
     pub dialog: Option<Dialog>,
     pub dialog_text: String,
+    pub bulk: crate::bulk::BulkForm,
     pub compress_password: String,
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
@@ -316,12 +317,17 @@ impl FileManager {
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
             Msg::StartNewFile => self.start_dialog(Dialog::NewFile, "New file.txt".to_owned()),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
-            Msg::StartRename => {
-                if let [entry] = self.tab().selected_entries().as_slice() {
+            Msg::StartRename => match self.tab().selected_entries().as_slice() {
+                [entry] => {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
                     self.start_dialog(Dialog::Rename(path), name);
                 }
-            }
+                [_, _, ..] => {
+                    let paths = self.tab().selected_paths();
+                    self.start_bulk_rename(paths);
+                }
+                [] => {}
+            },
             Msg::Extract => {
                 let archives: Vec<PathBuf> = self
                     .tab()
@@ -351,10 +357,14 @@ impl FileManager {
             Msg::StartBulkRename => {
                 let paths = self.tab().selected_paths();
                 if paths.len() >= 2 {
-                    self.start_dialog(Dialog::BulkRename(paths), crate::bulk::DEFAULT_PATTERN.to_owned());
+                    self.start_bulk_rename(paths);
                 }
             }
-            Msg::DialogInput(text) => self.dialog_text = text,
+            Msg::Bulk(change) => self.apply_bulk(change),
+            Msg::DialogInput(text) => {
+                self.dialog_text = text;
+                self.refresh_bulk_preview();
+            }
             Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
             Msg::CompressPassword(text) => self.compress_password = text,
             Msg::DialogOk => return self.confirm_dialog(),

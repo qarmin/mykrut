@@ -157,8 +157,8 @@ impl FileManager {
             });
         }
         if let Dialog::BulkRename(paths) = dialog {
-            let pattern = self.dialog_text.clone();
-            return Task::run(move || match crate::bulk::apply(&paths, &pattern) {
+            let rule = self.bulk.rule(&self.dialog_text);
+            return Task::run(move || match crate::bulk::apply(&paths, &rule) {
                 Ok(ops) => Msg::Done {
                     note: format!("Renamed {}", ops.len()),
                     op: Some(UndoOp::Batch(ops)),

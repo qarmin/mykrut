@@ -199,6 +199,7 @@ pub enum Msg {
         op: Option<UndoOp>,
     },
     StartBulkRename,
+    Bulk(crate::bulk::BulkMsg),
     Extract,
     ExtractNeedsPassword {
         archives: Vec<PathBuf>,

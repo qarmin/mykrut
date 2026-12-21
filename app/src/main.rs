@@ -6,6 +6,7 @@ mod behavior;
 mod bookmark_edit;
 mod bookmarks;
 mod bulk;
+mod bulk_view;
 mod cli;
 mod default_app;
 mod devices;
@@ -98,6 +99,8 @@ mod tests_band;
 mod tests_behavior;
 #[cfg(test)]
 mod tests_bookmarks;
+#[cfg(test)]
+mod tests_bulk;
 #[cfg(test)]
 mod tests_counts;
 #[cfg(test)]

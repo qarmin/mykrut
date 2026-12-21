@@ -44,6 +44,7 @@ impl FileManager {
             default_view,
             dialog: None,
             dialog_text: String::new(),
+            bulk: crate::bulk::BulkForm::default(),
             compress_password: String::new(),
             menu: None,
             status_note: None,

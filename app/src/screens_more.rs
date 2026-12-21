@@ -4,6 +4,7 @@ use mykrut_core::Op;
 use zelazo::test::{Harness, Selector};
 
 use crate::{
+    bulk::{BulkMode, BulkMsg, TextCase},
     folder_pick::PickMsg,
     model::{FileManager, Msg},
     props_tabs::{PropsMsg, PropsPage},
@@ -19,6 +20,28 @@ fn properties_page(h: &mut Harness<FileManager>, home: &std::path::Path, page: P
 const BOOKMARK_MENU_AT: (f32, f32) = (48.0, 545.0);
 
 pub const MORE: &[Screen] = &[
+    Screen {
+        id: id::BULK_REPLACE,
+        about: "renaming several items by find and replace with match case, one name unchanged (muted)",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md", "report.csv"]);
+            h.send(Msg::StartBulkRename);
+            h.send(Msg::Bulk(BulkMsg::Mode(BulkMode::Replace)));
+            h.send(Msg::Bulk(BulkMsg::MatchCase(true)));
+            h.send(Msg::Bulk(BulkMsg::Find("e".to_owned())));
+            h.send(Msg::Bulk(BulkMsg::Replace("E".to_owned())));
+        },
+    },
+    Screen {
+        id: id::BULK_CASE,
+        about: "renaming several items to uppercase, extensions kept",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md", "report.csv"]);
+            h.send(Msg::StartBulkRename);
+            h.send(Msg::Bulk(BulkMsg::Mode(BulkMode::Case)));
+            h.send(Msg::Bulk(BulkMsg::Case(TextCase::Upper)));
+        },
+    },
     Screen {
         id: id::PROPERTIES_PERMISSIONS,
         about: "the permissions tab of the properties of a file",
