@@ -51,6 +51,13 @@ pub enum Msg {
     },
     /// The pane scrolls a step under a rubber band held near its edge.
     BandEdgeTick,
+    /// Dragged files rested on folder `row` of tab `tab`: it opens if they are still there.
+    SpringOpen {
+        tab: usize,
+        row: usize,
+    },
+    /// Dragged files rested on the label of tab `tab`: it comes to the front if they are still there.
+    SpringTab(usize),
     /// A drag that began on a selected row ended `x` pixels from the left edge of a pane `pane_w` wide.
     DragEnd {
         at: (f32, f32),

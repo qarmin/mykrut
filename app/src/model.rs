@@ -54,6 +54,10 @@ pub struct FileManager {
     pub band_ticking: bool,
     /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
     pub drag_files: bool,
+    /// What a file drag carries and the folder it left, kept apart from the selection: a folder that springs open
+    /// under the drag replaces the listing and the selection with it.
+    pub drag_paths: Vec<std::path::PathBuf>,
+    pub drag_from: std::path::PathBuf,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
     /// The folder row (tab, row) the dragged files would land in.
@@ -171,6 +175,8 @@ impl FileManager {
             templates_dir: dirs::template_dir(),
             scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
             drag_files: false,
+            drag_paths: Vec::new(),
+            drag_from: std::path::PathBuf::new(),
             drag_ghost: None,
             drop_target: None,
             drop_tab: None,
@@ -381,6 +387,10 @@ impl FileManager {
                 self.tab_mut().select_row(row, modifiers);
                 self.begin_press(modifiers.ctrl);
                 self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
+                if self.drag_files {
+                    self.drag_paths = self.tab().selected_paths();
+                    self.drag_from = self.tab().current.clone();
+                }
                 self.drag_ghost = None;
                 if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
                     return self.open_entry(row);
@@ -394,7 +404,7 @@ impl FileManager {
             } => {
                 if self.drag_files {
                     self.drag_ghost = Some(at);
-                    let count = self.tab().selected.len();
+                    let count = self.drag_paths.len();
                     self.status_note = Some(format!(
                         "Dragging {count} item(s): release on a folder or on the other pane"
                     ));
@@ -418,6 +428,7 @@ impl FileManager {
             Msg::TabHover { tab, over } => {
                 if over && self.drag_files {
                     self.drop_tab = Some(tab);
+                    return crate::spring::wait(Msg::SpringTab(tab));
                 } else if self.drop_tab == Some(tab) {
                     self.drop_tab = None;
                 }
@@ -425,10 +436,13 @@ impl FileManager {
             Msg::DropOver { tab, row, over } => {
                 if over && self.drag_files {
                     self.drop_target = Some((tab, row));
+                    return crate::spring::wait(Msg::SpringOpen { tab, row });
                 } else if self.drop_target == Some((tab, row)) {
                     self.drop_target = None;
                 }
             }
+            Msg::SpringOpen { tab, row } => return self.spring_open(tab, row),
+            Msg::SpringTab(tab) => self.spring_tab(tab),
             Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
             Msg::BackgroundDown => {
                 self.menu = None;

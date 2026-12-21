@@ -55,7 +55,7 @@ pub fn slot_width(width: f32, cols: usize, item_size: u32) -> f32 {
 }
 
 impl FileManager {
-    fn slot_for(cx: &ViewCx, ti: usize, cols: usize, item: u32) -> f32 {
+    pub(crate) fn slot_for(cx: &ViewCx, ti: usize, cols: usize, item: u32) -> f32 {
         cx.viewport(&grid_key(ti))
             .map_or(cell_width(item), |s| slot_width(s.width, cols, item))
     }
@@ -93,12 +93,6 @@ impl FileManager {
             );
             list = list.scroll_to(tab.reveal, y);
         }
-        let layout = BandLayout::Grid {
-            cols,
-            cell_w: cell_width(item),
-            slot_w: Self::slot_for(cx, ti, cols, item),
-            cell_h: row_h,
-        };
         let mut rows = list
             .build(|r| self.grid_row(cx, ti, r, cols, item))
             .on_visible(move |range| Msg::GridVisible { tab: ti, range });
@@ -109,35 +103,16 @@ impl FileManager {
             rows = rows.child(crate::band::outline(&band));
         }
         let pane_key = format!("{pre}files-pane");
-        let list_top = cx
-            .size(&pane_key)
-            .zip(cx.viewport(&key))
-            .map_or(0.0, |(pane, list)| pane.height - list.height);
-        let origin = (-1.0, scroll_y as f32 - 1.0 - list_top);
-        let mut pane = Element::container(pane_key)
+        let pane = Element::container(pane_key)
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 ..LayoutStyle::default()
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
-            .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
-            .on_drag(crate::band::drag_handler(
-                active,
-                ti,
-                origin,
-                layout,
-                crate::band_edge::Viewport::of(cx, &key),
-            ))
-            .on_drop(crate::band::drop_handler(
-                active,
-                ti,
-                origin,
-                layout,
-                Self::pane_width(cx, ti),
-            ))
             .on_files(crate::list_view::drop_message);
+        let mut pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }

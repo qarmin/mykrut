@@ -41,6 +41,7 @@ mod servers;
 mod settings;
 mod settings_ui;
 mod spawn;
+mod spring;
 mod streaming;
 mod tab;
 mod tab_mgmt;
@@ -83,6 +84,8 @@ mod tests_screens;
 mod tests_search;
 #[cfg(test)]
 mod tests_select;
+#[cfg(test)]
+mod tests_spring;
 #[cfg(test)]
 mod tests_udisks;
 

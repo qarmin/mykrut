@@ -110,6 +110,25 @@ pub fn drag_handler(
     }
 }
 
+/// The drag, drop and release handlers of the background of pane `ti`, on the pane or on a node of the same bounds.
+pub fn pane_drag(
+    element: Element<Msg>,
+    active: bool,
+    ti: usize,
+    geometry: crate::band_edge::PaneGeometry,
+    pane_w: f32,
+) -> Element<Msg> {
+    let crate::band_edge::PaneGeometry {
+        origin,
+        layout,
+        viewport,
+    } = geometry;
+    element
+        .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
+        .on_drag(drag_handler(active, ti, origin, layout, viewport))
+        .on_drop(drop_handler(active, ti, origin, layout, pane_w))
+}
+
 /// The release of a drag of the node that sits at `origin` in the content of a pane `pane_w` wide.
 pub fn drop_handler(
     active: bool,
@@ -186,7 +205,7 @@ impl FileManager {
     /// The ghost of the files being dragged out of pane `ti`, when they are.
     pub(crate) fn drag_ghost_for(&self, ti: usize) -> Option<Element<Msg>> {
         let at = self.drag_ghost.filter(|_| self.drag_files && ti == self.active)?;
-        Some(ghost(at, self.tab_at(ti).selected.len()))
+        Some(ghost(at, self.drag_paths.len()))
     }
 
     pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
@@ -207,7 +226,7 @@ impl FileManager {
         if !dragging || pane_w <= 0.0 {
             return Task::none();
         }
-        let paths = self.tab().selected_paths();
+        let paths = std::mem::take(&mut self.drag_paths);
         let moves_to = |dest: &std::path::Path| {
             use std::os::unix::fs::MetadataExt;
             let dev = |p: &std::path::Path| std::fs::metadata(p).map(|m| m.dev()).ok();
@@ -230,23 +249,22 @@ impl FileManager {
                 .first()
                 .and_then(|&i| self.tab().entry(i))
                 .filter(|e| e.is_dir() && !paths.contains(&e.path));
-            if let Some(folder) = folder {
-                let (dest, op) = (
-                    folder.path.clone(),
-                    if moves_to(&folder.path) { Op::Move } else { Op::Copy },
-                );
-                self.begin_transfer_to(ClipboardJob { paths, op }, dest);
-                return Task::none();
-            }
+            let dest = match folder {
+                Some(folder) => folder.path.clone(),
+                // A folder that sprang open under the drag takes the files on its background too.
+                None if self.tab().current != self.drag_from && !self.tab().in_trash() => self.tab().current.clone(),
+                None => return Task::none(),
+            };
+            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
+            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
             return Task::none();
         }
-        match self.other_pane() {
-            Some(other) => {
-                let is_move = moves_to(&self.tab_at(other).current);
-                self.apply_transfer(Msg::ToOtherPane(is_move))
-            }
-            None => Task::none(),
+        if let Some(other) = self.other_pane() {
+            let dest = self.tab_at(other).current.clone();
+            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
+            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
         }
+        Task::none()
     }
     pub(crate) fn begin_press(&mut self, ctrl: bool) {
         self.band = None;

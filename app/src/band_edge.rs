@@ -63,6 +63,44 @@ impl Viewport {
     }
 }
 
+/// Where the list of pane `ti` sits in the pane and how its items lie: what a drag or drop handler on the pane or
+/// on a node of the same bounds needs to turn a pointer into content coordinates.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PaneGeometry {
+    pub origin: (f32, f32),
+    pub layout: BandLayout,
+    pub viewport: Viewport,
+}
+
+impl FileManager {
+    pub(crate) fn pane_geometry(&self, cx: &ViewCx, ti: usize) -> PaneGeometry {
+        let (list_key, layout) = match self.tab_at(ti).mode {
+            crate::tab::ViewMode::List => (crate::view::files_key(ti), BandLayout::List { row_h: self.row_px }),
+            crate::tab::ViewMode::Grid => {
+                let cols = self.grid_columns(cx, ti);
+                let item = self.item_for(cx, ti);
+                let layout = BandLayout::Grid {
+                    cols,
+                    cell_w: crate::grid_view::cell_width(item),
+                    slot_w: Self::slot_for(cx, ti, cols, item),
+                    cell_h: crate::grid_view::cell_height(item),
+                };
+                (crate::grid_view::grid_key(ti), layout)
+            }
+        };
+        let viewport = Viewport::of(cx, &list_key);
+        let list_top = cx
+            .size(&format!("t{ti}-files-pane"))
+            .zip(cx.viewport(&list_key))
+            .map_or(0.0, |(pane, list)| pane.height - list.height);
+        PaneGeometry {
+            origin: (-1.0, viewport.scroll as f32 - 1.0 - list_top),
+            layout,
+            viewport,
+        }
+    }
+}
+
 fn content_height(layout: BandLayout, len: usize) -> f64 {
     match layout {
         BandLayout::List { row_h } => len as f64 * f64::from(row_h),

@@ -192,7 +192,16 @@ impl FileManager {
 
     fn panes(&self, cx: &ViewCx) -> Element<Msg> {
         let Some(pair) = self.split else {
-            return self.files(cx, self.active);
+            // A slot that outlives the tab in it: files dragged onto a tab label that springs open keep a node
+            // to finish their drag on when the pressed row goes away with the old tab.
+            let ti = self.active;
+            let slot = Element::container("files-slot")
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    ..LayoutStyle::default()
+                })
+                .child(fill(self.files(cx, ti)));
+            return crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         };
         let panes = pair.map(|ti| {
             let header = self.pane_bar(cx, ti);

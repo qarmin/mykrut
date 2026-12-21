@@ -189,12 +189,7 @@ impl FileManager {
             rows = rows.child(crate::band::outline(&band));
         }
         let pane_key = format!("{pre}files-pane");
-        let list_top = cx
-            .size(&pane_key)
-            .zip(cx.viewport(&files_key))
-            .map_or(0.0, |(pane, list)| pane.height - list.height);
-        let origin = (-1.0, cx.scroll(&files_key).y as f32 - 1.0 - list_top);
-        let mut pane = Element::container(pane_key)
+        let pane = Element::container(pane_key)
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 overflow_x: Overflow::Clip,
@@ -202,23 +197,9 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
-            .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
-            .on_drag(crate::band::drag_handler(
-                active,
-                ti,
-                origin,
-                BandLayout::List { row_h: self.row_px },
-                crate::band_edge::Viewport::of(cx, &files_key),
-            ))
-            .on_drop(crate::band::drop_handler(
-                active,
-                ti,
-                origin,
-                BandLayout::List { row_h: self.row_px },
-                Self::pane_width(cx, ti),
-            ))
             .on_files(drop_message);
+        let mut pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }
