@@ -146,10 +146,10 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Settings storage | yes, dconf / gsettings keys | yes, gsettings | yes, cosmic-config files | yes, one TOML file in the config directory, edited in the settings dialog (Ctrl+,) or by hand |
-| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | yes, a dialog with tabs: Appearance (theme, icon style, menu bar), Views (hidden files, folders first, columns, grid item size, thumbnail size), Behavior (single click, executable text files, automatic refresh) |
+| Settings dialog | yes, preferences with many tabs | partial, a small preferences dialog | partial, theme, single click, type to search, recents | yes, a dialog with tabs: Appearance (theme, icon style, menu bar), Views (hidden files, folders first, columns, grid item size, thumbnail size), Behavior (single click, executable text files, automatic refresh, folder item counts), Shortcuts |
 | Folder watching | yes, always | yes, always | yes, always (notify with debouncing) | partial, off by default to keep big folders fast, opt-in inotify |
 | Large folders | partial | partial | to confirm | yes, first 2000 entries shown at once, the rest streams in chunks; 100k files measured |
-| Keyboard shortcuts configurable | partial, GTK accelerators | no | no | partial, `~/.config/mykrut/data/shortcuts.toml` binds key chords (`"Ctrl+Alt+N" = "new-window"`) to any menu bar command before the built-in keys, and the menu bar shows them; no editor in the settings |
+| Keyboard shortcuts configurable | partial, GTK accelerators | no | no | partial, `~/.config/mykrut/data/shortcuts.toml` binds key chords (`"Ctrl+Alt+N" = "new-window"`) to any menu bar command before the built-in keys, and the menu bar shows them; the Shortcuts page of the settings lists every command with its keys, Change takes the next chord (plain letters and arrows refused, a chord taken from another command is named), Reset goes back to the built-in keys |
 | Menu bar | yes | no, a hamburger menu | yes, File, Edit, View, Sort | yes, File, Edit, View, Go, Bookmarks with the shortcuts shown; can be hidden in the settings |
 | Localization | yes | yes | yes, Fluent | no, English only |
 

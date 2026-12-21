@@ -44,6 +44,18 @@ const TREE_MENU_AT: (f32, f32) = (60.0, 160.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::SETTINGS_SHORTCUTS,
+        about: "the shortcuts page of the settings, waiting for the new keys of New window",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::OpenSettings);
+            h.send(Msg::SettingsPage(crate::settings_ui::SettingsPage::Shortcuts));
+            h.send(Msg::Keys(crate::shortcuts_ui::KeysMsg::Capture(
+                crate::menu_bar_ui::Command::NewWindow,
+            )));
+        },
+    },
+    Screen {
         id: id::RECENT_MENU,
         about: "the menu of a recently used file: open, open its location, remove from recent",
         build: |h, home| {

@@ -111,6 +111,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::SETTINGS,
         screens::id::SETTINGS_VIEWS,
         screens::id::SETTINGS_BEHAVIOR,
+        screens::id::SETTINGS_SHORTCUTS,
         screens::id::RUN_SCRIPT,
         screens::id::CONFLICT,
         screens::id::PROPERTIES,

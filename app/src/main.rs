@@ -57,6 +57,7 @@ mod selection;
 mod servers;
 mod settings;
 mod settings_ui;
+mod shortcuts_ui;
 mod side_tree;
 mod side_tree_menu;
 mod spawn;
@@ -81,6 +82,8 @@ mod tests;
 
 #[cfg(test)]
 mod tests_clipboard;
+#[cfg(test)]
+mod tests_keys;
 #[cfg(test)]
 mod tests_link;
 #[cfg(test)]

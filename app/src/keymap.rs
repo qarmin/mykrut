@@ -9,7 +9,7 @@
 
 use std::{collections::HashMap, path::Path};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tracing::warn;
 use zelazo::app::KeyChord;
 
@@ -17,7 +17,7 @@ use crate::menu_bar_ui::Command;
 
 pub const SHORTCUTS_FILE: &str = "shortcuts.toml";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct File {
     #[serde(default)]
@@ -62,6 +62,32 @@ impl Keymap {
         self.bindings.get(&chord).copied()
     }
 
+    /// Binds `chord` to `command` in place of the command's other chords; returns the command the chord ran before.
+    pub fn bind(&mut self, chord: KeyChord, command: Command) -> Option<Command> {
+        self.bindings.retain(|_, c| *c != command);
+        self.bindings.insert(chord, command).filter(|old| *old != command)
+    }
+
+    /// Drops the user's chords of `command`, so its built-in keys apply again.
+    pub fn unbind(&mut self, command: Command) {
+        self.bindings.retain(|_, c| *c != command);
+    }
+
+    /// The `shortcuts.toml` text of the bindings, sorted by chord.
+    pub fn to_text(&self) -> String {
+        let shortcuts = self
+            .bindings
+            .iter()
+            .filter_map(|(chord, command)| Some((chord.to_string(), command.id()?.to_owned())))
+            .collect();
+        toml::to_string(&File { shortcuts }).unwrap_or_default()
+    }
+
+    pub fn save(&self, config_dir: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(config_dir)?;
+        crate::fs_atomic::write_atomic(&config_dir.join(SHORTCUTS_FILE), self.to_text().as_bytes())
+    }
+
     /// The user's chord for `command`, the first in written order when there are several.
     pub fn chord_for(&self, command: Command) -> Option<String> {
         let mut chords: Vec<String> = self
@@ -101,6 +127,22 @@ mod tests {
         );
         assert_eq!(map.bindings.len(), 2);
         assert_eq!(map.chord_for(Command::NewWindow).as_deref(), Some("Ctrl+Alt+N"));
+        assert_eq!(
+            Keymap::parse(&map.to_text()),
+            map,
+            "the text reads back as the same map"
+        );
+        let mut edited = map;
+        let f4 = KeyChord::new(Key::F(4), Modifiers::NONE);
+        assert_eq!(edited.bind(f4, Command::NewWindow), Some(Command::ToggleSplit));
+        assert_eq!(
+            edited.chord_for(Command::NewWindow).as_deref(),
+            Some("F4"),
+            "the old chord went"
+        );
+        assert_eq!(edited.chord_for(Command::ToggleSplit), None);
+        edited.unbind(Command::NewWindow);
+        assert_eq!(edited, Keymap::default());
         assert_eq!(Keymap::parse("not toml ["), Keymap::default());
         assert_eq!(
             Keymap::parse("[other]\n"),

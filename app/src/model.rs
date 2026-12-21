@@ -103,6 +103,7 @@ pub struct FileManager {
     /// The last press on a row was a single click without Ctrl or Shift, so its release may open the row.
     pub plain_press: bool,
     pub keymap: crate::keymap::Keymap,
+    pub shortcut_edit: crate::shortcuts_ui::ShortcutEdit,
     pub menu_bar_state: zelazo::widgets::MenuBarState,
     pub icon_style: crate::icons::IconStyle,
     pub watch: crate::watcher::Watch,
@@ -505,6 +506,7 @@ impl FileManager {
             Msg::Pick(pick) => return self.apply_pick(pick),
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
+            Msg::Keys(msg) => return self.apply_keys(msg),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)

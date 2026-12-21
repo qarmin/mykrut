@@ -163,6 +163,20 @@ const GO: &[Command] = &[
 const TITLES: [&str; 5] = ["File", "Edit", "View", "Go", "Bookmarks"];
 
 impl Command {
+    /// The commands `shortcuts.toml` can bind, in menu order.
+    pub fn bindable() -> impl Iterator<Item = Self> {
+        IDS.iter().map(|(command, _)| *command)
+    }
+
+    pub fn id(self) -> Option<&'static str> {
+        IDS.iter().find(|(command, _)| *command == self).map(|(_, id)| *id)
+    }
+
+    /// The keys the command has without the user's shortcuts.
+    pub(crate) fn built_in_keys(self, app: &FileManager) -> Option<String> {
+        self.item_with(app, None).shortcut
+    }
+
     pub fn from_id(id: &str) -> Option<Self> {
         IDS.iter()
             .find(|(_, name)| *name == id.trim())
@@ -170,6 +184,10 @@ impl Command {
     }
 
     pub(crate) fn item(self, app: &FileManager) -> MenuItem {
+        self.item_with(app, app.keymap.chord_for(self))
+    }
+
+    fn item_with(self, app: &FileManager, own: Option<String>) -> MenuItem {
         let step_label = |verb: &str, op: Option<&crate::undo::UndoOp>| match op {
             Some(op) => format!("{verb} {}", op.what()),
             None => verb.to_owned(),
@@ -239,7 +257,7 @@ impl Command {
             }
         };
         let item = MenuItem::new(label);
-        let item = match app.keymap.chord_for(self) {
+        let item = match own {
             Some(own) => item.shortcut(own),
             None if keys.is_empty() => item,
             None => item.shortcut(keys),

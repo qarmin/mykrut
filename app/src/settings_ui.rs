@@ -3,7 +3,7 @@ use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Dimension, FlexDirection, LayoutStyle, Size},
     theme::Theme,
-    widgets::{button, checkbox, dialog, label, muted, radio_group, row, slider, tabs},
+    widgets::{button, checkbox, dialog_with_width, label, muted, radio_group, row, slider, tabs},
 };
 
 use crate::{
@@ -23,6 +23,8 @@ const THUMB_SIZES: [ThumbSize; 4] = [
 
 /// Height of the tallest page, so the dialog does not change size when another tab is chosen.
 const PAGE_MIN_HEIGHT: f32 = 330.0;
+/// Wide enough for four tabs and the shortcuts list with its names, keys and buttons in one row.
+const DIALOG_WIDTH: f32 = 600.0;
 
 /// The tabs of the settings dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -31,16 +33,18 @@ pub enum SettingsPage {
     Appearance,
     Views,
     Behavior,
+    Shortcuts,
 }
 
 impl SettingsPage {
-    pub const ALL: [Self; 3] = [Self::Appearance, Self::Views, Self::Behavior];
+    pub const ALL: [Self; 4] = [Self::Appearance, Self::Views, Self::Behavior, Self::Shortcuts];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Appearance => "Appearance",
             Self::Views => "Views",
             Self::Behavior => "Behavior",
+            Self::Shortcuts => "Shortcuts",
         }
     }
 }
@@ -77,8 +81,14 @@ impl FileManager {
     pub(crate) fn apply_settings(&mut self, msg: &Msg) -> Task<Msg> {
         match msg {
             Msg::OpenSettings => self.settings_open = true,
-            Msg::CloseSettings => self.settings_open = false,
-            Msg::SettingsPage(page) => self.settings_page = *page,
+            Msg::CloseSettings => {
+                self.settings_open = false;
+                self.shortcut_edit.capturing = None;
+            }
+            Msg::SettingsPage(page) => {
+                self.settings_page = *page;
+                self.shortcut_edit.capturing = None;
+            }
             Msg::SetDarkTheme(dark) => {
                 self.dark_theme = *dark;
                 self.persist();
@@ -127,6 +137,7 @@ impl FileManager {
             SettingsPage::Appearance => self.appearance_page(cx),
             SettingsPage::Views => self.views_page(cx),
             SettingsPage::Behavior => self.behavior_page(cx),
+            SettingsPage::Shortcuts => self.shortcuts_page(cx),
         };
         let content = Element::container("set-page")
             .layout(LayoutStyle {
@@ -156,7 +167,10 @@ impl FileManager {
                 [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
             ),
         ];
-        dismissable(dialog(cx, "settings-dialog", "Settings", body), Msg::CloseSettings)
+        dismissable(
+            dialog_with_width(cx, "settings-dialog", "Settings", DIALOG_WIDTH, body),
+            Msg::CloseSettings,
+        )
     }
 
     fn appearance_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {

@@ -105,6 +105,7 @@ impl FileManager {
             show_menu_bar: persisted.show_menu_bar,
             behavior: crate::behavior::Behavior::from_settings(&persisted),
             plain_press: false,
+            shortcut_edit: crate::shortcuts_ui::ShortcutEdit::default(),
             keymap: crate::keymap::Keymap::load(crate::bookmarks::config_dir().as_deref()),
             menu_bar_state: zelazo::widgets::MenuBarState::default(),
             icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),

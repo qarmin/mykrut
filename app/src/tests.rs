@@ -57,6 +57,8 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     let mut app = FileManager::new(dir.to_path_buf());
     // a test or explorer run that switched the sidebar saved the mode in this thread's settings
     app.side_tree.mode = crate::side_tree::SidebarMode::Places;
+    // an explorer run on the settings may have bound keys in this thread's shortcuts.toml
+    app.keymap = crate::keymap::Keymap::default();
     adjust(&mut app);
     app.show_hidden = false;
     app.tab_mut().mode = crate::tab::ViewMode::List;
