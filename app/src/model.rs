@@ -24,6 +24,8 @@ pub const MAX_COLUMN: f32 = 400.0;
 pub use crate::msg::{Dialog, MenuState, Msg};
 
 const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
+/// Below the XDG data folder, where the scripts of the item menu live.
+const SCRIPTS_SUBDIR: &str = "mykrut/scripts";
 
 pub struct FileManager {
     pub places: Vec<Place>,
@@ -67,6 +69,8 @@ pub struct FileManager {
     pub dark_theme: bool,
     /// Where "new document" templates come from (the XDG templates folder).
     pub templates_dir: Option<PathBuf>,
+    /// Executables offered in the item menu to run on the selection.
+    pub scripts_dir: Option<PathBuf>,
     pub thumb_size_index: u8,
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
@@ -147,6 +151,7 @@ impl FileManager {
             band: None,
             band_base: None,
             templates_dir: dirs::template_dir(),
+            scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
             drag_files: false,
             drag_ghost: None,
             drop_target: None,
@@ -412,6 +417,7 @@ impl FileManager {
                     bookmark: Some(path),
                     all_archives: false,
                     templates: Vec::new(),
+                    scripts: Vec::new(),
                 });
             }
             Msg::CloseMenu => self.menu = None,

@@ -191,3 +191,47 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
     let _ = fs::remove_file(&list);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_script_from_the_item_menu_runs_on_the_selection() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = folder("script-run");
+    let scripts = mykrut_test_dir("script-src");
+    let out = scripts.join("out.txt");
+    let script = scripts.join("Show names.sh");
+    fs::write(&script, format!("#!/bin/sh\necho \"$@\" > '{}'\n", out.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(scripts.join("readme.txt"), b"not executable").unwrap();
+    let mut h = crate::tests::harness_with(&dir, |app| app.scripts_dir = Some(scripts.clone()));
+    let row = h.app().tab().entries().position(|e| e.name() == "notes.txt").unwrap();
+    h.send(crate::model::Msg::OpenMenu(300.0, 200.0, Some(row)));
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let at = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::RunScript(0))
+        .unwrap();
+    assert_eq!(actions.get(at + 1), Some(&crate::menu::Action::Properties));
+    assert!(!actions.contains(&crate::menu::Action::RunScript(1)));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(crate::model::Msg::MenuPick(at));
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("Started Show names"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut written = String::new();
+    while !written.ends_with('\n') && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        written = fs::read_to_string(&out).unwrap_or_default();
+    }
+    assert_eq!(written.trim(), dir.join("notes.txt").display().to_string());
+    h.send(crate::model::Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    let background = h.app().menu.as_ref().unwrap().actions.clone();
+    assert!(
+        !background.contains(&crate::menu::Action::RunScript(0)),
+        "scripts act on items only"
+    );
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&scripts);
+}

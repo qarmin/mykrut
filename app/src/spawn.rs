@@ -146,6 +146,29 @@ pub fn open_file(path: &Path) {
     }
 }
 
+/// Starts a user script on `selected` in `current`; a thread waits for it so it leaves no zombie behind. False when it
+/// could not start.
+pub fn run_script(script: &Path, selected: &[PathBuf], current: &Path) -> bool {
+    if refuse_in_mock("running a script") {
+        return false;
+    }
+    match mykrut_core::scripts::command(script, selected, current).spawn() {
+        Ok(mut child) => {
+            let name = script.display().to_string();
+            std::thread::spawn(move || match child.wait() {
+                Ok(status) if !status.success() => warn!(script = name, %status, "script failed"),
+                Ok(_) => {}
+                Err(e) => warn!(script = name, error = %e, "script wait failed"),
+            });
+            true
+        }
+        Err(e) => {
+            warn!(script = %script.display(), error = %e, "script did not start");
+            false
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;

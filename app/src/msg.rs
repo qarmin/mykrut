@@ -278,4 +278,6 @@ pub struct MenuState {
     pub all_archives: bool,
     /// Templates offered by the `NewFromTemplate` entries, by index.
     pub templates: Vec<std::path::PathBuf>,
+    /// Scripts offered by the `RunScript` entries, by index.
+    pub scripts: Vec<std::path::PathBuf>,
 }

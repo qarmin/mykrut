@@ -10,6 +10,7 @@ use crate::{
 
 /// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
 const MAX_TEMPLATES: usize = 10;
+const MAX_SCRIPTS: usize = 10;
 
 /// What the selection allows, for the enabled state and the wording of the entries.
 #[derive(Clone, Copy)]
@@ -55,6 +56,8 @@ pub enum Action {
     InvertSelection,
     /// The template at this index of `MenuState::templates`.
     NewFromTemplate(u8),
+    /// The script at this index of `MenuState::scripts`.
+    RunScript(u8),
 }
 
 impl Action {
@@ -111,6 +114,14 @@ impl Action {
                     .and_then(|t| t.file_stem())
                     .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
                 MenuItem::new(format!("New {name}"))
+            }
+            Self::RunScript(index) => {
+                let name = menu
+                    .scripts
+                    .get(usize::from(index))
+                    .map_or_else(String::new, |s| mykrut_core::scripts::label(s));
+                let item = MenuItem::new(format!("Script: {name}"));
+                if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {
                 let arrow = match (sort.key == key, sort.descending) {
@@ -213,6 +224,12 @@ impl FileManager {
                 }
                 None => Task::none(),
             },
+            (Action::RunScript(i), _) => {
+                if let Some(script) = menu.scripts.get(usize::from(i)) {
+                    self.run_script(script);
+                }
+                Task::none()
+            }
             _ => self.run_action(action),
         }
     }
@@ -241,6 +258,14 @@ impl FileManager {
             let entries = (0..templates.len()).map(|i| Action::NewFromTemplate(i as u8));
             actions.splice((at + 1)..=at, entries);
         }
+        let scripts = match (&self.scripts_dir, row, self.tab().in_trash()) {
+            (Some(dir), Some(_), false) => mykrut_core::scripts::list(dir, MAX_SCRIPTS),
+            _ => Vec::new(),
+        };
+        if let Some(at) = actions.iter().position(|a| *a == Action::Properties) {
+            let entries = (0..scripts.len()).map(|i| Action::RunScript(i as u8));
+            actions.splice(at..at, entries);
+        }
         if row.is_some() && self.tab().search.is_some() {
             actions.insert(1, Action::OpenLocation);
         }
@@ -254,6 +279,17 @@ impl FileManager {
             bookmark: None,
             all_archives,
             templates,
+            scripts,
+        });
+    }
+
+    fn run_script(&mut self, script: &std::path::Path) {
+        let selected = self.tab().selected_paths();
+        let name = mykrut_core::scripts::label(script);
+        self.status_note = Some(if crate::spawn::run_script(script, &selected, &self.tab().current) {
+            format!("Started {name}")
+        } else {
+            format!("Could not start {name}")
         });
     }
 
@@ -313,7 +349,7 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
-            Action::RemoveBookmark | Action::NewFromTemplate(_) => Task::none(),
+            Action::RemoveBookmark | Action::NewFromTemplate(_) | Action::RunScript(_) => Task::none(),
         }
     }
 }
@@ -338,6 +374,7 @@ mod tests {
             bookmark: None,
             all_archives: false,
             templates,
+            scripts: vec!["/s/Resize images.sh".into()],
         };
         action.item(&ctx, &menu).label
     }
@@ -352,5 +389,6 @@ mod tests {
     fn a_template_entry_is_named_after_the_file_without_its_extension() {
         let templates = vec!["/t/Letter.odt".into(), "/t/Notes.md".into()];
         assert_eq!(label(Action::NewFromTemplate(1), None, templates), "New Notes");
+        assert_eq!(label(Action::RunScript(0), None, Vec::new()), "Script: Resize images");
     }
 }

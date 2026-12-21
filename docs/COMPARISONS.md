@@ -67,7 +67,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Shortcuts shown in the menu | yes | yes | yes | yes, right-aligned |
 | Disabled entries | yes, greyed | yes | yes | yes, greyed (rename on many items, paste with nothing to paste) |
 | Menu stays on screen | yes | yes | yes | yes, kept inside the window |
-| Custom entries | yes, Nemo actions (`.nemo_action` files) and Python extensions | yes, scripts and Python extensions | partial, context actions that run a command on the selection, with a confirmation | no |
+| Custom entries | yes, Nemo actions (`.nemo_action` files) and Python extensions | yes, scripts and Python extensions | partial, context actions that run a command on the selection, with a confirmation | partial, scripts only (see the next rows) |
 
 ## Plugins and automation
 
@@ -75,7 +75,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 |---|---|---|---|---|
 | Actions defined by files | yes, `.nemo_action` files with conditions and placeholders | no | partial, context actions (to confirm how they are defined) | no |
 | Extensions in code | yes, Python and C extensions (nemo-python) | yes, nautilus-python and C extensions | no | no, no plugin API planned |
-| Scripts folder | yes, `~/.local/share/nemo/scripts` | yes, `~/.local/share/nautilus/scripts` | no | no |
+| Scripts folder | yes, `~/.local/share/nemo/scripts` | yes, `~/.local/share/nautilus/scripts` | no | partial, executables in `~/.local/share/mykrut/scripts` show as "Script: name" in the item menu and run on the selection with the Nautilus and Nemo variables; no subfolders as submenus, at most 10, no entry that opens the folder |
 | Open with a typed command | yes | no | no, application chooser only | yes, the command is remembered in settings |
 | Open terminal here / as root | yes, terminal here, root through an action or extension | partial, only through an extension (nautilus-open-any-terminal); root no | partial, open in terminal; root no | yes, both built in |
 

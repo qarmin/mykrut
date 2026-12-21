@@ -13,6 +13,7 @@ pub mod media_meta;
 pub mod pattern;
 pub mod rate;
 pub mod recent;
+pub mod scripts;
 pub mod search_filter;
 pub mod templates;
 pub mod thumbnails;
