@@ -1,0 +1,188 @@
+use std::fs;
+
+use super::*;
+
+fn tmp() -> PathBuf {
+    crate::test_support::scratch_dir("cp")
+}
+
+#[test]
+fn prescan_counts_recursive() {
+    let dir = tmp();
+    let sub = dir.join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(dir.join("a.txt"), b"12345").unwrap();
+    fs::write(sub.join("b.txt"), b"abc").unwrap();
+
+    let cancel = CancelFlag::new();
+    let (files, bytes) = prescan(std::slice::from_ref(&dir), &cancel);
+    assert_eq!(files, 2);
+    assert_eq!(bytes, 8);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn copy_with_progress_emits_at_least_one_event() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    fs::write(src_dir.join("a.txt"), b"hello world").unwrap();
+
+    let cancel = CancelFlag::new();
+    let events = std::cell::RefCell::new(Vec::<Progress>::new());
+    let outcome = run(&[src_dir.join("a.txt")], &dst_dir, Op::Copy, &cancel, |p| {
+        events.borrow_mut().push(p);
+    });
+    assert_eq!(outcome.succeeded, 1);
+    assert!(outcome.errors.is_empty());
+    assert!(!events.borrow().is_empty(), "expected ≥1 progress event");
+    let last = events.borrow().last().unwrap().clone();
+    assert_eq!(last.files_done, 1);
+    assert_eq!(last.bytes_done, 11);
+    assert!(dst_dir.join("a.txt").exists());
+
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn cancel_stops_copy_mid_run() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    for i in 0..50 {
+        fs::write(src_dir.join(format!("f{i}.txt")), vec![0u8; 8192]).unwrap();
+    }
+
+    let cancel = CancelFlag::new();
+    let cancel_clone = cancel.clone();
+    let copied = std::cell::RefCell::new(0u64);
+    let srcs: Vec<PathBuf> = (0..50).map(|i| src_dir.join(format!("f{i}.txt"))).collect();
+
+    let outcome = run(&srcs, &dst_dir, Op::Copy, &cancel, |p| {
+        *copied.borrow_mut() = p.files_done;
+        if p.files_done >= 5 {
+            cancel_clone.cancel();
+        }
+    });
+
+    assert!(
+        outcome.succeeded < 50,
+        "expected early termination, got {}",
+        outcome.succeeded
+    );
+    assert!(outcome.cancelled, "outcome should be marked cancelled");
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn move_same_fs_uses_rename() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    // Ensure src and dst are on the same FS (both in /tmp).
+    fs::write(src_dir.join("a.txt"), b"hi").unwrap();
+
+    let cancel = CancelFlag::new();
+    let outcome = run(&[src_dir.join("a.txt")], &dst_dir, Op::Move, &cancel, |_| {});
+    assert_eq!(outcome.succeeded, 1);
+    assert!(!src_dir.join("a.txt").exists());
+    assert!(dst_dir.join("a.txt").exists());
+
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn conflict_skip_keeps_existing() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    fs::write(src_dir.join("a.txt"), b"new").unwrap();
+    fs::write(dst_dir.join("a.txt"), b"old").unwrap();
+
+    let cancel = CancelFlag::new();
+    let outcome = run_with(
+        &[src_dir.join("a.txt")],
+        &dst_dir,
+        Op::Copy,
+        &cancel,
+        &PauseFlag::new(),
+        |_| Conflict::Skip,
+        |_| {},
+    );
+    assert_eq!(outcome.skipped, 1);
+    assert_eq!(
+        fs::read(dst_dir.join("a.txt")).unwrap(),
+        b"old",
+        "existing file untouched"
+    );
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn conflict_overwrite_replaces() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    fs::write(src_dir.join("a.txt"), b"new").unwrap();
+    fs::write(dst_dir.join("a.txt"), b"old").unwrap();
+
+    let cancel = CancelFlag::new();
+    run_with(
+        &[src_dir.join("a.txt")],
+        &dst_dir,
+        Op::Copy,
+        &cancel,
+        &PauseFlag::new(),
+        |_| Conflict::Overwrite,
+        |_| {},
+    );
+    assert_eq!(
+        fs::read(dst_dir.join("a.txt")).unwrap(),
+        b"new",
+        "existing file replaced"
+    );
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn conflict_keep_both_makes_unique_name() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    fs::write(src_dir.join("a.txt"), b"new").unwrap();
+    fs::write(dst_dir.join("a.txt"), b"old").unwrap();
+
+    let cancel = CancelFlag::new();
+    run_with(
+        &[src_dir.join("a.txt")],
+        &dst_dir,
+        Op::Copy,
+        &cancel,
+        &PauseFlag::new(),
+        |_| Conflict::KeepBoth,
+        |_| {},
+    );
+    assert_eq!(fs::read(dst_dir.join("a.txt")).unwrap(), b"old", "original kept");
+    assert!(dst_dir.join("a (1).txt").exists(), "copy placed under a unique name");
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
+
+#[test]
+fn copy_directory_recursive() {
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    let sub = src_dir.join("sub");
+    fs::create_dir(&sub).unwrap();
+    fs::write(sub.join("f.txt"), b"x").unwrap();
+    fs::write(src_dir.join("g.txt"), b"yy").unwrap();
+
+    let cancel = CancelFlag::new();
+    let outcome = run(std::slice::from_ref(&src_dir), &dst_dir, Op::Copy, &cancel, |_| {});
+    assert_eq!(outcome.succeeded, 1);
+    let dest = dst_dir.join(src_dir.file_name().unwrap());
+    assert!(dest.join("sub/f.txt").exists());
+    assert!(dest.join("g.txt").exists());
+
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}
