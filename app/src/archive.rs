@@ -99,7 +99,7 @@ pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, Extrac
     let parent = archive
         .parent()
         .ok_or_else(|| ExtractError::Failed("archive has no parent folder".to_owned()))?;
-    let target = unique_destination(parent, &stem_of(archive));
+    let target = unique_destination(parent, stem_of(archive));
     std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(e.to_string()))?;
     let name = archive
         .file_name()

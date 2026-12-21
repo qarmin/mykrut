@@ -26,7 +26,7 @@ pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, Strin
         let Some(name) = target.file_name() else {
             continue;
         };
-        let link = mykrut_core::unique_destination(dir, &format!("{LINK_PREFIX}{}", name.to_string_lossy()));
+        let link = mykrut_core::unique_destination(dir, format!("{LINK_PREFIX}{}", name.to_string_lossy()));
         std::os::unix::fs::symlink(link_target(target, dir), &link).map_err(|e| format!("{}: {e}", link.display()))?;
         made.push(link);
     }
