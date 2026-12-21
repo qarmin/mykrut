@@ -91,7 +91,7 @@ What changed:
 
 ## Core: listing memory and copy speed (A/B in one run)
 
-Both measured as two builds run alternately in the same minute (12 core machine, load average 8 to 11 from other builds), so the comparison holds even though the absolute numbers are noisy. Harnesses: `tmp/ext/listbench` (`LocalFs::list_sync` of `tmp/perf_dir`, best of 7, RSS of the first listing, a clone of it) and `tmp/ext/copybench` (512 MiB file, page cache warm, ext4).
+Both measured as two builds run alternately in the same minute (12 core machine, load average 8 to 11 from other builds), so the comparison holds even though the absolute numbers are noisy. Benchmarks: `cargo test --release -p mykrut-core --test perf -- --ignored --nocapture` (`listing`: `LocalFs::list_sync` of `tmp/perf_dir`, best of 7, RSS of the first listing, a clone of it; `copy_speed`: `run_copy` of a 512 MiB file, page cache warm, ext4).
 
 | step | before | after |
 |---|---|---|
