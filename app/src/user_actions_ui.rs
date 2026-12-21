@@ -45,7 +45,7 @@ impl FileManager {
             .map(|e| Target {
                 path: &e.path,
                 is_dir: e.is_dir(),
-                mime: e.mime.as_deref(),
+                mime: e.mime,
             })
             .collect();
         user_actions::load(&self.action_dirs)

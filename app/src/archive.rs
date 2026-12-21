@@ -33,7 +33,7 @@ fn is_archive_mime(mime: &str) -> bool {
 }
 
 pub fn is_archive_entry(e: &FileEntry) -> bool {
-    !e.is_dir() && (is_archive_path(&e.path) || e.mime.as_deref().is_some_and(is_archive_mime))
+    !e.is_dir() && (is_archive_path(&e.path) || e.mime.is_some_and(is_archive_mime))
 }
 
 fn stem_of(path: &Path) -> String {

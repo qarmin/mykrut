@@ -178,7 +178,7 @@ impl SystemIcons {
         if entry.file_type == FileType::Directory {
             return self.logical(icon_for_entry(entry));
         }
-        let mime = entry.mime.as_deref().unwrap_or_default();
+        let mime = entry.mime.unwrap_or_default();
         self.resolve(&format!("mime:{mime}"), || self.mime.names_for_entry(entry))
     }
 }

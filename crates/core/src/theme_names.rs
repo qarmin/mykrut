@@ -71,7 +71,7 @@ impl MimeIcons {
             }
             return names;
         }
-        match entry.mime.as_deref() {
+        match entry.mime {
             Some(mime) => self.names_for_mime(mime),
             None => vec![UNKNOWN.to_owned()],
         }

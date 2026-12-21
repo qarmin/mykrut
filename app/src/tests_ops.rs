@@ -320,7 +320,7 @@ fn listing_reports_symlinks_and_sniffs_extensionless_files() {
     let find = |n: &str| entries.iter().find(|e| e.name() == n).unwrap();
     assert!(find("link-to-sub").is_dir() && find("link-to-sub").is_symlink);
     assert!(find("dangling").is_symlink);
-    assert_eq!(find("noext").mime.as_deref(), Some("application/zip"));
+    assert_eq!(find("noext").mime, Some("application/zip"));
     fs::remove_dir_all(&dir).unwrap();
 }
 

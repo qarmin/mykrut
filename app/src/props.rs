@@ -86,7 +86,7 @@ impl Properties {
         let (title, media_title, media_rows);
         if let [entry] = entries {
             title = entry.name().to_owned();
-            rows.push(("Type".to_owned(), kind_text(entry.mime.as_deref(), entry.is_dir())));
+            rows.push(("Type".to_owned(), kind_text(entry.mime, entry.is_dir())));
             let parent = entry
                 .path
                 .parent()
@@ -111,7 +111,7 @@ impl Properties {
             let media = if entry.is_dir() {
                 None
             } else {
-                Some(probe(&entry.path, entry.mime.as_deref()))
+                Some(probe(&entry.path, entry.mime))
             };
             (media_title, media_rows) =
                 media.map_or_else(|| (String::new(), Vec::new()), |m| (m.kind.label().to_owned(), m.rows));

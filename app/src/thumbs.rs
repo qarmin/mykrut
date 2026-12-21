@@ -46,7 +46,7 @@ fn wants_thumbnail(entry: &FileEntry) -> bool {
     if entry.is_dir() {
         return false;
     }
-    let mime = entry.mime.as_deref().unwrap_or_default();
+    let mime = entry.mime.unwrap_or_default();
     mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf"
 }
 

@@ -56,13 +56,10 @@ impl KindFilter {
         if entry.is_dir() {
             return self == Self::Folders;
         }
-        let guessed;
-        let mime = if let Some(mime) = &entry.mime {
-            mime.as_str()
-        } else {
-            guessed = mime_guess::from_path(&entry.path).first();
-            guessed.as_ref().map_or("", |m| m.essence_str())
-        };
+        let mime = entry
+            .mime
+            .or_else(|| mime_guess::from_path(&entry.path).first_raw())
+            .unwrap_or_default();
         let top = mime.split('/').next().unwrap_or_default();
         match self {
             Self::Any => true,
@@ -233,12 +230,12 @@ mod tests {
     use super::*;
     use crate::{FileType, Permissions};
 
-    fn entry(name: &str, dir: bool, mime: Option<&str>) -> FileEntry {
+    fn entry(name: &str, dir: bool, mime: Option<&'static str>) -> FileEntry {
         FileEntry {
             path: PathBuf::from(name),
             display_name: name.to_owned(),
             file_type: if dir { FileType::Directory } else { FileType::Regular },
-            mime: mime.map(str::to_owned),
+            mime,
             size: 1,
             mtime: SystemTime::UNIX_EPOCH,
             permissions: Permissions::default(),

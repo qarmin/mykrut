@@ -93,7 +93,7 @@ impl FileManager {
             [only] => Some(*only),
             _ => tab.cursor.and_then(|row| tab.entry(row)),
         }?;
-        (!entry.is_dir()).then(|| (entry.path.clone(), entry.mime.clone().unwrap_or_default()))
+        (!entry.is_dir()).then(|| (entry.path.clone(), entry.mime.unwrap_or_default().to_owned()))
     }
 
     pub(crate) fn toggle_preview(&mut self) -> Task<Msg> {

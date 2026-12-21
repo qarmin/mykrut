@@ -354,7 +354,7 @@ impl FileManager {
             .with_children(show_kind.then(|| {
                 cell(
                     "kind",
-                    kind_text(entry.mime.as_deref(), entry.is_dir()),
+                    kind_text(entry.mime, entry.is_dir()),
                     column_layout(self.col_widths[2] * zoom),
                 )
             }))

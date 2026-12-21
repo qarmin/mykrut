@@ -218,17 +218,18 @@ impl LocalFs {
     }
 }
 
+const DIRECTORY_MIME: &str = "inode/directory";
 /// Above this many entries a listing does not read file headers to find the type of extensionless files.
 const SNIFF_LIMIT: usize = 5_000;
 /// Chunks after the head are this many times bigger than the head.
 const CHUNK_FACTOR: usize = 5;
 
-fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<String> {
+fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static str> {
     if ft == FileType::Directory {
-        return Some("inode/directory".to_string());
+        return Some(DIRECTORY_MIME);
     }
-    if let Some(m) = mime_guess::from_path(path).first() {
-        return Some(m.essence_str().to_string());
+    if let Some(m) = mime_guess::from_path(path).first_raw() {
+        return Some(m);
     }
     if sniff_content && ft == FileType::Regular {
         return sniff(path);
@@ -237,11 +238,8 @@ fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<String> {
 }
 
 /// Extensionless files are recognised by their magic bytes (a file named "C" that is a zip is an archive).
-fn sniff(path: &Path) -> Option<String> {
-    infer::get_from_path(path)
-        .ok()
-        .flatten()
-        .map(|kind| kind.mime_type().to_string())
+fn sniff(path: &Path) -> Option<&'static str> {
+    infer::get_from_path(path).ok().flatten().map(|kind| kind.mime_type())
 }
 
 #[cfg(test)]

@@ -13,7 +13,7 @@ pub fn icon_for_entry(entry: &FileEntry) -> &'static str {
         return "folder";
     }
 
-    if let Some(mime) = entry.mime.as_deref() {
+    if let Some(mime) = entry.mime {
         return icon_for_mime(mime);
     }
 
