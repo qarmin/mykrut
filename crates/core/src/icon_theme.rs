@@ -121,15 +121,13 @@ impl Theme {
         let sections = parse_ini(&index);
         let head = sections.get(THEME_SECTION)?;
         let list = |key: &str| -> Vec<String> {
-            head.get(key)
-                .map(|v| {
-                    v.split(',')
-                        .map(str::trim)
-                        .filter(|s| !s.is_empty())
-                        .map(String::from)
-                        .collect()
-                })
-                .unwrap_or_default()
+            head.get(key).map_or_default(|v| {
+                v.split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from)
+                    .collect()
+            })
         };
         let mut subdirs = list("Directories");
         subdirs.extend(list("ScaledDirectories"));
