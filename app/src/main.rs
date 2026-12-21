@@ -14,6 +14,7 @@ mod fs_atomic;
 mod grid_view;
 mod icon_files;
 mod icons;
+mod init;
 mod list_view;
 mod listing;
 mod logging;
@@ -30,6 +31,7 @@ mod openwith;
 mod pane_bar;
 mod placeholder;
 mod places;
+mod pointer;
 mod preview;
 mod props;
 mod remote;
@@ -53,6 +55,7 @@ mod undo;
 mod view;
 mod watcher;
 mod window_size;
+mod zoom;
 
 #[cfg(test)]
 mod tests;

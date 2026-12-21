@@ -1,0 +1,114 @@
+//! Building the model at start: settings from disk, the first tab, places and services.
+
+use std::path::PathBuf;
+
+use zelazo::{app::Inbox, raster::SharedAssets};
+
+use crate::{
+    listing::Sort,
+    model::{FileManager, MAX_COLUMN, MIN_COLUMN, SCRIPTS_SUBDIR, SPLIT_RATIO_RANGE},
+    places::standard_places,
+    settings_ui::thumb_size_from_index,
+    tab::{Tab, ViewMode},
+    thumbs::Thumbs,
+    view::ROW_HEIGHT_RANGE,
+};
+
+impl FileManager {
+    pub fn new(start: PathBuf) -> Self {
+        let persisted = crate::settings::load();
+        crate::icons::set_mono(persisted.icon_style == 1);
+        let inbox = Inbox::new();
+        let mut first = Tab::new(0, start);
+        let default_view = ViewMode::from_index(persisted.view_mode);
+        let folder_views: std::collections::HashMap<_, _> = persisted
+            .folder_views
+            .iter()
+            .map(|(path, &mode)| (std::path::PathBuf::from(path), ViewMode::from_index(mode)))
+            .collect();
+        first.mode = folder_views.get(&first.current).copied().unwrap_or(default_view);
+        let mut app = Self {
+            places: standard_places(),
+            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
+            tabs: vec![first],
+            active: 0,
+            next_tab_id: 1,
+            show_hidden: persisted.show_hidden,
+            default_sort: Sort::from_indexes(persisted.sort_key, persisted.sort_order),
+            folder_sorts: persisted
+                .folder_sorts
+                .iter()
+                .map(|(path, &(key, order))| (std::path::PathBuf::from(path), Sort::from_indexes(key, order)))
+                .collect(),
+            folder_views,
+            default_view,
+            dialog: None,
+            dialog_text: String::new(),
+            compress_password: String::new(),
+            menu: None,
+            status_note: None,
+            band: None,
+            band_base: None,
+            band_edge: crate::band_edge::Edge::default(),
+            band_edge_layout: None,
+            band_ticking: false,
+            templates_dir: dirs::template_dir(),
+            scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
+            drag_files: false,
+            drag_paths: Vec::new(),
+            drag_from: std::path::PathBuf::new(),
+            drag_ghost: None,
+            drop_target: None,
+            drop_tab: None,
+            error: None,
+            inbox,
+            clipboard: None,
+            window_title: String::new(),
+            transfers: Vec::new(),
+            next_transfer_id: 0,
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
+                .with_size(thumb_size_from_index(persisted.thumb_size)),
+            item_size: persisted.grid_px.clamp(64, 256),
+            row_px: persisted
+                .list_row_px
+                .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1)
+                .round(),
+            themed_text_size: 0,
+            row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
+            item_exact: persisted.grid_px.clamp(64, 256) as f32,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            dark_theme: persisted.dark_theme,
+            thumb_size_index: persisted.thumb_size,
+            settings_open: false,
+            bookmarks: crate::bookmarks::load(),
+            servers: crate::servers::load(),
+            properties: None,
+            preview: None,
+            columns: [
+                persisted.col_size_visible,
+                persisted.col_modified_visible,
+                persisted.col_kind_visible,
+            ],
+            col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
+            // SAFETY: geteuid has no preconditions and cannot fail.
+            is_root: unsafe { libc::geteuid() } == 0,
+            auto_refresh: persisted.auto_refresh,
+            mono_icons: persisted.icon_style == 1,
+            watch: crate::watcher::Watch::default(),
+            watch_dirty: std::collections::BTreeSet::new(),
+            devices: Vec::new(),
+            devices_watched: false,
+            window_seen: crate::window_size::Seen::default(),
+            saved_window: persisted.window_size,
+            window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
+            saved_maximized: persisted.window_maximized,
+            open_with: None,
+            split: None,
+            split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
+            sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
+        };
+        app.themed_text_size = app.text_size_sum();
+        app
+    }
+}

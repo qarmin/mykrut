@@ -1,21 +1,15 @@
 use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
-use tracing::warn;
-use zelazo::{
-    app::{Inbox, Task},
-    raster::SharedAssets,
-};
+use zelazo::app::{Inbox, Task};
 
 use crate::{
     listing::Sort,
-    places::{Place, standard_places},
+    places::Place,
     props::Properties,
-    settings_ui::thumb_size_from_index,
     tab::{Tab, ViewMode},
     thumbs::Thumbs,
     transfer::{ClipboardJob, Transfer},
     undo::UndoOp,
-    view::{ITEM_SIZE_RANGE, ROW_HEIGHT, ROW_HEIGHT_RANGE},
 };
 
 pub const MIN_COLUMN: f32 = 50.0;
@@ -23,9 +17,9 @@ pub const MAX_COLUMN: f32 = 400.0;
 
 pub use crate::msg::{Dialog, MenuState, Msg};
 
-const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
+pub(crate) const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
 /// Below the XDG data folder, where the scripts of the item menu live.
-const SCRIPTS_SUBDIR: &str = "mykrut/scripts";
+pub(crate) const SCRIPTS_SUBDIR: &str = "mykrut/scripts";
 
 pub struct FileManager {
     pub places: Vec<Place>,
@@ -114,124 +108,6 @@ pub struct FileManager {
 }
 
 impl FileManager {
-    /// Small wheel steps must add up, so the unrounded size is kept and the shown one is rounded from it.
-    fn zoom_rows(&mut self, scale: f32) {
-        self.row_exact = (self.row_exact * scale).clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
-        self.row_px = self.row_exact.round();
-    }
-
-    fn zoom_items(&mut self, scale: f32) {
-        self.item_exact = (self.item_exact * scale).clamp(ITEM_SIZE_RANGE.0, ITEM_SIZE_RANGE.1);
-        self.item_size = self.item_exact.round() as u32;
-    }
-
-    pub(crate) fn set_item_size(&mut self, px: u32) {
-        self.item_size = px.clamp(ITEM_SIZE_RANGE.0 as u32, ITEM_SIZE_RANGE.1 as u32);
-        self.item_exact = self.item_size as f32;
-    }
-
-    pub(crate) fn set_row_px(&mut self, px: f32) {
-        self.row_exact = px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
-        self.row_px = self.row_exact.round();
-    }
-
-    pub fn new(start: PathBuf) -> Self {
-        let persisted = crate::settings::load();
-        crate::icons::set_mono(persisted.icon_style == 1);
-        let inbox = Inbox::new();
-        let mut first = Tab::new(0, start);
-        let default_view = ViewMode::from_index(persisted.view_mode);
-        let folder_views: std::collections::HashMap<_, _> = persisted
-            .folder_views
-            .iter()
-            .map(|(path, &mode)| (std::path::PathBuf::from(path), ViewMode::from_index(mode)))
-            .collect();
-        first.mode = folder_views.get(&first.current).copied().unwrap_or(default_view);
-        let mut app = Self {
-            places: standard_places(),
-            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
-            tabs: vec![first],
-            active: 0,
-            next_tab_id: 1,
-            show_hidden: persisted.show_hidden,
-            default_sort: Sort::from_indexes(persisted.sort_key, persisted.sort_order),
-            folder_sorts: persisted
-                .folder_sorts
-                .iter()
-                .map(|(path, &(key, order))| (std::path::PathBuf::from(path), Sort::from_indexes(key, order)))
-                .collect(),
-            folder_views,
-            default_view,
-            dialog: None,
-            dialog_text: String::new(),
-            compress_password: String::new(),
-            menu: None,
-            status_note: None,
-            band: None,
-            band_base: None,
-            band_edge: crate::band_edge::Edge::default(),
-            band_edge_layout: None,
-            band_ticking: false,
-            templates_dir: dirs::template_dir(),
-            scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
-            drag_files: false,
-            drag_paths: Vec::new(),
-            drag_from: std::path::PathBuf::new(),
-            drag_ghost: None,
-            drop_target: None,
-            drop_tab: None,
-            error: None,
-            inbox,
-            clipboard: None,
-            window_title: String::new(),
-            transfers: Vec::new(),
-            next_transfer_id: 0,
-            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
-                .with_size(thumb_size_from_index(persisted.thumb_size)),
-            item_size: persisted.grid_px.clamp(64, 256),
-            row_px: persisted
-                .list_row_px
-                .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1)
-                .round(),
-            themed_text_size: 0,
-            row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
-            item_exact: persisted.grid_px.clamp(64, 256) as f32,
-            undo_stack: Vec::new(),
-            redo_stack: Vec::new(),
-            dark_theme: persisted.dark_theme,
-            thumb_size_index: persisted.thumb_size,
-            settings_open: false,
-            bookmarks: crate::bookmarks::load(),
-            servers: crate::servers::load(),
-            properties: None,
-            preview: None,
-            columns: [
-                persisted.col_size_visible,
-                persisted.col_modified_visible,
-                persisted.col_kind_visible,
-            ],
-            col_widths: persisted.col_widths.map(|w| w.clamp(MIN_COLUMN, MAX_COLUMN)),
-            // SAFETY: geteuid has no preconditions and cannot fail.
-            is_root: unsafe { libc::geteuid() } == 0,
-            auto_refresh: persisted.auto_refresh,
-            mono_icons: persisted.icon_style == 1,
-            watch: crate::watcher::Watch::default(),
-            watch_dirty: std::collections::BTreeSet::new(),
-            devices: Vec::new(),
-            devices_watched: false,
-            window_seen: crate::window_size::Seen::default(),
-            saved_window: persisted.window_size,
-            window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
-            saved_maximized: persisted.window_maximized,
-            open_with: None,
-            split: None,
-            split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
-            sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
-        };
-        app.themed_text_size = app.text_size_sum();
-        app
-    }
-
     pub fn tab(&self) -> &Tab {
         self.tabs
             .get(self.active)
@@ -293,7 +169,7 @@ impl FileManager {
         self.list_zoom()
     }
 
-    fn text_size_sum(&self) -> u32 {
+    pub(crate) fn text_size_sum(&self) -> u32 {
         crate::settings_ui::theme_for(self.dark_theme, self.text_scale())
             .typography
             .get("list")
@@ -378,79 +254,16 @@ impl FileManager {
                 self.folder_sorts.insert(folder, sort);
                 self.persist();
             }
-            Msg::RowDown { row, modifiers, clicks } => {
-                self.menu = None;
-                let was_selected = self
-                    .tab()
-                    .entry(row)
-                    .is_some_and(|e| self.tab().selected.contains(&e.path));
-                self.tab_mut().select_row(row, modifiers);
-                self.begin_press(modifiers.ctrl);
-                self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
-                if self.drag_files {
-                    self.drag_paths = self.tab().selected_paths();
-                    self.drag_from = self.tab().current.clone();
-                }
-                self.drag_ghost = None;
-                if clicks >= 2 && !modifiers.ctrl && !modifiers.shift {
-                    return self.open_entry(row);
-                }
-            }
-            Msg::Band {
-                at,
-                delta,
-                layout,
-                edge,
-            } => {
-                if self.drag_files {
-                    self.drag_ghost = Some(at);
-                    let count = self.drag_paths.len();
-                    self.status_note = Some(format!(
-                        "Dragging {count} item(s): release on a folder or on the other pane"
-                    ));
-                } else {
-                    self.band_step(at, delta, layout);
-                }
-                return self.band_edge_moved(edge, layout);
-            }
-            Msg::BandEdgeTick => return self.band_edge_tick(),
-            Msg::BandEnd => {
-                self.band = None;
-                self.band_edge_stop();
-            }
-            Msg::ZoomReset => {
-                match self.tab().mode {
-                    ViewMode::List => self.set_row_px(ROW_HEIGHT),
-                    ViewMode::Grid => self.set_item_size(crate::settings::DEFAULT_GRID_PX),
-                }
-                self.persist();
-            }
-            Msg::TabHover { tab, over } => {
-                if over && self.drag_files {
-                    self.drop_tab = Some(tab);
-                    return crate::spring::wait(Msg::SpringTab(tab));
-                } else if self.drop_tab == Some(tab) {
-                    self.drop_tab = None;
-                }
-            }
-            Msg::DropOver { tab, row, over } => {
-                if over && self.drag_files {
-                    self.drop_target = Some((tab, row));
-                    return crate::spring::wait(Msg::SpringOpen { tab, row });
-                } else if self.drop_target == Some((tab, row)) {
-                    self.drop_target = None;
-                }
-            }
-            Msg::SpringOpen { tab, row } => return self.spring_open(tab, row),
-            Msg::SpringTab(tab) => self.spring_tab(tab),
-            Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
-            Msg::BackgroundDown => {
-                self.menu = None;
-                self.drag_files = false;
-                self.drop_target = None;
-                self.begin_press(false);
-                self.tab_mut().selected.clear();
-            }
+            Msg::RowDown { .. }
+            | Msg::Band { .. }
+            | Msg::BandEdgeTick
+            | Msg::BandEnd
+            | Msg::TabHover { .. }
+            | Msg::DropOver { .. }
+            | Msg::SpringOpen { .. }
+            | Msg::SpringTab(_)
+            | Msg::DragEnd { .. }
+            | Msg::BackgroundDown => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
             Msg::BookmarkMenu(x, y, path) => {
                 self.menu = Some(MenuState {
@@ -600,27 +413,7 @@ impl FileManager {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();
             }
-            Msg::Zoom(delta) => {
-                match self.tab().mode {
-                    ViewMode::List => self.zoom_rows(1.0 + delta as f32 / 128.0),
-                    ViewMode::Grid => self.set_item_size((self.item_size as i32 + delta).max(0) as u32),
-                }
-                self.persist();
-            }
-            Msg::ZoomBy(scale) => {
-                match self.tab().mode {
-                    ViewMode::List => self.zoom_rows(scale),
-                    ViewMode::Grid => self.zoom_items(scale),
-                }
-                self.persist();
-            }
-            Msg::SetZoom(value) => {
-                match self.tab().mode {
-                    ViewMode::List => self.set_row_px(value),
-                    ViewMode::Grid => self.set_item_size(value as u32),
-                }
-                self.persist();
-            }
+            Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.apply_zoom(&msg),
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
             Msg::OpenSettings
             | Msg::CloseSettings
@@ -685,39 +478,5 @@ impl FileManager {
             other => return self.apply_transfer(other),
         }
         Task::none()
-    }
-
-    pub(crate) fn persist(&self) {
-        let mut settings = crate::settings::load();
-        settings.show_hidden = self.show_hidden;
-        (settings.sort_key, settings.sort_order) = self.default_sort.indexes();
-        settings.folder_sorts = self
-            .folder_sorts
-            .iter()
-            .map(|(path, sort)| (path.to_string_lossy().into_owned(), sort.indexes()))
-            .collect();
-        settings.dark_theme = self.dark_theme;
-        settings.thumb_size = self.thumb_size_index;
-        settings.grid_px = self.item_size;
-        settings.list_row_px = self.row_px;
-        settings.auto_refresh = self.auto_refresh;
-        settings.col_widths = self.col_widths;
-        settings.sidebar_width = self.sidebar_px.round() as u32;
-        settings.split_ratio = self.split_ratio;
-        settings.icon_style = u8::from(self.mono_icons);
-        [
-            settings.col_size_visible,
-            settings.col_modified_visible,
-            settings.col_kind_visible,
-        ] = self.columns;
-        settings.view_mode = self.default_view.index();
-        settings.folder_views = self
-            .folder_views
-            .iter()
-            .map(|(path, mode)| (path.to_string_lossy().into_owned(), mode.index()))
-            .collect();
-        if let Err(e) = crate::settings::save(&settings) {
-            warn!(error = %e, "could not save settings");
-        }
     }
 }

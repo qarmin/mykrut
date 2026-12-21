@@ -1,0 +1,100 @@
+//! Item zoom (grid item size and list row height) and saving the view settings.
+
+use tracing::warn;
+
+use crate::{
+    model::{FileManager, Msg},
+    tab::ViewMode,
+    view::{ITEM_SIZE_RANGE, ROW_HEIGHT, ROW_HEIGHT_RANGE},
+};
+
+impl FileManager {
+    /// Small wheel steps must add up, so the unrounded size is kept and the shown one is rounded from it.
+    fn zoom_rows(&mut self, scale: f32) {
+        self.row_exact = (self.row_exact * scale).clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+        self.row_px = self.row_exact.round();
+    }
+
+    fn zoom_items(&mut self, scale: f32) {
+        self.item_exact = (self.item_exact * scale).clamp(ITEM_SIZE_RANGE.0, ITEM_SIZE_RANGE.1);
+        self.item_size = self.item_exact.round() as u32;
+    }
+
+    pub(crate) fn set_item_size(&mut self, px: u32) {
+        self.item_size = px.clamp(ITEM_SIZE_RANGE.0 as u32, ITEM_SIZE_RANGE.1 as u32);
+        self.item_exact = self.item_size as f32;
+    }
+
+    pub(crate) fn set_row_px(&mut self, px: f32) {
+        self.row_exact = px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);
+        self.row_px = self.row_exact.round();
+    }
+
+    pub(crate) fn apply_zoom(&mut self, msg: &Msg) {
+        match *msg {
+            Msg::ZoomReset => {
+                match self.tab().mode {
+                    ViewMode::List => self.set_row_px(ROW_HEIGHT),
+                    ViewMode::Grid => self.set_item_size(crate::settings::DEFAULT_GRID_PX),
+                }
+                self.persist();
+            }
+            Msg::Zoom(delta) => {
+                match self.tab().mode {
+                    ViewMode::List => self.zoom_rows(1.0 + delta as f32 / 128.0),
+                    ViewMode::Grid => self.set_item_size((self.item_size as i32 + delta).max(0) as u32),
+                }
+                self.persist();
+            }
+            Msg::ZoomBy(scale) => {
+                match self.tab().mode {
+                    ViewMode::List => self.zoom_rows(scale),
+                    ViewMode::Grid => self.zoom_items(scale),
+                }
+                self.persist();
+            }
+            Msg::SetZoom(value) => {
+                match self.tab().mode {
+                    ViewMode::List => self.set_row_px(value),
+                    ViewMode::Grid => self.set_item_size(value as u32),
+                }
+                self.persist();
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn persist(&self) {
+        let mut settings = crate::settings::load();
+        settings.show_hidden = self.show_hidden;
+        (settings.sort_key, settings.sort_order) = self.default_sort.indexes();
+        settings.folder_sorts = self
+            .folder_sorts
+            .iter()
+            .map(|(path, sort)| (path.to_string_lossy().into_owned(), sort.indexes()))
+            .collect();
+        settings.dark_theme = self.dark_theme;
+        settings.thumb_size = self.thumb_size_index;
+        settings.grid_px = self.item_size;
+        settings.list_row_px = self.row_px;
+        settings.auto_refresh = self.auto_refresh;
+        settings.col_widths = self.col_widths;
+        settings.sidebar_width = self.sidebar_px.round() as u32;
+        settings.split_ratio = self.split_ratio;
+        settings.icon_style = u8::from(self.mono_icons);
+        [
+            settings.col_size_visible,
+            settings.col_modified_visible,
+            settings.col_kind_visible,
+        ] = self.columns;
+        settings.view_mode = self.default_view.index();
+        settings.folder_views = self
+            .folder_views
+            .iter()
+            .map(|(path, mode)| (path.to_string_lossy().into_owned(), mode.index()))
+            .collect();
+        if let Err(e) = crate::settings::save(&settings) {
+            warn!(error = %e, "could not save settings");
+        }
+    }
+}
