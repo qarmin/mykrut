@@ -59,6 +59,8 @@ pub enum Action {
     NewFromTemplate(u8),
     /// The script at this index of `MenuState::scripts`.
     RunScript(u8),
+    /// The action at this index of `MenuState::user_actions`.
+    RunUserAction(u8),
 }
 
 impl Action {
@@ -127,6 +129,14 @@ impl Action {
                     .get(usize::from(index))
                     .map_or_else(String::new, |s| mykrut_core::scripts::label(s));
                 let item = MenuItem::new(format!("Script: {name}"));
+                if index == 0 { item.divided() } else { item }
+            }
+            Self::RunUserAction(index) => {
+                let label = menu
+                    .user_actions
+                    .get(usize::from(index))
+                    .map_or_else(String::new, |offered| offered.label.clone());
+                let item = MenuItem::new(label);
                 if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {
@@ -231,6 +241,12 @@ impl FileManager {
                 }
                 None => Task::none(),
             },
+            (Action::RunUserAction(i), _) => {
+                if let Some(offered) = menu.user_actions.get(usize::from(i)) {
+                    self.run_user_action(offered);
+                }
+                Task::none()
+            }
             (Action::RunScript(i), _) => {
                 if let Some(script) = menu.scripts.get(usize::from(i)) {
                     self.run_script(script);
@@ -273,6 +289,16 @@ impl FileManager {
             let entries = (0..scripts.len()).map(|i| Action::RunScript(i as u8));
             actions.splice(at..at, entries);
         }
+        let user_actions = self.applicable_user_actions(row.is_some());
+        let anchor = if row.is_some() {
+            Action::Properties
+        } else {
+            Action::NewWindow
+        };
+        if let Some(at) = actions.iter().position(|a| *a == anchor) {
+            let entries = (0..user_actions.len()).map(|i| Action::RunUserAction(i as u8));
+            actions.splice(at..at, entries);
+        }
         if row.is_some() && self.tab().search.is_some() {
             actions.insert(1, Action::OpenLocation);
         }
@@ -287,6 +313,7 @@ impl FileManager {
             all_archives,
             templates,
             scripts,
+            user_actions,
         });
     }
 
@@ -357,7 +384,9 @@ impl FileManager {
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
-            Action::RemoveBookmark | Action::NewFromTemplate(_) | Action::RunScript(_) => Task::none(),
+            Action::RemoveBookmark | Action::NewFromTemplate(_) | Action::RunScript(_) | Action::RunUserAction(_) => {
+                Task::none()
+            }
         }
     }
 }
@@ -383,6 +412,7 @@ mod tests {
             all_archives: false,
             templates,
             scripts: vec!["/s/Resize images.sh".into()],
+            user_actions: Vec::new(),
         };
         action.item(&ctx, &menu).label
     }

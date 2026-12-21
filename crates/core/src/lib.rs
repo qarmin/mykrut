@@ -22,6 +22,7 @@ pub mod thumbnails;
 pub mod trash_io;
 pub mod types;
 pub mod uid_map;
+pub mod user_actions;
 
 #[cfg(test)]
 mod test_support;

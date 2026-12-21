@@ -20,7 +20,7 @@ Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing)
 - Copy, cut, paste running side by side in a progress panel (speed, time left, pause, cancel) with conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
 - Archives - extract here, compress to zip/7z/tar
 - Recursive search by name or contents with type, date and size filters, recently used files, select by pattern, properties (with deep directory size counting), open with (installed applications, default application)
-- New documents from `~/Templates`, user scripts from `~/.local/share/mykrut/scripts` (Nautilus and Nemo scripts work), Tab completion in the location field
+- New documents from `~/Templates`, user scripts from `~/.local/share/mykrut/scripts` (Nautilus and Nemo scripts work), Nemo actions (`.nemo_action` files), Tab completion in the location field
 - Rubber band and file drags scroll the pane at its edge, folders and tabs spring open under dragged files; files dropped from other applications are copied into the current folder
 - Dark and light theme, keyboard navigation with type-to-find
 - **No automatic folder watching by default** - this keeps the app lean in directories with thousands of files. An opt-in watcher (inotify) is in the settings dialog.

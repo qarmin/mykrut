@@ -54,6 +54,7 @@ impl FileManager {
             band_ticking: false,
             templates_dir: dirs::template_dir(),
             scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
+            action_dirs: crate::user_actions_ui::action_dirs(),
             drag_files: false,
             drag_paths: Vec::new(),
             drag_from: std::path::PathBuf::new(),

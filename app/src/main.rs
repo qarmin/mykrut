@@ -52,6 +52,7 @@ mod transfer;
 mod transfer_ui;
 mod udisks;
 mod undo;
+mod user_actions_ui;
 mod view;
 mod watcher;
 mod window_size;
@@ -93,6 +94,8 @@ mod tests_select;
 mod tests_spring;
 #[cfg(test)]
 mod tests_udisks;
+#[cfg(test)]
+mod tests_user_actions;
 
 #[cfg(test)]
 mod perf;

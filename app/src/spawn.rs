@@ -194,18 +194,30 @@ pub fn run_script(script: &Path, selected: &[PathBuf], current: &Path) -> bool {
     if refuse_in_mock("running a script") {
         return false;
     }
-    match mykrut_core::scripts::command(script, selected, current).spawn() {
+    run_command(
+        mykrut_core::scripts::command(script, selected, current),
+        &script.display().to_string(),
+    )
+}
+
+/// Starts `command` detached; a thread waits for it so it leaves no zombie behind. False when it could not start or
+/// in mock mode.
+pub fn run_command(mut command: Command, name: &str) -> bool {
+    if refuse_in_mock("running a command") {
+        return false;
+    }
+    match command.spawn() {
         Ok(mut child) => {
-            let name = script.display().to_string();
+            let name = name.to_owned();
             std::thread::spawn(move || match child.wait() {
-                Ok(status) if !status.success() => warn!(script = name, %status, "script failed"),
+                Ok(status) if !status.success() => warn!(command = name, %status, "command failed"),
                 Ok(_) => {}
-                Err(e) => warn!(script = name, error = %e, "script wait failed"),
+                Err(e) => warn!(command = name, error = %e, "command wait failed"),
             });
             true
         }
         Err(e) => {
-            warn!(script = %script.display(), error = %e, "script did not start");
+            warn!(command = name, error = %e, "command did not start");
             false
         }
     }

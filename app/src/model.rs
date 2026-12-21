@@ -80,6 +80,8 @@ pub struct FileManager {
     pub templates_dir: Option<PathBuf>,
     /// Executables offered in the item menu to run on the selection.
     pub scripts_dir: Option<PathBuf>,
+    /// Folders searched for `.nemo_action` files, in priority order.
+    pub action_dirs: Vec<PathBuf>,
     pub thumb_size_index: u8,
     pub settings_open: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
@@ -275,6 +277,7 @@ impl FileManager {
                     bookmark: Some(path),
                     all_archives: false,
                     templates: Vec::new(),
+                    user_actions: Vec::new(),
                     scripts: Vec::new(),
                 });
             }

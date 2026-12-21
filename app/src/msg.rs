@@ -292,6 +292,8 @@ pub struct MenuState {
     pub bookmark: Option<std::path::PathBuf>,
     /// Every selected item is an archive; worked out when the menu opens, which needs the entries (MIME types).
     pub all_archives: bool,
+    /// Actions defined by `.nemo_action` files that apply to the selection, with their labels, by index.
+    pub user_actions: Vec<crate::user_actions_ui::Offered>,
     /// Templates offered by the `NewFromTemplate` entries, by index.
     pub templates: Vec<std::path::PathBuf>,
     /// Scripts offered by the `RunScript` entries, by index.
