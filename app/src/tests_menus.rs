@@ -134,3 +134,4 @@ fn shortcuts_of_the_user_come_before_the_built_in_ones_and_show_in_the_menu_bar(
     assert!(format!("{tree:?}").contains("Ctrl+N"));
     let _ = fs::remove_dir_all(&dir);
 }
+

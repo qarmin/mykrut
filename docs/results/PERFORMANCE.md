@@ -63,20 +63,24 @@ After chunked listing appends, drag and drop handlers on every row and cell, and
 
 A different machine than above (12 cores), so compare the columns with each other, not with the tables above. "before" is the first run after switching to the local path dependencies, "after" the state now.
 
-| step | before | after |
-|---|---|---|
-| `list_sync` | 57 ms | 57 ms |
-| open tab + list + settle | 290 ms | 223 ms |
-| first frame | 7.5 ms | 6.5 ms |
-| three re-sorts | 113 ms | 63 ms |
-| toggle hidden files | 33 ms | 18 ms |
-| scroll frame | 7.0 ms | 6.2 ms |
-| keyboard step + frame | 56 ms | 6.1 ms |
-| select all + frame | 64 ms | 38 ms |
-| switch to grid | 165 ms | 22 ms |
-| grid scroll frame | 61 ms | 7.1 ms |
-| split scroll frame | 36 ms | 7.3 ms |
-| thumbnails 1 / 4 / 12 threads | 101 / 390 / 605 per s | not re-measured |
+| step | before | after | with menu bar, compact view, system icons (load average about 3) |
+|---|---|---|---|
+| `list_sync` | 57 ms | 57 ms | 56 ms |
+| open tab + list + settle | 290 ms | 223 ms | 224 ms |
+| first frame | 7.5 ms | 6.5 ms | 6.8 ms |
+| three re-sorts | 113 ms | 63 ms | 57 ms |
+| toggle hidden files | 33 ms | 18 ms | 19 ms |
+| scroll frame | 7.0 ms | 6.2 ms | 6.3 ms |
+| keyboard step + frame | 56 ms | 6.1 ms | 6.1 ms |
+| scroll frame, window raster | - | - | 1.6 ms |
+| keyboard step, window raster | - | - | 1.5 ms |
+| select all + frame | 64 ms | 38 ms | 34 ms |
+| switch to grid | 165 ms | 22 ms | 15 ms |
+| grid scroll frame | 61 ms | 7.1 ms | 7.1 ms |
+| split scroll frame | 36 ms | 7.3 ms | 7.7 ms |
+| thumbnails 1 / 4 / 12 threads | 101 / 390 / 605 per s | not re-measured | 75 / 374 / 636 per s |
+
+The frame rows render every frame whole and check the repaint of the damaged regions against it, as the tests do (`Raster::Checked`); the "window raster" rows repaint only the damaged regions (`Raster::Incremental`, what a CPU window does): a key-down damages the two changed rows and the status line, so the raster stage (about 4.5 of the 6 ms) mostly goes away. Runs under a load average of 6 to 12 (other builds on the machine) were 15 to 30% slower in every row; compare only runs on an idle machine. The single-thread thumbnail rate moves between 66 and 101 per s from run to run on this machine; imagia's `thumbnail_file` alone takes 8.5 ms on one 12 MP JPEG, the same before and after imagia's resize fix.
 
 What changed:
 

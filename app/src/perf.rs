@@ -84,6 +84,22 @@ fn large_directory() {
         println!("key-down stages:\n{profile}");
     }
 
+    // A window repaints only the damaged regions; tests render every frame whole and check the repaint against it.
+    h.set_raster(zelazo::test::Raster::Incremental);
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.scroll("files-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+    println!("scroll frame, window {:>6.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    let t = Instant::now();
+    for _ in 0..steps {
+        h.press_key(Key::Down, Modifiers::NONE).unwrap();
+        h.frame().unwrap();
+    }
+    println!("key-down, window   {:>8.2} ms avg over {steps}", ms(t) / f64::from(steps));
+    h.set_raster(zelazo::test::Raster::Checked);
+
     let t = Instant::now();
     h.send(Msg::SelectAll);
     h.frame().unwrap();
