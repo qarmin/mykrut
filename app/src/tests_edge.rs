@@ -215,6 +215,9 @@ fn properties_dialog_edits_permissions() {
     let mut h = harness(&dir);
     h.click("t0-row-1").unwrap();
     h.send(Msg::ShowProperties);
+    h.send(Msg::Props(crate::props_tabs::PropsMsg::Page(
+        crate::props_tabs::PropsPage::Permissions,
+    )));
     wait_idle(&mut h);
     h.rect("perm-2-2").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
