@@ -301,7 +301,7 @@ fn properties_show_rows_and_count_a_folder_in_the_background() {
     assert_eq!(props.title, "sub");
     assert_eq!(props.counts.unwrap().bytes, 3000);
     assert_eq!(props.counts.unwrap().files, 1);
-    assert!(props.rows.iter().any(|(n, _)| n == "Permissions"));
+    assert!(props.owner_rows.iter().any(|(n, _)| n == "Permissions"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.press_key(Key::Escape, Modifiers::NONE).unwrap();
     assert!(h.app().properties.is_none());
