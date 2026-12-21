@@ -1,0 +1,332 @@
+//! The Properties dialog: tabs for the general facts, media tags, permissions, the default application and checksums.
+
+use mykrut_core::checksum::Algorithm;
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
+    widgets::{
+        ElementExt, button, checkbox, column, dialog_with_width, label, muted, progress_bar, radio_group, row, tabs,
+        text_input, virtual_list,
+    },
+};
+
+use crate::{
+    format_util::human_size,
+    model::{FileManager, Msg},
+    props::Properties,
+    props_tabs::{Apps, Checksum, FileFacts, PropsMsg, PropsPage, same_digest},
+};
+
+const DIALOG_WIDTH: f32 = 520.0;
+/// Every tab gets the height of the tallest usual one, so the dialog does not jump when switching.
+const PAGE_MIN_HEIGHT: f32 = 300.0;
+const NAME_WIDTH: f32 = 100.0;
+const APP_ROW_HEIGHT: f32 = 28.0;
+const APP_LIST_HEIGHT: f32 = 196.0;
+
+fn line(cx: &ViewCx, key: &str, name: &str, value: &str) -> Element<Msg> {
+    let name_cell = Element::container(format!("{key}-namebox"))
+        .layout(LayoutStyle {
+            size: Size {
+                width: Dimension::Px(NAME_WIDTH),
+                height: Dimension::Auto,
+            },
+            shrink: 0.0,
+            ..LayoutStyle::default()
+        })
+        .child(muted(&format!("{key}-name"), name.to_owned()));
+    row(
+        cx,
+        key,
+        Space::Md,
+        [name_cell, label(&format!("{key}-value"), value.to_owned())],
+    )
+}
+
+fn lines(cx: &ViewCx, prefix: &str, rows: &[(String, String)]) -> Vec<Element<Msg>> {
+    rows.iter()
+        .enumerate()
+        .map(|(i, (n, v))| line(cx, &format!("{prefix}-{i}"), n, v))
+        .collect()
+}
+
+impl Properties {
+    pub fn pages(&self) -> Vec<PropsPage> {
+        let mut pages = vec![PropsPage::General];
+        if !self.media_rows.is_empty() {
+            pages.push(PropsPage::Media);
+        }
+        if self.chmod.is_some() {
+            pages.push(PropsPage::Permissions);
+        }
+        if self.file.is_some() {
+            pages.extend([PropsPage::OpenWith, PropsPage::Checksum]);
+        }
+        pages
+    }
+}
+
+impl FileManager {
+    fn permission_grid(cx: &ViewCx, mode: u32) -> Element<Msg> {
+        let rows: Vec<Element<Msg>> = [("Owner", 0o100), ("Group", 0o010), ("Others", 0o001)]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (who, base))| {
+                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)]
+                    .into_iter()
+                    .map(|(what, weight)| {
+                        let bit = base * weight;
+                        checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0)
+                            .on_toggle(move |on| Msg::PropsMode(bit, on))
+                    });
+                let who_cell = Element::container(format!("perm-{i}-whobox"))
+                    .layout(LayoutStyle {
+                        size: Size {
+                            width: Dimension::Px(NAME_WIDTH),
+                            height: Dimension::Auto,
+                        },
+                        shrink: 0.0,
+                        ..LayoutStyle::default()
+                    })
+                    .child(muted(&format!("perm-{i}-who"), who));
+                let mut cells = vec![who_cell];
+                cells.extend(boxes);
+                row(cx, &format!("perm-{i}"), Space::Md, cells)
+            })
+            .collect();
+        column(cx, "perm-grid", Space::Xs, rows)
+    }
+
+    fn general_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
+        let mut body = lines(cx, "prop", &props.rows);
+        if let Some(c) = props.counts {
+            let suffix = if props.counting { " (counting...)" } else { "" };
+            body.push(line(
+                cx,
+                "prop-total",
+                "Total size",
+                &format!(
+                    "{} in {} files, {} folders{suffix}",
+                    human_size(c.bytes),
+                    c.files,
+                    c.folders
+                ),
+            ));
+        } else if props.counting {
+            body.push(line(cx, "prop-total", "Total size", "counting..."));
+        }
+        body
+    }
+
+    fn permissions_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
+        let mut body = lines(cx, "own", &props.owner_rows);
+        if let Some((_, mode)) = &props.chmod {
+            body.push(Self::permission_grid(cx, *mode));
+            body.push(row(
+                cx,
+                "props-chmod-row",
+                Space::Sm,
+                [button(cx, "props-chmod", "Apply permissions")
+                    .secondary()
+                    .on_press(Msg::PropsApplyMode)],
+            ));
+        }
+        body
+    }
+
+    fn open_with_page(cx: &ViewCx, file: &FileFacts, apps: &Apps) -> Vec<Element<Msg>> {
+        let mime = file.mime.as_deref().unwrap_or("an unknown type");
+        let list = virtual_list(cx, "props-apps", "Applications", apps.list.len(), APP_ROW_HEIGHT)
+            .height(APP_LIST_HEIGHT)
+            .build(|i| {
+                let Some(app) = apps.list.get(i) else {
+                    return Element::container(format!("props-app-empty-{i}"));
+                };
+                let selected = apps.chosen == Some(i);
+                let mut text = app.name.clone();
+                if apps.default_id.as_deref() == Some(app.id.as_str()) {
+                    text.push_str(" (default)");
+                } else if app.recommended {
+                    text.push_str(" (recommended)");
+                }
+                let fill = if selected { color::SELECTION } else { color::SURFACE };
+                Element::new(format!("props-app-{i}"), Role::ListItem)
+                    .named(app.name.clone())
+                    .state(State {
+                        selected,
+                        ..State::default()
+                    })
+                    .layout(LayoutStyle {
+                        align_items: Align::Center,
+                        padding: Edges::symmetric(0.0, 8.0),
+                        size: Size {
+                            width: Dimension::Percent(100.0),
+                            height: Dimension::Px(APP_ROW_HEIGHT),
+                        },
+                        ..LayoutStyle::default()
+                    })
+                    .style(Style {
+                        fill: Some(Token::new(fill)),
+                        ..Style::default()
+                    })
+                    .child(Element::text(format!("props-app-{i}-label"), text))
+                    .on_pointer_down(move |_| Msg::Props(PropsMsg::App(i)))
+            });
+        let current = apps.default_name().map_or_else(
+            || format!("No default application for {mime}"),
+            |name| format!("{name} opens {mime} files"),
+        );
+        let can_set = file.mime.is_some() && apps.chosen.is_some() && !apps.chosen_is_default();
+        vec![
+            muted("props-apps-current", current),
+            list,
+            row(
+                cx,
+                "props-apps-buttons",
+                Space::Sm,
+                [button(cx, "props-set-default", "Set as default")
+                    .secondary()
+                    .disabled(!can_set)
+                    .build::<Msg>()
+                    .on_press(Msg::Props(PropsMsg::SetDefault))],
+            ),
+        ]
+    }
+
+    fn checksum_page(cx: &ViewCx, file: &FileFacts, checksum: &Checksum) -> Vec<Element<Msg>> {
+        let chosen = Algorithm::ALL.iter().position(|a| *a == checksum.algorithm);
+        let mut body = vec![
+            radio_group(
+                cx,
+                "props-algo",
+                "Algorithm",
+                Algorithm::ALL.map(Algorithm::label),
+                chosen,
+            )
+            .horizontal()
+            .on_select(|i| {
+                Msg::Props(PropsMsg::Algorithm(
+                    Algorithm::ALL.get(i).copied().unwrap_or(Algorithm::Sha256),
+                ))
+            }),
+        ];
+        if let Some(running) = &checksum.running {
+            #[expect(clippy::cast_precision_loss, reason = "a progress fraction")]
+            let fraction = if file.size == 0 {
+                0.0
+            } else {
+                running.done as f32 / file.size as f32
+            };
+            body.push(muted(
+                "props-sum-progress-text",
+                format!(
+                    "Calculating... {} of {}",
+                    human_size(running.done),
+                    human_size(file.size)
+                ),
+            ));
+            body.push(progress_bar("props-sum-progress", "Checksum progress", fraction));
+            body.push(row(
+                cx,
+                "props-sum-buttons",
+                Space::Sm,
+                [button(cx, "props-sum-cancel", "Cancel")
+                    .ghost()
+                    .on_press(Msg::Props(PropsMsg::CancelChecksum))],
+            ));
+        } else if let Some(digest) = checksum.digest() {
+            body.push(
+                text_input(cx, "props-sum", checksum.algorithm.label(), digest.to_owned())
+                    .read_only(true)
+                    .build(),
+            );
+            body.push(row(
+                cx,
+                "props-sum-buttons",
+                Space::Sm,
+                [button(cx, "props-sum-copy", "Copy")
+                    .secondary()
+                    .on_press(Msg::Props(PropsMsg::CopyChecksum))],
+            ));
+            body.push(muted("props-compare-hint", "Compare with a published checksum:"));
+            body.push(
+                text_input(cx, "props-compare", "Compare with", checksum.compare.clone())
+                    .placeholder("Paste a checksum")
+                    .build()
+                    .on_input(|text| Msg::Props(PropsMsg::Compare(text))),
+            );
+            match same_digest(digest, &checksum.compare) {
+                Some(true) => body.push(label("props-compare-result", "The checksums match")),
+                Some(false) => body.push(muted("props-compare-result", "The checksums differ")),
+                None => {}
+            }
+        } else if let Some(error) = &checksum.error {
+            body.push(muted("props-sum-error", error.clone()));
+            body.push(row(
+                cx,
+                "props-sum-buttons",
+                Space::Sm,
+                [button(cx, "props-sum-retry", "Calculate")
+                    .secondary()
+                    .on_press(Msg::Props(PropsMsg::Algorithm(checksum.algorithm)))],
+            ));
+        }
+        body
+    }
+
+    pub(crate) fn properties_dialog(cx: &ViewCx, props: &Properties) -> Element<Msg> {
+        let pages = props.pages();
+        let page = if pages.contains(&props.page) {
+            props.page
+        } else {
+            PropsPage::General
+        };
+        let content = match (page, &props.file) {
+            (PropsPage::Media, _) => {
+                let mut body = vec![muted("prop-media-title", props.media_title.clone())];
+                body.extend(lines(cx, "media", &props.media_rows));
+                body
+            }
+            (PropsPage::Permissions, _) => Self::permissions_page(cx, props),
+            (PropsPage::OpenWith, Some(file)) => props
+                .apps
+                .as_ref()
+                .map_or_else(Vec::new, |apps| Self::open_with_page(cx, file, apps)),
+            (PropsPage::Checksum, Some(file)) => Self::checksum_page(cx, file, &props.checksum),
+            _ => Self::general_page(cx, props),
+        };
+        let mut body = Vec::new();
+        if pages.len() > 1 {
+            let panel = Element::container("props-page")
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    gap: cx.space(Space::Md),
+                    min_size: Size {
+                        width: Dimension::Auto,
+                        height: Dimension::Px(PAGE_MIN_HEIGHT),
+                    },
+                    ..LayoutStyle::default()
+                })
+                .with_children(content);
+            let selected = pages.iter().position(|p| *p == page).unwrap_or(0);
+            let labels: Vec<&str> = pages.iter().map(|p| p.label()).collect();
+            body.push(tabs(cx, "props-pages", labels, selected).on_select(panel, move |i| {
+                Msg::Props(PropsMsg::Page(pages.get(i).copied().unwrap_or_default()))
+            }));
+        } else {
+            body.extend(content);
+        }
+        body.push(row(
+            cx,
+            "props-buttons",
+            Space::Sm,
+            [button(cx, "props-close", "Close")
+                .primary()
+                .on_press(Msg::CloseProperties)],
+        ));
+        crate::dialogs::dismissable(
+            dialog_with_width(cx, "properties", &props.title, DIALOG_WIDTH, body),
+            Msg::CloseProperties,
+        )
+    }
+}

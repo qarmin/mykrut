@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mykrut_core::{
     FileEntry,
@@ -7,14 +7,12 @@ use mykrut_core::{
     media_meta::probe,
     uid_map::{format_group, format_user},
 };
-use zelazo::{
-    app::{Element, Inbox, Space, Task, ViewCx},
-    widgets::{button, checkbox, column, dialog_with_width, label, muted, row},
-};
+use zelazo::app::{Inbox, Task};
 
 use crate::{
     format_util::{human_mtime, human_size, kind_text},
     model::{FileManager, Msg},
+    props_tabs::{Apps, Checksum, FileFacts, PropsPage},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -33,12 +31,19 @@ pub struct Properties {
     pub counting: bool,
     /// Path and permission bits being edited; only for a single selected item.
     pub chmod: Option<(PathBuf, u32)>,
+    /// Owner and permission text rows of a single item, shown above the permission checkboxes.
+    pub owner_rows: Vec<(String, String)>,
+    pub page: PropsPage,
+    pub file: Option<FileFacts>,
+    pub apps: Option<Apps>,
+    pub checksum: Checksum,
     cancel: CancelFlag,
 }
 
 impl Drop for Properties {
     fn drop(&mut self) {
         self.cancel.cancel();
+        self.checksum.cancel.cancel();
     }
 }
 
@@ -59,30 +64,31 @@ fn rwx(mode: u32) -> String {
     .collect()
 }
 
-fn owner_rows(path: &std::path::Path) -> Vec<(String, String)> {
+fn owner(path: &Path) -> Option<String> {
     use std::os::unix::fs::MetadataExt;
-    match std::fs::symlink_metadata(path) {
-        Ok(m) => {
-            let mut rows = vec![(
-                "Owner".to_owned(),
-                format!("{}:{}", format_user(m.uid()), format_group(m.gid())),
-            )];
-            if let Ok(accessed) = m.accessed() {
-                rows.push(("Accessed".to_owned(), human_mtime(accessed)));
-            }
-            if let Ok(created) = m.created() {
-                rows.push(("Created".to_owned(), human_mtime(created)));
-            }
-            rows
-        }
-        Err(_) => Vec::new(),
+    let m = std::fs::symlink_metadata(path).ok()?;
+    Some(format!("{}:{}", format_user(m.uid()), format_group(m.gid())))
+}
+
+fn time_rows(path: &Path) -> Vec<(String, String)> {
+    let Ok(m) = std::fs::symlink_metadata(path) else {
+        return Vec::new();
+    };
+    let mut rows = Vec::new();
+    if let Ok(accessed) = m.accessed() {
+        rows.push(("Accessed".to_owned(), human_mtime(accessed)));
     }
+    if let Ok(created) = m.created() {
+        rows.push(("Created".to_owned(), human_mtime(created)));
+    }
+    rows
 }
 
 impl Properties {
     pub fn for_entries(entries: &[&FileEntry], inbox: &Inbox<Msg>) -> Self {
         let cancel = CancelFlag::new();
         let mut rows = Vec::new();
+        let mut owner_rows = Vec::new();
         let (title, media_title, media_rows);
         if let [entry] = entries {
             title = entry.name().to_owned();
@@ -99,7 +105,11 @@ impl Properties {
                 ));
             }
             rows.push(("Modified".to_owned(), human_mtime(entry.mtime)));
-            rows.push((
+            rows.extend(time_rows(&entry.path));
+            if let Some(owner) = owner(&entry.path) {
+                owner_rows.push(("Owner".to_owned(), owner));
+            }
+            owner_rows.push((
                 "Permissions".to_owned(),
                 format!(
                     "{} ({:03o})",
@@ -107,7 +117,6 @@ impl Properties {
                     entry.permissions.mode & 0o777
                 ),
             ));
-            rows.extend(owner_rows(&entry.path));
             let media = if entry.is_dir() {
                 None
             } else {
@@ -145,6 +154,14 @@ impl Properties {
             [entry] => Some((entry.path.clone(), entry.permissions.mode & 0o777)),
             _ => None,
         };
+        let file = match entries {
+            [entry] if !entry.is_dir() && entry.path.is_file() => Some(FileFacts {
+                path: entry.path.clone(),
+                mime: crate::default_app::mime_for(&entry.path),
+                size: entry.size,
+            }),
+            _ => None,
+        };
         Self {
             title,
             rows,
@@ -153,6 +170,11 @@ impl Properties {
             counts: None,
             counting,
             chmod,
+            owner_rows,
+            page: PropsPage::General,
+            file,
+            apps: None,
+            checksum: Checksum::default(),
             cancel,
         }
     }
@@ -212,6 +234,7 @@ impl FileManager {
                     Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
                 });
             }
+            Msg::Props(tab) => return self.apply_props_tab(tab.clone()),
             Msg::PropsCount(counts, done) => {
                 if let Some(p) = &mut self.properties {
                     p.counts = Some(*counts);
@@ -221,90 +244,5 @@ impl FileManager {
             _ => {}
         }
         Task::none()
-    }
-
-    fn permission_grid(cx: &ViewCx, mode: u32) -> Element<Msg> {
-        let rows: Vec<Element<Msg>> = [("Owner", 0o100), ("Group", 0o010), ("Others", 0o001)]
-            .into_iter()
-            .enumerate()
-            .map(|(i, (who, base))| {
-                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)]
-                    .into_iter()
-                    .map(|(what, weight)| {
-                        let bit = base * weight;
-                        checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0)
-                            .on_toggle(move |on| Msg::PropsMode(bit, on))
-                    });
-                let mut cells = vec![muted(&format!("perm-{i}-who"), who)];
-                cells.extend(boxes);
-                row(cx, &format!("perm-{i}"), Space::Md, cells)
-            })
-            .collect();
-        column(cx, "perm-grid", Space::Xs, rows)
-    }
-
-    pub(crate) fn properties_dialog(cx: &ViewCx, props: &Properties) -> Element<Msg> {
-        let line = |key: String, name: &str, value: &str| {
-            row(
-                cx,
-                &key,
-                Space::Md,
-                [
-                    muted(&format!("{key}-name"), name.to_owned()),
-                    label(&format!("{key}-value"), value.to_owned()),
-                ],
-            )
-        };
-        let mut body: Vec<Element<Msg>> = props
-            .rows
-            .iter()
-            .enumerate()
-            .map(|(i, (n, v))| line(format!("prop-{i}"), n, v))
-            .collect();
-        if let Some(c) = props.counts {
-            let suffix = if props.counting { " (counting...)" } else { "" };
-            body.push(line(
-                "prop-total".to_owned(),
-                "Total size",
-                &format!(
-                    "{} in {} files, {} folders{suffix}",
-                    human_size(c.bytes),
-                    c.files,
-                    c.folders
-                ),
-            ));
-        } else if props.counting {
-            body.push(line("prop-total".to_owned(), "Total size", "counting..."));
-        }
-        if !props.media_rows.is_empty() {
-            body.push(muted("prop-media-title", props.media_title.clone()));
-            body.extend(
-                props
-                    .media_rows
-                    .iter()
-                    .enumerate()
-                    .map(|(i, (n, v))| line(format!("media-{i}"), n, v)),
-            );
-        }
-        if let Some((_, mode)) = &props.chmod {
-            body.push(Self::permission_grid(cx, *mode));
-        }
-        let mut buttons = vec![
-            button(cx, "props-close", "Close")
-                .primary()
-                .on_press(Msg::CloseProperties),
-        ];
-        if props.chmod.is_some() {
-            buttons.push(
-                button(cx, "props-chmod", "Apply permissions")
-                    .secondary()
-                    .on_press(Msg::PropsApplyMode),
-            );
-        }
-        body.push(row(cx, "props-buttons", Space::Sm, buttons));
-        crate::dialogs::dismissable(
-            dialog_with_width(cx, "properties", &props.title, 460.0, body),
-            Msg::CloseProperties,
-        )
     }
 }

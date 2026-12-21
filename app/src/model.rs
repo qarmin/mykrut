@@ -496,7 +496,8 @@ impl FileManager {
             | Msg::CloseProperties
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
-            | Msg::PropsCount(..) => return self.apply_props(&msg),
+            | Msg::PropsCount(..)
+            | Msg::Props(_) => return self.apply_props(&msg),
             Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => {
                 return self.apply_preview(msg);
             }

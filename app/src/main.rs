@@ -43,6 +43,8 @@ mod places;
 mod pointer;
 mod preview;
 mod props;
+mod props_tabs;
+mod props_view;
 mod remote;
 mod screens;
 mod screens_more;
@@ -60,8 +62,8 @@ mod tab;
 mod tab_mgmt;
 mod thumbs;
 mod transfer;
-mod trash_view;
 mod transfer_ui;
+mod trash_view;
 mod udisks;
 mod undo;
 mod user_actions_ui;
@@ -87,6 +89,8 @@ mod tests_ops_more;
 mod tests_pick;
 #[cfg(test)]
 mod tests_place_drop;
+#[cfg(test)]
+mod tests_props;
 
 #[cfg(test)]
 mod tests_band;

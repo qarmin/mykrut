@@ -1,17 +1,51 @@
 //! More screens of the registry in `screens.rs`: the folder chooser and drag and drop states.
 
 use mykrut_core::Op;
-use zelazo::test::Selector;
+use zelazo::test::{Harness, Selector};
 
 use crate::{
     folder_pick::PickMsg,
-    model::Msg,
+    model::{FileManager, Msg},
+    props_tabs::{PropsMsg, PropsPage},
     screens::{Screen, WAIT, id, with_selection},
 };
+
+fn properties_page(h: &mut Harness<FileManager>, home: &std::path::Path, page: PropsPage) {
+    with_selection(h, home, &["notes.txt"]);
+    h.send(Msg::ShowProperties);
+    h.send(Msg::Props(PropsMsg::Page(page)));
+}
 
 const BOOKMARK_MENU_AT: (f32, f32) = (48.0, 545.0);
 
 pub const MORE: &[Screen] = &[
+    Screen {
+        id: id::PROPERTIES_PERMISSIONS,
+        about: "the permissions tab of the properties of a file",
+        build: |h, home| properties_page(h, home, PropsPage::Permissions),
+    },
+    Screen {
+        id: id::PROPERTIES_OPEN_WITH,
+        about: "the open with tab of the properties of a file: the applications for its type and the default",
+        build: |h, home| properties_page(h, home, PropsPage::OpenWith),
+    },
+    Screen {
+        id: id::PROPERTIES_CHECKSUM,
+        about: "the checksum tab of the properties of a file with the SHA-256 digest and a matching pasted one",
+        build: |h, home| {
+            properties_page(h, home, PropsPage::Checksum);
+            h.wait_until(WAIT, |a| {
+                a.properties.as_ref().is_some_and(|p| p.checksum.digest().is_some())
+            });
+            let digest = h
+                .app()
+                .properties
+                .as_ref()
+                .and_then(|p| p.checksum.digest().map(str::to_uppercase))
+                .unwrap_or_default();
+            h.send(Msg::Props(PropsMsg::Compare(digest)));
+        },
+    },
     Screen {
         id: id::COPY_TO,
         about: "the Copy to dialog browsing the home folder with one folder chosen",

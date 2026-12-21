@@ -74,6 +74,9 @@ pub mod id {
     pub const DROP_PLACE: &str = "drop-place";
     pub const BOOKMARK_MENU: &str = "bookmark-menu";
     pub const RENAME_BOOKMARK: &str = "rename-bookmark";
+    pub const PROPERTIES_PERMISSIONS: &str = "properties-permissions";
+    pub const PROPERTIES_OPEN_WITH: &str = "properties-open-with";
+    pub const PROPERTIES_CHECKSUM: &str = "properties-checksum";
 }
 
 pub struct Screen {

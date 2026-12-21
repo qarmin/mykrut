@@ -181,6 +181,7 @@ pub enum Msg {
     PropsMode(u32, bool),
     PropsApplyMode,
     PropsCount(Counts, bool),
+    Props(crate::props_tabs::PropsMsg),
     TogglePreview,
     StepPreview(bool),
     ClosePreview,
