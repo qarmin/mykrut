@@ -8,6 +8,7 @@ use std::{
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
+    ir::{Edges, LayoutStyle},
     widgets::{TreeInput, TreeRow, button, row, tree_view},
 };
 
@@ -57,8 +58,10 @@ pub struct Child {
 
 pub const TREE_KEY: &str = "side-tree";
 /// Width a row keeps for the disclosure mark and the start of its label when the indent shrinks.
-const MARK_AND_LABEL: f32 = 56.0;
+const MARK_AND_LABEL: f32 = 76.0;
 const MIN_INDENT: f32 = 2.0;
+const TREE_ICON: u32 = 16;
+const FOLDER_ICON: &str = "folder";
 const MODES_KEY: &str = "sidebar-modes";
 /// Height of the tree before the first frame measured the sidebar: enough rows for a tall window.
 const FALLBACK_HEIGHT: f32 = 1200.0;
@@ -333,6 +336,14 @@ impl FileManager {
         row(cx, MODES_KEY, Space::Xs, buttons)
     }
 
+    /// A place's own icon (home, documents, ...) for its folder, the plain folder for the others.
+    fn tree_icon(&self, path: &Path) -> &'static str {
+        self.places
+            .iter()
+            .find(|place| place.path == path)
+            .map_or(FOLDER_ICON, |place| place.icon)
+    }
+
     /// The tree filling the sidebar column `places` below the mode switch.
     pub(crate) fn tree_sidebar(&self, cx: &ViewCx) -> Element<Msg> {
         let tree = &self.side_tree;
@@ -349,7 +360,25 @@ impl FileManager {
             .indent(indent)
             .selected(tree.selected_row())
             .reveal_selected(tree.reveal)
-            .build(|input| Msg::Tree(TreeMsg::Input(input)));
+            .build_icons(
+                |index, _| {
+                    let name = tree.path_of(index).map_or(FOLDER_ICON, |path| self.tree_icon(path));
+                    let icon = crate::icons::themed(format!("{TREE_KEY}-icon-{index}"), name, TREE_ICON);
+                    // the tree puts no gap between the icon and the label
+                    Some(
+                        Element::container(format!("{TREE_KEY}-iconbox-{index}"))
+                            .layout(LayoutStyle {
+                                padding: Edges {
+                                    right: cx.space(Space::Xs),
+                                    ..Edges::all(0.0)
+                                },
+                                ..LayoutStyle::default()
+                            })
+                            .child(icon),
+                    )
+                },
+                |input| Msg::Tree(TreeMsg::Input(input)),
+            );
         // Filling the column keeps the frame right before the sidebar's height was measured; `height` then only
         // decides how many rows are built.
         self.tree_with_targets(cx, view)
