@@ -55,6 +55,8 @@ pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
 pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileManager)) -> Harness<FileManager> {
     isolate_cache();
     let mut app = FileManager::new(dir.to_path_buf());
+    // a test or explorer run that switched the sidebar saved the mode in this thread's settings
+    app.side_tree.mode = crate::side_tree::SidebarMode::Places;
     adjust(&mut app);
     app.show_hidden = false;
     app.tab_mut().mode = crate::tab::ViewMode::List;

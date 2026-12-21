@@ -85,6 +85,7 @@ impl FileManager {
         settings.count_items = self.dir_counts.mode.index();
         settings.col_widths = self.col_widths;
         settings.sidebar_width = self.sidebar_px.round() as u32;
+        settings.sidebar_tree = self.side_tree.mode == crate::side_tree::SidebarMode::Tree;
         settings.split_ratio = self.split_ratio;
         settings.icon_style = self.icon_style.setting();
         [

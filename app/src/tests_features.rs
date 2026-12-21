@@ -269,11 +269,11 @@ fn dragging_the_sidebar_divider_resizes_the_sidebar() {
 }
 
 #[test]
-fn sidebar_shows_places_title_and_root_usage() {
+fn sidebar_shows_the_mode_switch_and_root_usage() {
     let dir = fixture("places-title");
     let mut h = harness(&dir);
     h.settle();
-    h.rect("places-title").unwrap();
+    h.rect("sidebar-modes-0").unwrap();
     h.rect("root-usage").unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }

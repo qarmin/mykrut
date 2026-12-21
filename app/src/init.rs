@@ -122,6 +122,11 @@ impl FileManager {
             split: None,
             split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
+            side_tree: crate::side_tree::SideTree::new(if persisted.sidebar_tree {
+                crate::side_tree::SidebarMode::Tree
+            } else {
+                crate::side_tree::SidebarMode::Places
+            }),
         };
         app.themed_text_size = app.text_size_sum();
         app

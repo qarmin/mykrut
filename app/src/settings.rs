@@ -62,6 +62,9 @@ pub struct PersistedSettings {
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
     #[serde(default)]
     pub window_maximized: bool,
+    /// The sidebar shows the folder tree instead of the places.
+    #[serde(default)]
+    pub sidebar_tree: bool,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u32,
     /// Share of the width the left pane takes in the split view.
@@ -159,6 +162,7 @@ impl Default for PersistedSettings {
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),
+            sidebar_tree: false,
             split_ratio: default_split_ratio(),
             thumb_size: default_thumb_size(),
             icon_style: 0,

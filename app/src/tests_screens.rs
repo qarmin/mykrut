@@ -83,6 +83,8 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         screens::id::SETTINGS,
         screens::id::PROPERTIES_CHECKSUM,
         screens::id::BULK_REPLACE,
+        // last: its mode switch saves the sidebar mode for the screens built after it
+        screens::id::SIDE_TREE,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);
@@ -120,6 +122,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::BULK_CASE,
         screens::id::COPY_TO,
         screens::id::COPY_TO_NEW,
+        screens::id::SIDE_TREE,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

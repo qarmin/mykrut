@@ -123,6 +123,7 @@ pub struct FileManager {
     /// Share of the files area taken by the left pane.
     pub split_ratio: f32,
     pub sidebar_px: f32,
+    pub side_tree: crate::side_tree::SideTree,
 }
 
 impl FileManager {
@@ -502,6 +503,7 @@ impl FileManager {
             | Msg::OpenWithCommand(_)
             | Msg::OpenWithRun => return self.apply_open_with(msg),
             Msg::Pick(pick) => return self.apply_pick(pick),
+            Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)

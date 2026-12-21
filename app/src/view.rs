@@ -22,6 +22,8 @@ const ZOOM_SLIDER_WIDTH: f32 = 120.0;
 pub fn files_key(ti: usize) -> String {
     format!("files-{ti}")
 }
+/// The split of the sidebar and the panes; its height is what the sidebar has.
+pub const BODY_KEY: &str = "body";
 const TOOL_ICON: u32 = 18;
 const MIN_PANE: f32 = 220.0;
 
@@ -71,7 +73,7 @@ impl App for FileManager {
     type Msg = Msg;
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
-        let task = self.apply(msg);
+        let task = Task::batch([self.apply(msg), self.follow_tree()]);
         let title = format!("{} - mykrut", self.tab().current.display());
         if title == self.window_title {
             return task;
@@ -90,9 +92,10 @@ impl FileManager {
         self.note_window_size(cx);
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
+        let in_tree = cx.focused().is_some_and(|f| f.key == crate::side_tree::TREE_KEY);
         let nav = self.nav_geometry(cx);
         let body = split_view(
-            "body",
+            BODY_KEY,
             Split::Horizontal,
             self.sidebar_px,
             self.sidebar(cx),
@@ -133,6 +136,20 @@ impl FileManager {
                     return None;
                 }
                 if typing && matches!(key, Key::Up | Key::Down | Key::PageUp | Key::PageDown) {
+                    return None;
+                }
+                let tree_key = matches!(
+                    key,
+                    Key::Up
+                        | Key::Down
+                        | Key::Left
+                        | Key::Right
+                        | Key::PageUp
+                        | Key::PageDown
+                        | Key::Enter
+                        | Key::Space
+                );
+                if in_tree && tree_key && !modifiers.ctrl && !modifiers.alt {
                     return None;
                 }
                 Some(Msg::Shortcut(key, modifiers, nav))

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Overflow, TextAlign},
+    ir::{Dimension, Overflow, TextAlign},
     widgets::{button, column, muted, progress_bar, row},
 };
 
@@ -53,14 +53,21 @@ pub fn standard_places() -> Vec<Place> {
             icon: TRASH_ICON,
         });
     }
-    let fs_root = crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from);
     places.push(Place {
         name: "File System".to_owned(),
-        path: fs_root,
+        path: fs_root(),
         icon: "folder",
     });
     places
 }
+
+/// The root of the file system, or of the sandbox in mock mode.
+pub fn fs_root() -> PathBuf {
+    crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from)
+}
+
+/// The sidebar column, with the places or the folder tree.
+pub const SIDEBAR_KEY: &str = "places";
 
 /// What a right click on a sidebar entry does.
 enum PlaceMenu {
@@ -146,7 +153,17 @@ impl FileManager {
     pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
         let current = &self.tab().current;
         let in_recent = self.tab().search.as_ref().is_some_and(|s| s.recent.is_some());
-        let mut items: Vec<Element<Msg>> = vec![muted("places-title", "Places")];
+        if self.side_tree.mode == crate::side_tree::SidebarMode::Tree {
+            let items = vec![self.sidebar_modes(cx), self.tree_sidebar(cx)];
+            return column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
+                node.layout.size = fixed(self.sidebar_px).size;
+                node.layout.size.height = Dimension::Percent(100.0);
+                node.layout.shrink = 0.0;
+                node.layout.overflow_y = Overflow::Clip;
+                node
+            });
+        }
+        let mut items: Vec<Element<Msg>> = vec![self.sidebar_modes(cx)];
         for (i, p) in self.places.iter().enumerate() {
             let place = Self::place_button(
                 cx,
@@ -238,7 +255,7 @@ impl FileManager {
             }
             items.extend(shown.map(|(i, d)| self.device_item(cx, i, d, current)));
         }
-        column(cx, "places", Space::Xs, items).map_node(|mut node| {
+        column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;
             node.layout.shrink = 0.0;
             node.layout.overflow_y = Overflow::Scroll;

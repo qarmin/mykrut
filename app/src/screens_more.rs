@@ -1,14 +1,18 @@
 //! More screens of the registry in `screens.rs`: the folder chooser and drag and drop states.
 
 use mykrut_core::Op;
-use zelazo::test::{Harness, Selector};
+use zelazo::{
+    test::{Harness, Selector},
+    widgets::TreeInput,
+};
 
 use crate::{
     bulk::{BulkMode, BulkMsg, TextCase},
     folder_pick::PickMsg,
     model::{FileManager, Msg},
     props_tabs::{PropsMsg, PropsPage},
-    screens::{Screen, WAIT, id, with_selection},
+    screens::{Preview, Screen, WAIT, id, with_selection},
+    side_tree::TreeMsg,
 };
 
 fn properties_page(h: &mut Harness<FileManager>, home: &std::path::Path, page: PropsPage) {
@@ -19,7 +23,28 @@ fn properties_page(h: &mut Harness<FileManager>, home: &std::path::Path, page: P
 
 const BOOKMARK_MENU_AT: (f32, f32) = (48.0, 545.0);
 
+/// The folder tree over the sandbox, revealing Documents, with the Pictures folder expanded too.
+fn side_tree(h: &mut Harness<FileManager>, home: &std::path::Path) {
+    with_selection(h, home, &[]);
+    let root = home.ancestors().nth(2).unwrap_or(home).to_path_buf();
+    h.send(Msg::Preview(Preview::SidebarTree(vec![
+        ("Home".to_owned(), home.to_path_buf()),
+        ("File System".to_owned(), root),
+    ])));
+    h.wait_until(WAIT, |app| app.side_tree.pending() == 0);
+    let pictures = h.app().side_tree.row_of(&home.join("Pictures"));
+    if let Some(row) = pictures {
+        h.send(Msg::Tree(TreeMsg::Input(TreeInput::Toggle(row))));
+    }
+    h.wait_until(WAIT, |app| app.side_tree.pending() == 0);
+}
+
 pub const MORE: &[Screen] = &[
+    Screen {
+        id: id::SIDE_TREE,
+        about: "the sidebar as a folder tree: Home expanded down to the current folder, Pictures expanded",
+        build: side_tree,
+    },
     Screen {
         id: id::BULK_REPLACE,
         about: "renaming several items by find and replace with match case, one name unchanged (muted)",

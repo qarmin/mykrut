@@ -56,6 +56,7 @@ mod selection;
 mod servers;
 mod settings;
 mod settings_ui;
+mod side_tree;
 mod spawn;
 mod spring;
 mod streaming;
@@ -92,6 +93,8 @@ mod tests_pick;
 mod tests_place_drop;
 #[cfg(test)]
 mod tests_props;
+#[cfg(test)]
+mod tests_tree;
 
 #[cfg(test)]
 mod tests_band;

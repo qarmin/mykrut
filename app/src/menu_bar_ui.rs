@@ -10,6 +10,7 @@ use zelazo::{
 
 use crate::{
     model::{FileManager, Msg},
+    side_tree::{SidebarMode, TreeMsg},
     tab::ViewMode,
 };
 
@@ -42,6 +43,7 @@ pub enum Command {
     GridView,
     CompactView,
     ToggleSplit,
+    FolderTree,
     Preview,
     ZoomIn,
     ZoomOut,
@@ -89,6 +91,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::GridView, "grid-view"),
     (Command::CompactView, "compact-view"),
     (Command::ToggleSplit, "split-view"),
+    (Command::FolderTree, "folder-tree"),
     (Command::Preview, "preview"),
     (Command::ZoomIn, "zoom-in"),
     (Command::ZoomOut, "zoom-out"),
@@ -140,6 +143,7 @@ const VIEW: &[Command] = &[
     Command::GridView,
     Command::CompactView,
     Command::ToggleSplit,
+    Command::FolderTree,
     Command::Preview,
     Command::ZoomIn,
     Command::ZoomOut,
@@ -207,6 +211,14 @@ impl Command {
             Self::GridView => ("Icons", ""),
             Self::CompactView => ("Compact", ""),
             Self::ToggleSplit => ("Split view", "F3"),
+            Self::FolderTree => (
+                if app.side_tree.mode == SidebarMode::Tree {
+                    "Show places in sidebar"
+                } else {
+                    "Show folder tree in sidebar"
+                },
+                "",
+            ),
             Self::Preview => ("Quick preview", "Space"),
             Self::ZoomIn => ("Zoom in", "Ctrl++"),
             Self::ZoomOut => ("Zoom out", "Ctrl+-"),
@@ -280,6 +292,10 @@ impl Command {
             Self::GridView => Msg::SetViewMode(ViewMode::Grid),
             Self::CompactView => Msg::SetViewMode(ViewMode::Compact),
             Self::ToggleSplit => Msg::ToggleSplit,
+            Self::FolderTree => Msg::Tree(TreeMsg::Mode(match app.side_tree.mode {
+                SidebarMode::Tree => SidebarMode::Places,
+                SidebarMode::Places => SidebarMode::Tree,
+            })),
             Self::Preview => Msg::TogglePreview,
             Self::ZoomIn => Msg::Zoom(ZOOM_STEP),
             Self::ZoomOut => Msg::Zoom(-ZOOM_STEP),
@@ -326,6 +342,7 @@ impl FileManager {
         let deps = (
             self.menu_bar_state.open,
             self.show_hidden,
+            self.side_tree.mode,
             self_count(self).min(2),
             self.clipboard.is_some(),
             self.tabs.len() < 2,

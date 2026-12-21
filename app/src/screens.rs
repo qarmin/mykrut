@@ -28,6 +28,8 @@ pub enum Preview {
     History(Vec<crate::transfer::Finished>),
     /// The icon style without saving it, so the screens rendered after this one keep the saved style.
     IconStyle(crate::icons::IconStyle),
+    /// The folder tree in the sidebar over these roots, without saving the mode.
+    SidebarTree(Vec<(String, std::path::PathBuf)>),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -79,6 +81,7 @@ pub mod id {
     pub const PROPERTIES_CHECKSUM: &str = "properties-checksum";
     pub const BULK_REPLACE: &str = "bulk-replace";
     pub const BULK_CASE: &str = "bulk-case";
+    pub const SIDE_TREE: &str = "side-tree";
 }
 
 pub struct Screen {
@@ -495,6 +498,10 @@ impl FileManager {
             Preview::IconStyle(style) => {
                 self.icon_style = style;
                 crate::icons::set_style(style);
+            }
+            Preview::SidebarTree(roots) => {
+                self.side_tree.set_roots(roots);
+                self.side_tree.mode = crate::side_tree::SidebarMode::Tree;
             }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Transfer(progress) => {
