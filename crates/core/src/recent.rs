@@ -23,6 +23,12 @@ pub enum RecentError {
         #[source]
         source: std::io::Error,
     },
+    #[error("cannot write {path}: {source}")]
+    Write {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error("{path} is not a valid XBEL file: {source}")]
     Parse {
         path: PathBuf,
@@ -64,6 +70,65 @@ pub fn read(path: &Path, limit: usize) -> Result<Vec<RecentFile>, RecentError> {
     files.sort_by_key(|f| std::cmp::Reverse(f.used));
     files.truncate(limit);
     Ok(files)
+}
+
+/// Takes the local files `forget` picks out of the list at `path` (Nautilus' "Remove from Recent" and "Clear Recent
+/// History"); entries of other schemes stay. Returns how many entries went; the list is replaced atomically and left
+/// untouched when nothing goes. A missing list has nothing to forget.
+pub fn forget(path: &Path, forget: impl Fn(&Path) -> bool) -> Result<usize, RecentError> {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(source) => {
+            return Err(RecentError::Read {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
+    let doc = roxmltree::Document::parse(&text).map_err(|source| RecentError::Parse {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let cut: Vec<std::ops::Range<usize>> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name(BOOKMARK))
+        .filter(|n| n.attribute(HREF).and_then(file_uri_to_path).is_some_and(|p| forget(&p)))
+        .map(|n| {
+            let range = n.range();
+            // The indentation before an entry goes with it, so the list keeps one entry per line.
+            let before = text.get(..range.start).unwrap_or_default();
+            let start = before.trim_end_matches([' ', '\t']).len();
+            let start = before
+                .get(..start)
+                .and_then(|b| b.strip_suffix('\n'))
+                .map_or(start, str::len);
+            start..range.end
+        })
+        .collect();
+    if cut.is_empty() {
+        return Ok(0);
+    }
+    let mut kept = String::with_capacity(text.len());
+    let mut from = 0;
+    for range in &cut {
+        kept.push_str(text.get(from..range.start).unwrap_or_default());
+        from = range.end;
+    }
+    kept.push_str(text.get(from..).unwrap_or_default());
+    let write_error = |source| RecentError::Write {
+        path: path.to_path_buf(),
+        source,
+    };
+    let mut temp = path.as_os_str().to_owned();
+    temp.push(".mykrut-tmp");
+    let temp = PathBuf::from(temp);
+    std::fs::write(&temp, kept).map_err(write_error)?;
+    std::fs::rename(&temp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&temp);
+        write_error(e)
+    })?;
+    Ok(cut.len())
 }
 
 fn parse(text: &str) -> Result<Vec<RecentFile>, roxmltree::Error> {
@@ -182,6 +247,33 @@ mod tests {
         let broken = dir.join("broken.xbel");
         std::fs::write(&broken, "<xbel><bookmark").unwrap();
         assert!(matches!(read(&broken, 10), Err(RecentError::Parse { .. })));
+    }
+
+    #[test]
+    fn forgotten_files_leave_the_list_and_the_rest_stays() {
+        let dir = crate::test_support::scratch_dir("recent-forget");
+        let (a, b) = (dir.join("a.txt"), dir.join("b.txt"));
+        std::fs::write(&a, b"").unwrap();
+        std::fs::write(&b, b"").unwrap();
+        let uri = |p: &Path| format!("file://{}", p.display());
+        let list = dir.join(FILE_NAME);
+        std::fs::write(
+            &list,
+            xbel(&[
+                (&uri(&a), "2021-05-01T10:00:00Z"),
+                ("https://example.org/page", "2030-01-01T00:00:00Z"),
+                (&uri(&b), "2022-05-01T10:00:00Z"),
+            ]),
+        )
+        .unwrap();
+        assert_eq!(forget(&list, |p| p == a).unwrap(), 1);
+        let left: Vec<PathBuf> = read(&list, 10).unwrap().into_iter().map(|f| f.path).collect();
+        assert_eq!(left, [b]);
+        assert!(std::fs::read_to_string(&list).unwrap().contains("example.org"));
+        assert_eq!(forget(&list, |_| false).unwrap(), 0);
+        assert_eq!(forget(&list, |_| true).unwrap(), 1);
+        assert!(read(&list, 10).unwrap().is_empty());
+        assert_eq!(forget(&dir.join("none.xbel"), |_| true).unwrap(), 0);
     }
 
     #[test]
