@@ -155,4 +155,5 @@ Not compared with Nemo, Nautilus or cosmic-files: none is installed in the conta
 
 - Measure the chunked listing on a real network file system.
 - Move `Selection` / `order` rebuilds off the UI thread above ~500k entries (sort of 100k takes 12 ms with `par_sort_by`, so it only matters far beyond that).
+- A scroll step builds the view twice: the list's `on_visible` sends `Msg::GridVisible`, and zelazo builds the view again after any update it causes (`Runtime::rebuild`, 127 builds for 60 key and scroll frames in `frame_profile`, 1.9 M instructions each). The view does not read `Tab::visible`, only the thumbnail and count pumps do, so the second build changes nothing unless a pump started or evicted something; a way for an update to say the view stays (checked against a real build in the harness) would save about a quarter of the CPU side of a GPU frame.
 - `imagia::Batch` to cap the decode threads of the thumbnail jobs when the window and other work compete for cores.
