@@ -303,6 +303,7 @@ const AUDIO_EXT: &[&str] = &[
 ];
 
 /// Camera RAW files (imagia's `raw` feature reads their embedded preview); `mime_guess` does not know all of them.
+/// Other extensions `mime_guess` misses (`j2k`, `qoi`, `exr`, `dds`, `icns`) are found through imagia's own list.
 const RAW_EXT: &[&str] = &[
     "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "mrw",
 ];
@@ -325,7 +326,9 @@ pub(crate) fn classify(src: &Path) -> Kind {
     }
     if let Some(ext) = src.extension().and_then(|e| e.to_str()) {
         let ext = ext.to_ascii_lowercase();
-        if RAW_EXT.contains(&ext.as_str()) {
+        if RAW_EXT.contains(&ext.as_str())
+            || imagia::Format::from_extension(&ext).is_some_and(imagia::Format::is_enabled)
+        {
             return Kind::Image;
         }
         if EXTRA_VIDEO_EXT.contains(&ext.as_str()) {

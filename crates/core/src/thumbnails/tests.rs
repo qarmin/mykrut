@@ -217,9 +217,15 @@ fn a_pdf_page_renders_at_the_requested_scale() {
 }
 
 #[test]
-fn camera_raw_files_are_images() {
+fn camera_raw_and_other_formats_imagia_decodes_are_images() {
     for name in ["IMG_0001.CR2", "DSC_1.nef", "a.dng", "b.ARW"] {
         assert!(matches!(classify(Path::new(name)), Kind::Image), "{name}");
+    }
+    for name in ["scan.j2k", "sprite.qoi", "render.exr", "texture.dds", "app.icns"] {
+        assert!(
+            matches!(classify(Path::new(name)), Kind::Image),
+            "{name} is decoded by imagia"
+        );
     }
     assert!(matches!(classify(Path::new("notes.txt")), Kind::Other));
 }
@@ -287,4 +293,21 @@ fn a_display_thumbnail_is_the_same_whether_just_made_or_read_from_the_cache() {
 
     let _ = fs::remove_file(&cached);
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_jpeg_2000_codestream_gets_a_thumbnail() {
+    let src = tmp().join("scan.j2k");
+    let pixels = [30_u8, 120, 200].repeat(300 * 200);
+    let image = imagia::Image::from_u8(300, 200, ColorType::Rgb, pixels).unwrap();
+    let bytes = image
+        .encode(imagia::Encode::Jpeg2000 {
+            resolutions: 5,
+            codeblock: 64,
+        })
+        .unwrap();
+    std::fs::write(&src, bytes).unwrap();
+    let thumb = generate_or_fail(&src, ThumbSize::Normal, "fm-test").expect("a thumbnail");
+    let opened = imagia::decode_file(&thumb).unwrap();
+    assert_eq!((opened.width(), opened.height()), (128, 85));
 }
