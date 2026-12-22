@@ -144,6 +144,7 @@ pub fn run() -> Result<()> {
                 maximized_report: Some(app.window_maximized.clone()),
                 control,
                 debug_overlay,
+                own_decorations: true,
                 ..common.window_options()
             };
             run_app(app, options, |mut harness| {

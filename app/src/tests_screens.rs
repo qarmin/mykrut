@@ -130,6 +130,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::LIST_COLUMNS,
         screens::id::HEADER_MENU,
         screens::id::PROPERTIES_FOLDER_PERMISSIONS,
+        screens::id::WINDOW_FRAME,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

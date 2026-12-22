@@ -502,6 +502,8 @@ impl FileManager {
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::Keys(msg) => return self.apply_keys(msg),
+            Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
+            Msg::Frame(zelazo::widgets::FrameInput::Close) => return Task::quit(),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)

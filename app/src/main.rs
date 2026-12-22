@@ -85,6 +85,8 @@ mod tests;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]
+mod tests_frame;
+#[cfg(test)]
 mod tests_keys;
 #[cfg(test)]
 mod tests_link;

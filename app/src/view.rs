@@ -83,7 +83,7 @@ impl App for FileManager {
     }
 
     fn view(&self, cx: &ViewCx) -> Element<Msg> {
-        self.root(cx)
+        zelazo::widgets::window_frame(cx, &self.window_title, self.root(cx), Msg::Frame)
     }
 }
 

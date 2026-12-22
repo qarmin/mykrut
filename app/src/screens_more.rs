@@ -48,6 +48,17 @@ const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::WINDOW_FRAME,
+        about: "the title bar and borders mykrut draws itself where the desktop draws none (Wayland without server decorations)",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.set_window_frame(zelazo::app::WindowFrame {
+                own_decorations: true,
+                maximized: false,
+            });
+        },
+    },
+    Screen {
         id: id::PROPERTIES_FOLDER_PERMISSIONS,
         about: "the Permissions tab of a folder, with the choice to apply to the enclosed items ticked",
         build: |h, home| {
