@@ -12,7 +12,7 @@ pub fn mime_for(path: &Path) -> Option<String> {
 }
 
 /// One installed application that can be offered in the "Open with" dialog.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DesktopApp {
     /// `.desktop` file name, e.g. `org.gnome.gedit.desktop`.
     pub id: String,
@@ -281,6 +281,9 @@ fn mimeapps_list_candidates() -> Vec<PathBuf> {
     if let Some(data_home) = dirs::data_local_dir() {
         out.push(data_home.join("applications").join("mimeapps.list"));
     }
+    if sandboxed() {
+        return out;
+    }
     out.push(PathBuf::from("/usr/local/share/applications/mimeapps.list"));
     out.push(PathBuf::from("/usr/share/applications/mimeapps.list"));
     out
@@ -326,10 +329,21 @@ pub fn default_app_name(path: &Path) -> Option<String> {
         .map(|e| e.name)
 }
 
+/// Sample applications for mock mode and tests, which must not depend on what the machine has installed.
+const SAMPLE_APPS_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/apps");
+
+fn sandboxed() -> bool {
+    crate::mock::is_mock() || cfg!(test)
+}
+
 fn application_dirs() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
     if let Some(p) = dirs::data_local_dir() {
         out.push(p.join("applications"));
+    }
+    if sandboxed() {
+        out.push(PathBuf::from(SAMPLE_APPS_DIR));
+        return out;
     }
     let xdg_data_dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
     for d in xdg_data_dirs.split(':').filter(|s| !s.is_empty()) {

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+Exec=true %F
+MimeType=audio/mpeg;audio/flac;video/mp4;video/webm;

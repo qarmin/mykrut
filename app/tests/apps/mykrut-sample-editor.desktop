@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+Exec=true %F
+MimeType=text/plain;text/markdown;text/x-rust;text/x-toml;text/csv;text/html;application/json;application/x-sh;
