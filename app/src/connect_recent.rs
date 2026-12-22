@@ -23,21 +23,26 @@ fn row_key(index: usize) -> String {
     format!("connect-recent-{index}")
 }
 
-fn server_row(cx: &ViewCx, index: usize, server: &ServerEntry, chosen: bool) -> Element<Msg> {
-    let key = row_key(index);
-    let uri = server.uri.clone();
+/// A row of a server: its scheme's icon, a name and the address under it; `on_down` gets the click count of a press.
+pub(crate) fn server_row(
+    cx: &ViewCx,
+    key: &str,
+    (name, uri): (&str, &str),
+    chosen: bool,
+    on_down: impl Fn(u8) -> Msg + Send + Sync + 'static,
+) -> Element<Msg> {
     let fill = if chosen { color::SELECTION } else { color::SURFACE };
     let texts = crate::view::fill(column(
         cx,
         &format!("{key}-texts"),
         Space::Xs,
         [
-            Element::text(format!("{key}-name"), server.name.clone()).ellipsis(),
-            muted(&format!("{key}-uri"), server.uri.clone()).ellipsis(),
+            Element::text(format!("{key}-name"), name.to_owned()).ellipsis(),
+            muted(&format!("{key}-uri"), uri.to_owned()).ellipsis(),
         ],
     ));
-    Element::new(key.clone(), Role::ListItem)
-        .named(server.name.clone())
+    Element::new(key.to_owned(), Role::ListItem)
+        .named(name.to_owned())
         .state(State {
             selected: chosen,
             ..State::default()
@@ -58,17 +63,28 @@ fn server_row(cx: &ViewCx, index: usize, server: &ServerEntry, chosen: bool) -> 
         })
         .child(crate::icons::themed(
             format!("{key}-icon"),
-            crate::servers::scheme_icon(&server.uri),
+            crate::servers::scheme_icon(uri),
             ICON,
         ))
         .child(texts)
-        .on_pointer_down(move |p| {
-            if p.clicks >= 2 {
+        .on_pointer_down(move |p| on_down(p.clicks))
+}
+
+fn recent_row(cx: &ViewCx, index: usize, server: &ServerEntry, chosen: bool) -> Element<Msg> {
+    let uri = server.uri.clone();
+    server_row(
+        cx,
+        &row_key(index),
+        (&server.name, &server.uri),
+        chosen,
+        move |clicks| {
+            if clicks >= 2 {
                 Msg::ConnectRecent(uri.clone())
             } else {
                 Msg::DialogInput(uri.clone())
             }
-        })
+        },
+    )
 }
 
 impl FileManager {
@@ -84,7 +100,7 @@ impl FileManager {
             .rev()
             .take(MAX_SHOWN)
             .enumerate()
-            .map(|(i, server)| server_row(cx, i, server, server.uri == typed));
+            .map(|(i, server)| recent_row(cx, i, server, server.uri == typed));
         let list = column(cx, "connect-recent", Space::Xs, rows);
         vec![muted(TITLE_KEY, tr("Recent servers")), list]
     }

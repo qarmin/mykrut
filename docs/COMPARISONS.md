@@ -151,7 +151,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Disk images | partial, through an extension | yes, through gnome-disk-image-mounter | to confirm | yes, "Mount disk image" attaches read-only |
 | MTP phones | yes, gvfs | yes, gvfs | yes, gvfs | partial, only when gvfs already mounted them; no unmounted detection |
 | Network locations | yes, gvfs: smb, sftp, ftp, dav | yes, gvfs: smb, sftp, ftp, dav, nfs | yes, gvfs: smb, sftp, ftp, dav, nfs, afp; remember password | yes, through `gio`, "Connect to server..." (protocol buttons SSH / SMB / FTP / WebDAV / NFS set the scheme, an example address for the chosen one, Connect enabled once a server is named, "Recent servers" under the field: a click fills the address, a double click connects, like Nautilus), remembered without the password |
-| Network discovery | yes, "Network" in the sidebar | yes, Other Locations | partial, Networks entry (to confirm what it lists) | partial, "Network" entry lists services found by `avahi-browse` (needs avahi-utils); no browsing of hosts' shares before connecting |
+| Network discovery | yes, "Network" in the sidebar | yes, Other Locations | partial, Networks entry (to confirm what it lists) | partial, "Network" entry lists services found by `avahi-browse` (needs avahi-utils) as rows with the protocol icon, name and address, a click connects, "Search again" and "Connect to server..." buttons; no browsing of hosts' shares before connecting |
 | Free space | yes | yes | yes | yes, status bar and sidebar usage bars |
 
 ## Configuration and behaviour

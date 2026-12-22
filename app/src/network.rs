@@ -4,11 +4,11 @@ use std::process::Command;
 
 use zelazo::{
     app::{Element, Space, ViewCx},
-    ir::TextAlign,
-    widgets::{button, dialog, muted, row},
+    widgets::{button, column, dialog, error_text, muted, row},
 };
 
 use crate::{
+    connect_recent::server_row,
     dialogs::dismissable,
     i18n::tr,
     model::{FileManager, Msg},
@@ -140,28 +140,45 @@ impl FileManager {
     pub(crate) fn network_view(cx: &ViewCx, state: &NetworkState) -> Element<Msg> {
         let mut body: Vec<Element<Msg>> = match state {
             NetworkState::Scanning => vec![muted("network-note", tr("Looking for servers..."))],
-            NetworkState::Failed(why) => vec![muted("network-note", why.clone())],
+            NetworkState::Failed(why) => vec![error_text("network-note", why.clone())],
             NetworkState::Found(hosts) if hosts.is_empty() => {
                 vec![muted("network-note", tr("No servers announced on this network."))]
             }
-            NetworkState::Found(hosts) => hosts
-                .iter()
-                .enumerate()
-                .map(|(i, host)| {
-                    button(cx, format!("network-host-{i}"), host.name.clone())
-                        .align(TextAlign::Start)
-                        .ghost()
-                        .on_press(Msg::NetworkOpen(host.uri.clone()))
-                })
-                .collect(),
+            NetworkState::Found(hosts) => {
+                let rows = hosts.iter().enumerate().map(|(i, host)| {
+                    let uri = host.uri.clone();
+                    server_row(
+                        cx,
+                        &format!("network-host-{i}"),
+                        (&host.name, &host.uri),
+                        false,
+                        move |_| Msg::NetworkOpen(uri.clone()),
+                    )
+                });
+                vec![
+                    muted(
+                        "network-help",
+                        tr("Servers announced on this network. Click one to connect."),
+                    ),
+                    column(cx, "network-hosts", Space::Xs, rows),
+                ]
+            }
         };
+        let scanning = matches!(state, NetworkState::Scanning);
         body.push(row(
             cx,
             "dialog-buttons",
             Space::Sm,
-            [button(cx, "dialog-cancel", tr("Close"))
-                .ghost()
-                .on_press(Msg::DialogCancel)],
+            [
+                button(cx, "network-refresh", tr("Search again"))
+                    .secondary()
+                    .disabled(scanning)
+                    .on_press(Msg::StartNetwork),
+                button(cx, "network-connect", tr("Connect to server..."))
+                    .secondary()
+                    .on_press(Msg::StartConnect),
+                button(cx, "dialog-cancel", tr("Close")).on_press(Msg::DialogCancel),
+            ],
         ));
         dismissable(dialog(cx, "dialog", tr("Network"), body), Msg::DialogCancel)
     }

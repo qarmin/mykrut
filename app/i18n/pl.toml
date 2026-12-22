@@ -476,6 +476,10 @@
 "Recent servers" = "Ostatnie serwery"
 "Original name" = "Obecna nazwa"
 
+# Network dialog (network.rs)
+"Search again" = "Szukaj ponownie"
+"Servers announced on this network. Click one to connect." = "Serwery ogłaszane w tej sieci. Kliknij jeden, aby się połączyć."
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]

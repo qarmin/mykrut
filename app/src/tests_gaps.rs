@@ -191,7 +191,18 @@ fn the_network_dialog_lists_the_announced_servers() {
     h.send(Msg::NetworkScanned(Ok(hosts)));
     h.settle();
     h.rect("network-host-0").unwrap();
+    assert_eq!(h.text("network-host-0-uri").unwrap(), "smb://nas.local/");
+    h.rect("network-host-0-icon").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("network-connect").unwrap();
+    h.settle();
+    assert!(
+        matches!(h.app().dialog, Some(Dialog::ConnectServer)),
+        "the dialog leads to Connect to server"
+    );
+    h.send(Msg::StartNetwork);
+    h.settle();
+    assert!(h.app().dialog.is_some());
     h.click("dialog-cancel").unwrap();
     h.settle();
     assert!(h.app().dialog.is_none());
