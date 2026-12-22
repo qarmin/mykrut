@@ -10,7 +10,7 @@ use crate::{
     tests::{fixture, harness, wait_for},
 };
 
-fn write_png(path: &Path, w: u32, h: u32, rgb: [u8; 3]) {
+pub(crate) fn write_png(path: &Path, w: u32, h: u32, rgb: [u8; 3]) {
     let mut data = Vec::with_capacity((w * h * 4) as usize);
     for _ in 0..w * h {
         data.extend_from_slice(&[rgb[0], rgb[1], rgb[2], 255]);

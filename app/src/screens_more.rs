@@ -92,7 +92,9 @@ pub const MORE: &[Screen] = &[
             crate::screens::select(h, &["img_001.png"]);
             h.send(Msg::ToggleDetails);
             h.send(Msg::ThumbTick);
-            h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+            h.wait_until(WAIT, |a| {
+                a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0 && a.details_media.has_rows()
+            });
         },
     },
     Screen {

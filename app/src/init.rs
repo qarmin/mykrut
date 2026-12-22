@@ -107,6 +107,7 @@ impl FileManager {
             show_menu_bar: persisted.show_menu_bar,
             show_sidebar: persisted.show_sidebar,
             show_details: persisted.details_pane,
+            details_media: crate::details_pane::DetailsMedia::default(),
             behavior: crate::behavior::Behavior::from_settings(&persisted),
             plain_press: false,
             shortcut_edit: crate::shortcuts_ui::ShortcutEdit::default(),

@@ -28,6 +28,36 @@ const FOLDER_ICON: &str = "folder";
 /// The fact naming the owner, which golden trees mask (it is whoever runs the tests).
 pub const OWNER_FACT: &str = "details-owner";
 
+/// Media rows (image size, duration, camera...) shown for one file, read off the UI thread.
+const MAX_MEDIA_ROWS: usize = 5;
+
+/// The media facts of the file the details pane shows, probed once per selected path.
+#[derive(Default)]
+pub struct DetailsMedia {
+    path: Option<std::path::PathBuf>,
+    rows: Vec<(String, String)>,
+}
+
+impl DetailsMedia {
+    fn rows_for(&self, path: &std::path::Path) -> &[(String, String)] {
+        if self.path.as_deref() == Some(path) {
+            &self.rows
+        } else {
+            &[]
+        }
+    }
+
+    pub(crate) fn has_rows(&self) -> bool {
+        !self.rows.is_empty()
+    }
+
+    pub(crate) fn probed(&mut self, path: &std::path::Path, rows: Vec<(String, String)>) {
+        if self.path.as_deref() == Some(path) {
+            self.rows = rows;
+        }
+    }
+}
+
 /// The only selected entry; the cursor row is tried first so a big folder is not scanned on every frame.
 pub fn single_selected(tab: &Tab) -> Option<&FileEntry> {
     let (path, _) = tab.selected.single()?;
@@ -159,6 +189,9 @@ impl FileManager {
             permissions_text(entry),
         ));
         items.push(fact(cx, OWNER_FACT, tr("Owner"), format_user(entry.permissions.uid)));
+        for (i, (name, value)) in self.details_media.rows_for(&entry.path).iter().enumerate() {
+            items.push(fact(cx, &format!("details-media-{i}"), name, value.clone()));
+        }
         if let Some(parent) = entry.path.parent().filter(|p| *p != tab.current) {
             items.push(fact(
                 cx,
@@ -188,7 +221,27 @@ impl FileManager {
         let Some(entry) = self.tabs.get(self.active).and_then(single_selected) else {
             return Task::none();
         };
-        self.thumbs.want(entry)
+        let thumb = self.thumbs.want(entry);
+        if entry.is_dir() || self.details_media.path.as_ref() == Some(&entry.path) {
+            return thumb;
+        }
+        let path = entry.path.clone();
+        let mime = entry.mime;
+        self.details_media = DetailsMedia {
+            path: Some(path.clone()),
+            rows: Vec::new(),
+        };
+        let probe = Task::run(move || {
+            let media = mykrut_core::media_meta::probe(&path, mime);
+            let rows = media
+                .rows
+                .into_iter()
+                .take(MAX_MEDIA_ROWS)
+                .map(|(key, value)| (crate::i18n::tr_owned(&key), value))
+                .collect();
+            Msg::DetailsMedia { path, rows }
+        });
+        Task::batch([thumb, probe])
     }
 
     fn details_picture(&self, entry: &FileEntry) -> Element<Msg> {

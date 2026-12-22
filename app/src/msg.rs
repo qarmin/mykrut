@@ -289,6 +289,11 @@ pub enum Msg {
     /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),
+    /// Media facts of the file shown in the details pane, `(label, value)` already translated.
+    DetailsMedia {
+        path: std::path::PathBuf,
+        rows: Vec<(String, String)>,
+    },
     SearchEdited(String),
     SearchKind(DropdownInput),
     SearchDate(DropdownInput),
