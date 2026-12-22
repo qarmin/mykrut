@@ -364,12 +364,19 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     path: dest.to_path_buf(),
                     replace,
                 };
-                self.copy_to(src, &src_meta, &target, emitter)?;
-                // Delete the source ONLY if the copy fully succeeded and was not
-                // cancelled. copy_entry now collects per-child errors instead of
-                // returning Err, so a grown error count means part of the tree
-                // failed to copy - removing the source would lose that data.
-                if self.cancel.is_cancelled() || self.errors.len() != errors_before {
+                let copied = self.copy_to(src, &src_meta, &target, emitter)?;
+                // a folder copy stops between children on a cancel and still answers Some; a file answers Some only
+                // when it is complete, so a cancel that came after its last byte still finishes its move
+                let cancelled_folder = src_is_dir && self.cancel.is_cancelled();
+                if cancelled_folder && copied.is_some() {
+                    // all or nothing: the copied part would duplicate what stays in the source
+                    if let Err(err) = remove_tree_forcing_own_folders(dest) {
+                        warn!(dest = %dest.display(), ?err, "EXDEV move cancelled: partial copy not removed");
+                    }
+                }
+                // per-child errors are collected rather than returned, so a grown count means a part of the tree
+                // was not copied and removing the source would lose it
+                if copied.is_none() || cancelled_folder || self.errors.len() != errors_before {
                     warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
                     Ok(None)
                 } else {
