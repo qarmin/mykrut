@@ -99,7 +99,7 @@ impl FileManager {
             Split::Horizontal,
             self.sidebar_px,
             self.sidebar(cx),
-            fill(self.panes(cx)),
+            fill(self.files_and_details(cx)),
         )
         .limits(120.0, 500.0)
         .on_resize(Msg::SidebarResize);
@@ -209,6 +209,19 @@ impl FileManager {
             ViewMode::List => self.list(cx, ti),
             ViewMode::Grid | ViewMode::Compact => self.grid(cx, ti),
         }
+    }
+
+    fn files_and_details(&self, cx: &ViewCx) -> Element<Msg> {
+        if !self.show_details {
+            return self.panes(cx);
+        }
+        Element::container("files-and-details")
+            .layout(LayoutStyle {
+                direction: FlexDirection::Row,
+                gap: cx.space(Space::Xs),
+                ..LayoutStyle::default()
+            })
+            .with_children([fill(self.panes(cx)), self.details_pane(cx)])
     }
 
     fn panes(&self, cx: &ViewCx) -> Element<Msg> {

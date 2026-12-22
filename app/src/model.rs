@@ -102,6 +102,7 @@ pub struct FileManager {
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,
+    pub show_details: bool,
     pub behavior: crate::behavior::Behavior,
     /// The last press on a row was a single click without Ctrl or Shift, so its release may open the row.
     pub plain_press: bool,
@@ -216,7 +217,7 @@ impl FileManager {
 
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         let theme = self.apply_msg(msg);
-        Task::batch([theme, self.text_theme_task()])
+        Task::batch([theme, self.text_theme_task(), self.details_thumbnail()])
     }
 
     fn apply_msg(&mut self, msg: Msg) -> Task<Msg> {
@@ -438,6 +439,11 @@ impl FileManager {
                 return self.pump_thumbnails();
             }
             Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::ToggleDetails => {
+                self.show_details = !self.show_details;
+                self.persist();
+            }
+            Msg::OpenSelected => return self.open_selected(),
             Msg::DirCounted(_) | Msg::SetCountItems(_) => return self.apply_counts(msg),
             Msg::ThumbReady { path, ready } => {
                 self.thumbs.finished(path, ready);

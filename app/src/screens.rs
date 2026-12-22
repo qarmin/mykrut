@@ -95,6 +95,8 @@ pub mod id {
     pub const NEW_FOLDER_WITH: &str = "new-folder-with";
     pub const PROPERTIES_MULTI_PERMISSIONS: &str = "properties-multi-permissions";
     pub const GRID_STARRED: &str = "grid-starred";
+    pub const DETAILS_PANE: &str = "details-pane";
+    pub const DETAILS_IMAGE: &str = "details-image";
 }
 
 pub struct Screen {

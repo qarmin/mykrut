@@ -35,6 +35,9 @@ fn is_volatile(key: &str, text: &str) -> bool {
 fn is_owner_cell(key: &str) -> bool {
     let owner = crate::columns::Column::Owner.key();
     let group = crate::columns::Column::Group.key();
+    if key.strip_suffix("-value") == Some(crate::details_pane::OWNER_FACT) {
+        return true;
+    }
     key.contains("-row-")
         && key
             .rsplit('-')

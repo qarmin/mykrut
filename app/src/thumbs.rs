@@ -131,6 +131,16 @@ impl Thumbs {
         Task::batch(jobs)
     }
 
+    /// Starts loading the thumbnail of one entry outside the grid (the details pane) when it has none yet.
+    pub fn want(&mut self, entry: &FileEntry) -> Task<Msg> {
+        if !wants_thumbnail(entry) || self.in_flight >= MAX_IN_FLIGHT || self.slots.contains_key(&entry.path) {
+            return Task::none();
+        }
+        self.slots.insert(entry.path.clone(), Slot::Loading);
+        self.in_flight += 1;
+        self.job(entry.path.clone())
+    }
+
     fn job(&self, path: PathBuf) -> Task<Msg> {
         let shared = self.shared.clone();
         let size = self.size;

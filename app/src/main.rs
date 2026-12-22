@@ -12,6 +12,7 @@ mod chmod_tree;
 mod cli;
 mod columns;
 mod default_app;
+mod details_pane;
 mod devices;
 mod dialogs;
 mod dir_counts;
@@ -126,6 +127,8 @@ mod tests_bulk;
 mod tests_columns;
 #[cfg(test)]
 mod tests_counts;
+#[cfg(test)]
+mod tests_details;
 #[cfg(test)]
 mod tests_edge;
 #[cfg(test)]

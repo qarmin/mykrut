@@ -125,6 +125,7 @@ impl FileManager {
             (Key::Char('l'), true) => self.apply(Msg::EditPath),
             (Key::Char('d'), true) => self.apply(Msg::AddBookmark),
             (Key::F(3), _) => self.apply(Msg::ToggleSplit),
+            (Key::F(11), _) => self.apply(Msg::ToggleDetails),
             (Key::Char('t'), true) if modifiers.shift => self.apply(Msg::ReopenTab),
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),

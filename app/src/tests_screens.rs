@@ -85,6 +85,7 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         screens::id::BULK_REPLACE,
         screens::id::LIST_COLUMNS,
         screens::id::NEW_FOLDER_WITH,
+        screens::id::DETAILS_PANE,
         // last: its mode switch saves the sidebar mode for the screens built after it
         screens::id::SIDE_TREE,
     ] {
@@ -136,6 +137,8 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::NEW_FOLDER_WITH,
         screens::id::PROPERTIES_MULTI_PERMISSIONS,
         screens::id::GRID_STARRED,
+        screens::id::DETAILS_PANE,
+        screens::id::DETAILS_IMAGE,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

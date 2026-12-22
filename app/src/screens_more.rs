@@ -77,6 +77,25 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::DETAILS_PANE,
+        about: "the details pane at the right with the facts of the selected text file",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::ToggleDetails);
+        },
+    },
+    Screen {
+        id: id::DETAILS_IMAGE,
+        about: "the details pane showing the thumbnail of a picture selected in the list view",
+        build: |h, home| {
+            crate::screens::go(h, &home.join("Pictures/set"));
+            crate::screens::select(h, &["img_001.png"]);
+            h.send(Msg::ToggleDetails);
+            h.send(Msg::ThumbTick);
+            h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+        },
+    },
+    Screen {
         id: id::WINDOW_FRAME,
         about: "the title bar and borders mykrut draws itself where the desktop draws none (Wayland without server decorations)",
         build: |h, home| {

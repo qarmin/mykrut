@@ -44,6 +44,7 @@ pub enum Command {
     GridView,
     CompactView,
     ToggleSplit,
+    DetailsPane,
     FolderTree,
     Preview,
     ZoomIn,
@@ -94,6 +95,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::GridView, "grid-view"),
     (Command::CompactView, "compact-view"),
     (Command::ToggleSplit, "split-view"),
+    (Command::DetailsPane, "details-pane"),
     (Command::FolderTree, "folder-tree"),
     (Command::Preview, "preview"),
     (Command::ZoomIn, "zoom-in"),
@@ -148,6 +150,7 @@ const VIEW: &[Command] = &[
     Command::GridView,
     Command::CompactView,
     Command::ToggleSplit,
+    Command::DetailsPane,
     Command::FolderTree,
     Command::Preview,
     Command::ZoomIn,
@@ -236,6 +239,14 @@ impl Command {
             Self::GridView => ("Icons", ""),
             Self::CompactView => ("Compact", ""),
             Self::ToggleSplit => ("Split view", "F3"),
+            Self::DetailsPane => (
+                if app.show_details {
+                    "Hide details pane"
+                } else {
+                    "Show details pane"
+                },
+                "F11",
+            ),
             Self::FolderTree => (
                 if app.side_tree.mode == SidebarMode::Tree {
                     "Show places in sidebar"
@@ -320,6 +331,7 @@ impl Command {
             Self::GridView => Msg::SetViewMode(ViewMode::Grid),
             Self::CompactView => Msg::SetViewMode(ViewMode::Compact),
             Self::ToggleSplit => Msg::ToggleSplit,
+            Self::DetailsPane => Msg::ToggleDetails,
             Self::FolderTree => Msg::Tree(TreeMsg::Mode(match app.side_tree.mode {
                 SidebarMode::Tree => SidebarMode::Places,
                 SidebarMode::Places => SidebarMode::Tree,
