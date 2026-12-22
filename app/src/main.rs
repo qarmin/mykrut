@@ -14,6 +14,7 @@ mod bulk_view;
 mod chmod_edit;
 mod chmod_tree;
 mod chooser;
+mod chooser_save;
 mod cli;
 mod columns;
 mod conflict_sides;

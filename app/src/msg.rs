@@ -252,6 +252,9 @@ pub enum Msg {
     /// Hands the picked paths to the program that started the chooser.
     ChooserAccept,
     ChooserCancel,
+    /// The name typed in the save chooser.
+    ChooserName(String),
+    ChooserFocus,
     /// Bookmark row `from` is dragged over row `to`.
     BookmarkDragged {
         from: usize,

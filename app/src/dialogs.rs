@@ -36,7 +36,7 @@ pub(crate) enum NameHint {
 
 impl NameHint {
     /// `existing` tells whether the folder already holds an item named so: `Some(is_dir)` when it does.
-    fn of(name: &str, existing: impl FnOnce(&str) -> Option<bool>) -> Option<Self> {
+    pub(crate) fn of(name: &str, existing: impl FnOnce(&str) -> Option<bool>) -> Option<Self> {
         if name.contains('/') {
             Some(Self::Slash)
         } else if name == "." || name == ".." {

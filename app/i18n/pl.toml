@@ -485,6 +485,8 @@
 "Choose files" = "Wybierz pliki"
 "Choose a folder" = "Wybierz katalog"
 "Select" = "Wybierz"
+"Save as" = "Zapisz jako"
+"A file with that name already exists. Save again to replace it." = "Plik o tej nazwie już istnieje. Zapisz ponownie, aby go zastąpić."
 "The name is too long." = "Nazwa jest za długa."
 "A folder with that name already exists." = "Katalog o tej nazwie już istnieje."
 "A file with that name already exists." = "Plik o tej nazwie już istnieje."

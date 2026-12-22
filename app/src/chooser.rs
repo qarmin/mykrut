@@ -1,7 +1,7 @@
 //! `--choose file|files|folder`: mykrut as a file chooser for scripts and portal backends that run a program to pick
 //! files (xdg-desktop-portal-termfilechooser and the like). A bar above the status bar says what to choose; Open (or
 //! opening a file) prints the chosen paths on stdout, one per line, and quits; Cancel or closing the window prints
-//! nothing and exits with an error.
+//! nothing and exits with an error. The save mode lives in `chooser_save.rs`.
 
 use std::{
     path::{Path, PathBuf},
@@ -30,6 +30,8 @@ pub enum ChooseMode {
     File,
     Files,
     Folder,
+    /// A name for a file to write, in the folder shown.
+    Save,
 }
 
 impl FromStr for ChooseMode {
@@ -40,6 +42,7 @@ impl FromStr for ChooseMode {
             "file" => Ok(Self::File),
             "files" => Ok(Self::Files),
             "folder" => Ok(Self::Folder),
+            "save" => Ok(Self::Save),
             _ => Err(()),
         }
     }
@@ -52,6 +55,10 @@ pub type Chosen = Arc<Mutex<Option<Vec<PathBuf>>>>;
 pub struct Chooser {
     pub mode: ChooseMode,
     pub chosen: Chosen,
+    /// The name typed in save mode.
+    pub name: String,
+    /// A path of a file already there that the next Save replaces, set by the first Save.
+    pub replace: Option<PathBuf>,
 }
 
 impl Chooser {
@@ -59,6 +66,8 @@ impl Chooser {
         Self {
             mode,
             chosen: Arc::default(),
+            name: String::new(),
+            replace: None,
         }
     }
 }
@@ -72,6 +81,9 @@ impl FileManager {
         };
         let tab = self.tab();
         let selected = tab.selected_entries();
+        if chooser.mode == ChooseMode::Save {
+            return Vec::new();
+        }
         if chooser.mode == ChooseMode::Folder {
             return match selected.as_slice() {
                 [only] if only.is_dir() => vec![only.path.clone()],
@@ -85,18 +97,22 @@ impl FileManager {
         selected.iter().map(|e| e.path.clone()).collect()
     }
 
-    /// Opening files while choosing: in a file chooser they are the choice, in a folder chooser nothing happens.
-    /// `None` when the window is no chooser.
-    pub(crate) fn chooser_opened(&self, files: &[PathBuf]) -> Option<Task<Msg>> {
+    /// Opening files while choosing: in a file chooser they are the choice, in a folder chooser nothing happens, in
+    /// a save chooser the first one lends its name. `None` when the window is no chooser.
+    pub(crate) fn chooser_opened(&mut self, files: &[PathBuf]) -> Option<Task<Msg>> {
         let mode = self.chooser.as_ref()?.mode;
         Some(match (mode, files) {
             (ChooseMode::Folder, _) | (_, []) => Task::none(),
+            (ChooseMode::Save, [first, ..]) => {
+                self.save_take_name(first);
+                Task::none()
+            }
             (ChooseMode::File, [first, ..]) => self.choose(vec![first.clone()]),
             (ChooseMode::Files, _) => self.choose(files.to_vec()),
         })
     }
 
-    fn choose(&self, paths: Vec<PathBuf>) -> Task<Msg> {
+    pub(crate) fn choose(&self, paths: Vec<PathBuf>) -> Task<Msg> {
         if let Some(chooser) = &self.chooser
             && let Ok(mut chosen) = chooser.chosen.lock()
         {
@@ -105,8 +121,16 @@ impl FileManager {
         Task::quit()
     }
 
-    pub(crate) fn apply_chooser(&self, msg: &Msg) -> Task<Msg> {
+    pub(crate) fn apply_chooser(&mut self, msg: &Msg) -> Task<Msg> {
         match msg {
+            Msg::ChooserAccept if self.chooser.as_ref().is_some_and(|c| c.mode == ChooseMode::Save) => {
+                self.save_accept()
+            }
+            Msg::ChooserName(text) => {
+                self.save_name_edited(text);
+                Task::none()
+            }
+            Msg::ChooserFocus => Task::focus(crate::chooser_save::CHOOSER_NAME),
             Msg::ChooserAccept => {
                 let picked = self.chooser_pick();
                 if picked.is_empty() {
@@ -126,34 +150,35 @@ impl FileManager {
             ChooseMode::File => (tr("Choose a file"), tr("Open")),
             ChooseMode::Files => (tr("Choose files"), tr("Open")),
             ChooseMode::Folder => (tr("Choose a folder"), tr("Select")),
+            ChooseMode::Save => (tr("Save as"), tr("Save")),
         };
-        let picked = self.chooser_pick();
-        let names = match picked.as_slice() {
-            [] => String::new(),
-            [one] => display_name(one),
-            many => count_items(many.len()),
-        };
-        let accept = button(cx, CHOOSER_ACCEPT, ok.to_owned())
-            .primary()
-            .disabled(picked.is_empty());
-        let accept = if picked.is_empty() {
-            accept.build()
+        let (middle, note, ready) = if chooser.mode == ChooseMode::Save {
+            let (field, note) = self.save_fields(cx);
+            (field, note, self.save_ready())
         } else {
-            accept.on_press(Msg::ChooserAccept)
+            let picked = self.chooser_pick();
+            let names = match picked.as_slice() {
+                [] => String::new(),
+                [one] => display_name(one),
+                many => count_items(many.len()),
+            };
+            (muted(CHOOSER_PICKED, names).ellipsis(), None, !picked.is_empty())
         };
-        Some(row(
-            cx,
-            "chooser-bar",
-            Space::Md,
-            [
-                Element::text("chooser-title", what.to_owned()),
-                fill(muted(CHOOSER_PICKED, names).ellipsis()),
-                button(cx, CHOOSER_CANCEL, tr("Cancel"))
-                    .ghost()
-                    .on_press(Msg::ChooserCancel),
-                accept,
-            ],
-        ))
+        let accept = button(cx, CHOOSER_ACCEPT, ok.to_owned()).primary().disabled(!ready);
+        let accept = if ready {
+            accept.on_press(Msg::ChooserAccept)
+        } else {
+            accept.build()
+        };
+        let mut items = vec![Element::text("chooser-title", what.to_owned()), fill(middle)];
+        items.extend(note);
+        items.push(
+            button(cx, CHOOSER_CANCEL, tr("Cancel"))
+                .ghost()
+                .on_press(Msg::ChooserCancel),
+        );
+        items.push(accept);
+        Some(row(cx, "chooser-bar", Space::Md, items))
     }
 }
 
@@ -183,6 +208,7 @@ mod tests {
         assert_eq!("file".parse(), Ok(ChooseMode::File));
         assert_eq!("files".parse(), Ok(ChooseMode::Files));
         assert_eq!("folder".parse(), Ok(ChooseMode::Folder));
+        assert_eq!("save".parse(), Ok(ChooseMode::Save));
         assert_eq!("dir".parse::<ChooseMode>(), Err(()));
     }
 

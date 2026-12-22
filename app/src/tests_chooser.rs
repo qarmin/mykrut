@@ -4,6 +4,8 @@ use zelazo::app::{Key, Modifiers};
 
 use crate::{
     chooser::{CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_PICKED, ChooseMode, Chooser},
+    chooser_save::CHOOSER_NOTE,
+    model::Msg,
     tests::{fixture, harness_with},
 };
 
@@ -83,5 +85,62 @@ fn cancel_quits_without_a_choice() {
     h.settle();
     assert_eq!(chosen(&h), None);
     assert!(h.take_quit());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_save_chooser_names_a_new_file_and_asks_twice_for_one_already_there() {
+    let dir = chooser_fixture("choose-save");
+    let mut h = harness_with(&dir, |app| app.chooser = Some(Chooser::new(ChooseMode::Save)));
+    assert!(!h.is_enabled(CHOOSER_ACCEPT).unwrap(), "no name yet");
+    h.send(Msg::ChooserName("a/b".to_owned()));
+    h.settle();
+    assert!(!h.is_enabled(CHOOSER_ACCEPT).unwrap(), "a slash is refused");
+    h.click_times("t0-row-1", 2).unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().chooser.as_ref().unwrap().name,
+        "a.txt",
+        "opening a file lends its name"
+    );
+    h.click(CHOOSER_ACCEPT).unwrap();
+    h.settle();
+    assert!(!h.take_quit(), "the first Save over a file only warns");
+    assert!(h.text(CHOOSER_NOTE).is_some_and(|t| t.contains("Save again")));
+    h.click(CHOOSER_ACCEPT).unwrap();
+    h.settle();
+    assert_eq!(chosen(&h), Some(vec![dir.join("a.txt")]));
+    assert!(h.take_quit());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_save_chooser_enters_a_folder_named_in_the_field() {
+    let dir = chooser_fixture("choose-save-dir");
+    let mut h = harness_with(&dir, |app| app.chooser = Some(Chooser::new(ChooseMode::Save)));
+    h.send(Msg::ChooserName("sub".to_owned()));
+    h.send(Msg::ChooserAccept);
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    assert!(!h.take_quit());
+    h.send(Msg::ChooserName("new.txt".to_owned()));
+    h.send(Msg::ChooserAccept);
+    h.settle();
+    assert_eq!(chosen(&h), Some(vec![dir.join("sub/new.txt")]));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn escape_with_nothing_selected_cancels_the_chooser() {
+    let dir = chooser_fixture("choose-escape");
+    let mut h = harness_with(&dir, |app| app.chooser = Some(Chooser::new(ChooseMode::File)));
+    h.click("t0-row-1").unwrap();
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(!h.take_quit(), "the first Escape clears the selection");
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.take_quit());
+    assert_eq!(chosen(&h), None);
     fs::remove_dir_all(&dir).unwrap();
 }

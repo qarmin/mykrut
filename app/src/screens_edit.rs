@@ -16,6 +16,7 @@ pub mod id {
     pub const DELETING: &str = "deleting";
     pub const TYPE_AHEAD: &str = "type-ahead";
     pub const CHOOSER: &str = "chooser";
+    pub const CHOOSER_SAVE: &str = "chooser-save";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
     pub const DRAG_OUT: &str = "drag-out";
@@ -115,6 +116,18 @@ pub const EDIT_SCREENS: &[Screen] = &[
                 crate::chooser::ChooseMode::File,
             )));
             with_selection(h, home, &["notes.txt"]);
+        },
+    },
+    Screen {
+        id: id::CHOOSER_SAVE,
+        about: "started with --choose save: notes.txt typed over a file already there, Save pressed once warns",
+        build: |h, home| {
+            h.send(Msg::Preview(crate::screens_preview::Preview::Chooser(
+                crate::chooser::ChooseMode::Save,
+            )));
+            with_selection(h, home, &[]);
+            h.send(Msg::ChooserName("notes.txt".to_owned()));
+            h.send(Msg::ChooserAccept);
         },
     },
     Screen {

@@ -126,6 +126,9 @@ impl FileManager {
             (Key::Space, false) if !modifiers.shift => self.apply(Msg::TogglePreview),
             (Key::Char('f'), true) => self.apply(Msg::SearchOpen),
             (Key::Escape, _) if self.tab().search.is_some() => self.apply(Msg::SearchClose),
+            (Key::Escape, _) if self.chooser.is_some() && self.tab().selected.is_empty() && self.menu.is_none() => {
+                self.apply(Msg::ChooserCancel)
+            }
             (Key::Escape, _) => {
                 self.menu = None;
                 let tab = self.tab_mut();
