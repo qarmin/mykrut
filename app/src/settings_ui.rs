@@ -14,6 +14,7 @@ use crate::{
     icons::IconStyle,
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
+    theme_mode::ThemeMode,
 };
 
 const THUMB_SIZES: [ThumbSize; 4] = [
@@ -91,10 +92,11 @@ impl FileManager {
                 self.settings_page = *page;
                 self.shortcut_edit.capturing = None;
             }
-            Msg::SetDarkTheme(dark) => {
-                self.dark_theme = *dark;
+            Msg::SetThemeMode(mode) => return self.set_theme_mode(*mode),
+            Msg::SetSystemAccent(on) => {
+                self.system_accent = *on;
                 self.persist();
-                return Task::set_theme(theme_for(*dark, self.text_scale()));
+                return self.theme_task();
             }
             Msg::SetThumbSize(index) => {
                 self.thumb_size_index = *index;
@@ -188,11 +190,18 @@ impl FileManager {
             cx,
             "set-theme",
             tr("Theme"),
-            [tr("Dark"), tr("Light")],
-            Some(usize::from(!self.dark_theme)),
+            ThemeMode::ALL.map(ThemeMode::label),
+            ThemeMode::ALL.iter().position(|m| *m == self.theme_mode()),
         )
         .horizontal()
-        .on_select(|i| Msg::SetDarkTheme(i == 0));
+        .on_select(|i| Msg::SetThemeMode(ThemeMode::ALL.get(i).copied().unwrap_or_default()));
+        let accent = checkbox(
+            cx,
+            "set-accent",
+            tr("Use the accent color of the desktop"),
+            self.system_accent,
+        )
+        .on_toggle(Msg::SetSystemAccent);
         let icons = radio_group(
             cx,
             "set-icons",
@@ -217,6 +226,7 @@ impl FileManager {
             language,
             label("set-theme-title", tr("Theme")),
             theme,
+            accent,
             label("set-icons-title", tr("File icons")),
             icons,
             label("set-window-title", tr("Window")),

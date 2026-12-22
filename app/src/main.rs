@@ -78,6 +78,7 @@ mod starred;
 mod streaming;
 mod tab;
 mod tab_mgmt;
+mod theme_mode;
 mod thumbs;
 mod transfer;
 mod transfer_ui;
@@ -119,6 +120,8 @@ mod tests_place_drop;
 mod tests_props;
 #[cfg(test)]
 mod tests_tabs;
+#[cfg(test)]
+mod tests_theme;
 #[cfg(test)]
 mod tests_tree;
 #[cfg(test)]

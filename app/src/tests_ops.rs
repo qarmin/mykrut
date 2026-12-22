@@ -376,7 +376,7 @@ fn settings_dialog_changes_theme_and_thumbnail_size() {
     h.press_key(Key::Char(','), Modifiers::CTRL).unwrap();
     h.settle();
     assert!(h.app().settings_open);
-    h.click("set-theme-1").unwrap();
+    h.click("set-theme-2").unwrap();
     h.settle();
     assert!(!h.app().dark_theme);
     h.click("set-pages-tab-1").unwrap();
@@ -389,7 +389,7 @@ fn settings_dialog_changes_theme_and_thumbnail_size() {
         .unwrap();
     h.press_key(Key::Escape, Modifiers::NONE).unwrap();
     assert!(!h.app().settings_open);
-    h.send(Msg::SetDarkTheme(true));
+    h.send(Msg::SetThemeMode(crate::theme_mode::ThemeMode::Dark));
     fs::remove_dir_all(&dir).unwrap();
 }
 

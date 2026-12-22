@@ -12,6 +12,12 @@ use tracing::{debug, warn};
 pub struct PersistedSettings {
     #[serde(default = "default_true")]
     pub dark_theme: bool,
+    /// Light or dark as the desktop prefers; `dark_theme` keeps the fixed choice for when this is turned off.
+    #[serde(default)]
+    pub follow_system_theme: bool,
+    /// The accent color of the desktop instead of the theme's own.
+    #[serde(default)]
+    pub system_accent: bool,
     /// 0=list, 1=gallery. View mode is decoupled from element size since
     /// v0.2 - old configs with values 1..4 are migrated to `gallery+item_size`.
     #[serde(default)]
@@ -157,6 +163,8 @@ impl Default for PersistedSettings {
     fn default() -> Self {
         Self {
             dark_theme: true,
+            follow_system_theme: false,
+            system_accent: false,
             view_mode: 0,
             item_size: default_item_size(),
             show_hidden: false,

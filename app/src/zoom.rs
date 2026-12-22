@@ -28,7 +28,7 @@ impl FileManager {
             return Task::none();
         }
         self.themed_text_size = size;
-        Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()))
+        self.theme_task()
     }
 
     /// Small wheel steps must add up, so the unrounded size is kept and the shown one is rounded from it.
@@ -96,6 +96,8 @@ impl FileManager {
             .map(|(path, sort)| (path.to_string_lossy().into_owned(), sort.indexes()))
             .collect();
         settings.dark_theme = self.dark_theme;
+        settings.follow_system_theme = self.follow_system_theme;
+        settings.system_accent = self.system_accent;
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
         settings.list_row_px = self.row_px;

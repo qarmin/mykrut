@@ -83,6 +83,8 @@ pub struct FileManager {
     pub undo_stack: Vec<UndoOp>,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
+    pub follow_system_theme: bool,
+    pub system_accent: bool,
     /// Where "new document" templates come from (the XDG templates folder).
     pub templates_dir: Option<PathBuf>,
     /// Executables offered in the item menu to run on the selection.
@@ -417,7 +419,8 @@ impl FileManager {
             Msg::OpenSettings
             | Msg::CloseSettings
             | Msg::SettingsPage(_)
-            | Msg::SetDarkTheme(_)
+            | Msg::SetThemeMode(_)
+            | Msg::SetSystemAccent(_)
             | Msg::SetThumbSize(_)
             | Msg::SetItemSize(_)
             | Msg::SetColumn(..)
@@ -431,7 +434,7 @@ impl FileManager {
             Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),
             Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {
-                return Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()));
+                return self.theme_task();
             }
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab | Msg::OpenInNewWindow => {
                 return self.apply_places(msg);

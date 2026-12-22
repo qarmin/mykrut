@@ -75,9 +75,9 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     app.folder_views.clear();
     let inbox = app.inbox.clone();
     let shared = app.thumbs.shared.clone();
-    let theme = crate::settings_ui::theme_for(app.dark_theme, app.text_scale());
+    let theme = app.theme_choice();
     let mut h = Harness::new(app)
-        .theme(theme)
+        .theme_choice(theme)
         .size(900, 600)
         .listen(&inbox)
         .assets(crate::icons::assets(shared));

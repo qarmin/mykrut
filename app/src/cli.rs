@@ -71,9 +71,9 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
     let app = FileManager::new(dir.to_path_buf());
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
     let (width, height) = common.size.unwrap_or((1100, 700));
-    let theme = crate::settings_ui::theme_for(app.dark_theme, app.text_scale());
+    let theme = app.theme_choice();
     let mut harness = Harness::new(app)
-        .theme(theme)
+        .theme_choice(theme)
         .size(width, height)
         .listen(&inbox)
         .assets(icons::assets(shared));

@@ -89,6 +89,8 @@ impl FileManager {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
+            follow_system_theme: persisted.follow_system_theme,
+            system_accent: persisted.system_accent,
             thumb_size_index: persisted.thumb_size,
             settings_open: false,
             settings_page: crate::settings_ui::SettingsPage::default(),

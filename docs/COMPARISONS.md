@@ -23,7 +23,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Folders first, hidden files | yes, Ctrl+H | yes, Ctrl+H, folders first option | yes, show hidden files, list directories first | yes, Ctrl+H, global; "Sort folders before files" in the settings (on by default) |
 | Item count of folders | yes, "N items" in the Size column; local files only / always / never | yes, "N items" in the Size column; on this computer only / all / never | yes, "N items" in the Size column | yes, "N items" in the Size column, counted on workers for the rows on screen, recounted when the folder changes; Behavior setting local only (network and FUSE mounts skipped) / all / never |
 | Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | yes, bundled SVG icon set (colored or monochrome) or the system icon theme (freedesktop lookup with inheritance, shared-mime-info icon names; SVG preferred, PNG at the closest size) |
-| Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme, switch in settings |
+| Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme; Settings > Theme: System (follows the desktop's dark mode through the XDG portal and switches live), Dark, Light; "Use the accent color of the desktop" paints the accent in the desktop's color |
 | HiDPI, mixed-DPI monitors | partial, known icon flicker on mixed DPI | yes, fractional scaling | yes, fractional scaling | yes, per-window scale factor from the toolkit |
 
 ## Navigation

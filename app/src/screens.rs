@@ -295,7 +295,7 @@ const BASE: &[Screen] = &[
         about: "the light theme",
         build: |h, home| {
             documents(h, home);
-            h.send(Msg::SetDarkTheme(false));
+            h.send(Msg::SetThemeMode(crate::theme_mode::ThemeMode::Light));
         },
     },
     Screen {
