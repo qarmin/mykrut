@@ -73,10 +73,14 @@ impl FileManager {
 
 /// The longest start all names share, cut back to a clean end, or "New folder" when it is too short.
 pub(crate) fn suggested_name(names: &[String]) -> String {
+    shared_name(names).unwrap_or_else(|| crate::i18n::tr(DEFAULT_NAME).to_owned())
+}
+
+/// The longest start all names share (the first one without its extension), cut back to a clean end; `None` when
+/// that is too short to mean anything.
+pub(crate) fn shared_name(names: &[String]) -> Option<String> {
     let mut iter = names.iter();
-    let Some(first) = iter.next() else {
-        return DEFAULT_NAME.to_owned();
-    };
+    let first = iter.next()?;
     let stem = match first.rsplit_once('.') {
         Some((stem, _)) if !stem.is_empty() => stem,
         _ => first,
@@ -90,11 +94,7 @@ pub(crate) fn suggested_name(names: &[String]) -> String {
     let trimmed = prefix
         .trim_end_matches(|c: char| c.is_ascii_digit() || PREFIX_TRIM.contains(&c))
         .trim_start();
-    if trimmed.chars().count() < MIN_PREFIX_CHARS {
-        DEFAULT_NAME.to_owned()
-    } else {
-        trimmed.to_owned()
-    }
+    (trimmed.chars().count() >= MIN_PREFIX_CHARS).then(|| trimmed.to_owned())
 }
 
 /// Makes the folder and moves every path into it; on a failure the moved items go back and the folder is removed.

@@ -36,10 +36,7 @@ impl FileManager {
             Msg::StartCompress => {
                 let paths = self.tab().selected_paths();
                 if !paths.is_empty() {
-                    let name = match paths.as_slice() {
-                        [single] => crate::archive::default_archive_name(single),
-                        _ => "archive.zip".to_owned(),
-                    };
+                    let name = crate::archive::default_archive_name(&paths);
                     self.compress_password.clear();
                     return self.start_name_dialog(Dialog::Compress(paths), name, false);
                 }

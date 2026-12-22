@@ -105,9 +105,14 @@ fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
     h.send(Msg::StartCompress);
     h.settle();
     assert!(matches!(h.app().dialog, Some(Dialog::Compress(_))));
+    assert_eq!(
+        h.app().dialog_text,
+        "a.zip",
+        "the file name without its extension, like Nautilus"
+    );
     h.send(Msg::CompressFormat(ArchiveFormat::SevenZ));
     h.settle();
-    assert_eq!(h.app().dialog_text, "a.txt.7z");
+    assert_eq!(h.app().dialog_text, "a.7z");
     h.rect("compress-password").unwrap();
     h.send(Msg::CompressFormat(ArchiveFormat::Tar));
     h.settle();

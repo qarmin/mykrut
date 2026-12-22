@@ -8,6 +8,8 @@ use mykrut_core::{FileEntry, unique_destination};
 const SINGLE: &[&str] = &[
     ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",
 ];
+/// The name of an archive of several items that share no name start.
+const DEFAULT_ARCHIVE: &str = "Archive";
 const DOUBLE: &[&str] = &[".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
 
 pub fn is_archive_path(path: &Path) -> bool {
@@ -238,9 +240,36 @@ fn run_with_input(mut command: Command, input: Option<String>) -> Result<(), Str
     Err(format!("{name}: {first}"))
 }
 
-pub fn default_archive_name(path: &Path) -> String {
-    let name = path
-        .file_name()
-        .map_or_else(|| "archive".to_owned(), |n| n.to_string_lossy().into_owned());
-    format!("{name}.zip")
+/// Like Nautilus: one file gives its name without the extension ("notes.txt" -> "notes.zip"), a folder its whole
+/// name, several items the start their names share (`img_001`, `img_002` -> `img.zip`), else "Archive.zip".
+pub fn default_archive_name(paths: &[PathBuf]) -> String {
+    let name = |p: &PathBuf| p.file_name().map(|n| n.to_string_lossy().into_owned());
+    let base = match paths {
+        [single] if single.is_dir() => name(single),
+        [single] => name(single).map(|n| match n.rsplit_once('.') {
+            Some((stem, _)) if !stem.is_empty() => stem.to_owned(),
+            _ => n,
+        }),
+        several => crate::folder_with::shared_name(&several.iter().filter_map(name).collect::<Vec<_>>()),
+    };
+    let base = base.unwrap_or_else(|| crate::i18n::tr(DEFAULT_ARCHIVE).to_owned());
+    format!("{base}{}", ArchiveFormat::Zip.extension())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_archive_is_named_after_the_file_the_folder_or_what_the_names_share() {
+        let dir = crate::tests::fixture("archive-name");
+        let paths = |names: &[&str]| names.iter().map(|n| dir.join(n)).collect::<Vec<_>>();
+        std::fs::create_dir(dir.join("photos.2024")).unwrap();
+        assert_eq!(default_archive_name(&paths(&["notes.txt"])), "notes.zip");
+        assert_eq!(default_archive_name(&paths(&[".bashrc"])), ".bashrc.zip");
+        assert_eq!(default_archive_name(&paths(&["photos.2024"])), "photos.2024.zip");
+        assert_eq!(default_archive_name(&paths(&["img_001.png", "img_002.png"])), "img.zip");
+        assert_eq!(default_archive_name(&paths(&["a.txt", "b.txt"])), "Archive.zip");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
