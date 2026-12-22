@@ -49,7 +49,19 @@ fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() 
     h.send(Msg::UnlockNeedsPassword { index: 0, retry: true });
     h.settle();
     assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: true }));
+    assert!(!h.is_enabled("dialog-ok").unwrap(), "nothing typed yet");
+    assert_eq!(
+        h.text(crate::password_dialog::ERROR_KEY).as_deref(),
+        Some("Wrong password, try again.")
+    );
     h.send(Msg::DialogInput("secret".into()));
+    h.settle();
+    assert!(h.is_enabled("dialog-ok").unwrap());
+    assert_ne!(h.text("dialog-name-text").as_deref(), Some("secret"), "masked");
+    h.click(crate::password_dialog::SHOW_KEY).unwrap();
+    h.settle();
+    assert_eq!(h.text("dialog-name-text").as_deref(), Some("secret"), "shown");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::DialogOk);
     wait_for(&mut h, "the error of a device without a block object", |app| {
         app.error.is_some()

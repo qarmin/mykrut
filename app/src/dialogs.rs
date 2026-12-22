@@ -7,6 +7,7 @@ use crate::{
     archive::ArchiveFormat,
     i18n::{tr, trf, trn},
     model::{Dialog, FileManager, Msg},
+    password_dialog::PasswordKind,
 };
 
 /// The text field of the one-line dialogs (rename, new folder, pattern, ...).
@@ -52,13 +53,6 @@ impl NameHint {
 /// What to tell about `name` typed for a new or renamed item, if anything.
 pub(crate) fn name_hint(name: &str) -> Option<&'static str> {
     NameHint::of(name).map(NameHint::text)
-}
-
-#[derive(Clone, Copy)]
-enum PasswordKind {
-    Archive,
-    Disk,
-    Remote,
 }
 
 impl FileManager {
@@ -266,56 +260,6 @@ impl FileManager {
             );
         }
         options
-    }
-
-    fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
-        let field = text_input(cx, NAME_FIELD, tr("Password"), self.dialog_text.clone())
-            .masked(true)
-            .build()
-            .on_input(Msg::DialogInput)
-            .on_submit(|_| Msg::DialogOk);
-        let hint = match (kind, retry) {
-            (PasswordKind::Archive | PasswordKind::Disk, true) => tr("Wrong password, try again."),
-            (PasswordKind::Archive, false) => tr("This archive is encrypted."),
-            (PasswordKind::Disk, false) => tr("This volume is encrypted."),
-            (PasswordKind::Remote, true) => tr("Could not connect, check the password."),
-            (PasswordKind::Remote, false) => tr("Anonymous access was refused."),
-        };
-        let buttons = row(
-            cx,
-            "dialog-buttons",
-            Space::Sm,
-            [
-                button(cx, "dialog-cancel", tr("Cancel"))
-                    .ghost()
-                    .on_press(Msg::DialogCancel),
-                button(
-                    cx,
-                    "dialog-ok",
-                    match kind {
-                        PasswordKind::Archive => tr("Extract"),
-                        PasswordKind::Disk => tr("Unlock"),
-                        PasswordKind::Remote => tr("Connect"),
-                    },
-                )
-                .primary()
-                .on_press(Msg::DialogOk),
-            ],
-        );
-        let hint = if host.is_empty() {
-            hint.to_owned()
-        } else {
-            format!("{host}: {hint}")
-        };
-        dismissable(
-            dialog(
-                cx,
-                "dialog",
-                tr("Password required"),
-                [muted("dialog-hint", hint), field, buttons],
-            ),
-            Msg::DialogCancel,
-        )
     }
 }
 

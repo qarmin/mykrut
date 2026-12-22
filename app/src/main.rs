@@ -59,6 +59,7 @@ mod nav;
 mod network;
 mod openwith;
 mod pane_bar;
+mod password_dialog;
 mod paste_text;
 mod path_suggest;
 mod place_drop;

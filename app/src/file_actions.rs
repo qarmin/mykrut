@@ -79,6 +79,7 @@ impl FileManager {
         self.menu = None;
         self.dialog = Some(dialog);
         self.dialog_text = text;
+        self.password_shown = false;
     }
 
     /// A dialog asking for a name, opened with the name before its extension selected (all of a folder name).

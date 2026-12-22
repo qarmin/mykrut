@@ -40,6 +40,8 @@ pub struct FileManager {
     pub default_view: ViewMode,
     pub dialog: Option<Dialog>,
     pub dialog_text: String,
+    /// "Show password" is ticked in a password dialog.
+    pub password_shown: bool,
     pub bulk: crate::bulk::BulkForm,
     pub compress_password: String,
     pub menu: Option<MenuState>,
@@ -335,6 +337,7 @@ impl FileManager {
             Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
             Msg::CompressPassword(text) => self.compress_password = text,
             Msg::DialogOk => return self.confirm_dialog(),
+            Msg::ShowPassword(shown) => self.password_shown = shown,
             Msg::ConnectRecent(uri) => return self.connect_recent_picked(uri),
             Msg::DialogCancel => self.dialog = None,
             Msg::Finished(result) => {

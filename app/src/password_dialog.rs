@@ -1,0 +1,83 @@
+//! The dialog asking for the password of an encrypted archive, a locked disk or a server: what it unlocks, a masked
+//! field with "Show password", a wrong password said in the danger color, the button named for the action.
+
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    widgets::{ElementExt, button, checkbox, dialog, error_text, muted, row, text_input},
+};
+
+use crate::{
+    dialogs::{NAME_FIELD, dismissable},
+    i18n::{tr, trf},
+    model::{FileManager, Msg},
+};
+
+pub const SHOW_KEY: &str = "dialog-show-password";
+pub const ERROR_KEY: &str = "dialog-error";
+
+#[derive(Clone, Copy)]
+pub enum PasswordKind {
+    Archive,
+    Disk,
+    Remote,
+}
+
+impl PasswordKind {
+    fn prompt(self, name: &str) -> String {
+        let name = [("name", name)];
+        match self {
+            Self::Archive => trf("{name} is encrypted. Enter its password to extract it.", &name),
+            Self::Disk => trf("{name} is encrypted. Enter its passphrase to unlock it.", &name),
+            Self::Remote => trf("{name} refused anonymous access. Enter the password to connect.", &name),
+        }
+    }
+
+    fn wrong(self) -> &'static str {
+        match self {
+            Self::Archive | Self::Disk => tr("Wrong password, try again."),
+            Self::Remote => tr("Could not connect, check the password."),
+        }
+    }
+
+    fn action(self) -> &'static str {
+        match self {
+            Self::Archive => tr("Extract"),
+            Self::Disk => tr("Unlock"),
+            Self::Remote => tr("Connect"),
+        }
+    }
+}
+
+impl FileManager {
+    /// `name` is the archive, the disk or the server the password is for.
+    pub(crate) fn password_dialog(&self, cx: &ViewCx, name: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
+        let field = text_input(cx, NAME_FIELD, tr("Password"), self.dialog_text.clone())
+            .masked(!self.password_shown)
+            .placeholder(tr("Password"))
+            .invalid(retry)
+            .build()
+            .on_input(Msg::DialogInput)
+            .on_submit(|_| Msg::DialogOk);
+        let show = checkbox(cx, SHOW_KEY, tr("Show password"), self.password_shown).on_toggle(Msg::ShowPassword);
+        let buttons = row(
+            cx,
+            "dialog-buttons",
+            Space::Sm,
+            [
+                button(cx, "dialog-cancel", tr("Cancel"))
+                    .ghost()
+                    .on_press(Msg::DialogCancel),
+                button(cx, "dialog-ok", kind.action())
+                    .primary()
+                    .disabled(self.dialog_text.is_empty())
+                    .on_press(Msg::DialogOk),
+            ],
+        );
+        let mut body = vec![muted("dialog-hint", kind.prompt(name)), field];
+        if retry {
+            body.push(error_text(ERROR_KEY, kind.wrong()));
+        }
+        body.extend([show, buttons]);
+        dismissable(dialog(cx, "dialog", tr("Password required"), body), Msg::DialogCancel)
+    }
+}
