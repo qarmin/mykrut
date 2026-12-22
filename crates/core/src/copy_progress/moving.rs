@@ -7,7 +7,7 @@ use tracing::{debug, warn};
 
 use super::{
     Conflict, CopyError, Progress, ProgressEmitter,
-    run_state::{RunState, Target, is_same_entry, rename},
+    run_state::{RunState, Target, is_same_entry, rename, settle_aside},
     tree::{first_mount_point, removable, remove_tree_forcing_own_folders},
 };
 use crate::file_ops::FileOpError;
@@ -31,26 +31,26 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let dest_meta = std::fs::symlink_metadata(dest).ok();
         let same_entry = dest_meta.as_ref().is_some_and(|d| is_same_entry(&src_meta, d));
         let dest_is_dir = dest_meta.as_ref().is_some_and(|m| m.file_type().is_dir());
-        let mut replace = false;
-        let dest_buf;
-        let dest: &Path = if dest_meta.is_some() {
+        let target = if dest_meta.is_some() {
             if src_is_dir && dest_is_dir && !same_entry {
                 return self.merge_moved_folder(src, dest, emitter);
             }
             match self.resolve_dest(dest, same_entry, src_is_dir)? {
-                Some(t) => {
-                    replace = t.replace;
-                    dest_buf = t.path;
-                    &dest_buf
-                }
+                Some(target) => target,
                 None => return Ok(None),
             }
         } else {
-            dest
+            Target {
+                path: dest.to_path_buf(),
+                replace: false,
+                aside: None,
+            }
         };
+        let dest = target.path.as_path();
 
-        match rename(src, dest, replace) {
+        match rename(src, dest, target.replace) {
             Ok(()) => {
+                settle_aside(target.aside.as_deref(), dest, true);
                 // Same-FS rename is instant - bump counts approximately.
                 let meta = std::fs::symlink_metadata(dest)?;
                 if meta.is_dir() {
@@ -76,22 +76,22 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
                 debug!("EXDEV fallback to copy+remove");
-                if !removable(src, &src_meta) {
-                    return Err(FileOpError::SourceNotRemovable(src.to_path_buf()));
-                }
-                if src_is_dir {
-                    refuse_mount_point_inside(src)?;
+                let refused = if removable(src, &src_meta) {
+                    src_is_dir.then(|| refuse_mount_point_inside(src)).transpose().err()
+                } else {
+                    Some(FileOpError::SourceNotRemovable(src.to_path_buf()))
+                };
+                if let Some(err) = refused {
+                    settle_aside(target.aside.as_deref(), dest, false);
+                    return Err(err);
                 }
                 let errors_before = self.errors.len();
-                let target = Target {
-                    path: dest.to_path_buf(),
-                    replace,
-                };
                 let copied = self.copy_to(src, &src_meta, &target, emitter)?;
                 // a folder copy stops between children on a cancel and still answers Some; a file answers Some only
                 // when it is complete, so a cancel that came after its last byte still finishes its move
                 let cancelled_folder = src_is_dir && self.cancel.is_cancelled();
-                if cancelled_folder && copied.is_some() {
+                // with an entry moved aside, the copy already gave its place back to it
+                if cancelled_folder && copied.is_some() && target.aside.is_none() {
                     // all or nothing: the copied part would duplicate what stays in the source
                     if let Err(err) = remove_tree_forcing_own_folders(dest) {
                         warn!(dest = %dest.display(), ?err, "EXDEV move cancelled: partial copy not removed");
@@ -107,7 +107,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     Ok(Some(dest.to_path_buf()))
                 }
             }
-            Err(e) => Err(e.into()),
+            Err(e) => {
+                settle_aside(target.aside.as_deref(), dest, false);
+                Err(e.into())
+            }
         }
     }
 

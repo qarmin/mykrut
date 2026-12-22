@@ -167,3 +167,108 @@ fn a_copy_bigger_than_the_free_space_is_refused_before_writing() {
     assert!(out.errors[0].message.contains("not enough free space"), "{out:?}");
     assert_eq!(names(&dest), Vec::<String>::new());
 }
+
+/// A folder that replaced a file or the other way round leaves nothing hidden beside it.
+fn assert_no_leftover(dest: &Path) {
+    let hidden: Vec<String> = names(dest).into_iter().filter(|n| n.starts_with('.')).collect();
+    assert!(hidden.is_empty(), "{hidden:?}");
+}
+
+#[test]
+fn a_folder_replaced_by_an_unreadable_file_stays_whole() {
+    let root = scratch("ow-unreadable-over-folder");
+    let dest = root.join("dest");
+    fs::create_dir_all(dest.join("x/inner")).unwrap();
+    fs::write(dest.join("x/inner/keep.txt"), b"precious").unwrap();
+    let src = root.join("x");
+    fs::write(&src, b"locked").unwrap();
+    fs::set_permissions(&src, fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = fs::read(&src).is_ok();
+    let out = overwrite(&src, &dest, Op::Copy);
+    fs::set_permissions(&src, fs::Permissions::from_mode(0o644)).unwrap();
+    if readable_anyway {
+        return;
+    }
+    assert_eq!((out.succeeded, out.errors.len()), (0, 1), "{out:?}");
+    assert_eq!(fs::read(dest.join("x/inner/keep.txt")).unwrap(), b"precious");
+    assert_no_leftover(&dest);
+}
+
+#[test]
+fn a_file_replaced_by_a_folder_that_copies_in_part_comes_back() {
+    let root = scratch("ow-partial-folder-over-file");
+    let dest = root.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(dest.join("x"), b"old file").unwrap();
+    let src = root.join("x");
+    fs::create_dir_all(&src).unwrap();
+    fs::write(src.join("fine.txt"), b"fine").unwrap();
+    fs::write(src.join("locked.txt"), b"locked").unwrap();
+    fs::set_permissions(src.join("locked.txt"), fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = fs::read(src.join("locked.txt")).is_ok();
+    let out = overwrite(&src, &dest, Op::Copy);
+    fs::set_permissions(src.join("locked.txt"), fs::Permissions::from_mode(0o644)).unwrap();
+    if readable_anyway {
+        return;
+    }
+    assert!(!out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::read(dest.join("x")).unwrap(), b"old file");
+    assert_no_leftover(&dest);
+}
+
+#[test]
+fn a_cancelled_folder_copy_over_a_file_gives_the_file_back() {
+    let root = scratch("ow-cancel-folder-over-file");
+    let dest = root.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(dest.join("x"), b"old file").unwrap();
+    let src = root.join("x");
+    fs::create_dir_all(&src).unwrap();
+    for i in 0..3 {
+        fs::write(src.join(format!("f{i}.bin")), vec![7u8; (4 << 20) + 1]).unwrap();
+    }
+    let cancel = CancelFlag::new();
+    let out = run_copy_with(
+        std::slice::from_ref(&src),
+        &dest,
+        Op::Copy,
+        &cancel,
+        &PauseFlag::new(),
+        |_| Conflict::Overwrite,
+        |p| {
+            if p.files_done >= 1 {
+                cancel.cancel();
+            }
+        },
+    );
+    assert!(out.cancelled, "{out:?}");
+    assert_eq!(fs::read(dest.join("x")).unwrap(), b"old file");
+    assert_no_leftover(&dest);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_finished_replacement_of_a_folder_or_by_a_folder_leaves_nothing_aside() {
+    let root = scratch("ow-aside-gone");
+    let dest = root.join("dest");
+    for op in [Op::Copy, Op::Move] {
+        fs::create_dir_all(dest.join("d/inner")).unwrap();
+        fs::write(dest.join("d/inner/old.txt"), b"old").unwrap();
+        fs::write(root.join("d"), b"file now").unwrap();
+        let out = overwrite(&root.join("d"), &dest, op);
+        assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{op:?}: {out:?}");
+        assert_eq!(fs::read(dest.join("d")).unwrap(), b"file now");
+        assert_no_leftover(&dest);
+
+        fs::create_dir_all(root.join("f")).unwrap();
+        fs::write(root.join("f/new.txt"), b"new").unwrap();
+        fs::write(dest.join("f"), b"old file").unwrap();
+        let out = overwrite(&root.join("f"), &dest, op);
+        assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{op:?}: {out:?}");
+        assert_eq!(fs::read(dest.join("f/new.txt")).unwrap(), b"new");
+        assert_no_leftover(&dest);
+        fs::remove_dir_all(&dest).unwrap();
+        let _ = fs::remove_file(root.join("d"));
+        let _ = fs::remove_dir_all(root.join("f"));
+    }
+}

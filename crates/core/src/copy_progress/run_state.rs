@@ -10,13 +10,13 @@ use std::{
     time::Duration,
 };
 
-use tracing::debug;
+use tracing::{debug, warn};
 
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     data::COPY_CHUNK,
     folder::{Folder, Step},
-    tree::{HardLinks, remove_recursive},
+    tree::{HardLinks, remove_tree_forcing_own_folders},
     xattrs,
 };
 use crate::file_ops::{FileOpError, unique_destination};
@@ -68,6 +68,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                         return Ok(Some(Target {
                             path: renamed,
                             replace: false,
+                            aside: None,
                         }));
                     }
                     answer = (self.resolver)(&renamed);
@@ -87,18 +88,19 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     Ok(Some(Target {
                         path: unique_destination(parent, dest.file_name().unwrap_or_default()),
                         replace: false,
+                        aside: None,
                     }))
                 }
                 Conflict::Overwrite => {
                     let dest_is_dir = std::fs::symlink_metadata(&dest).is_ok_and(|m| m.file_type().is_dir());
-                    // rename replaces a file but not a folder, so only folders go away before the new data is in place
+                    // rename replaces a file but not a folder, so where a folder is involved the old entry is moved
+                    // aside, to be deleted once the new one is complete or put back when it fails
                     let replace = !src_is_dir && !dest_is_dir;
-                    if !replace {
-                        remove_recursive(&dest)?;
-                    }
+                    let aside = if replace { None } else { Some(put_aside(&dest)?) };
                     Ok(Some(Target {
                         path: dest.into_owned(),
                         replace,
+                        aside,
                     }))
                 }
             };
@@ -157,6 +159,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             Target {
                 path: dest.to_path_buf(),
                 replace: false,
+                aside: None,
             }
         };
         self.copy_to_step(src, &meta, &target, emitter)
@@ -178,6 +181,31 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     }
 
     fn copy_to_step<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        meta: &Metadata,
+        target: &Target,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Step, FileOpError> {
+        let step = self.copy_to_step_unsettled(src, meta, target, emitter);
+        match step {
+            // a folder settles what it replaced once its children are copied (`copy_folder`)
+            Ok(Step::Folder(mut folder)) => {
+                folder.aside.clone_from(&target.aside);
+                Ok(Step::Folder(folder))
+            }
+            Ok(Step::Done(done)) => {
+                settle_aside(target.aside.as_deref(), &target.path, done.is_some());
+                Ok(Step::Done(done))
+            }
+            Err(err) => {
+                settle_aside(target.aside.as_deref(), &target.path, false);
+                Err(err)
+            }
+        }
+    }
+
+    fn copy_to_step_unsettled<F: FnMut(Progress)>(
         &mut self,
         src: &Path,
         meta: &Metadata,
@@ -211,6 +239,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dest.is_dir() => false,
                 Err(e) => return Err(creation_error(e, dest)),
             };
+            let errors_before = self.errors.len();
             let children = self.children_of(src)?;
             return Ok(Step::Folder(Box::new(Folder {
                 src: src.to_path_buf(),
@@ -218,6 +247,8 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 meta: meta.clone(),
                 created,
                 children,
+                aside: None,
+                errors_before,
             })));
         }
 
@@ -338,6 +369,37 @@ pub(super) fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<
 pub(super) struct Target {
     pub(super) path: PathBuf,
     pub(super) replace: bool,
+    /// Where the entry this one replaces waits until it is complete.
+    pub(super) aside: Option<PathBuf>,
+}
+
+/// Renames `dest` to a hidden name beside it.
+fn put_aside(dest: &Path) -> Result<PathBuf, FileOpError> {
+    let aside = part_path(dest);
+    std::fs::rename(dest, &aside)?;
+    Ok(aside)
+}
+
+/// Deletes the entry moved aside for `dest` when the new one is `complete`, else removes what was written at `dest`
+/// and puts the old entry back.
+pub(super) fn settle_aside(aside: Option<&Path>, dest: &Path, complete: bool) {
+    let Some(aside) = aside else {
+        return;
+    };
+    if complete {
+        if let Err(err) = remove_tree_forcing_own_folders(aside) {
+            warn!(path = %aside.display(), ?err, "replaced entry not removed");
+        }
+        return;
+    }
+    if std::fs::symlink_metadata(dest).is_ok()
+        && let Err(err) = remove_tree_forcing_own_folders(dest)
+    {
+        warn!(path = %dest.display(), ?err, "incomplete replacement not removed");
+    }
+    if let Err(err) = std::fs::rename(aside, dest) {
+        warn!(path = %aside.display(), ?err, "replaced entry not put back");
+    }
 }
 
 /// `dest` with its file name replaced by the one the user typed.

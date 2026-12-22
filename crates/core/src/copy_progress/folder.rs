@@ -13,7 +13,7 @@ use tracing::warn;
 
 use super::{
     Conflict, CopyError, Progress, ProgressEmitter,
-    run_state::{RunState, keep_folder_metadata},
+    run_state::{RunState, keep_folder_metadata, settle_aside},
 };
 use crate::file_ops::FileOpError;
 
@@ -31,6 +31,10 @@ pub(super) struct Folder {
     /// False when the copy merges into a folder that was there, which keeps its own metadata.
     pub(super) created: bool,
     pub(super) children: std::vec::IntoIter<OsString>,
+    /// The entry this folder replaces, settled when the folder is done (`settle_aside`).
+    pub(super) aside: Option<PathBuf>,
+    /// Errors recorded before the folder was read; more by the time it is done mean it is incomplete.
+    pub(super) errors_before: usize,
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -66,11 +70,13 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 break;
             }
             let Some(name) = folder.children.next() else {
-                if let Some(done) = stack.pop()
-                    && done.created
-                {
-                    // after the children, so a read-only source folder does not refuse them
-                    keep_folder_metadata(&done.src, &done.dest, &done.meta);
+                if let Some(done) = stack.pop() {
+                    if done.created {
+                        // after the children, so a read-only source folder does not refuse them
+                        keep_folder_metadata(&done.src, &done.dest, &done.meta);
+                    }
+                    let complete = self.errors.len() == done.errors_before;
+                    settle_aside(done.aside.as_deref(), &done.dest, complete);
                 }
                 continue;
             };
@@ -87,6 +93,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     });
                 }
             }
+        }
+        // cancelled: the folders left open are incomplete
+        for open in stack.iter().rev() {
+            settle_aside(open.aside.as_deref(), &open.dest, false);
         }
         top_dest
     }
