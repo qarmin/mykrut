@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, grid captions and their setting, drags (also out of the window), a folder's properties, location suggestions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, thumbnails in the list, grid captions and their setting, drags (also out of the window), a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -24,9 +24,20 @@ pub mod id {
     pub const PROPERTIES_FOLDER: &str = "properties-folder";
     pub const PATH_SUGGEST: &str = "path-suggest";
     pub const KEY_MENU: &str = "key-menu";
+    pub const LIST_THUMBNAILS: &str = "list-thumbnails";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
+    Screen {
+        id: id::LIST_THUMBNAILS,
+        about: "a folder of pictures in the list view: each row shows its thumbnail in place of the icon, like Nautilus and Nemo",
+        build: |h, home| {
+            crate::screens::go(h, &home.join("Pictures/set"));
+            select(h, &["img_002.png"]);
+            h.send(Msg::ThumbTick);
+            h.wait_until(crate::screens::WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+        },
+    },
     Screen {
         id: id::RENAME_GRID,
         about: "F2 on a picture in the grid: the rename popover under its cell",

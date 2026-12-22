@@ -124,6 +124,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
+| Thumbnails in the list view | yes, thumbnails in the icon column of the list | yes, thumbnails in the icon column of the list | partial, icons only in the list (to confirm) | yes, a picture, PDF, video or audio cover shows its thumbnail fitted into the icon square of its row (it grows with the list zoom), the same thumbnails as the grid, loaded for the visible rows only; the compact view keeps icons |
 | Thumbnail cache | yes, freedesktop cache, sizes up to xx-large | yes, freedesktop cache | yes, freedesktop cache | yes, the same freedesktop cache (`normal` to `xx-large`) and negative `fail/` cache |
 | How thumbnails are made | yes, external thumbnailer programs (`/usr/share/thumbnailers`), GdkPixbuf | yes, sandboxed external thumbnailers (gnome-desktop, bubblewrap) | yes, in process with the `image` crate plus external thumbnailers, a separate thumbnailer binary | yes, in process through imagia on a thread pool with a memory budget; PDF through hayro, audio cover through lofty, camera RAW embedded preview, video through `ffmpegthumbnailer` (needs the binary) |
 | Image formats | partial, what GdkPixbuf and the thumbnailers support | partial, what gdk-pixbuf / glycin and the thumbnailers support | partial, what the `image` crate and the thumbnailers support, JPEG XL | yes, imagia: common raster formats, RAW; no `image` crate |

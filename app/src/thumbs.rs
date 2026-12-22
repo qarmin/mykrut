@@ -130,7 +130,7 @@ impl Thumbs {
         self.used_bytes = 0;
     }
 
-    /// Starts loading what the grid panes show (and a margin around it), evicting far-away thumbnails above the budget.
+    /// Starts loading what the list and grid panes show (and a margin around it), evicting far-away thumbnails above the budget.
     pub fn pump(&mut self, panes: &[(usize, &Tab)]) -> Task<Msg> {
         let mut visible_first: Vec<&FileEntry> = Vec::new();
         let mut margins: Vec<&FileEntry> = Vec::new();
@@ -248,10 +248,10 @@ impl crate::model::FileManager {
     }
 
     pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
-        Task::batch([self.pump_counts(), self.pump_grid_thumbnails()])
+        Task::batch([self.pump_counts(), self.pump_view_thumbnails()])
     }
 
-    fn pump_grid_thumbnails(&mut self) -> Task<Msg> {
+    fn pump_view_thumbnails(&mut self) -> Task<Msg> {
         let shown: Vec<usize> = match self.split {
             Some(pair) => pair.to_vec(),
             None => vec![self.active.min(self.tabs.len() - 1)],
@@ -259,7 +259,7 @@ impl crate::model::FileManager {
         let Self { tabs, thumbs, .. } = self;
         let panes: Vec<(usize, &Tab)> = shown
             .into_iter()
-            .filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t)))
+            .filter_map(|i| tabs.get(i).filter(|t| t.mode != ViewMode::Compact).map(|t| (i, t)))
             .collect();
         if panes.is_empty() {
             return Task::none();

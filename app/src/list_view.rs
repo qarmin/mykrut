@@ -17,6 +17,7 @@ use crate::{
     listing::SortKey,
     model::{FileManager, Msg},
     tab::Tab,
+    thumb_art,
     view::{files_key, fill, fixed},
 };
 
@@ -299,12 +300,7 @@ impl FileManager {
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
             expander.into_iter().chain([
-                icons::for_entry(
-                    format!("{pre}row-{index}-icon"),
-                    entry,
-                    (ICON as f32 * zoom).round() as u32,
-                    self.starred.contains(&entry.path),
-                ),
+                self.row_art(&pre, index, entry, zoom),
                 fill(cell(
                     "name",
                     display_name(entry.name()).into_owned(),
@@ -407,6 +403,16 @@ impl FileManager {
 
     /// With expandable folders: the indent of the row's depth and an expander (an empty slot for a file, so names
     /// line up).
+    /// The thumbnail of an image, PDF or video when it is ready (like Nautilus and Nemo lists), else the icon.
+    fn row_art(&self, pre: &str, index: usize, entry: &FileEntry, zoom: f32) -> Element<Msg> {
+        let size = (ICON as f32 * zoom).round() as u32;
+        let starred = self.starred.contains(&entry.path);
+        match self.thumbs.ready(&entry.path) {
+            Some(ready) => thumb_art::squared(&format!("{pre}row-{index}"), ready, size, starred),
+            None => icons::for_entry(format!("{pre}row-{index}-icon"), entry, size, starred),
+        }
+    }
+
     fn expander(&self, tab: &Tab, ti: usize, index: usize, entry: &FileEntry, zoom: f32) -> Option<Element<Msg>> {
         if !self.behavior.expandable || !tab.can_expand() {
             return None;

@@ -114,6 +114,7 @@ mod tab_mgmt;
 mod tab_select;
 mod theme_mode;
 mod thumbs;
+mod thumb_art;
 mod transfer;
 mod transfer_history;
 mod transfer_ui;
