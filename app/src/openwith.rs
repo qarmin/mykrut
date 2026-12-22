@@ -41,6 +41,7 @@ impl OpenWith {
             name: cmd.clone(),
             exec: cmd,
             recommended: false,
+            icon: None,
         }));
         let default_id = mime.as_deref().and_then(default_app::default_desktop_id);
         let chosen = default_id
@@ -97,6 +98,27 @@ impl OpenWith {
     }
 }
 
+/// Looks up the icons of `apps` off the UI thread; the view draws a generic icon until the task ends.
+pub fn find_icons(apps: &[DesktopApp]) -> Task<Msg> {
+    let icons: Vec<String> = apps.iter().filter_map(|a| a.icon.clone()).collect();
+    if icons.is_empty() {
+        return Task::none();
+    }
+    Task::run(move || {
+        crate::icons::find_app_icons(&icons);
+        Msg::Nop
+    })
+}
+
+/// An application's icon before its name in a list row.
+pub fn app_row_content(key: &str, app: &DesktopApp, label: String) -> [Element<Msg>; 2] {
+    [
+        crate::icons::app(format!("{key}-icon"), app.icon.as_deref(), APP_ICON),
+        Element::text(format!("{key}-label"), label),
+    ]
+}
+
+const APP_ICON: u32 = 20;
 pub const SEARCH_KEY: &str = "ow-search";
 const LIST_KEY: &str = "open-with-list";
 
@@ -129,8 +151,10 @@ impl FileManager {
                     .map(|e| e.path.clone())
                     .collect();
                 if !paths.is_empty() {
-                    self.open_with = Some(OpenWith::new(paths));
-                    return Task::focus(SEARCH_KEY);
+                    let state = OpenWith::new(paths);
+                    let icons = find_icons(&state.apps);
+                    self.open_with = Some(state);
+                    return Task::batch([Task::focus(SEARCH_KEY), icons]);
                 }
             }
             Msg::CloseOpenWith => self.open_with = None,
@@ -233,6 +257,7 @@ impl FileManager {
                     })
                     .layout(LayoutStyle {
                         align_items: Align::Center,
+                        gap: cx.space(Space::Sm),
                         padding: Edges::symmetric(0.0, 8.0),
                         size: Size {
                             width: Dimension::Percent(100.0),
@@ -244,7 +269,7 @@ impl FileManager {
                         fill: Some(Token::new(fill)),
                         ..Style::default()
                     })
-                    .child(Element::text(format!("ow-label-{row}"), label))
+                    .with_children(app_row_content(&format!("ow-row-{row}"), app, label))
                     .on_pointer_down(move |p| {
                         if p.clicks >= 2 {
                             Msg::OpenWithRun

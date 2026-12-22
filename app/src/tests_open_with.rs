@@ -43,7 +43,7 @@ fn the_search_field_narrows_the_applications_and_the_arrows_pick_among_them() {
         Some("Image Viewer"),
         "the hidden choice moves to the first match"
     );
-    assert_eq!(h.text("ow-label-1").unwrap(), "Media Player");
+    assert_eq!(h.text("ow-row-1-label").unwrap(), "Media Player");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.press_key(Key::Down, Modifiers::NONE).unwrap();
     h.settle();
@@ -62,5 +62,34 @@ fn the_search_field_narrows_the_applications_and_the_arrows_pick_among_them() {
     h.settle();
     assert_eq!(h.text("ow-no-match").unwrap(), "No application matches the search");
     assert!(chosen_name(&h).is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+#[ignore = "writes tmp/open_with_icons.png with icons of the machine's theme (htop, vim) for a visual check"]
+fn open_with_icons_screenshot() {
+    let dir = fixture("openwith-icons");
+    let mut h = harness(&dir);
+    let apps = dirs::data_local_dir().unwrap().join("applications");
+    fs::create_dir_all(&apps).unwrap();
+    for (id, name, icon) in [("shot-htop", "Htop", "htop"), ("shot-vim", "GVim", "gvim")] {
+        fs::write(
+            apps.join(format!("{id}.desktop")),
+            format!("[Desktop Entry]\nType=Application\nName={name}\nExec=true %f\nIcon={icon}\n"),
+        )
+        .unwrap();
+    }
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowOpenWith);
+    crate::tests::wait_for(&mut h, "icons", |app| {
+        app.open_with
+            .as_ref()
+            .is_some_and(|s| s.apps.iter().any(|a| a.icon.is_some()))
+    });
+    h.wait_until(std::time::Duration::from_secs(2), |_| false);
+    h.save_png(std::path::Path::new("../tmp/open_with_icons.png")).unwrap();
+    for id in ["shot-htop", "shot-vim"] {
+        fs::remove_file(apps.join(format!("{id}.desktop"))).unwrap();
+    }
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -223,6 +223,7 @@ impl FileManager {
                     })
                     .layout(LayoutStyle {
                         align_items: Align::Center,
+                        gap: cx.space(Space::Sm),
                         padding: Edges::symmetric(0.0, 8.0),
                         size: Size {
                             width: Dimension::Percent(100.0),
@@ -234,7 +235,7 @@ impl FileManager {
                         fill: Some(Token::new(fill)),
                         ..Style::default()
                     })
-                    .child(Element::text(format!("props-app-{i}-label"), text))
+                    .with_children(crate::openwith::app_row_content(&format!("props-app-{i}"), app, text))
                     .on_pointer_down(move |_| Msg::Props(PropsMsg::App(i)))
             });
         let current = apps.default_name().map_or_else(

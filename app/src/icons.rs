@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    path::Path,
     sync::{
         LazyLock, Mutex, OnceLock, PoisonError,
         atomic::{AtomicU8, Ordering},
@@ -115,8 +116,9 @@ struct SystemIcons {
     found: Mutex<HashMap<String, Option<ThemeIcon>>>,
 }
 
+static SYSTEM: OnceLock<SystemIcons> = OnceLock::new();
+
 fn system() -> &'static SystemIcons {
-    static SYSTEM: OnceLock<SystemIcons> = OnceLock::new();
     SYSTEM.get_or_init(|| {
         let started = std::time::Instant::now();
         let icons = SystemIcons {
@@ -134,33 +136,28 @@ fn system() -> &'static SystemIcons {
 }
 
 impl SystemIcons {
+    fn cached(&self, cache_key: &str) -> Option<Option<ThemeIcon>> {
+        self.found
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(cache_key)
+            .cloned()
+    }
+
     fn resolve(&self, cache_key: &str, names: impl FnOnce() -> Vec<String>) -> Option<ThemeIcon> {
-        if let Some(found) = self.found.lock().unwrap_or_else(PoisonError::into_inner).get(cache_key) {
-            return found.clone();
+        if let Some(found) = self.cached(cache_key) {
+            return found;
         }
         let names = names();
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let file = self
             .themes
             .lookup(&names, SYSTEM_LOOKUP_PX, 1, SYSTEM_FORMATS)
-            .and_then(|file| {
-                let name = format!("{SYSTEM_PREFIX}{}", file.path.display());
-                match file.format {
-                    IconFormat::Svg => {
-                        if !SVG_FILES.contains(&name) {
-                            SVG_FILES.add_lazily_if_missing(name.clone(), std::fs::read(&file.path).ok()?);
-                        }
-                        Some(ThemeIcon::Svg(name))
-                    }
-                    IconFormat::Png => {
-                        let source = match PNG_ICONS.source(&name) {
-                            Some(source) => source,
-                            None => PNG_ICONS.replace_png(&name, std::fs::read(&file.path).ok()?).ok()?,
-                        };
-                        Some(ThemeIcon::Png(source))
-                    }
-                }
-            });
+            .and_then(|file| store(&file.path, file.format));
+        self.remember(cache_key, file)
+    }
+
+    fn remember(&self, cache_key: &str, file: Option<ThemeIcon>) -> Option<ThemeIcon> {
         self.found
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -180,6 +177,62 @@ impl SystemIcons {
         }
         let mime = entry.mime.unwrap_or_default();
         self.resolve(&format!("mime:{mime}"), || self.mime.names_for_entry(entry))
+    }
+}
+
+/// Reads a theme file into the shared assets once, by its path.
+fn store(path: &Path, format: IconFormat) -> Option<ThemeIcon> {
+    let name = format!("{SYSTEM_PREFIX}{}", path.display());
+    match format {
+        IconFormat::Svg => {
+            if !SVG_FILES.contains(&name) {
+                SVG_FILES.add_lazily_if_missing(name.clone(), std::fs::read(path).ok()?);
+            }
+            Some(ThemeIcon::Svg(name))
+        }
+        IconFormat::Png => {
+            let source = match PNG_ICONS.source(&name) {
+                Some(source) => source,
+                None => PNG_ICONS.replace_png(&name, std::fs::read(path).ok()?).ok()?,
+            };
+            Some(ThemeIcon::Png(source))
+        }
+    }
+}
+
+const APP_PREFIX: &str = "app:";
+/// Drawn for an application whose icon is not found (yet).
+const APP_FALLBACK: &str = "executable";
+
+/// Finds the icons of applications (`Icon=` of their desktop files: theme names or absolute paths) so that [`app`]
+/// draws them; blocking (indexes the icon theme on first use, reads files), so call it off the UI thread.
+pub fn find_app_icons(icons: &[String]) {
+    let system = system();
+    for icon in icons {
+        let key = format!("{APP_PREFIX}{icon}");
+        let path = Path::new(icon);
+        if path.is_absolute() {
+            if system.cached(&key).is_none() {
+                let format = match path.extension().and_then(|e| e.to_str()) {
+                    Some(ext) if ext.eq_ignore_ascii_case("svg") => Some(IconFormat::Svg),
+                    Some(ext) if ext.eq_ignore_ascii_case("png") => Some(IconFormat::Png),
+                    _ => None,
+                };
+                let file = format.and_then(|f| store(path, f));
+                system.remember(&key, file);
+            }
+        } else {
+            system.resolve(&key, || vec![icon.clone()]);
+        }
+    }
+}
+
+/// The icon of an application, once [`find_app_icons`] found it; a generic one until then or when there is none.
+pub fn app<Msg>(key: impl Into<String>, icon: Option<&str>, size: u32) -> Element<Msg> {
+    let found = icon.and_then(|icon| SYSTEM.get()?.cached(&format!("{APP_PREFIX}{icon}")).flatten());
+    match found {
+        Some(file) => from_file(key, &file, size),
+        None => colored(key, APP_FALLBACK, size),
     }
 }
 
@@ -275,4 +328,31 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, star
     Element::container(format!("{key}-linkbox"))
         .layout(fixed_square(size))
         .with_children(children)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{APP_PREFIX, SYSTEM, ThemeIcon, find_app_icons};
+
+    #[test]
+    fn an_application_icon_given_as_a_path_is_found_and_a_missing_one_remembered_as_none() {
+        let dir = crate::tests::test_root().join(format!("mykrut-app-icon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let svg = dir.join("tool.svg");
+        std::fs::write(
+            &svg,
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"#,
+        )
+        .unwrap();
+        let svg = svg.display().to_string();
+        let missing = dir.join("missing.png").display().to_string();
+        find_app_icons(&[svg.clone(), missing.clone()]);
+        let system = SYSTEM.get().unwrap();
+        assert!(matches!(
+            system.cached(&format!("{APP_PREFIX}{svg}")),
+            Some(Some(ThemeIcon::Svg(_)))
+        ));
+        assert!(matches!(system.cached(&format!("{APP_PREFIX}{missing}")), Some(None)));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

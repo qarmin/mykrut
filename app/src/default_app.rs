@@ -21,6 +21,8 @@ pub struct DesktopApp {
     pub exec: String,
     /// True when the app declares this MIME type in its `MimeType=`.
     pub recommended: bool,
+    /// `Icon=`: a name in the icon theme or an absolute path.
+    pub icon: Option<String>,
 }
 
 struct DesktopEntry {
@@ -28,6 +30,7 @@ struct DesktopEntry {
     exec: String,
     mime_types: Vec<String>,
     show: bool,
+    icon: Option<String>,
 }
 
 /// Parse the `[Desktop Entry]` group for the fields the picker needs. Returns
@@ -42,6 +45,7 @@ fn parse_desktop_entry(path: &Path) -> Option<DesktopEntry> {
     let mut type_app = false;
     let mut hidden = false;
     let mut mime_types: Vec<String> = Vec::new();
+    let mut icon: Option<String> = None;
 
     for line in raw.lines() {
         let line = line.trim_end();
@@ -62,6 +66,7 @@ fn parse_desktop_entry(path: &Path) -> Option<DesktopEntry> {
         match key {
             "Name" => name = Some(value.to_string()),
             "Exec" => exec = Some(value.to_string()),
+            "Icon" => icon = Some(value.trim().to_string()).filter(|i| !i.is_empty()),
             "Type" => type_app = value == "Application",
             "NoDisplay" | "Hidden" => hidden |= value.eq_ignore_ascii_case("true"),
             "MimeType" => mime_types = value.split(';').filter(|s| !s.is_empty()).map(str::to_string).collect(),
@@ -85,6 +90,7 @@ fn parse_desktop_entry(path: &Path) -> Option<DesktopEntry> {
         exec,
         mime_types,
         show: type_app && !hidden,
+        icon,
     })
 }
 
@@ -122,6 +128,7 @@ pub fn apps_for_mime(mime: Option<&str>) -> Vec<DesktopApp> {
                 name: de.name,
                 exec: de.exec,
                 recommended,
+                icon: de.icon,
             });
         }
     }
