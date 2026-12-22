@@ -6,7 +6,10 @@ use std::{
 use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
 use zelazo::{app::Task, raster::SharedAssets, scene::Rgba8Image};
 
-use crate::{model::Msg, tab::Tab};
+use crate::{
+    model::Msg,
+    tab::{Tab, ViewMode},
+};
 
 /// Longest side of the pixels kept in memory; the on-disk cache may be larger.
 const MEMORY_THUMB_PX: u32 = 256;
@@ -195,4 +198,27 @@ fn render(path: &Path, size: ThumbSize, shared: &SharedAssets) -> Option<Ready> 
     let data = thumb.image.into_rgba8();
     let source = shared.replace(&asset_name(path), Rgba8Image { width, height, data });
     Some(Ready { source, width, height })
+}
+
+impl crate::model::FileManager {
+    /// Starts the background work for what the panes show: thumbnails and folder item counts.
+    pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
+        Task::batch([self.pump_counts(), self.pump_grid_thumbnails()])
+    }
+
+    fn pump_grid_thumbnails(&mut self) -> Task<Msg> {
+        let shown: Vec<usize> = match self.split {
+            Some(pair) => pair.to_vec(),
+            None => vec![self.active.min(self.tabs.len() - 1)],
+        };
+        let Self { tabs, thumbs, .. } = self;
+        let panes: Vec<(usize, &Tab)> = shown
+            .into_iter()
+            .filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t)))
+            .collect();
+        if panes.is_empty() {
+            return Task::none();
+        }
+        thumbs.pump(&panes)
+    }
 }

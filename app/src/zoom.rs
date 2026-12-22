@@ -1,6 +1,7 @@
 //! Item zoom (grid item size and list row height) and saving the view settings.
 
 use tracing::warn;
+use zelazo::app::Task;
 
 use crate::{
     model::{FileManager, Msg},
@@ -9,6 +10,27 @@ use crate::{
 };
 
 impl FileManager {
+    pub(crate) fn text_scale(&self) -> f32 {
+        self.list_zoom()
+    }
+
+    pub(crate) fn text_size_sum(&self) -> u32 {
+        crate::settings_ui::theme_for(self.dark_theme, self.text_scale())
+            .typography
+            .get("list")
+            .map_or(0, |t| t.size as u32)
+    }
+
+    /// The theme is replaced only when a zoom step changes the rounded list text size, not on every wheel notch.
+    pub(crate) fn text_theme_task(&mut self) -> Task<Msg> {
+        let size = self.text_size_sum();
+        if size == self.themed_text_size {
+            return Task::none();
+        }
+        self.themed_text_size = size;
+        Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()))
+    }
+
     /// Small wheel steps must add up, so the unrounded size is kept and the shown one is rounded from it.
     fn zoom_rows(&mut self, scale: f32) {
         self.row_exact = (self.row_exact * scale).clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1);

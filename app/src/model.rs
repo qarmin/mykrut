@@ -173,48 +173,6 @@ impl FileManager {
         text
     }
 
-    /// Starts the background work for what the panes show: thumbnails and folder item counts.
-    pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
-        Task::batch([self.pump_counts(), self.pump_grid_thumbnails()])
-    }
-
-    fn pump_grid_thumbnails(&mut self) -> Task<Msg> {
-        let shown: Vec<usize> = match self.split {
-            Some(pair) => pair.to_vec(),
-            None => vec![self.active.min(self.tabs.len() - 1)],
-        };
-        let Self { tabs, thumbs, .. } = self;
-        let panes: Vec<(usize, &Tab)> = shown
-            .into_iter()
-            .filter_map(|i| tabs.get(i).filter(|t| t.mode == ViewMode::Grid).map(|t| (i, t)))
-            .collect();
-        if panes.is_empty() {
-            return Task::none();
-        }
-        thumbs.pump(&panes)
-    }
-
-    pub(crate) fn text_scale(&self) -> f32 {
-        self.list_zoom()
-    }
-
-    pub(crate) fn text_size_sum(&self) -> u32 {
-        crate::settings_ui::theme_for(self.dark_theme, self.text_scale())
-            .typography
-            .get("list")
-            .map_or(0, |t| t.size as u32)
-    }
-
-    /// The theme is replaced only when a zoom step changes the rounded list text size, not on every wheel notch.
-    fn text_theme_task(&mut self) -> Task<Msg> {
-        let size = self.text_size_sum();
-        if size == self.themed_text_size {
-            return Task::none();
-        }
-        self.themed_text_size = size;
-        Task::set_theme(crate::settings_ui::theme_for(self.dark_theme, self.text_scale()))
-    }
-
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         let theme = self.apply_msg(msg);
         Task::batch([theme, self.text_theme_task(), self.details_thumbnail()])
