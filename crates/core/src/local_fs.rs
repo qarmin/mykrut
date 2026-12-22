@@ -78,13 +78,15 @@ impl LocalFs {
                 }
             });
         let first: Vec<std::fs::DirEntry> = dents.by_ref().take(head).collect();
-        let mut entries = Self::stat_all(&first);
+        let mut entries = Self::stat_all(path, &first);
         let rest: Vec<std::fs::DirEntry> = dents.collect();
         if !rest.is_empty() {
             on_chunk(entries.clone());
+            // growing by doubling left up to twice the listing's size allocated for good
+            entries.reserve_exact(rest.len());
             let mut chunks = rest.chunks(head.max(1) * CHUNK_FACTOR).peekable();
             while let Some(chunk) = chunks.next() {
-                let stated = Self::stat_all(chunk);
+                let stated = Self::stat_all(path, chunk);
                 if chunks.peek().is_some() {
                     on_chunk(stated.clone());
                 }
@@ -103,10 +105,10 @@ impl LocalFs {
     }
 
     /// The per-entry lstat dominates; it parallelises well on a warm dentry cache.
-    fn stat_all(dents: &[std::fs::DirEntry]) -> Vec<FileEntry> {
+    fn stat_all(dir: &Path, dents: &[std::fs::DirEntry]) -> Vec<FileEntry> {
         dents
             .par_iter()
-            .filter_map(|dent| match Self::entry_from_std_dirent(dent) {
+            .filter_map(|dent| match Self::entry_from_std_dirent(dir, dent) {
                 Ok(e) => Some(e),
                 Err(err) => {
                     warn!(?err, path = %dent.path().display(), "skip entry");
@@ -126,11 +128,12 @@ impl LocalFs {
         Ok(entry)
     }
 
-    fn entry_from_std_dirent(dent: &std::fs::DirEntry) -> Result<FileEntry> {
+    fn entry_from_std_dirent(dir: &Path, dent: &std::fs::DirEntry) -> Result<FileEntry> {
         let lstat = dent.metadata()?;
+        let name = dent.file_name();
         Ok(Self::entry_from_metadata(
-            dent.path(),
-            dent.file_name().to_string_lossy().into_owned(),
+            exact_join(dir, &name),
+            name.to_string_lossy().into_owned(),
             lstat,
         ))
     }
@@ -225,6 +228,16 @@ const DIRECTORY_MIME: &str = "inode/directory";
 const SNIFF_LIMIT: usize = 5_000;
 /// Chunks after the head are this many times bigger than the head.
 const CHUNK_FACTOR: usize = 5;
+
+/// `dir.join(name)` without the slack of `PathBuf::push`, which grows the buffer by doubling: about 30 bytes a
+/// file kept for as long as the listing lives.
+#[expect(clippy::pathbuf_init_then_push, reason = "the capacity is the point")]
+fn exact_join(dir: &Path, name: &std::ffi::OsStr) -> std::path::PathBuf {
+    let mut path = std::path::PathBuf::with_capacity(dir.as_os_str().len() + 1 + name.len());
+    path.push(dir);
+    path.push(name);
+    path
+}
 
 fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static str> {
     if ft == FileType::Directory {
