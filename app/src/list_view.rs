@@ -1,0 +1,480 @@
+use mykrut_core::FileEntry;
+use zelazo::{
+    app::{Element, FileDrop, Space, ViewCx},
+    ir::{
+        Align, CheckState, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style,
+        TextOverflow, Token,
+    },
+    widgets::{button, row, virtual_list},
+};
+
+use crate::{
+    band::BandLayout,
+    columns::Column,
+    format_util::{display_name, human_size, kind_text},
+    i18n::tr,
+    icons,
+    listing::SortKey,
+    model::{FileManager, Msg},
+    tab::Tab,
+    thumb_art,
+    view::{files_key, fill, fixed},
+};
+
+const GRAB_WIDTH: f32 = 6.0;
+const ICON: u32 = 20;
+const SORT_ARROW: u32 = 14;
+const SORT_UP_ICON: &str = "sort-up";
+const SORT_DOWN_ICON: &str = "sort-down";
+const STAR_ICON: u32 = 16;
+const STAR_ICON_NAME: &str = "starred";
+/// The Created cell of a file system that records no birth time.
+const UNKNOWN_TIME: &str = "-";
+/// The expander slot of a folder row, its icon, and how far each level of expanded folders is indented.
+const EXPANDER: f32 = 18.0;
+const EXPANDER_ICON: u32 = 14;
+const EXPANDER_INDENT: f32 = 18.0;
+const EXPANDER_OPEN_ICON: &str = "expander-open";
+const EXPANDER_CLOSED_ICON: &str = "expander-closed";
+/// The star header is only 40 px wide: room for the star and the sort arrow.
+const STAR_HEADER_PAD: f32 = 2.0;
+
+/// Files dragged in from another application are copied into the current folder.
+pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
+    match drop {
+        FileDrop::Dropped(paths) => Some(Msg::DropFiles(paths.clone())),
+        _ => None,
+    }
+}
+
+/// Events from the inactive pane first make its tab the active one.
+pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
+    if active { msg } else { Msg::Activate(ti, Box::new(msg)) }
+}
+
+/// Same offset as the grab handle in the header, so header text and cells line up.
+const MIN_NAME_WIDTH: f32 = 120.0;
+
+pub(crate) fn list_text_style() -> Style {
+    Style {
+        typography: Some(Token::new(crate::settings_ui::LIST_TYPE)),
+        ..Style::default().text_overflow(TextOverflow::Ellipsis)
+    }
+}
+
+pub(crate) fn column_layout(width: f32) -> LayoutStyle {
+    LayoutStyle {
+        padding: Edges {
+            left: GRAB_WIDTH,
+            ..Edges::all(0.0)
+        },
+        ..fixed(width)
+    }
+}
+
+fn star_size(zoom: f32) -> u32 {
+    (STAR_ICON as f32 * zoom).round() as u32
+}
+
+/// Nautilus' star column: a filled star on a starred item, a faint outline on the others; a click toggles it.
+fn star_cell(key: String, entry: &FileEntry, starred: bool, zoom: f32, layout: LayoutStyle) -> Element<Msg> {
+    let icon = if starred {
+        icons::themed(format!("{key}-icon"), STAR_ICON_NAME, star_size(zoom))
+    } else {
+        icons::mono(format!("{key}-icon"), STAR_ICON_NAME, star_size(zoom)).style(Style {
+            foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE_MUTED)),
+            ..Style::default()
+        })
+    };
+    Element::new(key, Role::Button)
+        .named(if starred { tr("Unstar") } else { tr("Star") })
+        .state(State {
+            checked: Some(if starred { CheckState::On } else { CheckState::Off }),
+            ..State::default()
+        })
+        .layout(LayoutStyle {
+            align_items: Align::Center,
+            justify: Justify::Center,
+            ..layout
+        })
+        .child(icon)
+        .on_press(Msg::StarPath(entry.path.clone(), !starred))
+}
+
+impl FileManager {
+    /// How much larger than the default the list is drawn: row height, columns, icons and text grow together.
+    pub(crate) fn list_zoom(&self) -> f32 {
+        self.row_px / crate::view::ROW_HEIGHT
+    }
+
+    /// A fixed-width header whose left edge drags the column width.
+    fn sized_header(&self, ti: usize, pre: &str, column: Column) -> Element<Msg> {
+        let zoom = self.list_zoom();
+        let width = self.column_width(column) * zoom;
+        let index = column.index();
+        let grab = Element::new(format!("{pre}grab-{index}"), Role::Group)
+            .named(tr("Resize column"))
+            .layout(LayoutStyle {
+                size: Size {
+                    width: Dimension::Px(GRAB_WIDTH),
+                    height: Dimension::Auto,
+                },
+                shrink: 0.0,
+                ..LayoutStyle::default()
+            })
+            .cursor(zelazo::ir::Cursor::ColResize)
+            .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / zoom));
+        let cell = fill(self.header_cell(
+            ti,
+            pre,
+            column.sort_key(),
+            &LayoutStyle {
+                grow: 1.0,
+                ..LayoutStyle::default()
+            },
+        ));
+        Element::container(format!("{pre}colhead-{index}"))
+            .layout(LayoutStyle {
+                direction: FlexDirection::Row,
+                align_items: Align::Stretch,
+                overflow_x: Overflow::Clip,
+                ..fixed(width)
+            })
+            .child(grab)
+            .child(cell)
+    }
+
+    pub(crate) fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
+        let sort = self.tab_at(ti).sort;
+        let arrow = (sort.key == key).then_some(if sort.descending { SORT_DOWN_ICON } else { SORT_UP_ICON });
+        let id = format!("{pre}sort-{}", key.index());
+        let name = match key {
+            SortKey::Modified if self.tab_at(ti).in_trash() => tr("Deleted"),
+            SortKey::Origin => self.location_title(ti),
+            _ => key.label(),
+        };
+        let label = name.to_owned();
+        let basis = if layout.grow > 0.0 {
+            Dimension::Px(0.0)
+        } else {
+            Dimension::Auto
+        };
+        Element::new(id.as_str(), Role::Button)
+            .named(label.clone())
+            .layout(LayoutStyle {
+                size: layout.size,
+                grow: layout.grow,
+                shrink: layout.shrink,
+                basis,
+                min_size: Size {
+                    width: if layout.grow > 0.0 {
+                        Dimension::Px(MIN_NAME_WIDTH * self.list_zoom())
+                    } else {
+                        Dimension::Auto
+                    },
+                    height: Dimension::Auto,
+                },
+                direction: FlexDirection::Row,
+                align_items: Align::Center,
+                padding: Edges::symmetric(if key == SortKey::Starred { STAR_HEADER_PAD } else { 6.0 }, 0.0),
+                overflow_x: Overflow::Clip,
+                ..LayoutStyle::default()
+            })
+            .style(Style {
+                foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE)),
+                ..Style::default()
+            })
+            .child(match key {
+                SortKey::Starred => icons::mono(format!("{id}-icon"), STAR_ICON_NAME, star_size(self.list_zoom())),
+                _ => Element::text(format!("{id}-label"), label).style(list_text_style()),
+            })
+            .with_children(arrow.map(|name| icons::mono(format!("{id}-arrow"), name, SORT_ARROW)))
+            .on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
+    }
+
+    pub(crate) fn list(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        let tab = self.tab_at(ti);
+        let files_key = files_key(ti);
+        let active = ti == self.active;
+        let pre = format!("t{ti}-");
+        let name_layout = LayoutStyle {
+            grow: 1.0,
+            ..LayoutStyle::default()
+        };
+        let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
+        cells.extend(self.location_header(ti));
+        cells.extend(
+            self.visible_columns()
+                .into_iter()
+                .map(|column| self.sized_header(ti, &pre, column)),
+        );
+        let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
+        let header = header
+            .map_node(|mut n| {
+                n.layout.padding = Edges::symmetric(0.0, 9.0);
+                n.layout.overflow_x = Overflow::Clip;
+                n
+            })
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenHeaderMenu(p.window_x, p.window_y)));
+        let mut list = virtual_list(cx, &files_key, tr("Files"), tab.len(), self.row_px);
+        if let Some(y) = tab.edge_scroll {
+            list = list.scroll_to(tab.reveal, y);
+        } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
+            let height = cx.viewport(&files_key).map_or(400.0, |s| s.height - 2.0);
+            let y = Tab::reveal_offset(row, self.row_px, cx.scroll(&files_key).y, height);
+            list = list.scroll_to(tab.reveal, y);
+        }
+        let mut rows = list
+            .build(|i| self.file_row(cx, ti, i))
+            .on_visible(move |range| Msg::GridVisible { tab: ti, range });
+        if let Some(ghost) = self.drag_ghost_for(ti) {
+            rows = rows.child(ghost);
+        }
+        if let Some(band) = self.band.filter(|_| active) {
+            rows = rows.child(crate::band::outline(&band, Self::pane_width(cx, ti)));
+        }
+        if let Some(menu) = self.key_menu_in(cx, ti) {
+            rows = rows.child(menu);
+        }
+        let pane_key = format!("{pre}files-pane");
+        let pane = Element::container(pane_key)
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                overflow_x: Overflow::Clip,
+                ..LayoutStyle::default()
+            })
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
+            .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
+            .on_files(drop_message);
+        let mut pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
+        if tab.in_trash() {
+            pane = pane.child(self.trash_bar(cx, ti));
+        }
+        match self.placeholder(cx, ti) {
+            Some(note) => pane.child(header).child(note),
+            None => pane.child(header).child(fill(rows)),
+        }
+    }
+
+    pub(crate) fn trash_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        let can_restore = !self.tab_at(ti).selected.is_empty();
+        row(
+            cx,
+            "trash-bar",
+            Space::Sm,
+            [
+                fill(zelazo::widgets::muted("trash-note", tr("Items in the trash"))),
+                button(cx, "trash-restore", tr("Restore"))
+                    .secondary()
+                    .disabled(!can_restore)
+                    .build::<Msg>()
+                    .on_press(Msg::RestoreSelected),
+                button(cx, "trash-empty", tr("Empty trash"))
+                    .danger()
+                    .on_press(Msg::EmptyTrash),
+            ],
+        )
+    }
+
+    fn file_row(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {
+        let tab = self.tab_at(ti);
+        let pre = format!("t{ti}-");
+        let active = ti == self.active;
+        let zoom = self.list_zoom();
+        let Some(entry) = tab.entry(index) else {
+            return Element::container(format!("{pre}row-empty-{index}"));
+        };
+        let selected = tab.selected.contains(&entry.path);
+        let cell = |key: &str, text: String, layout: LayoutStyle| {
+            Element::text(format!("{pre}row-{index}-{key}"), text)
+                .layout(LayoutStyle {
+                    align_items: Align::Center,
+                    ..layout
+                })
+                .style(list_text_style())
+        };
+        let expander = self.expander(tab, ti, index, entry, zoom);
+        let name = row(
+            cx,
+            &format!("{pre}row-{index}-namebox"),
+            Space::Sm,
+            expander.into_iter().chain([
+                self.row_art(&pre, index, entry, zoom),
+                // the middle goes, so a long name keeps its number and extension in sight, like Nautilus' list
+                fill(cell("name", display_name(entry.name()).into_owned(), LayoutStyle::default()).ellipsis_middle()),
+            ]),
+        )
+        .map_node(|mut n| {
+            n.layout.grow = 1.0;
+            n.layout.basis = Dimension::Px(0.0);
+            n.layout.align_items = Align::Center;
+            n.layout.min_size.width = Dimension::Px(MIN_NAME_WIDTH * self.list_zoom());
+            n
+        });
+        let mut element = Element::new(format!("{pre}row-{index}"), Role::ListItem)
+            .named(entry.name().to_owned())
+            .state(State {
+                selected,
+                ..State::default()
+            })
+            .layout(LayoutStyle {
+                direction: cx.row_direction(),
+                align_items: Align::Center,
+                gap: cx.space(Space::Xs),
+                padding: Edges::symmetric(0.0, cx.space(Space::Sm)),
+                overflow_x: Overflow::Clip,
+                size: Size {
+                    width: Dimension::Percent(100.0),
+                    height: Dimension::Px(self.row_px),
+                },
+                ..LayoutStyle::default()
+            });
+        let base = if selected {
+            zelazo::ir::tokens::color::SELECTION
+        } else if tab.cursor == Some(index) {
+            zelazo::ir::tokens::color::SURFACE_VARIANT
+        } else {
+            zelazo::ir::tokens::color::SURFACE
+        };
+        let landing = entry.is_dir() && self.drop_target == Some((ti, index));
+        element = element.style(Style {
+            fill: Some(Token::new(base)),
+            border: landing.then(|| Token::new(zelazo::ir::tokens::color::ACCENT)),
+            ..Style::default()
+        });
+        if entry.is_dir() {
+            element = element.on_hover(move |over| Msg::DropOver {
+                tab: ti,
+                row: index,
+                over,
+            });
+        }
+        element
+            .on_pointer_down(move |p| {
+                pane_msg(
+                    active,
+                    ti,
+                    Msg::RowDown {
+                        row: index,
+                        modifiers: p.modifiers,
+                        clicks: p.clicks,
+                        origin: (p.window_x - p.x, p.window_y - p.y),
+                    },
+                )
+            })
+            .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, Some(index))))
+            .on_middle_press(move |_| pane_msg(active, ti, Msg::MiddleClickRow(index)))
+            .on_press(pane_msg(active, ti, Msg::RowClick(index)))
+            .on_drag(crate::band::drag_handler(
+                active,
+                ti,
+                (0.0, index as f32 * self.row_px),
+                BandLayout::List { row_h: self.row_px },
+                crate::band_edge::Viewport::of(cx, &files_key(ti)),
+            ))
+            .on_drop(crate::band::drop_handler(
+                active,
+                ti,
+                (0.0, index as f32 * self.row_px),
+                BandLayout::List { row_h: self.row_px },
+                Self::pane_width(cx, ti),
+            ))
+            .child(name)
+            .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
+            .with_children(self.location_cell(ti, index, entry))
+            .with_children(self.visible_columns().into_iter().map(|column| {
+                let layout = column_layout(self.column_width(column) * zoom);
+                match column {
+                    Column::Starred => star_cell(
+                        format!("{pre}row-{index}-{}", column.key()),
+                        entry,
+                        self.starred.contains(&entry.path),
+                        zoom,
+                        layout,
+                    ),
+                    _ => cell(column.key(), self.cell_text(column, entry), layout),
+                }
+            }))
+    }
+
+    /// With expandable folders: the indent of the row's depth and an expander (an empty slot for a file, so names
+    /// line up).
+    /// The thumbnail of an image, PDF or video when it is ready (like Nautilus and Nemo lists), else the icon.
+    fn row_art(&self, pre: &str, index: usize, entry: &FileEntry, zoom: f32) -> Element<Msg> {
+        let size = (ICON as f32 * zoom).round() as u32;
+        let starred = self.starred.contains(&entry.path);
+        match self.thumbs.ready(&entry.path) {
+            Some(ready) => thumb_art::squared(&format!("{pre}row-{index}"), ready, size, starred),
+            None => icons::for_entry(format!("{pre}row-{index}-icon"), entry, size, starred),
+        }
+    }
+
+    fn expander(&self, tab: &Tab, ti: usize, index: usize, entry: &FileEntry, zoom: f32) -> Option<Element<Msg>> {
+        if !self.behavior.expandable || !tab.can_expand() {
+            return None;
+        }
+        let side = EXPANDER * zoom;
+        let indent = crate::expand::depth(&tab.current, &entry.path) as f32 * EXPANDER_INDENT * zoom;
+        let key = format!("t{ti}-row-{index}-expander");
+        let layout = LayoutStyle {
+            size: Size {
+                width: Dimension::Px(side),
+                height: Dimension::Px(side),
+            },
+            margin: Edges {
+                left: indent,
+                ..Edges::default()
+            },
+            shrink: 0.0,
+            align_items: Align::Center,
+            justify: Justify::Center,
+            ..LayoutStyle::default()
+        };
+        if !entry.is_dir() {
+            return Some(Element::container(key).layout(layout));
+        }
+        let open = tab.is_expanded(&entry.path);
+        let (icon, name) = if open {
+            (EXPANDER_OPEN_ICON, tr("Collapse"))
+        } else {
+            (EXPANDER_CLOSED_ICON, tr("Expand"))
+        };
+        Some(
+            Element::new(key.as_str(), Role::Button)
+                .named(name)
+                .state(State {
+                    expanded: Some(open),
+                    ..State::default()
+                })
+                .layout(layout)
+                .child(icons::mono(
+                    format!("{key}-icon"),
+                    icon,
+                    (EXPANDER_ICON as f32 * zoom).round() as u32,
+                ))
+                .on_press(pane_msg(
+                    ti == self.active,
+                    ti,
+                    Msg::ToggleExpand { tab: ti, row: index },
+                )),
+        )
+    }
+
+    pub(crate) fn cell_text(&self, column: Column, entry: &FileEntry) -> String {
+        match column {
+            Column::Starred => String::new(),
+            Column::Size if entry.is_dir() => self.folder_size_text(entry),
+            Column::Size => human_size(entry.size),
+            Column::Modified => self.behavior.date_format.text(entry.mtime),
+            Column::Kind => kind_text(entry.mime, entry.is_dir()),
+            Column::Permissions => crate::columns::permissions_text(entry),
+            Column::Owner => crate::columns::owner_text(entry),
+            Column::Group => crate::columns::group_text(entry),
+            Column::Created => entry
+                .created
+                .map_or_else(|| UNKNOWN_TIME.to_owned(), |time| self.behavior.date_format.text(time)),
+            Column::Accessed => self.behavior.date_format.text(entry.accessed),
+        }
+    }
+}

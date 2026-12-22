@@ -1,0 +1,413 @@
+use std::{fmt::Write as _, path::PathBuf, time::Duration};
+
+use zelazo::app::Task;
+
+use crate::{i18n::tr, tab::Tab};
+
+pub const MIN_COLUMN: f32 = 50.0;
+pub const MAX_COLUMN: f32 = 400.0;
+
+pub use crate::{
+    file_manager::FileManager,
+    msg::{Dialog, MenuState, Msg},
+};
+
+pub(crate) const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
+/// Below the XDG data folder, where the scripts of the item menu live.
+pub(crate) const SCRIPTS_SUBDIR: &str = "mykrut/scripts";
+
+impl FileManager {
+    pub fn tab(&self) -> &Tab {
+        self.tabs
+            .get(self.active)
+            .or_else(|| self.tabs.first())
+            .expect("there is always a tab")
+    }
+
+    pub fn tab_at(&self, index: usize) -> &Tab {
+        self.tabs.get(index).unwrap_or_else(|| self.tab())
+    }
+
+    pub fn tab_mut(&mut self) -> &mut Tab {
+        let index = if self.active < self.tabs.len() { self.active } else { 0 };
+        self.tabs.get_mut(index).expect("there is always a tab")
+    }
+
+    pub(crate) fn rebuild_all(&mut self) {
+        let shown = self.shown();
+        for tab in &mut self.tabs {
+            tab.rebuild(&shown);
+        }
+    }
+
+    pub fn reload_all(&mut self) -> Task<Msg> {
+        self.trash_full = crate::places::trash_has_items();
+        // these listings already see every change the watcher reported so far (mostly our own operation's)
+        self.watch_dirty.clear();
+        Task::batch(self.tabs.iter_mut().map(Tab::load))
+    }
+
+    pub fn status(&self) -> String {
+        let mut text = self.tab().status();
+        if crate::mock::is_mock() {
+            text.insert_str(0, tr("MOCK MODE | "));
+        }
+        if let Some(error) = &self.error {
+            return error.clone();
+        }
+        if let Some(deleting) = self.deleting_text() {
+            let _ = write!(text, " | {deleting}");
+        } else if let Some(note) = &self.status_note {
+            let _ = write!(text, " | {note}");
+        }
+        text
+    }
+
+    pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
+        let depth = self.undo_stack.len();
+        let theme = self.apply_msg(msg);
+        let offer = self.offer_undo(depth);
+        Task::batch([theme, self.text_theme_task(), self.details_thumbnail(), offer])
+    }
+
+    fn apply_msg(&mut self, msg: Msg) -> Task<Msg> {
+        if matches!(
+            msg,
+            Msg::Go(_)
+                | Msg::Back
+                | Msg::Forward
+                | Msg::Up
+                | Msg::Home
+                | Msg::Refresh
+                | Msg::NewTab
+                | Msg::SelectTab(_)
+        ) {
+            self.error = None;
+        }
+        match msg {
+            Msg::Go(path) => return self.tab_mut().navigate(path, true),
+            Msg::OpenLocation => {
+                let target = match self.tab().selected_entries().as_slice() {
+                    [only] => only
+                        .path
+                        .parent()
+                        .map(|parent| (parent.to_path_buf(), only.path.clone())),
+                    _ => None,
+                };
+                let Some((folder, path)) = target else {
+                    return Task::none();
+                };
+                let task = self.tab_mut().navigate(folder, true);
+                self.tab_mut().locate = Some(path);
+                return task;
+            }
+            Msg::Back => return self.tab_mut().go_back(),
+            Msg::Forward => return self.tab_mut().go_forward(),
+            Msg::Up => return self.tab_mut().go_up(),
+            Msg::Home => {
+                if let Some(home) = dirs::home_dir() {
+                    return self.tab_mut().navigate(home, true);
+                }
+            }
+            Msg::Refresh => {
+                self.trash_full = crate::places::trash_has_items();
+                let current = self.tab().current.clone();
+                self.watch_dirty.remove(&current);
+                return self.tab_mut().load();
+            }
+            Msg::Preview(preview) => self.preview(preview),
+            Msg::WindowSizeTick => return self.window_tick(),
+            Msg::Listed {
+                tab,
+                token,
+                result,
+                free_space,
+            } => return self.listed(tab, token, result, free_space),
+            Msg::SubListed { .. } | Msg::ToggleExpand { .. } => return self.apply_expand(msg),
+            Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, entries),
+            Msg::ShowHidden(value) => {
+                self.show_hidden = value;
+                self.rebuild_all();
+                self.persist();
+                return self.pump_thumbnails();
+            }
+            Msg::SortBy(key) => {
+                let shown = self.shown();
+                let tab = self.tab_mut();
+                tab.sort = tab.sort.clicked(key);
+                tab.rebuild(&shown);
+                let (folder, sort) = (tab.current.clone(), tab.sort);
+                self.folder_sorts.insert(folder, sort);
+                self.persist();
+                return self.pump_thumbnails();
+            }
+            Msg::RowDown { .. } => {
+                let task = self.apply_pointer(&msg);
+                self.save_follow_selection();
+                return task;
+            }
+            Msg::Band { .. }
+            | Msg::BandEdgeTick
+            | Msg::BandEnd
+            | Msg::TabHover { .. }
+            | Msg::PlaceHover { .. }
+            | Msg::BookmarkSlotHover(_)
+            | Msg::DropOver { .. }
+            | Msg::SpringOpen { .. }
+            | Msg::SpringTab(_)
+            | Msg::DragEnd { .. }
+            | Msg::DragOutEnded(_)
+            | Msg::BackgroundDown => return self.apply_pointer(&msg),
+            Msg::OpenMenu(x, y, row) => {
+                self.open_menu(x, y, row);
+                return self.probe_clipboard();
+            }
+            Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
+            Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
+            Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
+            Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
+            Msg::WindowFocused(focused) => self.window_focus(focused),
+            Msg::ChooserAccept | Msg::ChooserCancel | Msg::ChooserName(_) | Msg::ChooserFocus => {
+                return self.apply_chooser(&msg);
+            }
+            Msg::TrashSelected => return self.trash_selected(),
+            Msg::MenuPick(index) => return self.pick_menu(index),
+            Msg::Menu(input) => return self.menu_input(input),
+            Msg::PathEdited(text) => return self.path_edited(text),
+            Msg::PathSuggested(id, found) => self.path_suggested(id, found),
+            Msg::PathSuggestStep(down) => self.path_suggest_step(down),
+            Msg::PathSuggestOpen(index) => {
+                if let Some(path) = self.tab().suggest.path(index) {
+                    return self.tab_mut().navigate(path, true);
+                }
+            }
+            Msg::CompletePath => return self.complete_path(),
+            Msg::EditPath => {
+                let tab = self.tab_mut();
+                tab.editing_path = true;
+                tab.path_text = tab.current.display().to_string();
+                tab.suggest = crate::path_suggest::Suggestions::default();
+                return Task::focus(crate::pane_bar::PATH_FIELD);
+            }
+            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
+                return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
+            }
+            Msg::PathSubmit(text) => {
+                let path = PathBuf::from(self.path_to_open(&text).trim());
+                if path.is_dir() {
+                    return self.tab_mut().navigate(path, true);
+                }
+                self.error = Some(crate::i18n::trf(
+                    "Not a folder: {path}",
+                    &[("path", &path.display().to_string())],
+                ));
+                self.tab_mut().editing_path = false;
+            }
+            Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
+            Msg::StartNewFile => return self.start_name_dialog(Dialog::NewFile, tr("New file.txt").to_owned(), false),
+            Msg::StartNewFolder => return self.start_name_dialog(Dialog::NewFolder, tr("New folder").to_owned(), true),
+            Msg::StartNewFolderWith => return self.start_new_folder_with(),
+            Msg::FolderWithDone { folder, op } => return self.folder_with_done(folder, op),
+            Msg::StartRename
+            | Msg::Extract
+            | Msg::ExtractNeedsPassword { .. }
+            | Msg::MakeLink
+            | Msg::StartCompress
+            | Msg::StartBulkRename => return self.apply_start(msg),
+            Msg::Bulk(change) => self.apply_bulk(change),
+            Msg::DialogInput(text) => {
+                self.dialog_text = text;
+                self.refresh_bulk_preview();
+            }
+            Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
+            Msg::CompressPassword(text) => self.compress_password = text,
+            Msg::DialogOk => return self.confirm_dialog(),
+            Msg::RenameStep(forward) => return self.rename_step(forward),
+            Msg::TypeAheadDone => self.type_ahead_done(),
+            Msg::ShowPassword(shown) => self.password_shown = shown,
+            Msg::ConnectRecent(uri) => return self.connect_recent_picked(uri),
+            Msg::DialogCancel => self.dialog = None,
+            Msg::Finished(result) => {
+                match result {
+                    Ok(note) => self.status_note = Some(note),
+                    Err(e) => {
+                        // a note like "Mounting ..." is over once its task failed
+                        self.status_note = None;
+                        self.error = Some(e);
+                    }
+                }
+                return self.reload_all();
+            }
+            Msg::SelectAll => self.tab_mut().select_all(),
+            Msg::InvertSelection => self.tab_mut().invert_selection(),
+            Msg::StartSelectPattern => self.start_dialog(Dialog::SelectPattern, String::new()),
+            Msg::NewTab
+            | Msg::CloseTab(_)
+            | Msg::TabMenu(..)
+            | Msg::ReopenTab
+            | Msg::OpenInBackgroundTab(_)
+            | Msg::MiddleClickRow(_)
+            | Msg::SelectTab(_)
+            | Msg::MoveTab { .. }
+            | Msg::CycleTab(_)
+            | Msg::ToggleSplit => return self.apply_tabs(msg),
+            Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
+            Msg::HistoryMenu(x, y, direction) => self.open_history_menu(x, y, direction),
+            Msg::Nop => {}
+            Msg::CopyPath => return self.copy_paths_as_text(),
+            Msg::SidebarResize(px) => {
+                self.sidebar_px = px.clamp(120.0, 500.0);
+                self.persist();
+            }
+            Msg::SplitResize(ratio) => self.split_ratio = ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
+            Msg::Activate(tab, inner) => {
+                if tab < self.tabs.len() {
+                    self.set_active(tab);
+                }
+                return self.apply(*inner);
+            }
+            Msg::Notifying(ended, inner) => return self.notify_inner(ended, *inner),
+            Msg::ToggleView | Msg::SetViewMode(_) => {
+                let tab = self.tab_mut();
+                tab.mode = match msg {
+                    Msg::SetViewMode(mode) => mode,
+                    _ => tab.mode.toggled(),
+                };
+                let (folder, mode) = (tab.current.clone(), tab.mode);
+                self.folder_views.insert(folder, mode);
+                self.default_view = mode;
+                self.persist();
+                return Task::batch([
+                    self.pump_thumbnails(),
+                    Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick),
+                ]);
+            }
+            Msg::GridVisible { tab, range } => {
+                if let Some(tab) = self.tabs.get_mut(tab) {
+                    tab.visible = range;
+                }
+                // the rename popover sits on its row only while that row is in the visible range
+                let reads_range = self.dialog.is_some();
+                return self.pump_keeping_view(reads_range);
+            }
+            Msg::ThumbTick => return self.pump_keeping_view(false),
+            Msg::ToggleDetails => {
+                self.show_details = !self.show_details;
+                self.persist();
+            }
+            Msg::ToggleSidebar => {
+                self.show_sidebar = !self.show_sidebar;
+                self.persist();
+            }
+            Msg::OpenSelected => return self.open_selected(),
+            Msg::DirCounted(_) | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
+            Msg::ThumbReady { path, ready } => {
+                self.thumbs.finished(path, ready);
+                return self.pump_thumbnails();
+            }
+            Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.apply_zoom(&msg),
+            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
+                return self.apply_undo(msg);
+            }
+            Msg::ShowAbout => self.start_dialog(Dialog::About, String::new()),
+            Msg::OpenSettings
+            | Msg::OpenSettingsAt(_)
+            | Msg::CloseSettings
+            | Msg::SettingsPage(_)
+            | Msg::SetThemeMode(_)
+            | Msg::SetSystemAccent(_)
+            | Msg::SetThumbSize(_)
+            | Msg::SetItemSize(_)
+            | Msg::SetColumn(..)
+            | Msg::SetIconStyle(_)
+            | Msg::SetLanguage(_)
+            | Msg::SetMenuBar(_)
+            | Msg::ResizeColumn(..) => {
+                return self.apply_settings(&msg);
+            }
+            Msg::SetSingleClick(_)
+            | Msg::SetFoldersFirst(_)
+            | Msg::SetTyping(_)
+            | Msg::SetExpandable(_)
+            | Msg::SetGridCaption(_)
+            | Msg::GridCaptionMenu(_)
+            | Msg::SetDateFormat(_)
+            | Msg::SetRestoreTabs(_)
+            | Msg::RestoreSession
+            | Msg::RowClick(_) => {
+                return self.apply_behavior(&msg);
+            }
+            Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),
+            Msg::MenuBar(input) => return self.apply_menu_bar(input),
+            Msg::ApplyTheme => {
+                return self.theme_task();
+            }
+            Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab | Msg::OpenInNewWindow => {
+                return self.apply_places(msg);
+            }
+            Msg::SearchOpen
+            | Msg::SearchClose
+            | Msg::ShowRecent
+            | Msg::ShowStarred
+            | Msg::SearchEdited(_)
+            | Msg::SearchKind(_)
+            | Msg::SearchDate(_)
+            | Msg::SearchSize(_)
+            | Msg::SearchContents(_)
+            | Msg::SearchStart { .. }
+            | Msg::SearchBatch { .. }
+            | Msg::SearchDone { .. } => return self.apply_search(msg),
+            Msg::SetAutoRefresh(_) | Msg::WatchChanged(_) | Msg::WatchRefresh => return self.apply_watch(msg),
+            Msg::DevicesTick
+            | Msg::DevicesChanged
+            | Msg::EjectDevice(_)
+            | Msg::DevicesListed(_)
+            | Msg::OpenDevice(_)
+            | Msg::UnmountDevice(_)
+            | Msg::MountImage
+            | Msg::UnlockNeedsPassword { .. }
+            | Msg::DeviceMounted(_) => return self.apply_devices(msg),
+            Msg::RemoteOpen(_)
+            | Msg::StartConnect
+            | Msg::StartNetwork
+            | Msg::NetworkScanned(_)
+            | Msg::NetworkOpen(_)
+            | Msg::RemoveServer(_)
+            | Msg::EditServer(_)
+            | Msg::RemotePassword(..)
+            | Msg::RemoteMountDone { .. } => {
+                return self.apply_remote(msg);
+            }
+            Msg::ShowOpenWith
+            | Msg::CloseOpenWith
+            | Msg::OpenWithPick(_)
+            | Msg::OpenWithDefault(_)
+            | Msg::OpenWithCommand(_)
+            | Msg::OpenWithQuery(_)
+            | Msg::OpenWithStep(_)
+            | Msg::OpenWithRun => return self.apply_open_with(msg),
+            Msg::Pick(pick) => return self.apply_pick(pick),
+            Msg::Tree(msg) => return self.apply_tree(msg),
+            Msg::Recent(msg) => return self.apply_recent(msg),
+            Msg::Star(star) => return self.apply_star(star),
+            Msg::StarPath(path, star) => return self.star_paths(&[path], star),
+            Msg::DetailsMedia { path, rows } => self.details_media.probed(&path, rows),
+            Msg::Keys(msg) => return self.apply_keys(msg),
+            Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
+            Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return Task::quit(),
+            Msg::ShowProperties
+            | Msg::CloseProperties
+            | Msg::PropsOpenLocation
+            | Msg::PropsRename
+            | Msg::PropsMode(..)
+            | Msg::PropsApplyMode
+            | Msg::PropsCount(..)
+            | Msg::Props(_) => return self.apply_props(&msg),
+            Msg::TogglePreview | Msg::StepPreview(_) | Msg::ClosePreview | Msg::PreviewLoaded(..) => {
+                return self.apply_preview(msg);
+            }
+            other => return self.apply_transfer(other),
+        }
+        Task::none()
+    }
+}

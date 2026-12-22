@@ -1,16 +1,15 @@
 //! Pure-Rust media metadata probing for the Properties dialog.
 //!
 //! Cheap, header-only reads:
-//! * **Image** — pixel dimensions (`image::image_dimensions`) + a curated set of
-//!   EXIF tags (`kamadak-exif`).
-//! * **Audio / Video** — tags + stream properties via `lofty` (covers the common
+//! * **Image** - pixel dimensions (`imagia::info`) + a curated set of
+//!   EXIF tags (`imagia::read_exif`).
+//! * **Audio / Video** - tags + stream properties via `lofty` (covers the common
 //!   containers it supports; MP4-family video yields duration/tags too).
 //!
 //! Anything we can't read leaves the row list empty, and the caller then hides
 //! the media section rather than showing a blank tab.
 
-use std::path::Path;
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MediaKind {
@@ -71,53 +70,86 @@ fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
         }
     }
     if let Some(g) = mime_guess::from_path(path).first() {
-        return from(g.essence_str());
+        let k = from(g.essence_str());
+        if k != MediaKind::None {
+            return k;
+        }
     }
-    MediaKind::None
+    let decoded_by_imagia = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .and_then(imagia::Format::from_extension)
+        .is_some_and(imagia::Format::is_enabled);
+    if decoded_by_imagia {
+        MediaKind::Image
+    } else {
+        MediaKind::None
+    }
+}
+
+/// The start of a file read for its size; formats without a size header are decoded from it.
+const DIMENSIONS_READ_LIMIT: u64 = 1 << 20;
+
+fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
+    use std::io::Read;
+    let mut head = Vec::new();
+    std::fs::File::open(path)
+        .ok()?
+        .take(DIMENSIONS_READ_LIMIT)
+        .read_to_end(&mut head)
+        .ok()?;
+    let info = imagia::info(&head).ok()?;
+    Some((info.width, info.height))
+}
+
+/// EXIF is read from the whole file because RAW and TIFF keep it anywhere.
+const EXIF_READ_LIMIT: u64 = 64 << 20;
+
+fn format_exposure(seconds: f64) -> String {
+    if seconds > 0.0 && seconds < 1.0 {
+        format!("1/{:.0} s", 1.0 / seconds)
+    } else {
+        format!("{seconds:.1} s")
+    }
 }
 
 fn image_rows(path: &Path) -> Vec<(String, String)> {
     let mut rows = Vec::new();
-    if let Ok((w, h)) = image::image_dimensions(path) {
-        rows.push(("Dimensions".to_string(), format!("{w} × {h}")));
+    if let Some((w, h)) = image_dimensions(path) {
+        rows.push(("Dimensions".to_string(), format!("{w} x {h}")));
     }
-    if let Ok(file) = std::fs::File::open(path) {
-        let mut buf = std::io::BufReader::new(&file);
-        if let Ok(exif) = exif::Reader::new().read_from_container(&mut buf) {
-            use exif::{In, Tag};
-            let wanted = [
-                (Tag::Make, "Camera make"),
-                (Tag::Model, "Camera model"),
-                (Tag::LensModel, "Lens"),
-                (Tag::DateTimeOriginal, "Taken"),
-                (Tag::ExposureTime, "Exposure"),
-                (Tag::FNumber, "Aperture"),
-                (Tag::PhotographicSensitivity, "ISO"),
-                (Tag::FocalLength, "Focal length"),
-                (Tag::Orientation, "Orientation"),
-                (Tag::Software, "Software"),
-            ];
-            for (tag, label) in wanted {
-                if let Some(field) = exif.get_field(tag, In::PRIMARY) {
-                    let value = field.display_value().with_unit(&exif).to_string();
-                    let value = value.trim().trim_matches('"').to_string();
-                    if !value.is_empty() {
-                        rows.push((label.to_string(), value));
-                    }
-                }
+    let Ok(bytes) = imagia::read_file(path, EXIF_READ_LIMIT) else {
+        return rows;
+    };
+    if let Ok(Some(exif)) = imagia::read_exif(&bytes) {
+        let mut push = |label: &str, value: Option<String>| {
+            if let Some(v) = value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty()) {
+                rows.push((label.to_owned(), v));
             }
-        }
+        };
+        push("Camera make", exif.make());
+        push("Camera model", exif.model());
+        push("Lens", exif.lens_model());
+        push("Taken", exif.date_time_original());
+        push("Exposure", exif.exposure_time().map(format_exposure));
+        push("Aperture", exif.f_number().map(|f| format!("f/{f:.1}")));
+        push("ISO", exif.iso().map(|v| v.to_string()));
+        push("Focal length", exif.focal_length().map(|f| format!("{f:.0} mm")));
+        push("Orientation", exif.orientation().map(|v| v.to_string()));
+        push("Software", exif.software());
     }
     rows
 }
 
 fn tag_rows(path: &Path) -> Vec<(String, String)> {
-    use lofty::file::{AudioFile, TaggedFileExt};
-    use lofty::probe::Probe;
-    use lofty::tag::Accessor;
+    use lofty::{
+        file::{AudioFile, TaggedFileExt},
+        probe::Probe,
+        tag::Accessor,
+    };
 
     let mut rows = Vec::new();
-    let Ok(tagged) = Probe::open(path).and_then(|p| p.read()) else {
+    let Ok(tagged) = Probe::open(path).and_then(lofty::probe::Probe::read) else {
         return rows;
     };
 
@@ -172,6 +204,7 @@ mod tests {
         assert_eq!(classify(Path::new("song.mp3"), None), MediaKind::Audio);
         assert_eq!(classify(Path::new("clip.mp4"), None), MediaKind::Video);
         assert_eq!(classify(Path::new("notes.txt"), None), MediaKind::None);
+        assert_eq!(classify(Path::new("scan.j2k"), None), MediaKind::Image);
     }
 
     #[test]
@@ -186,5 +219,68 @@ mod tests {
         let info = probe(Path::new("/etc/hostname"), Some("text/plain"));
         assert_eq!(info.kind, MediaKind::None);
         assert!(info.rows.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod exif_tests {
+    use imagia::{ColorType, Encode, Image, Subsampling};
+
+    use super::*;
+
+    #[test]
+    fn exif_rows_come_from_imagia() {
+        let image = Image::from_u8(16, 16, ColorType::Rgb, vec![120; 16 * 16 * 3]).unwrap();
+        let jpeg = image
+            .encode(Encode::Jpeg {
+                quality: 90,
+                subsampling: Subsampling::S420,
+            })
+            .unwrap();
+        let tagged = imagia::edit_exif(&jpeg, |exif| {
+            exif.set("Make", "ACME")?;
+            exif.set("LensModel", "Kit 18-55")?;
+            exif.set("Software", "mykrut test")
+        })
+        .unwrap()
+        .into_owned();
+        let path = crate::test_support::scratch_dir("exif").join("tagged.jpg");
+        std::fs::write(&path, tagged).unwrap();
+        let rows = image_rows(&path);
+        let _ = std::fs::remove_file(&path);
+        assert!(
+            rows.contains(&("Camera make".to_owned(), "ACME".to_owned())),
+            "{rows:?}"
+        );
+        assert!(rows.contains(&("Lens".to_owned(), "Kit 18-55".to_owned())), "{rows:?}");
+        assert!(
+            rows.contains(&("Software".to_owned(), "mykrut test".to_owned())),
+            "{rows:?}"
+        );
+        assert!(rows.iter().any(|(k, v)| k == "Dimensions" && v.contains("16")));
+    }
+
+    #[test]
+    fn a_webp_larger_than_what_is_read_for_its_size_still_has_dimensions() {
+        let (width, height) = (900_u32, 700_u32);
+        let mut state = 0x9E37_79B9_u32;
+        let noise = (0..width * height * 3)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                state as u8
+            })
+            .collect();
+        let webp = Image::from_u8(width, height, ColorType::Rgb, noise)
+            .unwrap()
+            .encode(Encode::Webp)
+            .unwrap();
+        assert!(webp.len() > DIMENSIONS_READ_LIMIT as usize, "{} bytes", webp.len());
+        let path = crate::test_support::scratch_dir("webp-size").join("noise.webp");
+        std::fs::write(&path, webp).unwrap();
+        let dimensions = image_dimensions(&path);
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(dimensions, Some((width, height)));
     }
 }

@@ -1,0 +1,161 @@
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json a/Cargo.toml hayro/Cargo.toml
+--- a/Cargo.toml	2006-07-24 03:21:28.000000000 +0200
++++ b/Cargo.toml	2026-12-21 22:16:19.771851744 +0100
+@@ -39,10 +39,6 @@
+ name = "hayro"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "render"
+-path = "examples/render.rs"
+-
+ [dependencies.ab_glyph_rasterizer]
+ version = "0.1.10"
+ features = ["std"]
+@@ -62,23 +58,18 @@
+ [dependencies.kurbo]
+ version = "0.13.0"
+ 
+-[dependencies.pic-scale]
+-version = "0.7.12"
+-features = [
+-    "neon",
+-    "sse",
+-    "avx",
+-]
++[dependencies.imagia]
++version = "0.3"
+ default-features = false
++features = ["resize"]
+ 
+ [dependencies.rustc-hash]
+ version = "2"
+ 
+ [dependencies.vello_cpu]
+-version = "0.4"
++version = "0.5"
+ features = [
+     "std",
+-    "png",
+     "u8_pipeline",
+ ]
+ default-features = false
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json a/src/image.rs hayro/src/image.rs
+--- a/src/image.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/image.rs	2026-12-21 22:16:19.667344004 +0100
+@@ -3,15 +3,23 @@
+ use hayro_interpret::util::x_y_advances;
+ use hayro_interpret::{FillRule, ImageData, ImageDrawProps, LumaData, Paint, RgbData};
+ use kurbo::{Affine, Rect};
+-use pic_scale::{
+-    ImageSize, ImageStore, ImageStoreMut, PicScaleError, Resampling, ResamplingFunction, Scaler,
+-};
++use imagia::ColorType;
++use imagia::ops::Filter;
+ use std::sync::Arc;
+ use vello_cpu::peniko::{Compose, Fill, ImageQuality, ImageSampler, Mix};
+ use vello_cpu::{Image, ImageSource, Mask, PixelMetadata, Pixmap, peniko};
+ 
+ // Hermite has no negative weights, so resampled premultiplied color never exceeds alpha.
+-pub(super) const RESAMPLING_FUNCTION: ResamplingFunction = ResamplingFunction::Hermite;
++pub(super) const RESAMPLING_FUNCTION: Filter = Filter::Hermite;
++
++/// Patched for mykrut: resampling goes through imagia instead of pic-scale.
++pub(crate) struct Scaler(Filter);
++
++impl Scaler {
++    pub(crate) fn new(filter: Filter) -> Self {
++        Self(filter)
++    }
++}
+ 
+ #[derive(Clone, Copy)]
+ enum ImagePixelFormat {
+@@ -578,61 +586,20 @@
+     new_height: u32,
+     pixel_format: ImagePixelFormat,
+ ) -> Vec<u8> {
+-    match pixel_format {
+-        ImagePixelFormat::Luma => resize_image_data_impl::<1>(
+-            scaler,
+-            data,
+-            src_width,
+-            src_height,
+-            new_width,
+-            new_height,
+-            |scaler, source_size, target_size| {
+-                scaler.plan_planar_resampling(source_size, target_size)
+-            },
+-        ),
+-        ImagePixelFormat::Rgb => resize_image_data_impl::<3>(
+-            scaler,
+-            data,
+-            src_width,
+-            src_height,
+-            new_width,
+-            new_height,
+-            |scaler, source_size, target_size| scaler.plan_rgb_resampling(source_size, target_size),
+-        ),
+-        ImagePixelFormat::PremultipliedRgba => resize_image_data_impl::<4>(
+-            scaler,
+-            data,
+-            src_width,
+-            src_height,
+-            new_width,
+-            new_height,
+-            |scaler, source_size, target_size| {
+-                scaler.plan_rgba_resampling(source_size, target_size, false)
+-            },
+-        ),
+-    }
+-}
+-
+-fn resize_image_data_impl<const N: usize>(
+-    scaler: &Scaler,
+-    data: Vec<u8>,
+-    src_width: u32,
+-    src_height: u32,
+-    new_width: u32,
+-    new_height: u32,
+-    plan: impl FnOnce(&Scaler, ImageSize, ImageSize) -> Result<Arc<Resampling<u8, N>>, PicScaleError>,
+-) -> Vec<u8> {
+-    let source_size = ImageSize::new(src_width as usize, src_height as usize);
+-    let target_size = ImageSize::new(new_width as usize, new_height as usize);
+-    let src =
+-        ImageStore::<u8, N>::from_slice(&data, src_width as usize, src_height as usize).unwrap();
+-    let mut out = vec![0; new_width as usize * new_height as usize * N];
+-    let mut dst =
+-        ImageStoreMut::<u8, N>::from_slice(&mut out, new_width as usize, new_height as usize)
+-            .unwrap();
+-    let plan = plan(scaler, source_size, target_size).unwrap();
+-    plan.resample(&src, &mut dst).unwrap();
+-    out
++    let color = match pixel_format {
++        ImagePixelFormat::Luma => ColorType::Gray,
++        ImagePixelFormat::Rgb => ColorType::Rgb,
++        ImagePixelFormat::PremultipliedRgba => ColorType::Rgba,
++    };
++    let out_len = new_width as usize * new_height as usize * color.channels();
++    imagia::Image::from_u8(src_width, src_height, color, data)
++        .and_then(|image| image.resize_premultiplied(new_width, new_height, scaler.0))
++        .ok()
++        .and_then(|image| match image.into_pixels() {
++            imagia::Pixels::U8(out) => Some(out),
++            imagia::Pixels::U16(_) => None,
++        })
++        .unwrap_or_else(|| vec![0; out_len])
+ }
+ 
+ fn downscale_with_alpha<const N: usize>(
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json a/src/lib.rs hayro/src/lib.rs
+--- a/src/lib.rs	2006-07-24 03:21:28.000000000 +0200
++++ b/src/lib.rs	2026-12-21 22:16:19.667399713 +0100
+@@ -44,7 +44,7 @@
+ use hayro_interpret::{BlendMode, Context, DrawMode, DrawProps, ImageDrawProps, SoftMask};
+ use hayro_interpret::{ClipPath, interpret_page};
+ use kurbo::{Affine, BezPath, Rect};
+-use pic_scale::Scaler;
++use crate::image::Scaler;
+ use rustc_hash::FxHashMap;
+ use std::cell::RefCell;
+ use std::ops::RangeInclusive;

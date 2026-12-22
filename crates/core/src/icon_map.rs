@@ -13,7 +13,7 @@ pub fn icon_for_entry(entry: &FileEntry) -> &'static str {
         return "folder";
     }
 
-    if let Some(mime) = entry.mime.as_deref() {
+    if let Some(mime) = entry.mime {
         return icon_for_mime(mime);
     }
 
@@ -34,7 +34,12 @@ pub fn icon_for_mime(mime: &str) -> &'static str {
         | "application/x-xz"
         | "application/x-7z-compressed"
         | "application/vnd.rar"
-        | "application/x-rar" => "archive",
+        | "application/x-rar"
+        | "application/x-compressed-tar"
+        | "application/x-bzip2-compressed-tar"
+        | "application/x-xz-compressed-tar"
+        | "application/x-zstd-compressed-tar"
+        | "application/zstd" => "archive",
         "application/x-executable" | "application/x-sharedlib" => "executable",
         "inode/directory" => "folder",
         _ => "file-generic",

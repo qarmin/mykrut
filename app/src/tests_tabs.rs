@@ -1,0 +1,210 @@
+use std::fs;
+
+use zelazo::app::{Key, Modifiers};
+
+use crate::{
+    menu_bar_ui::Command,
+    model::Msg,
+    tab::ViewMode,
+    tests::{fixture, harness, wait_for},
+};
+
+#[test]
+fn ctrl_shift_t_reopens_the_closed_tab_in_its_place_with_its_history() {
+    let dir = fixture("reopen-tab");
+    let mut h = harness(&dir);
+    assert!(Command::ReopenTab.item(h.app()).disabled);
+    h.send(Msg::NewTab);
+    h.send(Msg::Go(dir.join("sub")));
+    h.send(Msg::ToggleView);
+    wait_for(&mut h, "sub listed", |app| !app.tab().loading);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    h.send(Msg::CloseTab(1));
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2);
+    assert!(!Command::ReopenTab.item(h.app()).disabled);
+    h.press_key(
+        Key::Char('t'),
+        Modifiers {
+            ctrl: true,
+            shift: true,
+            ..Modifiers::NONE
+        },
+    )
+    .unwrap();
+    wait_for(&mut h, "reopened tab listed", |app| !app.tab().loading);
+    assert_eq!(h.app().tabs.len(), 3);
+    assert_eq!(h.app().active, 1);
+    let tab = h.app().tab();
+    assert_eq!(tab.current, dir.join("sub"));
+    assert_eq!(tab.back, vec![dir.clone()]);
+    assert_eq!(tab.mode, ViewMode::Grid);
+    assert!(h.app().closed_tabs.is_empty());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::ReopenTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3, "nothing left to reopen");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_middle_click_on_a_folder_opens_it_in_a_background_tab() {
+    let dir = fixture("middle-tab");
+    let mut h = harness(&dir);
+    let row = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        h.app().tab().entries().position(|e| e.name() == name).unwrap()
+    };
+    let file = row(&h, "a.txt");
+    h.middle_click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1, "a file opens no tab");
+    let folder = row(&h, "sub");
+    h.middle_click(format!("t0-row-{folder}").as_str()).unwrap();
+    wait_for(&mut h, "background tab listed", |app| {
+        app.tabs.get(1).is_some_and(|t| !t.loading)
+    });
+    assert_eq!(h.app().active, 0, "the current tab stays in front");
+    assert_eq!(h.app().tabs[1].current, dir.join("sub"));
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.middle_click("place-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    assert_eq!(h.app().active, 0);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn tab_keys_of_other_file_managers_switch_and_move_tabs_and_f9_hides_the_sidebar() {
+    let dir = fixture("tab-keys");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    h.press_key(Key::PageDown, Modifiers::CTRL).unwrap();
+    assert_eq!(h.app().active, 0, "Ctrl+PageDown wraps to the first tab");
+    h.press_key(Key::PageUp, Modifiers::CTRL).unwrap();
+    assert_eq!(h.app().active, 2);
+    let id = h.app().tab().id;
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Modifiers::NONE
+    };
+    h.press_key(Key::PageUp, ctrl_shift).unwrap();
+    assert_eq!(h.app().active, 1, "Ctrl+Shift+PageUp moves the tab left");
+    assert_eq!(h.app().tab().id, id);
+    h.press_key(Key::Char('1'), Modifiers::ALT).unwrap();
+    assert_eq!(h.app().active, 0);
+
+    h.rect("place-0").unwrap();
+    h.press_key(Key::F(9), Modifiers::NONE).unwrap();
+    h.settle();
+    h.rect("place-0").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::F(9), Modifiers::NONE).unwrap();
+    h.settle();
+    h.rect("place-0").unwrap();
+
+    h.press_key(Key::Char('q'), Modifiers::CTRL).unwrap();
+    assert!(h.take_quit());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_tab_label_closes_on_a_middle_click_and_its_menu_closes_the_others() {
+    let dir = fixture("tab-menu");
+    let mut h = harness(&dir);
+    for _ in 0..3 {
+        h.send(Msg::NewTab);
+    }
+    h.send(Msg::Go(dir.join("sub")));
+    wait_for(&mut h, "four tabs", |app| app.tabs.len() == 4 && !app.tab().loading);
+    h.middle_click("tab-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+
+    h.context_click("tab-1").unwrap();
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let others = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::Tab(crate::tab_menu::TabCommand::CloseOthers, 1))
+        .unwrap();
+    assert_eq!(h.text("context-menu-item-0-label").as_deref(), Some("New tab"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::MenuPick(others));
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1);
+    assert_eq!(h.app().active, 0);
+    h.rect("tab-strip").unwrap_err();
+
+    h.send(Msg::ReopenTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2, "closed tabs can be reopened");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn ctrl_enter_opens_the_folder_in_a_tab_alt_down_enters_it_and_ctrl_shift_c_copies_the_path() {
+    let dir = fixture("open-keys");
+    let mut h = harness(&dir);
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Modifiers::NONE
+    };
+    h.press_key(Key::Char('c'), ctrl_shift).unwrap();
+    h.settle();
+    assert_eq!(
+        h.clipboard().as_deref(),
+        Some(dir.to_str().unwrap()),
+        "nothing selected: the folder"
+    );
+    let row = h.app().tab().entries().position(|e| e.name() == "sub").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.press_key(Key::Char('c'), ctrl_shift).unwrap();
+    h.settle();
+    assert_eq!(h.clipboard().as_deref(), Some(dir.join("sub").to_str().unwrap()));
+    assert_eq!(
+        Command::CopyPath.item(h.app()).shortcut.as_deref(),
+        Some("Ctrl+Shift+C")
+    );
+
+    h.press_key(Key::Enter, Modifiers::CTRL).unwrap();
+    wait_for(&mut h, "new tab listed", |app| {
+        app.tabs.len() == 2 && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    h.press_key(Key::Down, Modifiers::ALT).unwrap();
+    wait_for(&mut h, "entered", |app| !app.tab().loading);
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    assert_eq!(h.app().tabs.len(), 2);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_plus_at_the_end_of_the_tab_strip_opens_a_new_tab() {
+    let dir = fixture("tab-plus");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2);
+    h.click(crate::view::NEW_TAB_BUTTON).unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    assert_eq!(h.app().active, 2, "the new tab is the active one");
+    let strip = h.rect("tab-strip").unwrap();
+    let plus = h.rect(crate::view::NEW_TAB_BUTTON).unwrap();
+    let last = h.rect("tab-2").unwrap();
+    assert!(plus.x >= last.x + last.width, "after the last tab");
+    assert!(plus.x + plus.width <= strip.x + strip.width + 0.5);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

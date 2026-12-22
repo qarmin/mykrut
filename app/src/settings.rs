@@ -1,7 +1,7 @@
 //! Persisted user settings (theme, view mode, hidden toggle, sort).
 //!
 //! Lives at `$XDG_CONFIG_HOME/fm/data/settings.toml`. Missing / malformed file
-//! is treated as "use defaults" — we never panic on user data.
+//! is treated as "use defaults" - we never panic on user data.
 
 use std::path::PathBuf;
 
@@ -12,8 +12,14 @@ use tracing::{debug, warn};
 pub struct PersistedSettings {
     #[serde(default = "default_true")]
     pub dark_theme: bool,
+    /// Light or dark as the desktop prefers; `dark_theme` keeps the fixed choice for when this is turned off.
+    #[serde(default)]
+    pub follow_system_theme: bool,
+    /// The accent color of the desktop instead of the theme's own.
+    #[serde(default)]
+    pub system_accent: bool,
     /// 0=list, 1=gallery. View mode is decoupled from element size since
-    /// v0.2 — old configs with values 1..4 are migrated to gallery+item_size.
+    /// v0.2 - old configs with values 1..4 are migrated to `gallery+item_size`.
     #[serde(default)]
     pub view_mode: u8,
     /// Discrete element-size step shared by list + gallery (1..=7, default 3).
@@ -21,28 +27,80 @@ pub struct PersistedSettings {
     pub item_size: u8,
     #[serde(default)]
     pub show_hidden: bool,
+    /// Grid item size in pixels (64..=256).
+    #[serde(default = "default_grid_px")]
+    pub grid_px: u32,
+    /// Row height of the list view in logical pixels.
+    #[serde(default = "default_list_row_px")]
+    pub list_row_px: f32,
     /// 0=name, 1=size, 2=mtime, 3=kind
     #[serde(default)]
     pub sort_key: u8,
     /// 0=asc, 1=desc
     #[serde(default)]
     pub sort_order: u8,
-    /// EXPERIMENTAL: watch for filesystem changes in the current folder and
-    /// reload automatically. Off by default - enabling it may cause extra CPU
-    /// usage or missed events on some systems. Keeping it off is also what makes
-    /// the app stay efficient with large directories.
+    /// Folders ordered differently from the default: path to (key, order) as `sort_key` and `sort_order`.
     #[serde(default)]
-    pub auto_refresh: bool,
+    pub folder_sorts: std::collections::BTreeMap<String, (u8, u8)>,
+    /// The view last chosen in a folder: path to `view_mode`.
+    #[serde(default)]
+    pub folder_views: std::collections::BTreeMap<String, u8>,
+    /// Watch the shown folders (inotify) and reload them when they change, like Nautilus and Nemo. A new key: the
+    /// old `auto_refresh` was off by default and saved as such in every settings file.
+    #[serde(default = "default_true")]
+    pub watch_folders: bool,
+    #[serde(default = "default_true")]
+    pub show_menu_bar: bool,
+    #[serde(default)]
+    pub details_pane: bool,
+    #[serde(default = "default_true")]
+    pub show_sidebar: bool,
+    #[serde(default)]
+    pub single_click: bool,
+    #[serde(default = "default_true")]
+    pub folders_first: bool,
+    #[serde(default)]
+    pub expandable_folders: bool,
+    /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
+    #[serde(default)]
+    pub executable_scripts: u8,
+    /// What a letter typed in a folder does, `behavior::Typing` index: 0=select a matching name, 1=start a search.
+    #[serde(default)]
+    pub typing: u8,
+    /// The line under a name in the grid view, `GridCaption` index: 0=nothing, 1=size, 2=modified, 3=type.
+    #[serde(default)]
+    pub grid_caption: u8,
+    /// How the list writes dates, `DateFormat` index: 0=short (Today 10:21), 1=full (2026-12-22 10:21).
+    #[serde(default)]
+    pub date_format: u8,
+    /// Item counts of folders in the Size column, `Reach` index: 0=local folders only, 1=all, 2=never.
+    #[serde(default)]
+    pub count_items: u8,
+    /// Which folders get thumbnails, `Reach` index like `count_items`.
+    #[serde(default)]
+    pub thumbnails: u8,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
+    /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
+    #[serde(default)]
+    pub window_maximized: bool,
+    /// The sidebar shows the folder tree instead of the places.
+    #[serde(default)]
+    pub sidebar_tree: bool,
     #[serde(default = "default_sidebar_width")]
     pub sidebar_width: u32,
+    /// Share of the width the left pane takes in the split view.
+    #[serde(default = "default_split_ratio")]
+    pub split_ratio: f32,
     /// Generated-thumbnail resolution: 0=Normal 1=Large 2=X-Large 3=XX-Large.
     #[serde(default = "default_thumb_size")]
     pub thumb_size: u8,
-    /// Icon style: 0=monochrome (default), 1=colored.
+    /// File icon style, `IconStyle` index: 0=colored (default), 1=monochrome, 2=system theme.
     #[serde(default)]
     pub icon_style: u8,
+    /// `LanguageChoice` setting: 0 follows the system locale, then 1 + the language index.
+    #[serde(default)]
+    pub language: u8,
     /// List-view column visibility (Name is always shown).
     #[serde(default = "default_true")]
     pub col_size_visible: bool,
@@ -50,11 +108,45 @@ pub struct PersistedSettings {
     pub col_modified_visible: bool,
     #[serde(default = "default_true")]
     pub col_kind_visible: bool,
+    #[serde(default)]
+    pub col_permissions_visible: bool,
+    #[serde(default)]
+    pub col_owner_visible: bool,
+    #[serde(default)]
+    pub col_group_visible: bool,
+    #[serde(default)]
+    pub col_starred_visible: bool,
+    #[serde(default)]
+    pub col_created_visible: bool,
+    #[serde(default)]
+    pub col_accessed_visible: bool,
+    /// Widths in pixels of the columns in `columns::Column::index` order; older files have only the first ones.
+    #[serde(default = "default_col_widths")]
+    pub col_widths: Vec<f32>,
     /// Upper bound on RAM held by loaded thumbnails, in MiB. Once reached, more
     /// images simply stop loading (they fall back to the generic icon) so a
     /// folder with thousands of large images can't exhaust memory. 0 = no cap.
     #[serde(default = "default_thumb_mem_budget_mb")]
     pub thumb_mem_budget_mb: u32,
+    /// Commands typed in the "Open with" dialog, most recent first.
+    #[serde(default)]
+    pub custom_commands: Vec<String>,
+    /// Reopen the tabs of the last session when started without a folder.
+    #[serde(default)]
+    pub restore_tabs: bool,
+    /// The folders of the open tabs while `restore_tabs` is on, see `session::Session`.
+    #[serde(default)]
+    pub session_tabs: Vec<String>,
+    #[serde(default)]
+    pub session_active: usize,
+    #[serde(default)]
+    pub session_split: Option<[usize; 2]>,
+}
+
+pub fn default_col_widths() -> Vec<f32> {
+    crate::columns::Column::BY_INDEX
+        .map(crate::columns::Column::default_width)
+        .to_vec()
 }
 
 fn default_thumb_mem_budget_mb() -> u32 {
@@ -63,6 +155,22 @@ fn default_thumb_mem_budget_mb() -> u32 {
 
 fn default_thumb_size() -> u8 {
     2 // X-Large (512px) — matches the previous hard-coded value
+}
+
+pub const DEFAULT_GRID_PX: u32 = 128;
+
+fn default_list_row_px() -> f32 {
+    crate::view::ROW_HEIGHT
+}
+
+fn default_grid_px() -> u32 {
+    DEFAULT_GRID_PX
+}
+
+pub const DEFAULT_SPLIT_RATIO: f32 = 0.5;
+
+fn default_split_ratio() -> f32 {
+    DEFAULT_SPLIT_RATIO
 }
 
 fn default_sidebar_width() -> u32 {
@@ -85,26 +193,74 @@ impl Default for PersistedSettings {
     fn default() -> Self {
         Self {
             dark_theme: true,
+            follow_system_theme: false,
+            system_accent: false,
             view_mode: 0,
             item_size: default_item_size(),
             show_hidden: false,
+            grid_px: default_grid_px(),
+            list_row_px: default_list_row_px(),
             sort_key: 0,
             sort_order: 0,
-            auto_refresh: false,
+            folder_sorts: std::collections::BTreeMap::new(),
+            folder_views: std::collections::BTreeMap::new(),
+            watch_folders: true,
+            show_menu_bar: true,
+            show_sidebar: true,
+            details_pane: false,
+            single_click: false,
+            folders_first: true,
+            expandable_folders: false,
+            executable_scripts: 0,
+            typing: 0,
+            grid_caption: 0,
+            date_format: 0,
+            count_items: 0,
+            thumbnails: 0,
             window_size: default_window_size(),
+            window_maximized: false,
             sidebar_width: default_sidebar_width(),
+            sidebar_tree: false,
+            split_ratio: default_split_ratio(),
             thumb_size: default_thumb_size(),
             icon_style: 0,
+            language: 0,
             col_size_visible: true,
             col_modified_visible: true,
             col_kind_visible: true,
+            col_permissions_visible: false,
+            col_owner_visible: false,
+            col_group_visible: false,
+            col_starred_visible: false,
+            col_created_visible: false,
+            col_accessed_visible: false,
+            col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
+            custom_commands: Vec::new(),
+            restore_tabs: false,
+            session_tabs: Vec::new(),
+            session_active: 0,
+            session_split: None,
         }
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_CONFIG: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The XDG config home; tests give every test thread its own so parallel tests cannot see each other's settings.
+pub fn config_home() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = TEST_CONFIG.with(|c| c.borrow().clone()) {
+        return Some(dir);
+    }
+    dirs::config_dir()
+}
+
 fn settings_path() -> Option<PathBuf> {
-    let dir = dirs::config_dir()?.join("mykrut").join("data");
+    let dir = config_home()?.join("mykrut").join("data");
     Some(dir.join("settings.toml"))
 }
 

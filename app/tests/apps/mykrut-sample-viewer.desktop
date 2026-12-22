@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Exec=true %F
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/svg+xml;

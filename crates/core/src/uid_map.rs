@@ -1,11 +1,10 @@
 //! UID/GID → name resolver via /etc/passwd + /etc/group, lazily cached.
 //!
-//! Pure Rust — no `libc::getpwuid` bindings. The file is read once on first
+//! Pure Rust - no `libc::getpwuid` bindings. The file is read once on first
 //! access, then never again (Unix user databases are effectively static for a
 //! running process).
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::{collections::HashMap, sync::OnceLock};
 
 static USERS: OnceLock<HashMap<u32, String>> = OnceLock::new();
 static GROUPS: OnceLock<HashMap<u32, String>> = OnceLock::new();
@@ -23,9 +22,7 @@ fn parse_passwd_like(text: &str) -> HashMap<u32, String> {
 }
 
 fn load(path: &str) -> HashMap<u32, String> {
-    std::fs::read_to_string(path)
-        .map(|t| parse_passwd_like(&t))
-        .unwrap_or_default()
+    std::fs::read_to_string(path).map_or_else(|_| HashMap::new(), |t| parse_passwd_like(&t))
 }
 
 pub fn user_name(uid: u32) -> Option<String> {

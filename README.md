@@ -1,29 +1,37 @@
 # mykrut
 
-A fast, modern file manager for Linux, built with Rust and Slint.
+A fast, modern file manager for Linux, built with Rust and [zelazo](https://github.com/qarmin/zelazo) (images via [imagia](https://github.com/qarmin/imagia)).
 
 The design was heavily inspired by [Nemo](https://github.com/linuxmint/nemo), which covered almost all my needs perfectly. The main pain points that led me to write my own: occasional crashes, icon flickering on mixed-DPI setups with multiple monitors, and very slow thumbnail rendering when browsing directories with thousands of images.
 
-> **Linux only.** The app uses zbus (UDisks2), MTP and inotify - no Windows/macOS support is planned.
+> **Linux only.** The app uses udisks, MTP and inotify - no Windows/macOS support is planned.
 
 <div align="center"><img src="https://github.com/user-attachments/assets/36fe3429-0eb1-4375-a55c-f47ae69343eb" alt="screenshoot" width="800" /></div>
 
+<div align="center"><img src="docs/screenshot.png" alt="zelazo rewrite" width="800" /></div>
+
 ## Features
 
-- Two-pane split view - independent tabs, history and listing per pane, resizable divider
-- Tabs with per-tab history (back/forward/up)
-- Grid and list views with resizable/toggleable columns, independent icon/row size scrubber
-- Places sidebar - Computer/Places/Devices/Bookmarks, with per-device disk-usage bar
-- Device support - UDisks2 mounting via zbus, MTP device detection
-- File operations - copy, move, delete/trash, rename, bulk rename with template patterns
-- Archives - compress and extract common formats
-- Search, properties (with deep directory size counting), bulk-open confirmation
-- Bookmarks, monochrome/colored icon sets, dark mode
-- **No automatic folder watching by default** - this is intentional: it keeps the app lean and fast even in directories with thousands of files. An opt-in filesystem watcher exists as an experimental setting.
+Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing):
+
+- Tabs with per-tab history, and a two-pane split view (F3) with a draggable divider; Shift+F5 / Shift+F6 copy or move the selection into the other pane
+- List view (toggleable columns) and grid view with asynchronous imagia thumbnails under a memory budget
+- Places sidebar with bookmarks and a devices section (lsblk + udisksctl, usage bars, mount and unmount)
+- Copy, cut, paste running side by side in a progress panel (speed, time left, pause, cancel) with conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
+- Archives - extract here, compress to zip/7z/tar
+- Recursive search by name or contents with type, date and size filters, recently used files, select by pattern, properties (with deep directory size counting), open with (installed applications, default application)
+- New documents from `~/Templates`, user scripts from `~/.local/share/mykrut/scripts` (Nautilus and Nemo scripts work), Nemo actions (`.nemo_action` files), Tab completion in the location field
+- Rubber band and file drags scroll the pane at its edge, folders and tabs spring open under dragged files; files dropped from other applications are copied into the current folder
+- Dark and light theme, keyboard navigation with type-to-find
+- A file chooser for scripts and program-running portal backends: `mykrut --choose file|files|folder|save [--save-name NAME] [--choose-filter "*.png; *.jpg"]` prints the chosen paths on stdout, one per line, and exits with an error when cancelled
+- Shown folders follow changes made elsewhere (inotify; a big folder reloads at most every 2 s, without flashing a partial listing), switchable in the settings
+
+Performance numbers (100k file folder, thumbnails) are in `docs/results/PERFORMANCE.md`; notes on external dependencies (mainly zelazo and imagia) from this port are in `docs/EXTERNAL_DEPS.md`.
 
 ## Build & run
 
 ```bash
+# needs a recent stable Rust (imagia requires 1.99) and the zelazo and imagia checkouts next to this repository (../zelazo, ../imagia)
 cargo build --release
 # binary: target/release/mykrut
 ```
@@ -33,6 +41,8 @@ Or with `just`:
 ```bash
 just run     # debug
 just runr    # release
+just mock    # safe sandbox on generated sample data, touches no real files (also: --mock, MYKRUT_MOCK=1; just mockr for release)
+just run-mock-huge 50000    # mock plus a bookmarked folder of 50000 valid images (Pictures/huge_images), made once in tmp/mock/huge-images
 ```
 
 ### Release binaries (Linux, portable)
@@ -45,6 +55,8 @@ rustup target add x86_64-unknown-linux-gnu
 just binaries   # output: binaries/linux_mykrut
 ```
 
+To get mykrut into the application menu with its icon, install the binary (`cargo install --path app`) and run `just install-desktop` (desktop entry and icon under `~/.local/share`).
+
 ## License
 
 GPL-3.0-only - see [LICENSE](LICENSE)
@@ -52,3 +64,8 @@ GPL-3.0-only - see [LICENSE](LICENSE)
 ---
 
 > **Note:** this project was developed with AI assistance (Claude Code).
+
+## Documentation
+
+- [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+- [`docs/DECISIONS.md`](docs/DECISIONS.md)

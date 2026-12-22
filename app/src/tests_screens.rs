@@ -1,0 +1,165 @@
+use std::path::{Path, PathBuf};
+
+use zelazo::{
+    ir::EventKind,
+    test::{Explore, Pose, PoseSweep},
+};
+
+use crate::{
+    screens,
+    tests::{harness, isolate_cache},
+    tests_explore::set_jail,
+};
+
+fn sandbox(name: &str) -> (PathBuf, PathBuf) {
+    isolate_cache();
+    let root = crate::tests::test_root().join(format!("mykrut-screens-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let home = root.join("home").join("user");
+    std::fs::create_dir_all(&home).unwrap();
+    crate::mock::populate(&root, &home).unwrap();
+    // The bundled test fonts have no CJK glyphs, so that name would be a missing-glyph diagnostic wherever it is visible.
+    for entry in std::fs::read_dir(home.join("Documents")).unwrap().flatten() {
+        if !entry.file_name().to_string_lossy().is_ascii() {
+            std::fs::remove_file(entry.path()).unwrap();
+        }
+    }
+    (root, home)
+}
+
+fn unnamed_clickables(h: &mut zelazo::test::Harness<crate::model::FileManager>) -> Vec<String> {
+    h.tree()
+        .unwrap()
+        .nodes
+        .iter()
+        .filter(|n| n.visible && n.listens.contains(&EventKind::Press))
+        .filter(|n| n.name.is_none() && n.text.is_none())
+        .filter(|n| !n.key.as_str().contains("-row-") && !n.key.as_str().contains("-cell-"))
+        .map(|n| format!("{} ({:?})", n.key.as_str(), n.role))
+        .collect()
+}
+
+#[test]
+fn every_screen_has_no_diagnostics_and_a_name_on_every_clickable_node() {
+    let (root, home) = sandbox("static");
+    let mut problems = Vec::new();
+    for screen in screens::all() {
+        let mut h = harness(&home);
+        screen.show(&mut h, &home);
+        let diagnostics = h.diagnostics().unwrap();
+        if !diagnostics.is_empty() {
+            problems.push(format!("{}: {diagnostics:?}", screen.id));
+        }
+        let unnamed = unnamed_clickables(&mut h);
+        if !unnamed.is_empty() {
+            problems.push(format!("{}: unnamed {unnamed:?}", screen.id));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn screen_ids_are_unique_and_found() {
+    let mut ids: Vec<_> = screens::all().map(|s| s.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), screens::all().count());
+    assert!(screens::all().all(|s| screens::find(s.id).is_some()));
+    assert!(screens::find("no-such-screen").is_none());
+}
+
+#[test]
+fn the_explorer_survives_the_screens_inside_a_jail() {
+    let (root, home) = sandbox("explore");
+    set_jail(Some(root.clone()));
+    for id in [
+        screens::id::LIST,
+        screens::id::GRID,
+        screens::id::SPLIT,
+        screens::id::CONFLICT,
+        screens::id::COPY_TO,
+        screens::id::COPY_TO_NEW,
+        screens::id::SETTINGS,
+        screens::id::PROPERTIES_CHECKSUM,
+        screens::id::BULK_REPLACE,
+        screens::id::LIST_COLUMNS,
+        screens::id::NEW_FOLDER_WITH,
+        screens::id::DETAILS_PANE,
+        crate::screens_edit::id::GRID_CAPTIONS,
+        crate::screens_empty::id::SEARCH_NONE,
+        crate::screens_empty::id::EMPTY_HIDDEN,
+        screens::id::CONNECT,
+        // last: its mode switch saves the sidebar mode for the screens built after it
+        screens::id::SIDE_TREE,
+    ] {
+        let mut h = harness(&home);
+        screens::find(id).unwrap().show(&mut h, &home);
+        let plan = Explore::new(7)
+            .steps(60)
+            .blind_percent(0)
+            .themes(crate::settings_ui::both_themes())
+            .keep_going()
+            .max_seconds(30);
+        let report = h.explore(&plan).unwrap();
+        assert!(report.passed(), "{id}: {}\n{report:#?}", report.summary());
+    }
+    set_jail(None);
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(Path::new("/").exists());
+}
+
+#[test]
+fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
+    let (root, home) = sandbox("poses");
+    set_jail(Some(root.clone()));
+    for id in [
+        screens::id::LIST,
+        screens::id::SETTINGS,
+        screens::id::SETTINGS_VIEWS,
+        screens::id::SETTINGS_BEHAVIOR,
+        screens::id::SETTINGS_SHORTCUTS,
+        screens::id::RUN_SCRIPT,
+        screens::id::CONFLICT,
+        screens::id::PROPERTIES,
+        screens::id::PROPERTIES_PERMISSIONS,
+        screens::id::PROPERTIES_OPEN_WITH,
+        screens::id::PROPERTIES_CHECKSUM,
+        screens::id::BULK_RENAME,
+        screens::id::BULK_REPLACE,
+        screens::id::BULK_CASE,
+        screens::id::COPY_TO,
+        screens::id::COPY_TO_NEW,
+        screens::id::SIDE_TREE,
+        screens::id::SIDE_TREE_MENU,
+        screens::id::SIDE_TREE_DROP,
+        screens::id::LIST_COLUMNS,
+        screens::id::HEADER_MENU,
+        screens::id::PROPERTIES_FOLDER_PERMISSIONS,
+        screens::id::WINDOW_FRAME,
+        screens::id::STARRED,
+        screens::id::NEW_FOLDER_WITH,
+        screens::id::PROPERTIES_MULTI_PERMISSIONS,
+        screens::id::GRID_STARRED,
+        screens::id::DETAILS_PANE,
+        crate::screens_edit::id::GRID_CAPTIONS,
+        screens::id::DETAILS_IMAGE,
+        crate::screens_edit::id::PROPERTIES_FOLDER,
+        crate::screens_edit::id::PATH_SUGGEST,
+        crate::screens_empty::id::SEARCH_NONE,
+        crate::screens_empty::id::EMPTY_HIDDEN,
+        crate::screens_edit::id::LIST_THUMBNAILS,
+    ] {
+        let mut h = harness(&home);
+        screens::find(id).unwrap().show(&mut h, &home);
+        let report = h
+            .sweep_poses(&PoseSweep {
+                poses: vec![Pose::Hovered, Pose::Focused],
+                ..PoseSweep::default()
+            })
+            .unwrap();
+        assert!(report.problems().is_empty(), "{id}: {:#?}", report.problems());
+    }
+    set_jail(None);
+    let _ = std::fs::remove_dir_all(&root);
+}

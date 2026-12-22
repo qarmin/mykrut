@@ -1,0 +1,376 @@
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-22 07:56:27.410024999 +0100
++++ b/Cargo.toml	2026-12-22 07:56:27.416916755 +0100
+@@ -33,26 +33,21 @@
+     "images",
+ ]
+ images = [
+-    "dep:zune-jpeg",
++    "std",
++    "dep:imagia",
+     "dep:hayro-ccitt",
+     "dep:hayro-jbig2",
+-    "dep:hayro-jpeg2000",
+ ]
+ std = [
+     "hayro-ccitt?/std",
+     "hayro-jbig2?/std",
+-    "hayro-jpeg2000?/std",
+     "dep:rustc-hash",
+-    "zune-jpeg?/std",
+ ]
+ unsafe = [
+     "std",
+     "dep:zlib-rs",
+     "dep:memchr",
+     "hayro-jbig2?/simd",
+-    "hayro-jpeg2000?/simd",
+-    "zune-jpeg?/x86",
+-    "zune-jpeg?/neon",
+ ]
+ 
+ [lib]
+@@ -73,11 +68,6 @@
+ optional = true
+ default-features = false
+ 
+-[dependencies.hayro-jpeg2000]
+-version = "0.6.0"
+-optional = true
+-default-features = false
+-
+ [dependencies.memchr]
+ version = "2.8.0"
+ features = ["alloc"]
+@@ -85,7 +75,7 @@
+ default-features = false
+ 
+ [dependencies.miniz_oxide]
+-version = "0.8"
++version = "0.9"
+ features = ["with-alloc"]
+ default-features = false
+ 
+@@ -102,10 +92,11 @@
+ optional = true
+ default-features = false
+ 
+-[dependencies.zune-jpeg]
+-version = "0.5"
++[dependencies.imagia]
++version = "0.3"
+ optional = true
+ default-features = false
++features = ["jpeg", "jpeg2000"]
+ 
+ [dev-dependencies.aes]
+ version = "0.8.4"
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/filter/dct.rs b/src/filter/dct.rs
+--- a/src/filter/dct.rs	2026-12-22 07:56:27.412552728 +0100
++++ b/src/filter/dct.rs	2026-12-22 07:56:27.417791454 +0100
+@@ -2,12 +2,13 @@
+ use crate::object::dict::keys::COLOR_TRANSFORM;
+ use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
+ use alloc::borrow::Cow;
+-use core::num::NonZeroU32;
+-use zune_jpeg::zune_core::bytestream::ZCursor;
+-use zune_jpeg::zune_core::colorspace::ColorSpace;
+-use zune_jpeg::zune_core::colorspace::ColorSpace::CMYK;
+-use zune_jpeg::zune_core::options::DecoderOptions;
++use imagia::YccOutput;
+ 
++/// The Adobe marker's transform flag of a YCCK stream.
++const ADOBE_YCCK: u8 = 2;
++
++// The samples come from imagia's `decode_jpeg_components` with the meaning zune-jpeg's output had here: gray, RGB
++// (YCbCr converted unless `ColorTransform` is 0), and four or more components as stored.
+ pub(crate) fn decode(
+     data: &[u8],
+     params: &Dict<'_>,
+@@ -20,48 +21,20 @@
+     // Some JPEGs have bogus oversized dimensions, so patch them from the image dictionary.
+     let data = maybe_patch_jpeg_dimensions(data, image_params)?;
+ 
+-    let options = DecoderOptions::default()
+-        .set_max_width(u16::MAX as usize)
+-        .set_max_height(u16::MAX as usize);
+-    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&*data), options);
+-    decoder.decode_headers().ok()?;
+-
++    let multiband = image_params
++        .num_components
++        .is_some_and(|num_components| !matches!(num_components, 1 | 3 | 4));
+     let color_transform = params.get::<u8>(COLOR_TRANSFORM);
+-    let input_color_space = decoder.input_colorspace().unwrap();
+-
+-    let mut out_colorspace = if let Some(num_components) = image_params.num_components
+-        && !matches!(num_components, 1 | 3 | 4)
+-    {
+-        ColorSpace::MultiBand(NonZeroU32::new(num_components as u32)?)
++    let ycc = if !multiband && color_transform.is_none_or(|c| c == 1) {
++        YccOutput::Rgb
+     } else {
+-        match input_color_space {
+-            ColorSpace::YCbCr => {
+-                if color_transform.is_none_or(|c| c == 1) {
+-                    ColorSpace::RGB
+-                } else {
+-                    ColorSpace::YCbCr
+-                }
+-            }
+-            ColorSpace::RGB | ColorSpace::RGBA => ColorSpace::RGB,
+-            ColorSpace::Luma | ColorSpace::LumaA => ColorSpace::Luma,
+-            // TODO: Find test case with color transform on cmyk
+-            CMYK => CMYK,
+-            ColorSpace::YCCK => ColorSpace::YCCK,
+-            _ => ColorSpace::RGB,
+-        }
++        YccOutput::Stored
+     };
++    let mut decoded = imagia::decode_jpeg_components(&data, ycc).ok()?;
+ 
+-    // In case image had APP14 marker, we might have to override the colorspace.
+-    if input_color_space == CMYK && decoder.info().unwrap().components == 3 {
+-        out_colorspace = ColorSpace::RGB;
+-    }
+-
+-    decoder.set_options(DecoderOptions::default().jpeg_set_out_colorspace(out_colorspace));
+-    let mut decoded = decoder.decode().ok()?;
+-
+-    if out_colorspace == ColorSpace::YCCK {
++    if decoded.components == 4 && decoded.adobe_transform == Some(ADOBE_YCCK) {
+         // See <https://github.com/mozilla/pdf.js/blob/69595a29192b7704733404a42a2ebb537601117b/src/core/jpg.js#L1331>
+-        for c in decoded.chunks_mut(4) {
++        for c in decoded.data.chunks_mut(4) {
+             let y = c[0] as f32;
+             let cb = c[1] as f32;
+             let cr = c[2] as f32;
+@@ -71,25 +44,23 @@
+         }
+     }
+ 
+-    let width = decoder.dimensions().unwrap().0 as u32;
+-    let height = decoder.dimensions().unwrap().1 as u32;
+-
++    let color_space = match decoded.components {
++        _ if multiband => None,
++        1 => Some(ImageColorSpace::Gray),
++        3 => Some(ImageColorSpace::Rgb),
++        4 => Some(ImageColorSpace::Cmyk),
++        _ => None,
++    };
+     let image_data = ImageData {
+         alpha: None,
+-        color_space: match out_colorspace {
+-            ColorSpace::RGB | ColorSpace::YCbCr => Some(ImageColorSpace::Rgb),
+-            ColorSpace::Luma => Some(ImageColorSpace::Gray),
+-            ColorSpace::YCCK | CMYK => Some(ImageColorSpace::Cmyk),
+-            ColorSpace::MultiBand(_) => None,
+-            _ => None,
+-        },
++        color_space,
+         bits_per_component: 8,
+-        width,
+-        height,
++        width: decoded.width,
++        height: decoded.height,
+     };
+ 
+     Some(FilterResult {
+-        data: Cow::Owned(decoded),
++        data: Cow::Owned(decoded.data),
+         image_data: Some(image_data),
+     })
+ }
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/filter/jpx.rs b/src/filter/jpx.rs
+--- a/src/filter/jpx.rs	2026-12-22 07:56:27.412652806 +0100
++++ b/src/filter/jpx.rs	2026-12-22 07:56:27.417845545 +0100
+@@ -4,130 +4,87 @@
+ use alloc::borrow::Cow;
+ use alloc::vec;
+ use alloc::vec::Vec;
+-use hayro_jpeg2000::{ColorSpace, DecodeSettings};
++use imagia::{Jpeg2000Colour, Jpeg2000Request};
+ 
+-impl ImageColorSpace {
+-    fn num_components(&self) -> u8 {
+-        match self {
+-            Self::Gray => 1,
+-            Self::Rgb => 3,
+-            Self::Cmyk => 4,
+-            Self::Unknown(num) => *num,
+-        }
+-    }
+-}
++const OUTPUT_BITS: u8 = 8;
+ 
+ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterResult<'static>> {
+-    use crate::object::stream::ImageColorSpace;
+-
+-    let settings = DecodeSettings {
+-        resolve_palette_indices: false,
+-        strict: false,
+-        target_resolution: params.target_dimension,
+-        cancel: None,
++    let request = Jpeg2000Request {
++        fit: params.target_dimension,
++        resolve_palette: false,
++        colour_channels: params.num_components.filter(|_| !params.is_indexed),
+     };
+-
+-    let image = params
+-        .num_components
+-        .filter(|_| !params.is_indexed)
+-        .and_then(|channels| hayro_jpeg2000::Image::from_codestream(data, channels, &settings).ok())
+-        .or_else(|| hayro_jpeg2000::Image::new(data, &settings).ok())?;
+-
+-    let width = image.width();
+-    let height = image.height();
++    let image = imagia::decode_jpeg2000_components(data, request).ok()?;
++    let cs = match image.colour {
++        Jpeg2000Colour::Gray => ImageColorSpace::Gray,
++        Jpeg2000Colour::Rgb => ImageColorSpace::Rgb,
++        Jpeg2000Colour::Cmyk => ImageColorSpace::Cmyk,
++        Jpeg2000Colour::Other(n) => ImageColorSpace::Unknown(n),
++    };
++    let colour_channels = image.colour.channels();
++    if image.planes.len() < colour_channels + usize::from(image.has_alpha) {
++        return None;
++    }
++    // Palette indices keep their precision; everything else is scaled to 8 bits, as hayro-jpeg2000 gave it.
+     let bpc = if params.is_indexed {
+-        image.original_bit_depth()
++        image.precision
+     } else {
+-        8
++        OUTPUT_BITS
+     };
+-    let cs = match image.color_space() {
+-        ColorSpace::Gray => ImageColorSpace::Gray,
+-        ColorSpace::RGB => ImageColorSpace::Rgb,
+-        ColorSpace::CMYK => ImageColorSpace::Cmyk,
+-        ColorSpace::Unknown { num_channels } => ImageColorSpace::Unknown(*num_channels),
+-        ColorSpace::Icc {
+-            num_channels: num_components,
+-            ..
+-        } => match num_components {
+-            1 => ImageColorSpace::Gray,
+-            3 => ImageColorSpace::Rgb,
+-            4 => ImageColorSpace::Cmyk,
+-            _ => return None,
+-        },
++    let max = (1_u32 << image.precision) - 1;
++    let sample = |v: u16| {
++        if bpc == image.precision {
++            u32::from(v)
++        } else {
++            (u32::from(v) * 255 + max / 2) / max
++        }
+     };
+-    let has_alpha = image.has_alpha();
+-    let mut decoder_context = hayro_jpeg2000::DecoderContext::default();
+-    let bitmap = image.decode(&mut decoder_context).ok()?.data_u8().ok()?;
+-
+-    let (mut data, mut alpha) = if !has_alpha {
+-        (bitmap, None)
++    let width = image.width as usize;
++    let data = pack(&image.planes[..colour_channels], width, bpc, sample)?;
++    let alpha = if image.has_alpha {
++        Some(pack(&image.planes[colour_channels..=colour_channels], width, bpc, sample)?)
+     } else {
+-        let total_channels = cs.num_components() + 1;
+-        let mut color_channels = Vec::with_capacity(
+-            (bitmap.len() / total_channels as usize) * cs.num_components() as usize,
+-        );
+-        let mut alpha_channel = Vec::with_capacity(bitmap.len() / total_channels as usize);
+-
+-        for sample in bitmap.chunks_exact(total_channels as usize) {
+-            let (alpha, color) = sample.split_last()?;
+-            alpha_channel.push(*alpha);
+-            color_channels.extend_from_slice(color);
+-        }
+-
+-        (color_channels, Some(alpha_channel))
++        None
+     };
+ 
+-    // The decoder always outputs 8 bits.
+-    if bpc != 8 {
+-        data = scale(&data, bpc, cs.num_components(), width, height)?;
+-        alpha = alpha.and_then(|alpha| scale(&alpha, bpc, cs.num_components(), width, height));
+-    }
+-
+     Some(FilterResult {
+         data: Cow::Owned(data),
+         image_data: Some(ImageData {
+             alpha,
+             color_space: Some(cs),
+             bits_per_component: bpc,
+-            width,
+-            height,
++            width: image.width,
++            height: image.height,
+         }),
+     })
+ }
+ 
+-fn scale(
+-    data: &[u8],
+-    bit_per_component: u8,
+-    num_components: u8,
+-    width: u32,
+-    height: u32,
+-) -> Option<Vec<u8>> {
+-    if bit_per_component == 0 || bit_per_component > 32 {
+-        return None;
++/// Interleaves `planes` row by row at `bits` per sample, each row starting on a byte.
++fn pack(planes: &[Vec<u16>], width: usize, bits: u8, sample: impl Fn(u16) -> u32) -> Option<Vec<u8>> {
++    let pixels = planes.first()?.len();
++    if bits == OUTPUT_BITS {
++        let mut out = vec![0; pixels * planes.len()];
++        for (c, plane) in planes.iter().enumerate() {
++            let column = out.iter_mut().skip(c).step_by(planes.len());
++            for (target, &v) in column.zip(plane) {
++                *target = sample(v) as u8;
++            }
++        }
++        return Some(out);
+     }
+-
+-    let div_factor = ((1 << 8) - 1) as f32;
+-    let mul_factor = ((1_u32 << bit_per_component) - 1) as f32;
+-
+-    let bits_per_row = (width as usize)
+-        .checked_mul(num_components as usize)?
+-        .checked_mul(bit_per_component as usize)?;
+-    let input_len = bits_per_row.div_ceil(8).checked_mul(height as usize)?;
+-    let mut input = vec![0; input_len];
+-    let mut writer = BitWriter::new(&mut input, bit_per_component)?;
+-    let components_per_row = (num_components as usize).checked_mul(width as usize)?;
+-
+-    for bytes in data.chunks_exact(components_per_row) {
+-        for byte in bytes {
+-            let scaled = ((*byte as f32 / div_factor) * mul_factor + 0.5) as u32;
+-            writer.write(scaled)?;
++    let height = pixels.checked_div(width)?;
++    let row_bytes = (width * planes.len() * usize::from(bits)).div_ceil(8);
++    let mut out = vec![0; row_bytes.checked_mul(height)?];
++    let mut writer = BitWriter::new(&mut out, bits)?;
++    for y in 0..height {
++        for i in y * width..(y + 1) * width {
++            for plane in planes {
++                writer.write(sample(plane[i]))?;
++            }
+         }
+-
+         writer.align();
+     }
+-
+-    let final_pos = writer.cur_pos();
+-    input.truncate(final_pos);
+-
+-    Some(input)
++    let end = writer.cur_pos();
++    out.truncate(end);
++    Some(out)
+ }

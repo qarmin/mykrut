@@ -1,28 +1,47 @@
-use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::{
+    os::unix::ffi::{OsStrExt, OsStringExt},
+    path::{Path, PathBuf},
+};
 
 use thiserror::Error;
 use tokio::fs;
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
-use crate::copy_progress::CancelFlag;
-
-/// Running totals streamed from [`deep_count`] while it walks a tree.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct DeepCountStats {
-    pub files: u64,
-    pub folders: u64,
-    pub bytes: u64,
-}
+/// The longest file name, in bytes, of Linux file systems (ext4, btrfs, xfs, tmpfs).
+const NAME_MAX: usize = 255;
 
 #[derive(Debug, Error)]
 pub enum FileOpError {
     #[error("path exists at destination: {0}")]
     DestExists(PathBuf),
-    #[error("invalid name (contains '/' or empty): {0}")]
+    #[error("invalid name (empty, '.', '..', or contains '/' or a NUL byte): {0}")]
     InvalidName(String),
+    #[error("the name is longer than the 255 bytes file systems allow: {0}")]
+    NameTooLong(String),
     #[error("source path is gone: {0}")]
     SourceGone(PathBuf),
+    #[error("a folder cannot be copied or moved into itself: {0}")]
+    IntoItself(PathBuf),
+    #[error("special file (pipe, socket or device) not copied: {0}")]
+    SpecialFile(PathBuf),
+    #[error("the target file system does not allow this name (FAT and exFAT refuse \\ : * ? \" < > |): {0}")]
+    NameNotAllowed(PathBuf),
+    #[error("a mounted file system inside a folder is not moved to another file system (unmount it first): {0}")]
+    MountPointInside(PathBuf),
+    #[error("the file is too large for the target file system (FAT holds files below 4 GiB): {0}")]
+    TooLargeForTarget(PathBuf),
+    #[error(
+        "the source cannot be removed from its folder (read-only, or another user's in a sticky folder), so it is not moved: {0}"
+    )]
+    SourceNotRemovable(PathBuf),
+    #[error("the destination is full, so the rest was not copied (stopped at {0})")]
+    DestinationFull(PathBuf),
+    #[error("the folder was removed or moved away during the copy, so the rest of it was not copied: {0}")]
+    FolderGone(PathBuf),
+    #[error("the folder became read-only during the copy, so the rest of it was not copied: {0}")]
+    FolderNotWritable(PathBuf),
+    #[error("the file became a link, a pipe or a folder during the copy, so it was not copied: {0}")]
+    ChangedDuringCopy(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]
@@ -47,7 +66,7 @@ where
     Ok(count)
 }
 
-/// Delete a list of paths permanently. Dirs are removed recursively.
+/// Delete a list of paths permanently. Dirs are removed recursively, read-only folders of the user's own included.
 pub async fn delete_permanently<P, I>(paths: I) -> Result<usize, FileOpError>
 where
     P: AsRef<Path>,
@@ -64,9 +83,11 @@ where
             }
             Err(e) => return Err(e.into()),
         };
-        let ft = meta.file_type();
-        if ft.is_dir() && !ft.is_symlink() {
-            fs::remove_dir_all(p).await?;
+        if meta.file_type().is_dir() {
+            let dir = p.to_path_buf();
+            tokio::task::spawn_blocking(move || crate::copy_progress::tree::remove_tree_forcing_own_folders(&dir))
+                .await
+                .map_err(std::io::Error::other)??;
         } else {
             fs::remove_file(p).await?;
         }
@@ -78,8 +99,11 @@ where
 
 /// Validate a candidate new file name (no '/', not empty, not "." or "..").
 pub fn validate_name(name: &str) -> Result<(), FileOpError> {
-    if name.is_empty() || name == "." || name == ".." || name.contains('/') {
+    if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
         return Err(FileOpError::InvalidName(name.to_string()));
+    }
+    if name.len() > NAME_MAX {
+        return Err(FileOpError::NameTooLong(name.to_string()));
     }
     Ok(())
 }
@@ -93,12 +117,38 @@ pub async fn rename_in_place(src: &Path, new_name: &str) -> Result<PathBuf, File
     if dest == src {
         return Ok(dest);
     }
-    if fs::symlink_metadata(&dest).await.is_ok() {
-        return Err(FileOpError::DestExists(dest));
+    let case_change = match fs::symlink_metadata(&dest).await {
+        Ok(existing) if is_case_change_of_itself(src, &existing, new_name).await => true,
+        Ok(_) => return Err(FileOpError::DestExists(dest)),
+        Err(_) => false,
+    };
+    if case_change {
+        fs::rename(src, &dest).await?;
+    } else {
+        let (from, to) = (src.to_path_buf(), dest.clone());
+        match tokio::task::spawn_blocking(move || crate::rename_no_replace(&from, &to)).await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(FileOpError::DestExists(dest)),
+            Ok(Err(e)) => return Err(e.into()),
+            Err(join) => return Err(std::io::Error::other(join).into()),
+        }
     }
-    fs::rename(src, &dest).await?;
     info!(from = %src.display(), to = %dest.display(), "rename");
     Ok(dest)
+}
+
+/// On a case-insensitive file system (FAT or exFAT on a USB stick) `report.PDF` finds `report.pdf` itself, which
+/// is not a conflict; a hard link under another name is the same file too, but stays one.
+async fn is_case_change_of_itself(src: &Path, existing: &std::fs::Metadata, new_name: &str) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let Ok(own) = fs::symlink_metadata(src).await else {
+        return false;
+    };
+    let same_name_ignoring_case = src
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.to_lowercase() == new_name.to_lowercase());
+    own.dev() == existing.dev() && own.ino() == existing.ino() && same_name_ignoring_case
 }
 
 /// Create a new directory inside `parent`. Picks a unique name if `name` exists
@@ -125,113 +175,63 @@ pub fn set_permissions(path: &Path, mode: u32) -> Result<(), FileOpError> {
     Ok(())
 }
 
-/// Recursive size + file/folder count for a directory, with cancellation
-/// and live progress updates.
-///
-/// - Symlinks are not followed.
-/// - Walks in parallel using jwalk (which sits on top of rayon).
-/// - Permission-denied / I/O errors on individual entries are logged and
-///   skipped; only the partial counts are returned.
-/// - `progress` is invoked at most ~every 120 ms with the running totals.
-///
-/// The root directory itself is not counted as a folder; only its descendants.
-pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountStats) + Send + Sync) -> DeepCountStats {
-    let mut stats = DeepCountStats::default();
-    let mut last_emit = Instant::now();
-    let emit_every = Duration::from_millis(120);
-
-    // Skip the pseudo-filesystems mounted under `/` when summing from above
-    // them: their files report bogus/huge apparent sizes (e.g. /proc/kcore is
-    // ~128 TB) that would wreck a folder total. Pruning at "/" leaves them
-    // intact if the user navigates straight into /proc and asks for its size.
-    let walk = jwalk::WalkDir::new(root)
-        .follow_links(false)
-        .skip_hidden(false)
-        .process_read_dir(|_, dir, (), children| {
-            if dir == Path::new("/") {
-                children.retain(|c| {
-                    c.as_ref()
-                        .map_or(true, |e| !matches!(e.file_name.to_str(), Some("proc" | "sys")))
-                });
-            }
-        });
-
-    for entry in walk {
-        if cancel.is_cancelled() {
-            break;
-        }
-        let entry = match entry {
-            Ok(e) => e,
-            Err(err) => {
-                debug!(?err, "deep-count skipped entry");
-                continue;
-            }
-        };
-        // Don't double-count the root itself.
-        if entry.depth() == 0 {
-            continue;
-        }
-        let ft = entry.file_type();
-        if ft.is_dir() && !ft.is_symlink() {
-            stats.folders += 1;
-        } else if ft.is_file() {
-            stats.files += 1;
-            match entry.metadata() {
-                Ok(m) => stats.bytes += m.len(),
-                Err(err) => debug!(?err, path = %entry.path().display(), "metadata read failed"),
-            }
-        }
-        if last_emit.elapsed() >= emit_every {
-            progress(stats);
-            last_emit = Instant::now();
-        }
-    }
-    stats
-}
-
 /// Produce a unique destination filename inside `dest_dir` for `src_name`.
-/// Strategy: `name.ext`, `name (1).ext`, `name (2).ext`, ...
-pub fn unique_destination(dest_dir: &Path, src_name: &str) -> PathBuf {
+/// Strategy: `name.ext`, `name (1).ext`, `name (2).ext`, ... Names that are not UTF-8 keep their bytes.
+pub fn unique_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
+    let src_name = src_name.as_ref();
     let direct = dest_dir.join(src_name);
     if !path_occupied(&direct) {
         return direct;
     }
 
-    let (stem, ext) = split_name(src_name);
     for n in 1..1_000_000 {
-        let candidate = if ext.is_empty() {
-            format!("{stem} ({n})")
-        } else {
-            format!("{stem} ({n}).{ext}")
-        };
-        let p = dest_dir.join(candidate);
+        let p = dest_dir.join(std::ffi::OsString::from_vec(numbered_name(src_name.as_bytes(), n)));
         if !path_occupied(&p) {
             return p;
         }
     }
-    // Pathological fallback — caller will see the dest exists and bail.
+    // Pathological fallback - caller will see the dest exists and bail.
     direct
 }
 
 /// Is something already at `p`? Uses `symlink_metadata` (not `Path::exists`)
-/// so a *dangling* symlink also counts as occupied — otherwise we'd pick its
+/// so a *dangling* symlink also counts as occupied - otherwise we'd pick its
 /// name and a later `File::create`/`rename` would silently write *through* the
 /// link to wherever it points (possibly outside `dest_dir`).
 fn path_occupied(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
-#[expect(
-    clippy::string_slice,
-    reason = "`idx` comes from `rfind('.')`, so it is a valid char boundary and `idx + 1 <= len`"
-)]
-fn split_name(name: &str) -> (&str, &str) {
-    if let Some(idx) = name.rfind('.')
-        && idx > 0
-    {
-        return (&name[..idx], &name[idx + 1..]);
+/// `stem (n).ext`, the stem shortened so the name stays within `NAME_MAX` bytes (a long name would otherwise fail
+/// with ENAMETOOLONG); a cut never splits a UTF-8 sequence. An extension too long to keep counts as part of the stem.
+fn numbered_name(name: &[u8], n: u32) -> Vec<u8> {
+    let suffix = format!(" ({n})");
+    let (stem, ext) = match split_name(name) {
+        (stem, ext) if !ext.is_empty() && suffix.len() + ext.len() + 1 < NAME_MAX => (stem, Some(ext)),
+        _ => (name, None),
+    };
+    let room = NAME_MAX - suffix.len() - ext.map_or(0, |ext| ext.len() + 1);
+    let mut cut = stem.len().min(room);
+    while cut > 0 && stem.get(cut).is_some_and(|&b| b & 0b1100_0000 == 0b1000_0000) {
+        cut -= 1;
     }
-    (name, "")
+    let mut numbered = stem.get(..cut).unwrap_or_default().to_vec();
+    numbered.extend_from_slice(suffix.as_bytes());
+    if let Some(ext) = ext {
+        numbered.push(b'.');
+        numbered.extend_from_slice(ext);
+    }
+    numbered
+}
+
+fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
+    match name.iter().rposition(|&b| b == b'.') {
+        Some(idx) if idx > 0 => (
+            name.get(..idx).unwrap_or_default(),
+            name.get(idx + 1..).unwrap_or_default(),
+        ),
+        _ => (name, &[]),
+    }
 }
 
 #[cfg(test)]
@@ -241,15 +241,7 @@ mod tests {
     use super::*;
 
     fn tmp() -> PathBuf {
-        let p = std::env::temp_dir().join(format!("fm-test-{}", uuid_like()));
-        fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    fn uuid_like() -> String {
-        use std::time::{SystemTime, UNIX_EPOCH};
-        let n = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-        format!("{n:x}")
+        crate::test_support::scratch_dir("ops")
     }
 
     #[test]
@@ -258,15 +250,28 @@ mod tests {
         assert!(validate_name(".").is_err());
         assert!(validate_name("..").is_err());
         assert!(validate_name("a/b").is_err());
+        assert!(validate_name("a\0b").is_err());
+        assert!(matches!(
+            validate_name(&"x".repeat(NAME_MAX + 1)),
+            Err(FileOpError::NameTooLong(_))
+        ));
+        validate_name(&"\u{17c}".repeat(NAME_MAX / 2)).unwrap();
         validate_name("hello.txt").unwrap();
     }
 
     #[test]
     fn split_name_handles_dotfile() {
-        assert_eq!(split_name("file.txt"), ("file", "txt"));
-        assert_eq!(split_name("nofile"), ("nofile", ""));
-        assert_eq!(split_name(".hidden"), (".hidden", ""));
-        assert_eq!(split_name("a.b.c"), ("a.b", "c"));
+        let split = |n: &str| {
+            let (stem, ext) = split_name(n.as_bytes());
+            (
+                String::from_utf8_lossy(stem).into_owned(),
+                String::from_utf8_lossy(ext).into_owned(),
+            )
+        };
+        assert_eq!(split("file.txt"), ("file".into(), "txt".into()));
+        assert_eq!(split("nofile"), ("nofile".into(), String::new()));
+        assert_eq!(split(".hidden"), (".hidden".into(), String::new()));
+        assert_eq!(split("a.b.c"), ("a.b".into(), "c".into()));
     }
 
     #[test]
@@ -283,7 +288,28 @@ mod tests {
         let d = unique_destination(&dir, "fresh.txt");
         assert_eq!(d.file_name().unwrap(), "fresh.txt");
 
+        use std::os::unix::ffi::OsStrExt;
+        let odd = std::ffi::OsStr::from_bytes(b"caf\xe9.txt");
+        fs::write(dir.join(odd), b"x").unwrap();
+        let d = unique_destination(&dir, odd);
+        assert_eq!(d.file_name().unwrap().as_bytes(), b"caf\xe9 (1).txt");
+
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_numbered_name_stays_within_the_limit_and_whole_utf8() {
+        let long = format!("{}.txt", "\u{17c}".repeat(200));
+        let numbered = String::from_utf8(numbered_name(long.as_bytes(), 12)).unwrap();
+        assert!(numbered.len() <= NAME_MAX, "{}", numbered.len());
+        assert!(numbered.ends_with("\u{17c} (12).txt"), "{numbered}");
+
+        let odd_ext = format!("a.{}", "e".repeat(250));
+        let numbered = numbered_name(odd_ext.as_bytes(), 3);
+        assert_eq!(numbered.len(), NAME_MAX);
+        assert!(numbered.ends_with(b"e (3)"));
+
+        assert_eq!(numbered_name(b"short.tar", 2), b"short (2).tar");
     }
 
     #[tokio::test]
@@ -294,6 +320,20 @@ mod tests {
         let n = delete_permanently([&target]).await.unwrap();
         assert_eq!(n, 1);
         assert!(!target.exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn delete_permanently_removes_read_only_folders_of_the_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tmp();
+        let locked = dir.join("tree/locked");
+        fs::create_dir_all(&locked).unwrap();
+        fs::write(locked.join("f.txt"), b"x").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+        let n = delete_permanently([dir.join("tree")]).await.unwrap();
+        assert_eq!(n, 1);
+        assert!(!dir.join("tree").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -330,6 +370,21 @@ mod tests {
         assert!(matches!(err, FileOpError::InvalidName(_)));
         let err = rename_in_place(&a, "x/y").await.unwrap_err();
         assert!(matches!(err, FileOpError::InvalidName(_)));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn rename_onto_another_name_of_the_same_file_is_refused() {
+        let dir = tmp();
+        let a = dir.join("a.txt");
+        fs::write(&a, b"x").unwrap();
+        fs::hard_link(&a, dir.join("A.TXT")).unwrap();
+        fs::hard_link(&a, dir.join("other.txt")).unwrap();
+        // A hard link is the same inode, but only a change of case on a case-insensitive file system may pass.
+        let err = rename_in_place(&a, "other.txt").await.unwrap_err();
+        assert!(matches!(err, FileOpError::DestExists(_)));
+        assert!(is_case_change_of_itself(&a, &fs::metadata(dir.join("A.TXT")).unwrap(), "A.TXT").await);
+        assert!(!is_case_change_of_itself(&a, &fs::metadata(dir.join("other.txt")).unwrap(), "other.txt").await);
         let _ = fs::remove_dir_all(&dir);
     }
 }

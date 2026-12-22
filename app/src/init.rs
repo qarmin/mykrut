@@ -1,0 +1,157 @@
+//! Building the model at start: settings from disk, the first tab, places and services.
+
+use std::path::PathBuf;
+
+use zelazo::{app::Inbox, raster::SharedAssets};
+
+use crate::{
+    listing::Sort,
+    model::{FileManager, SCRIPTS_SUBDIR, SPLIT_RATIO_RANGE},
+    places::standard_places,
+    settings_ui::thumb_size_from_index,
+    tab::{Tab, ViewMode},
+    thumbs::Thumbs,
+    view::ROW_HEIGHT_RANGE,
+};
+
+impl FileManager {
+    pub fn new(start: PathBuf) -> Self {
+        let persisted = crate::settings::load();
+        crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
+        let language = crate::i18n::LanguageChoice::from_setting(persisted.language);
+        crate::i18n::set_language(language.resolve());
+        let inbox = Inbox::new();
+        let mut first = Tab::new(0, start);
+        let default_view = ViewMode::from_index(persisted.view_mode);
+        let folder_views: std::collections::HashMap<_, _> = persisted
+            .folder_views
+            .iter()
+            .map(|(path, &mode)| (std::path::PathBuf::from(path), ViewMode::from_index(mode)))
+            .collect();
+        first.mode = folder_views.get(&first.current).copied().unwrap_or(default_view);
+        let mut app = Self {
+            places: standard_places(),
+            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
+            tabs: vec![first],
+            active: 0,
+            next_tab_id: 1,
+            closed_tabs: Vec::new(),
+            show_hidden: persisted.show_hidden,
+            default_sort: Sort::from_indexes(persisted.sort_key, persisted.sort_order),
+            folder_sorts: persisted
+                .folder_sorts
+                .iter()
+                .map(|(path, &(key, order))| (std::path::PathBuf::from(path), Sort::from_indexes(key, order)))
+                .collect(),
+            folder_views,
+            default_view,
+            dialog: None,
+            dialog_text: String::new(),
+            password_shown: false,
+            bulk: crate::bulk::BulkForm::default(),
+            compress_password: String::new(),
+            menu: None,
+            status_note: None,
+            band: None,
+            band_base: None,
+            band_edge: crate::band_edge::Edge::default(),
+            band_edge_layout: None,
+            band_ticking: false,
+            templates_dir: dirs::template_dir(),
+            scripts_dir: dirs::data_dir().map(|d| d.join(SCRIPTS_SUBDIR)),
+            action_dirs: crate::user_actions_ui::action_dirs(),
+            drag_files: false,
+            drag_paths: Vec::new(),
+            drag_op: crate::drop_op::DropOp::Auto,
+            drag_origin: (0.0, 0.0),
+            drag_pointer: None,
+            drag_from: std::path::PathBuf::new(),
+            drag_ghost: None,
+            drag_out: crate::drag_out::OutDrag::Inside,
+            drop_target: None,
+            drop_tab: None,
+            drop_place: None,
+            drop_bookmark: false,
+            bookmark_drag: None,
+            deleting: None,
+            window_focused: true,
+            last_notice: None,
+            chooser: None,
+            drag_folders: false,
+            error: None,
+            inbox,
+            clipboard: None,
+            system_clipboard: crate::paste_text::SystemClipboard::default(),
+            window_title: String::new(),
+            transfers: Vec::new(),
+            transfer_history: std::collections::VecDeque::new(),
+            next_transfer_id: 0,
+            thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
+                .with_size(thumb_size_from_index(persisted.thumb_size))
+                .with_reach(crate::dir_counts::Reach::from_index(persisted.thumbnails)),
+            dir_counts: crate::dir_counts::DirCounts::new(crate::dir_counts::Reach::from_index(persisted.count_items)),
+            item_size: persisted.grid_px.clamp(64, 256),
+            row_px: persisted
+                .list_row_px
+                .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1)
+                .round(),
+            themed_text_size: 0,
+            row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
+            item_exact: persisted.grid_px.clamp(64, 256) as f32,
+            undo_stack: Vec::new(),
+            undo_offer: false,
+            redo_stack: Vec::new(),
+            dark_theme: persisted.dark_theme,
+            follow_system_theme: persisted.follow_system_theme,
+            system_accent: persisted.system_accent,
+            thumb_size_index: persisted.thumb_size,
+            settings_open: false,
+            settings_page: crate::settings_ui::SettingsPage::default(),
+            caption_menu: false,
+            bookmarks: crate::bookmarks::load(),
+            starred: crate::starred::load(),
+            servers: crate::servers::load(),
+            properties: None,
+            preview: None,
+            columns: crate::columns::shown_in(&persisted),
+            col_widths: crate::columns::widths_in(&persisted),
+            // SAFETY: geteuid has no preconditions and cannot fail.
+            is_root: unsafe { libc::geteuid() } == 0,
+            auto_refresh: persisted.watch_folders,
+            show_menu_bar: persisted.show_menu_bar,
+            show_sidebar: persisted.show_sidebar,
+            show_details: persisted.details_pane,
+            details_media: crate::details_pane::DetailsMedia::default(),
+            behavior: crate::behavior::Behavior::from_settings(&persisted),
+            saved_session: crate::session::Session::from_settings(&persisted),
+            plain_press: false,
+            shortcut_edit: crate::shortcuts_ui::ShortcutEdit::default(),
+            keymap: crate::keymap::Keymap::load(crate::bookmarks::config_dir().as_deref()),
+            menu_bar_state: zelazo::widgets::MenuBarState::default(),
+            icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),
+            language,
+            watch: crate::watcher::Watch::default(),
+            watch_dirty: std::collections::BTreeSet::new(),
+            devices: Vec::new(),
+            devices_watched: false,
+            trash_full: crate::places::trash_has_items(),
+            window_seen: crate::window_size::Seen::default(),
+            saved_window: persisted.window_size,
+            window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
+            saved_maximized: persisted.window_maximized,
+            open_with: None,
+            folder_pick: None,
+            pick_last_dir: None,
+            split: None,
+            split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
+            sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
+            side_tree: crate::side_tree::SideTree::new(if persisted.sidebar_tree {
+                crate::side_tree::SidebarMode::Tree
+            } else {
+                crate::side_tree::SidebarMode::Places
+            }),
+        };
+        app.themed_text_size = app.text_size_sum();
+        app
+    }
+}

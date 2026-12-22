@@ -1,0 +1,240 @@
+use std::path::{Path, PathBuf};
+
+use thiserror::Error;
+use zelazo::{
+    protocol::Server,
+    shell::{
+        ShellError, WindowOptions,
+        cli::{self, CliError, Common, Mode},
+        run_app,
+    },
+    test::Harness,
+};
+
+use crate::{
+    chooser::{ChooseMode, Chooser, chosen_lines},
+    icons, mock_chaos,
+    model::{FileManager, Msg},
+    screens,
+};
+
+/// What desktop notifications name as their sender.
+const NOTIFICATION_NAME: &str = "mykrut";
+/// Matches the name of `data/mykrut.desktop`, which Wayland desktops take the window icon from.
+const APP_ID: &str = "mykrut";
+
+pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+  DIR           folder to open (default: home)
+  --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
+  --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
+  --control SOCKET   the same protocol on a Unix socket, driving the window
+  --screen ID   show a named state of the application (implies --mock); an unknown id lists them
+  --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
+  --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
+  --choose MODE   pick a file, files, a folder or a name to save under for another program: prints the chosen paths, one per line, and exits with an error when cancelled
+  --save-name NAME   the name the save chooser starts with
+  --choose-filter GLOBS   the chooser lists only files matching them, e.g. \"*.png; *.jpg\" (folders always)
+  --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
+  F12 in the window shows frame times; --debug-overlay starts with it shown";
+
+#[derive(Debug, Error)]
+pub enum AppError {
+    #[error("{name} needs a valid value\n{}", USAGE)]
+    InvalidValue { name: &'static str },
+    #[error("unknown screen {id}, the screens are:\n{catalog}")]
+    UnknownScreen { id: String, catalog: String },
+    #[error("unknown option {arg}\n{}", USAGE)]
+    UnknownOption { arg: String },
+    #[error("nothing was chosen")]
+    NothingChosen,
+    #[error("--explore is not supported yet")]
+    ExploreUnsupported,
+    #[error("--film is not supported yet")]
+    FilmUnsupported,
+    #[error(transparent)]
+    Cli(#[from] CliError),
+    #[error(transparent)]
+    Shell(#[from] ShellError),
+    #[error("mock sandbox: {0}")]
+    Mock(#[from] std::io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, AppError>;
+
+fn start_directory(path: Option<PathBuf>) -> PathBuf {
+    path.filter(|p| p.is_dir())
+        .and_then(|p| p.canonicalize().ok())
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(|| PathBuf::from("/"))
+}
+
+struct Options {
+    screen: Option<String>,
+    choose: Option<ChooseMode>,
+    save_name: Option<String>,
+    filter: Option<String>,
+}
+
+fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item = String>) -> Result<T> {
+    args.next()
+        .and_then(|v| v.parse().ok())
+        .ok_or(AppError::InvalidValue { name })
+}
+
+fn chooser(options: &Options) -> Result<Option<Chooser>> {
+    let Some(mode) = options.choose else {
+        return Ok(None);
+    };
+    let mut chooser = Chooser::new(mode);
+    chooser.name = options.save_name.clone().unwrap_or_default();
+    if let Some(pattern) = &options.filter
+        && !chooser.set_filter(pattern)
+    {
+        return Err(AppError::InvalidValue {
+            name: "--choose-filter",
+        });
+    }
+    Ok(Some(chooser))
+}
+
+fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
+    let mut app = FileManager::new(dir.to_path_buf());
+    app.chooser = chooser(options)?;
+    let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
+    let (width, height) = common.size.unwrap_or((1100, 700));
+    let theme = app.theme_choice();
+    let mut harness = Harness::new(app)
+        .theme_choice(theme)
+        .size(width, height)
+        .listen(&inbox)
+        .assets(icons::assets(shared));
+    harness.send(Msg::Refresh);
+    harness.settle();
+    if let Some(id) = &options.screen {
+        let screen = screens::find(id).ok_or_else(|| AppError::UnknownScreen {
+            id: id.clone(),
+            catalog: screens::catalog(),
+        })?;
+        screen.show(&mut harness, dir);
+    }
+    Ok(harness)
+}
+
+#[expect(clippy::print_stdout, reason = "a command line tool prints its result")]
+pub fn run() -> Result<()> {
+    let mut common = Common::default();
+    let mut dir = None;
+    let mut options = Options {
+        screen: None,
+        choose: None,
+        save_name: None,
+        filter: None,
+    };
+    let (mut latency, mut fail_rate) = (0_u64, 0.0_f64);
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--mock" => continue,
+            "--screen" => {
+                options.screen = Some(value("--screen", &mut args)?);
+                continue;
+            }
+            "--choose" => {
+                options.choose = Some(value("--choose", &mut args)?);
+                continue;
+            }
+            "--save-name" => {
+                options.save_name = Some(value("--save-name", &mut args)?);
+                continue;
+            }
+            "--choose-filter" => {
+                options.filter = Some(value("--choose-filter", &mut args)?);
+                continue;
+            }
+            "--latency" => {
+                latency = value("--latency", &mut args)?;
+                continue;
+            }
+            "--fail-rate" => {
+                fail_rate = value("--fail-rate", &mut args)?;
+                continue;
+            }
+            _ => {}
+        }
+        if arg.starts_with("--") || arg == "-h" {
+            if !common.take(&arg, &mut args)? {
+                return Err(AppError::UnknownOption { arg });
+            }
+        } else {
+            dir = Some(PathBuf::from(arg));
+        }
+    }
+    if common.help {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    mock_chaos::configure(latency, fail_rate);
+    let named_folder = dir.is_some();
+    let dir = start_directory(dir);
+    match common.mode()? {
+        Mode::Window { control, debug_overlay } => {
+            let mut app = FileManager::new(dir);
+            app.chooser = chooser(&options)?;
+            let chosen = app.chooser.as_ref().map(|c| c.chosen.clone());
+            let saving = options.choose == Some(ChooseMode::Save);
+            let title = match (crate::mock::is_mock(), app.is_root) {
+                (true, _) => "mykrut - MOCK MODE (no real data)",
+                (false, true) => "mykrut (root)",
+                (false, false) => "mykrut",
+            };
+            let inbox = app.inbox.clone();
+            let shared = app.thumbs.shared.clone();
+            let window = common.size.unwrap_or(app.saved_window);
+            let options = WindowOptions {
+                title: title.to_owned(),
+                maximized: common.size.is_none() && app.saved_maximized,
+                maximized_report: Some(app.window_maximized.clone()),
+                control,
+                debug_overlay,
+                own_decorations: true,
+                app_name: Some(NOTIFICATION_NAME.to_owned()),
+                app_id: Some(APP_ID.to_owned()),
+                icon: crate::about::window_icon(),
+                ..common.window_options()
+            };
+            run_app(app, options, |mut harness| {
+                harness = harness.size(window.0, window.1).assets(icons::assets(shared));
+                harness.runtime_mut().listen(&inbox);
+                harness.runtime_mut().send(Msg::ApplyTheme);
+                harness.runtime_mut().send(if named_folder {
+                    Msg::Refresh
+                } else {
+                    Msg::RestoreSession
+                });
+                harness.runtime_mut().send(Msg::DevicesTick);
+                harness.runtime_mut().send(Msg::WindowSizeTick);
+                if saving {
+                    harness.runtime_mut().send(Msg::ChooserFocus);
+                }
+                Server::new(harness)
+            })?;
+            if let Some(chosen) = chosen {
+                crate::mock::cleanup();
+                let lines = chosen_lines(&chosen).ok_or(AppError::NothingChosen)?;
+                println!("{lines}");
+                return Ok(());
+            }
+        }
+        Mode::Picture(picture) => {
+            let text = cli::picture(headless(&dir, &common, &options)?, &picture)?;
+            println!("{text}");
+        }
+        Mode::Serve(how) => {
+            cli::serve(Server::new(headless(&dir, &common, &options)?), how)?;
+        }
+        Mode::Explore(_) => return Err(AppError::ExploreUnsupported),
+        Mode::Film(_) => return Err(AppError::FilmUnsupported),
+    }
+    crate::mock::cleanup();
+    Ok(())
+}
