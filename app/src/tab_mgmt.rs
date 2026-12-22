@@ -59,6 +59,20 @@ impl FileManager {
         self.active += 1;
     }
 
+    /// A tab on `path` right after the active one, which stays active (a middle click on a folder, like Nautilus and
+    /// Nemo).
+    pub(crate) fn open_in_background_tab(&mut self, path: PathBuf) -> Task<Msg> {
+        let id = self.next_tab_id;
+        self.next_tab_id += 1;
+        let at = self.active + 1;
+        let tab = self.tab().duplicate(id);
+        self.tabs.insert(at, tab);
+        self.split = self.split.map(|pair| pair.map(|i| if i >= at { i + 1 } else { i }));
+        self.tabs
+            .get_mut(at)
+            .map_or_else(Task::none, |tab| tab.navigate(path, false))
+    }
+
     /// Moves a tab to a new place in the strip; the active tab and the split panes keep pointing at the same tabs.
     pub(crate) fn move_tab(&mut self, from: usize, to: usize) {
         if from == to || from >= self.tabs.len() || to >= self.tabs.len() {

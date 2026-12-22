@@ -48,3 +48,31 @@ fn ctrl_shift_t_reopens_the_closed_tab_in_its_place_with_its_history() {
     assert_eq!(h.app().tabs.len(), 3, "nothing left to reopen");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_middle_click_on_a_folder_opens_it_in_a_background_tab() {
+    let dir = fixture("middle-tab");
+    let mut h = harness(&dir);
+    let row = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        h.app().tab().entries().position(|e| e.name() == name).unwrap()
+    };
+    let file = row(&h, "a.txt");
+    h.middle_click(format!("t0-row-{file}").as_str()).unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1, "a file opens no tab");
+    let folder = row(&h, "sub");
+    h.middle_click(format!("t0-row-{folder}").as_str()).unwrap();
+    wait_for(&mut h, "background tab listed", |app| {
+        app.tabs.get(1).is_some_and(|t| !t.loading)
+    });
+    assert_eq!(h.app().active, 0, "the current tab stays in front");
+    assert_eq!(h.app().tabs[1].current, dir.join("sub"));
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.middle_click("place-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    assert_eq!(h.app().active, 0);
+    fs::remove_dir_all(&dir).unwrap();
+}

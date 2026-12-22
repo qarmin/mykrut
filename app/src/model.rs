@@ -354,6 +354,13 @@ impl FileManager {
             }
             Msg::CloseTab(index) => self.close_tab(index),
             Msg::ReopenTab => return self.reopen_tab(),
+            Msg::OpenInBackgroundTab(path) => return self.open_in_background_tab(path),
+            Msg::MiddleClickRow(index) => {
+                let folder = self.tab().entry(index).filter(|e| e.is_dir()).map(|e| e.path.clone());
+                if let Some(path) = folder {
+                    return self.open_in_background_tab(path);
+                }
+            }
             Msg::SelectTab(index) => {
                 if index < self.tabs.len() {
                     self.set_active(index);

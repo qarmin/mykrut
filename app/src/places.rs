@@ -95,9 +95,17 @@ impl FileManager {
         let key = format!("place-{index}");
         let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start).ellipsis();
         b = if active { b.secondary() } else { b.ghost() };
+        let middle = match &press {
+            Msg::Go(path) => Some(Msg::OpenInBackgroundTab(path.clone())),
+            _ => None,
+        };
         let b = b
             .with_icon(icons::themed(format!("{key}-icon"), icon, 18))
             .on_press(press);
+        let b = match middle {
+            Some(msg) => b.on_middle_press(move |_| msg.clone()),
+            None => b,
+        };
         match context {
             Some(PlaceMenu::Msg(msg)) => b.on_context_menu(move |_| msg.clone()),
             Some(PlaceMenu::Bookmark(path)) => {
