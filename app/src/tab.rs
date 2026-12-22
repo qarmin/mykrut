@@ -200,10 +200,10 @@ impl Tab {
                     })
                     .map_err(|e| format!("{e:#}"))
                 })
-                .map(|mut entries| {
-                    mykrut_core::trash_io::apply_deletion_times(&mut entries);
-                    entries.extend(crate::trash_view::volume_entries(&path));
-                    Arc::new(entries)
+                .map(|mut listed| {
+                    mykrut_core::trash_io::apply_deletion_times(&mut listed.entries);
+                    listed.entries.extend(crate::trash_view::volume_entries(&path));
+                    Arc::new(listed)
                 }),
             free_space: mykrut_core::disk_space::query(&path),
         })

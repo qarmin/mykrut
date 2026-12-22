@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use mykrut_core::{FileEntry, disk_space::DiskSpace};
+use mykrut_core::{FileEntry, disk_space::DiskSpace, local_fs::Streamed};
 use tracing::warn;
 use zelazo::app::Task;
 
@@ -21,7 +21,7 @@ impl FileManager {
         let Some(target) = self
             .tabs
             .iter_mut()
-            .find(|t| t.id == tab && t.listing_token == token && t.loading && t.search.is_none())
+            .find(|t| t.id == tab && t.listing_token == token && t.loading)
         else {
             return Task::none();
         };
@@ -32,7 +32,14 @@ impl FileManager {
             .copied()
             .unwrap_or(self.default_view);
         let entries = Arc::unwrap_or_clone(entries);
-        if target.partial {
+        // the final listing brings only what follows the chunks, so a search opened meanwhile keeps them
+        if let Some(search) = &mut target.search {
+            if target.partial {
+                search.stash.extend(entries);
+            } else {
+                search.stash = entries;
+            }
+        } else if target.partial {
             target.append(entries, &shown);
         } else {
             target.all = entries;
@@ -47,7 +54,7 @@ impl FileManager {
         &mut self,
         tab: u64,
         token: u64,
-        result: Result<Arc<Vec<FileEntry>>, String>,
+        result: Result<Arc<Streamed>, String>,
         free_space: Option<DiskSpace>,
     ) -> Task<Msg> {
         let shown = self.shown();
@@ -59,16 +66,23 @@ impl FileManager {
         target.loading = false;
         target.free_space = free_space;
         match result {
-            Ok(entries) => {
+            Ok(listed) => {
                 target.error = None;
-                let listing = Arc::unwrap_or_clone(entries);
+                let Streamed {
+                    entries: tail,
+                    after_chunks,
+                } = Arc::unwrap_or_clone(listed);
                 if let Some(search) = &mut target.search {
-                    search.stash = listing;
+                    search.stash = after_chunks_of(std::mem::take(&mut search.stash), tail, after_chunks);
                 } else {
-                    let tail_from = (was_partial && !target.in_trash())
-                        .then(|| streamed_prefix(&target.all, &listing, target.sort.key))
-                        .flatten();
-                    target.all = listing;
+                    let tail_from = if !was_partial || target.in_trash() {
+                        None
+                    } else if after_chunks {
+                        Some(target.all.len())
+                    } else {
+                        streamed_prefix(&target.all, &tail, target.sort.key)
+                    };
+                    target.all = after_chunks_of(std::mem::take(&mut target.all), tail, after_chunks);
                     target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
                     target.mode = self
                         .folder_views
@@ -106,6 +120,17 @@ impl FileManager {
             .map_or_else(Task::none, |ti| self.relist_expanded(ti));
         Task::batch([self.pump_thumbnails(), relist])
     }
+}
+
+/// The complete listing: `tail` after the streamed `chunks` when it brings only what follows them.
+fn after_chunks_of(mut chunks: Vec<FileEntry>, tail: Vec<FileEntry>, after_chunks: bool) -> Vec<FileEntry> {
+    if !after_chunks {
+        return tail;
+    }
+    // extend alone would grow by doubling and keep up to twice the listing allocated for good
+    chunks.reserve_exact(tail.len());
+    chunks.extend(tail);
+    chunks
 }
 
 /// How many entries of `full` are the streamed `chunks` unchanged, so only the rest has to be merged into their order;

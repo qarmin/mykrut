@@ -29,6 +29,26 @@ pub type Result<T> = std::result::Result<T, LocalFsError>;
 
 pub struct LocalFs;
 
+/// What [`LocalFs::list_streaming`] returns after its chunks.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Streamed {
+    /// The complete listing, or with `after_chunks` only the entries after the last chunk handed to `on_chunk`.
+    pub entries: Vec<FileEntry>,
+    /// The chunks are part of the listing unchanged and `entries` is only what follows them; false when `entries` is
+    /// everything (no chunks, or a small folder whose types were sniffed after its head was handed over).
+    pub after_chunks: bool,
+}
+
+impl Streamed {
+    /// A complete listing.
+    pub const fn whole(entries: Vec<FileEntry>) -> Self {
+        Self {
+            entries,
+            after_chunks: false,
+        }
+    }
+}
+
 impl LocalFs {
     pub async fn list(loc: &Location) -> Result<Vec<FileEntry>> {
         let path = loc.as_path().ok_or_else(|| LocalFsError::NotLocal(loc.display()))?;
@@ -54,17 +74,13 @@ impl LocalFs {
     /// One `lstat` per entry (a second `stat` only for symlinks). Content sniffing of extensionless files costs an
     /// open + read each, so it is skipped in huge directories.
     pub fn list_sync(path: &Path) -> Result<Vec<FileEntry>> {
-        Self::list_streaming(path, usize::MAX, |_| {})
+        Self::list_streaming(path, usize::MAX, |_| {}).map(|listed| listed.entries)
     }
 
-    /// Like [`Self::list_sync`], but when the folder holds more than `head` entries `on_head` first gets the first
-    /// `head` of them as soon as they are read, so a huge or slow (network) folder can be shown while the rest is still
-    /// being read. The return value is always the complete listing.
-    pub fn list_streaming(
-        path: &Path,
-        head: usize,
-        mut on_chunk: impl FnMut(Vec<FileEntry>),
-    ) -> Result<Vec<FileEntry>> {
+    /// Like [`Self::list_sync`], but when the folder holds more than `head` entries `on_chunk` first gets the first
+    /// `head` of them as soon as they are read, then growing middle chunks, so a huge or slow (network) folder can be
+    /// shown while the rest is still being read. The chunks are handed over, not copied: see [`Streamed`].
+    pub fn list_streaming(path: &Path, head: usize, mut on_chunk: impl FnMut(Vec<FileEntry>)) -> Result<Streamed> {
         let mut dents = std::fs::read_dir(path)
             .map_err(|source| LocalFsError::ReadDir {
                 path: path.to_path_buf(),
@@ -79,39 +95,49 @@ impl LocalFs {
             })
             .peekable();
         let first: Vec<std::fs::DirEntry> = dents.by_ref().take(head).collect();
-        let mut entries = Self::stat_all(path, &first);
+        let mut chunk = Self::stat_all(path, &first);
         // before reading the remaining names: on a network folder the reading itself is what takes long
-        let more = dents.peek().is_some();
-        if more {
-            on_chunk(entries.clone());
+        if dents.peek().is_none() {
+            if chunk.len() <= SNIFF_LIMIT {
+                sniff_types(&mut chunk);
+            }
+            return Ok(Streamed {
+                entries: chunk,
+                after_chunks: false,
+            });
         }
         let rest: Vec<std::fs::DirEntry> = dents.collect();
-        if more {
-            // growing by doubling left up to twice the listing's size allocated for good
-            entries.reserve_exact(rest.len());
-            let mut rest = rest.as_slice();
-            while !rest.is_empty() {
-                // as big as what is listed so far: the consumer merges each chunk into everything before it, so equal
-                // chunks would cost it quadratic time in a huge folder
-                let size = (head.max(1) * CHUNK_FACTOR).max(entries.len()).min(rest.len());
-                let (chunk, after) = rest.split_at(size);
-                rest = after;
-                let stated = Self::stat_all(path, chunk);
-                if !rest.is_empty() {
-                    on_chunk(stated.clone());
+        // sniffing changes entries already handed over, so a small folder keeps copies and returns everything
+        let mut whole = (first.len() + rest.len() <= SNIFF_LIMIT).then(Vec::new);
+        let mut handed = 0;
+        let mut rest = rest.as_slice();
+        while !rest.is_empty() {
+            if let Some(whole) = &mut whole {
+                whole.extend_from_slice(&chunk);
+            }
+            handed += chunk.len();
+            on_chunk(std::mem::take(&mut chunk));
+            // as big as what is listed so far: the consumer merges each chunk into everything before it, so equal
+            // chunks would cost it quadratic time in a huge folder
+            let size = (head.max(1) * CHUNK_FACTOR).max(handed).min(rest.len());
+            let (next, after) = rest.split_at(size);
+            rest = after;
+            chunk = Self::stat_all(path, next);
+        }
+        Ok(match whole {
+            Some(mut whole) => {
+                whole.extend(chunk);
+                sniff_types(&mut whole);
+                Streamed {
+                    entries: whole,
+                    after_chunks: false,
                 }
-                entries.extend(stated);
             }
-        }
-        if entries.len() <= SNIFF_LIMIT {
-            for entry in entries
-                .iter_mut()
-                .filter(|e| e.mime.is_none() && e.file_type == FileType::Regular)
-            {
-                entry.mime = sniff(&entry.path);
-            }
-        }
-        Ok(entries)
+            None => Streamed {
+                entries: chunk,
+                after_chunks: true,
+            },
+        })
     }
 
     /// The per-entry lstat dominates; it parallelises well on a warm dentry cache.
@@ -237,6 +263,15 @@ impl LocalFs {
     }
 }
 
+fn sniff_types(entries: &mut [FileEntry]) {
+    for entry in entries
+        .iter_mut()
+        .filter(|e| e.mime.is_none() && e.file_type == FileType::Regular)
+    {
+        entry.mime = sniff(&entry.path);
+    }
+}
+
 const DIRECTORY_MIME: &str = "inode/directory";
 /// Above this many entries a listing does not read file headers to find the type of extensionless files.
 const SNIFF_LIMIT: usize = 5_000;
@@ -297,7 +332,8 @@ mod tests {
             vec![10],
             "the head, then the last chunk is left to the final result"
         );
-        assert_eq!(all.len(), 25);
+        assert_eq!(all.entries.len(), 25);
+        assert!(!all.after_chunks, "a small folder returns everything");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -311,7 +347,24 @@ mod tests {
             vec![10, 50, 60, 120],
             "head, middle chunks doubling the listing, the last 160 come with the result"
         );
-        assert_eq!(all.len(), 400);
+        assert_eq!(all.entries.len(), 400);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_too_big_to_sniff_returns_only_what_follows_its_chunks() {
+        let dir = folder_with(SNIFF_LIMIT + 1);
+        let mut names = Vec::new();
+        let all = LocalFs::list_streaming(&dir, 1000, |chunk| {
+            names.extend(chunk.into_iter().map(|e| e.display_name))
+        })
+        .unwrap();
+        assert!(all.after_chunks);
+        assert_eq!(names.len(), 1000, "the head; the rest is the last chunk");
+        names.extend(all.entries.into_iter().map(|e| e.display_name));
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SNIFF_LIMIT + 1, "every entry exactly once");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -321,7 +374,8 @@ mod tests {
         let mut called = false;
         let all = LocalFs::list_streaming(&dir, 10, |_| called = true).unwrap();
         assert!(!called);
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.entries.len(), 8);
+        assert!(!all.after_chunks);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

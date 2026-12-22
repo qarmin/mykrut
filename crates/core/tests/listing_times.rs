@@ -39,7 +39,7 @@ async fn every_listing_reports_the_access_time_and_the_birth_time() {
 
     let listings = [
         LocalFs::list_sync(&dir).unwrap(),
-        LocalFs::list_streaming(&dir, 1, |_| {}).unwrap(),
+        LocalFs::list_streaming(&dir, 1, |_| {}).unwrap().entries,
         LocalFs::list(&Location::Local(dir.clone())).await.unwrap(),
         vec![LocalFs::entry_for(&path).unwrap()],
     ];

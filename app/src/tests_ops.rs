@@ -301,7 +301,7 @@ fn a_stale_listing_from_a_closed_tab_is_ignored() {
     let stale = Msg::Listed {
         tab: 99,
         token: 1,
-        result: Ok(std::sync::Arc::new(Vec::new())),
+        result: Ok(std::sync::Arc::default()),
         free_space: None,
     };
     h.send(stale);
@@ -318,7 +318,7 @@ fn a_listing_with_an_outdated_token_does_not_replace_the_current_one() {
     h.send(Msg::Listed {
         tab: id,
         token: token.wrapping_sub(1),
-        result: Ok(std::sync::Arc::new(Vec::new())),
+        result: Ok(std::sync::Arc::default()),
         free_space: None,
     });
     h.settle();

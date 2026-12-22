@@ -1,6 +1,6 @@
 use std::{fs, sync::Arc};
 
-use mykrut_core::FileEntry;
+use mykrut_core::{FileEntry, local_fs::Streamed};
 use zelazo::test::Harness;
 
 use crate::{
@@ -30,6 +30,10 @@ fn big_folder(name: &str) -> (std::path::PathBuf, Harness<FileManager>, Vec<File
 }
 
 fn stream(h: &mut Harness<FileManager>, chunks: &[&[FileEntry]], full: Vec<FileEntry>) {
+    stream_listed(h, chunks, Streamed::whole(full));
+}
+
+fn stream_listed(h: &mut Harness<FileManager>, chunks: &[&[FileEntry]], listed: Streamed) {
     h.send(Msg::Preview(Preview::Loading));
     h.settle();
     let (tab, token) = (h.app().tab().id, h.app().tab().listing_token);
@@ -44,7 +48,7 @@ fn stream(h: &mut Harness<FileManager>, chunks: &[&[FileEntry]], full: Vec<FileE
     h.send(Msg::Listed {
         tab,
         token,
-        result: Ok(Arc::new(full)),
+        result: Ok(Arc::new(listed)),
         free_space: None,
     });
     h.settle();
@@ -109,5 +113,52 @@ fn a_listing_that_changed_under_its_chunks_is_sorted_again() {
     stream(&mut h, &[&head], reversed.clone());
     assert_eq!(names(&h), expected(&h, &reversed, SortKey::Name));
     assert_eq!(h.app().tab().len(), full.iter().filter(|e| !e.is_hidden).count());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_listing_that_brings_only_what_follows_its_chunks_ends_complete() {
+    let (dir, mut h, full) = big_folder("stream-after");
+    let (head, rest) = full.split_at(10);
+    let (middle, tail) = rest.split_at(20);
+    let listed = Streamed {
+        entries: tail.to_vec(),
+        after_chunks: true,
+    };
+    stream_listed(&mut h, &[head, middle], listed);
+    assert_eq!(h.app().tab().all.len(), full.len());
+    assert_eq!(names(&h), expected(&h, &full, SortKey::Name));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_search_opened_while_streaming_keeps_every_chunk_for_when_it_closes() {
+    let (dir, mut h, full) = big_folder("stream-search");
+    let (head, rest) = full.split_at(10);
+    let (middle, tail) = rest.split_at(20);
+    h.send(Msg::Preview(Preview::Loading));
+    h.settle();
+    let (tab, token) = (h.app().tab().id, h.app().tab().listing_token);
+    let chunk = |entries: &[FileEntry]| Msg::ListedChunk {
+        tab,
+        token,
+        entries: Arc::new(entries.to_vec()),
+    };
+    h.send(chunk(head));
+    h.send(Msg::SearchOpen);
+    h.send(chunk(middle));
+    h.send(Msg::Listed {
+        tab,
+        token,
+        result: Ok(Arc::new(Streamed {
+            entries: tail.to_vec(),
+            after_chunks: true,
+        })),
+        free_space: None,
+    });
+    h.settle();
+    h.send(Msg::SearchClose);
+    h.settle();
+    assert_eq!(names(&h), expected(&h, &full, SortKey::Name));
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -27,7 +27,7 @@ pub enum Msg {
     Listed {
         tab: u64,
         token: u64,
-        result: Result<Arc<Vec<FileEntry>>, String>,
+        result: Result<Arc<mykrut_core::local_fs::Streamed>, String>,
         free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
     /// The listing of a folder expanded in the list of tab `tab` (its id), while its listing `token` is current.
