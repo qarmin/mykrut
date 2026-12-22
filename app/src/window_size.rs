@@ -42,6 +42,7 @@ impl FileManager {
                 tracing::warn!(error = %e, "could not save the window size");
             }
         }
+        self.trash_full = crate::places::trash_has_items();
         Task::timer("window-size", TICK, Msg::WindowSizeTick)
     }
 }

@@ -143,6 +143,8 @@ pub struct FileManager {
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
     pub devices_watched: bool,
+    /// The trash holds something: the sidebar shows the full trash icon.
+    pub trash_full: bool,
     pub window_seen: crate::window_size::Seen,
     pub saved_window: (u32, u32),
     /// Kept up to date by the window; saved with the size by the window timer.

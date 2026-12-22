@@ -26,6 +26,8 @@ fn place_tip(cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Ele
 }
 
 const TRASH_ICON: &str = "trash";
+/// The trash place while the trash holds something, like `user-trash-full` in Nautilus and Nemo.
+const TRASH_FULL_ICON: &str = "trash-full";
 const RECENT_ICON: &str = "recent";
 /// Sidebar key index of the Recent entry (places count from 0, bookmarks from 1000, servers and network near 1500).
 const RECENT_PLACE: usize = 1497;
@@ -73,6 +75,13 @@ pub fn standard_places() -> Vec<Place> {
         icon: "folder",
     });
     places
+}
+
+/// Whether the home trash holds anything (the trash cans of other volumes are not looked at: this runs on a timer).
+pub fn trash_has_items() -> bool {
+    mykrut_core::trash_io::trash_files_dir()
+        .and_then(|dir| std::fs::read_dir(dir).ok())
+        .is_some_and(|mut entries| entries.next().is_some())
 }
 
 /// The root of the file system, or of the sandbox in mock mode.
@@ -191,7 +200,11 @@ impl FileManager {
                 cx,
                 i,
                 &p.name,
-                p.icon,
+                if p.icon == TRASH_ICON && self.trash_full {
+                    TRASH_FULL_ICON
+                } else {
+                    p.icon
+                },
                 &p.path == current && collection.is_none(),
                 Msg::Go(p.path.clone()),
                 (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),

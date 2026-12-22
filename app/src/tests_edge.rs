@@ -258,6 +258,7 @@ fn emptying_the_trash_asks_first() {
     });
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
     assert!(trash.join("a.txt").exists());
+    assert!(h.app().trash_full, "the sidebar shows the full trash");
     h.send(Msg::EmptyTrash);
     h.settle();
     assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConfirmEmptyTrash));
@@ -267,6 +268,10 @@ fn emptying_the_trash_asks_first() {
     h.send(Msg::EmptyTrash);
     h.click("dialog-ok").unwrap();
     wait_for(&mut h, "emptied", |_| !trash.join("a.txt").exists());
+    h.send(Msg::Refresh);
+    h.settle();
+    // other tests may trash something meanwhile, so only agreement with the disk is checked
+    assert_eq!(h.app().trash_full, crate::places::trash_has_items());
     fs::remove_dir_all(&dir).unwrap();
 }
 

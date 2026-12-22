@@ -41,6 +41,7 @@ impl FileManager {
     }
 
     pub fn reload_all(&mut self) -> Task<Msg> {
+        self.trash_full = crate::places::trash_has_items();
         Task::batch(self.tabs.iter_mut().map(Tab::load))
     }
 
@@ -106,7 +107,10 @@ impl FileManager {
                     return self.tab_mut().navigate(home, true);
                 }
             }
-            Msg::Refresh => return self.tab_mut().load(),
+            Msg::Refresh => {
+                self.trash_full = crate::places::trash_has_items();
+                return self.tab_mut().load();
+            }
             Msg::Preview(preview) => self.preview(preview),
             Msg::WindowSizeTick => return self.window_tick(),
             Msg::Listed {

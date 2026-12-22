@@ -62,6 +62,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-symlink-emblem", include_bytes!("../assets/icons/symlink-emblem.svg")),
     ("m-text", include_bytes!("../assets/icons/text.svg")),
     ("m-trash", include_bytes!("../assets/icons/trash.svg")),
+    ("m-trash-full", include_bytes!("../assets/icons/trash-full.svg")),
     ("m-up", include_bytes!("../assets/icons/up.svg")),
     ("m-video", include_bytes!("../assets/icons/video.svg")),
     ("m-view-compact", include_bytes!("../assets/icons/view-compact.svg")),
@@ -139,5 +140,6 @@ pub const FILES: &[(&str, &[u8])] = &[
     ),
     ("c-text", include_bytes!("../assets/icons/color/text.svg")),
     ("c-trash", include_bytes!("../assets/icons/color/trash.svg")),
+    ("c-trash-full", include_bytes!("../assets/icons/color/trash-full.svg")),
     ("c-video", include_bytes!("../assets/icons/color/video.svg")),
 ];

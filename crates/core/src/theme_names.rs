@@ -113,6 +113,7 @@ pub fn names_for_logical(logical: &str) -> &'static [&'static str] {
         ("file-generic", &[UNKNOWN, "text-x-generic"]),
         ("symlink-emblem", &[SYMLINK_EMBLEM]),
         ("trash", &["user-trash"]),
+        ("trash-full", &["user-trash-full", "user-trash"]),
         ("disk-removable", &["drive-removable-media", "drive-harddisk"]),
         ("network", &["network-workgroup"]),
         ("server", &["network-server"]),
