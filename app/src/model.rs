@@ -294,7 +294,9 @@ impl FileManager {
             Msg::StartRename => match self.tab().selected_entries().as_slice() {
                 [entry] => {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
+                    let stem = crate::dialogs::stem_chars(&name, entry.is_dir());
                     self.start_dialog(Dialog::Rename(path), name);
+                    return crate::dialogs::select_name(stem);
                 }
                 [_, _, ..] => {
                     let paths = self.tab().selected_paths();

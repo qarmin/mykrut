@@ -232,3 +232,19 @@ fn the_sort_order_is_remembered_per_folder() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn rename_selects_the_name_without_the_extension_so_typing_keeps_it() {
+    let dir = fixture("rename-stem");
+    let mut h = harness(&dir);
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.press_key(Key::F(2), Modifiers::NONE).unwrap();
+    h.settle();
+    h.press_key(Key::Char('b'), Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog_text, "b.txt");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

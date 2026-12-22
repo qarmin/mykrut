@@ -1,5 +1,5 @@
 use zelazo::{
-    app::{Element, Key, Space, ViewCx},
+    app::{Element, Key, Space, Task, ViewCx},
     widgets::{ElementExt, button, dialog, muted, row, text_input},
 };
 
@@ -9,6 +9,8 @@ use crate::{
     model::{Dialog, FileManager, Msg},
 };
 
+/// The text field of the one-line dialogs (rename, new folder, pattern, ...).
+pub(crate) const NAME_FIELD: &str = "dialog-name";
 const PATTERN_HINT: &str =
     "Wildcards * and ?, classes such as [0-9]; several patterns separated by ; (case is ignored)";
 
@@ -166,7 +168,7 @@ impl FileManager {
             Dialog::SelectPattern => tr("Pattern"),
             _ => tr("Name"),
         };
-        let field = text_input(cx, "dialog-name", label, self.dialog_text.clone())
+        let field = text_input(cx, NAME_FIELD, label, self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
@@ -195,7 +197,7 @@ impl FileManager {
     }
 
     fn edit_server_view(&self, cx: &ViewCx, uri: &str) -> Element<Msg> {
-        let field = text_input(cx, "dialog-name", tr("Name"), self.dialog_text.clone())
+        let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
@@ -260,7 +262,7 @@ impl FileManager {
     }
 
     fn password_dialog(&self, cx: &ViewCx, host: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
-        let field = text_input(cx, "dialog-name", tr("Password"), self.dialog_text.clone())
+        let field = text_input(cx, NAME_FIELD, tr("Password"), self.dialog_text.clone())
             .masked(true)
             .build()
             .on_input(Msg::DialogInput)
@@ -321,5 +323,34 @@ mod hint_tests {
         assert_eq!(NameHint::of(".git"), Some(NameHint::Hidden));
         assert_eq!(NameHint::of("notes.txt"), None);
         assert_eq!(NameHint::of(""), None);
+    }
+}
+
+/// Chars of `name` before its extension (all of a folder's name, and of a name whose only dot starts it), the part
+/// a rename selects first like every file manager does.
+pub(crate) fn stem_chars(name: &str, is_dir: bool) -> usize {
+    let stem = match name.rfind('.') {
+        Some(dot) if dot > 0 && !is_dir => name.get(..dot).unwrap_or(name),
+        _ => name,
+    };
+    stem.chars().count()
+}
+
+/// Focuses the name field of the dialog being opened with its first `chars` selected.
+pub(crate) fn select_name(chars: usize) -> Task<Msg> {
+    Task::batch([Task::focus(NAME_FIELD), Task::select_text(NAME_FIELD, 0, chars)])
+}
+
+#[cfg(test)]
+mod stem_tests {
+    use super::stem_chars;
+
+    #[test]
+    fn the_stem_leaves_out_the_extension_of_files_only() {
+        assert_eq!(stem_chars("report.final.pdf", false), 12);
+        assert_eq!(stem_chars("zażółć.txt", false), 6);
+        assert_eq!(stem_chars(".bashrc", false), 7);
+        assert_eq!(stem_chars("photos.2024", true), 11);
+        assert_eq!(stem_chars("README", false), 6);
     }
 }
