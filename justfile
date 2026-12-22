@@ -46,7 +46,7 @@ shot ID="list":
 shots:
     cargo build --quiet --bin mykrut
     mkdir -p tmp/screens
-    for id in $(grep -o 'pub const [A-Z_]*: &str = "[a-z-]*"' app/src/screens.rs | sed 's/.*"\(.*\)"/\1/'); do target/debug/mykrut --screen $id --png tmp/screens/$id.png 2>/dev/null; done
+    for id in $(grep -ho 'pub const [A-Z_]*: &str = "[a-z-]*"' app/src/screens.rs app/src/screens_i18n.rs | sed 's/.*"\(.*\)"/\1/'); do target/debug/mykrut --screen $id --png tmp/screens/$id.png 2>/dev/null; done
 
 # the only check needed after a change
 [group('fix')]

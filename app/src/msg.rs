@@ -248,6 +248,7 @@ pub enum Msg {
         result: Result<(), String>,
     },
     SetIconStyle(crate::icons::IconStyle),
+    SetLanguage(crate::i18n::LanguageChoice),
     SetAutoRefresh(bool),
     SetMenuBar(bool),
     SetSingleClick(bool),

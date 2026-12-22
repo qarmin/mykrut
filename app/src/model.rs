@@ -3,6 +3,7 @@ use std::{fmt::Write as _, path::PathBuf, time::Duration};
 use zelazo::app::{Inbox, Task};
 
 use crate::{
+    i18n::tr,
     listing::Sort,
     places::Place,
     props::Properties,
@@ -110,6 +111,7 @@ pub struct FileManager {
     pub shortcut_edit: crate::shortcuts_ui::ShortcutEdit,
     pub menu_bar_state: zelazo::widgets::MenuBarState,
     pub icon_style: crate::icons::IconStyle,
+    pub language: crate::i18n::LanguageChoice,
     pub watch: crate::watcher::Watch,
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
@@ -162,7 +164,7 @@ impl FileManager {
     pub fn status(&self) -> String {
         let mut text = self.tab().status();
         if crate::mock::is_mock() {
-            text.insert_str(0, "MOCK MODE | ");
+            text.insert_str(0, tr("MOCK MODE | "));
         }
         if let Some(error) = &self.error {
             return error.clone();
@@ -280,8 +282,8 @@ impl FileManager {
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
-            Msg::StartNewFile => self.start_dialog(Dialog::NewFile, "New file.txt".to_owned()),
-            Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
+            Msg::StartNewFile => self.start_dialog(Dialog::NewFile, tr("New file.txt").to_owned()),
+            Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, tr("New folder").to_owned()),
             Msg::StartNewFolderWith => return self.start_new_folder_with(),
             Msg::FolderWithDone { folder, op } => return self.folder_with_done(folder, op),
             Msg::StartRename => match self.tab().selected_entries().as_slice() {
@@ -417,6 +419,7 @@ impl FileManager {
             | Msg::SetItemSize(_)
             | Msg::SetColumn(..)
             | Msg::SetIconStyle(_)
+            | Msg::SetLanguage(_)
             | Msg::SetMenuBar(_)
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);

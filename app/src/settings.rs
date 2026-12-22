@@ -78,6 +78,9 @@ pub struct PersistedSettings {
     /// File icon style, `IconStyle` index: 0=colored (default), 1=monochrome, 2=system theme.
     #[serde(default)]
     pub icon_style: u8,
+    /// `LanguageChoice` setting: 0 follows the system locale, then 1 + the language index.
+    #[serde(default)]
+    pub language: u8,
     /// List-view column visibility (Name is always shown).
     #[serde(default = "default_true")]
     pub col_size_visible: bool,
@@ -177,6 +180,7 @@ impl Default for PersistedSettings {
             split_ratio: default_split_ratio(),
             thumb_size: default_thumb_size(),
             icon_style: 0,
+            language: 0,
             col_size_visible: true,
             col_modified_visible: true,
             col_kind_visible: true,

@@ -111,6 +111,7 @@ impl FileManager {
         settings.sidebar_tree = self.side_tree.mode == crate::side_tree::SidebarMode::Tree;
         settings.split_ratio = self.split_ratio;
         settings.icon_style = self.icon_style.setting();
+        settings.language = self.language.setting();
         [
             settings.col_size_visible,
             settings.col_modified_visible,

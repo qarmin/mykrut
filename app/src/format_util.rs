@@ -80,11 +80,11 @@ fn epoch_to_ymdhm(secs: i64) -> (i32, u32, u32, u32, u32) {
 
 pub fn kind_text(mime: Option<&str>, is_dir: bool) -> String {
     if is_dir {
-        return "Folder".to_string();
+        return crate::i18n::tr("Folder").to_owned();
     }
     match mime {
         Some(m) => m.to_string(),
-        None => "File".to_string(),
+        None => crate::i18n::tr("File").to_owned(),
     }
 }
 

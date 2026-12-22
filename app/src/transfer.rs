@@ -12,6 +12,7 @@ use zelazo::app::Inbox;
 
 use crate::{
     format_util::{human_duration, human_size},
+    i18n::tr,
     model::Msg,
 };
 
@@ -157,7 +158,7 @@ impl Transfer {
     /// "12.3 MB/s, 2 min 5 s left" once a speed is known.
     pub fn speed_text(&self) -> Option<String> {
         if self.paused {
-            return Some("Paused".to_owned());
+            return Some(tr("Paused").to_owned());
         }
         let speed = self.meter.bytes_per_second()?;
         let mut text = format!("{}/s", human_size(speed as u64));
@@ -183,9 +184,9 @@ fn label_of(paths: &[PathBuf], dest: &Path) -> String {
     };
     let what = match paths {
         [one] => name(one),
-        many => format!("{} items", many.len()),
+        many => crate::tab::count_items(many.len()),
     };
-    format!("{what} to {}", name(dest))
+    crate::i18n::trf("{what} to {folder}", &[("what", &what), ("folder", &name(dest))])
 }
 
 fn work(
@@ -255,7 +256,7 @@ pub struct Finished {
 }
 
 pub fn summary_text(op: Op, summary: &Summary) -> String {
-    let verb = if op == Op::Copy { "Copied" } else { "Moved" };
+    let verb = if op == Op::Copy { tr("Copied") } else { tr("Moved") };
     let mut text = format!("{verb} {}", summary.succeeded);
     if summary.skipped > 0 {
         let _ = write!(text, ", skipped {}", summary.skipped);

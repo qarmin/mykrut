@@ -6,7 +6,10 @@ use std::{
 use mykrut_core::{CancelFlag, Op, trash_io::restore_by_original};
 use zelazo::app::Task;
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    i18n::tr,
+    model::{FileManager, Msg},
+};
 
 /// A finished file operation that can be undone and redone.
 #[derive(Clone, Debug, PartialEq)]
@@ -189,12 +192,12 @@ impl FileManager {
                     }
                     None if undone => {
                         self.follow_stars(&op, true);
-                        self.status_note = Some("Undone".to_owned());
+                        self.status_note = Some(tr("Undone").to_owned());
                         self.redo_stack.push(op);
                     }
                     None => {
                         self.follow_stars(&op, false);
-                        self.status_note = Some("Redone".to_owned());
+                        self.status_note = Some(tr("Redone").to_owned());
                         self.undo_stack.push(op);
                     }
                 }

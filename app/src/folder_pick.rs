@@ -8,6 +8,7 @@ use mykrut_core::copy_progress::Op;
 use zelazo::app::{Key, Modifiers, Task};
 
 use crate::{
+    i18n::tr,
     model::{FileManager, Msg},
     transfer::ClipboardJob,
 };
@@ -57,8 +58,8 @@ pub enum Blocked {
 impl Blocked {
     pub(crate) fn text(self) -> &'static str {
         match self {
-            Self::IntoItself => "A folder cannot go into itself.",
-            Self::AlreadyThere => "The items are already in this folder.",
+            Self::IntoItself => tr("A folder cannot go into itself."),
+            Self::AlreadyThere => tr("The items are already in this folder."),
         }
     }
 }
@@ -131,9 +132,9 @@ fn list_folders(dir: &Path, hidden: bool) -> Result<Vec<String>, String> {
 
 pub(crate) fn goal_verb(goal: PickGoal) -> &'static str {
     match goal {
-        PickGoal::Transfer(Op::Copy) => "Copy",
-        PickGoal::Transfer(Op::Move) => "Move",
-        PickGoal::Extract => "Extract",
+        PickGoal::Transfer(Op::Copy) => tr("Copy"),
+        PickGoal::Transfer(Op::Move) => tr("Move"),
+        PickGoal::Extract => tr("Extract"),
     }
 }
 
@@ -341,7 +342,7 @@ impl FileManager {
 
 fn invalid_name(name: &str) -> Option<&'static str> {
     if name == "." || name == ".." {
-        Some("This name is reserved.")
+        Some(tr("This name is reserved."))
     } else if name.contains('/') {
         Some("A folder name cannot contain \"/\".")
     } else {
@@ -353,7 +354,7 @@ fn make_folder(path: PathBuf) -> Result<PathBuf, String> {
     match std::fs::create_dir(&path) {
         Ok(()) => Ok(path),
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-            Err("A folder or file with this name already exists.".to_owned())
+            Err(tr("A folder or file with this name already exists.").to_owned())
         }
         Err(e) => Err(e.to_string()),
     }

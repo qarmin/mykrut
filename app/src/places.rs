@@ -8,6 +8,7 @@ use zelazo::{
 
 use crate::{
     devices::{Device, DeviceKind},
+    i18n::tr,
     icons,
     model::{FileManager, Msg},
     search::Collection,
@@ -31,13 +32,13 @@ pub struct Place {
 /// Home, the XDG user directories that exist, the trash and the filesystem root.
 pub fn standard_places() -> Vec<Place> {
     let candidates = [
-        ("Home", dirs::home_dir(), "folder-home"),
-        ("Desktop", dirs::desktop_dir(), "folder-desktop"),
-        ("Documents", dirs::document_dir(), "folder-documents"),
-        ("Downloads", dirs::download_dir(), "folder-downloads"),
-        ("Music", dirs::audio_dir(), "folder-music"),
-        ("Pictures", dirs::picture_dir(), "folder-pictures"),
-        ("Videos", dirs::video_dir(), "folder-videos"),
+        (tr("Home"), dirs::home_dir(), "folder-home"),
+        (tr("Desktop"), dirs::desktop_dir(), "folder-desktop"),
+        (tr("Documents"), dirs::document_dir(), "folder-documents"),
+        (tr("Downloads"), dirs::download_dir(), "folder-downloads"),
+        (tr("Music"), dirs::audio_dir(), "folder-music"),
+        (tr("Pictures"), dirs::picture_dir(), "folder-pictures"),
+        (tr("Videos"), dirs::video_dir(), "folder-videos"),
     ];
     let mut places: Vec<Place> = candidates
         .into_iter()
@@ -51,13 +52,13 @@ pub fn standard_places() -> Vec<Place> {
         .collect();
     if let Some(trash) = mykrut_core::trash_io::trash_files_dir() {
         places.push(Place {
-            name: "Trash".to_owned(),
+            name: tr("Trash").to_owned(),
             path: trash,
             icon: TRASH_ICON,
         });
     }
     places.push(Place {
-        name: "File System".to_owned(),
+        name: tr("File System").to_owned(),
         path: fs_root(),
         icon: "folder",
     });
@@ -127,7 +128,7 @@ impl FileManager {
                 cx,
                 &format!("unmount-{i}"),
                 "close",
-                "Unmount",
+                tr("Unmount"),
                 true,
                 Msg::UnmountDevice(i),
             ));
@@ -137,7 +138,7 @@ impl FileManager {
                 cx,
                 &format!("eject-{i}"),
                 "eject",
-                "Eject",
+                tr("Eject"),
                 true,
                 Msg::EjectDevice(i),
             ));
@@ -146,7 +147,7 @@ impl FileManager {
         if let Some(percent) = d.used_fraction {
             items.push(progress_bar(
                 &format!("device-{i}-usage"),
-                "Used space",
+                tr("Used space"),
                 percent as f32 / 100.0,
             ));
         }
@@ -180,10 +181,16 @@ impl FileManager {
             items.push(self.drop_spot(place, &p.path));
             if i == 0 {
                 for (key, name, icon, kind, msg) in [
-                    (RECENT_PLACE, "Recent", RECENT_ICON, Collection::Recent, Msg::ShowRecent),
+                    (
+                        RECENT_PLACE,
+                        tr("Recent"),
+                        RECENT_ICON,
+                        Collection::Recent,
+                        Msg::ShowRecent,
+                    ),
                     (
                         STARRED_PLACE,
-                        "Starred",
+                        tr("Starred"),
                         STARRED_ICON,
                         Collection::Starred,
                         Msg::ShowStarred,
@@ -201,11 +208,11 @@ impl FileManager {
                 }
             }
             if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
-                items.push(progress_bar("root-usage", "Used space", fraction));
+                items.push(progress_bar("root-usage", tr("Used space"), fraction));
             }
         }
         if !self.bookmarks.entries.is_empty() {
-            items.push(muted("bookmarks-title", "Bookmarks"));
+            items.push(muted("bookmarks-title", tr("Bookmarks")));
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
                 let bookmark = Self::place_button(
@@ -220,7 +227,7 @@ impl FileManager {
                 items.push(self.drop_spot(bookmark, &path));
             }
         }
-        items.push(muted("servers-title", "Servers"));
+        items.push(muted("servers-title", tr("Servers")));
         for (i, server) in self.servers.entries.iter().enumerate() {
             items.push(Self::place_button(
                 cx,
@@ -235,7 +242,7 @@ impl FileManager {
         items.push(Self::place_button(
             cx,
             1498,
-            "Network",
+            tr("Network"),
             "server",
             false,
             Msg::StartNetwork,
@@ -244,17 +251,17 @@ impl FileManager {
         items.push(Self::place_button(
             cx,
             1499,
-            "Connect to server...",
+            tr("Connect to server..."),
             "server",
             false,
             Msg::StartConnect,
             None,
         ));
         for (title_key, title, kinds) in [
-            ("computer-title", "Computer", [DeviceKind::Internal].as_slice()),
+            ("computer-title", tr("Computer"), [DeviceKind::Internal].as_slice()),
             (
                 "devices-title",
-                "Devices",
+                tr("Devices"),
                 [DeviceKind::Removable, DeviceKind::Network].as_slice(),
             ),
         ] {
@@ -309,7 +316,7 @@ impl FileManager {
                 folders.truncate(MAX_NEW_WINDOWS);
                 let opened = folders.iter().filter(|f| crate::spawn::open_window(f)).count();
                 if opened < folders.len() {
-                    self.status_note = Some("Could not open a new window".to_owned());
+                    self.status_note = Some(tr("Could not open a new window").to_owned());
                 }
             }
             _ => {}

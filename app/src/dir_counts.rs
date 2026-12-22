@@ -32,11 +32,11 @@ pub enum CountItems {
 impl CountItems {
     pub const ALL: [Self; 3] = [Self::LocalOnly, Self::All, Self::Never];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::LocalOnly => "Local only",
-            Self::All => "All",
-            Self::Never => "Never",
+            Self::LocalOnly => crate::i18n::tr("Local only"),
+            Self::All => crate::i18n::tr("All"),
+            Self::Never => crate::i18n::tr("Never"),
         }
     }
 
@@ -266,8 +266,7 @@ impl FileManager {
     /// The Size column text of a folder row: its item count, or nothing until it is known.
     pub(crate) fn folder_size_text(&self, entry: &mykrut_core::FileEntry) -> String {
         match self.dir_counts.count(&entry.path, entry.mtime) {
-            Some(1) => "1 item".to_owned(),
-            Some(count) => format!("{count} items"),
+            Some(count) => crate::tab::count_items(count as usize),
             None => String::new(),
         }
     }

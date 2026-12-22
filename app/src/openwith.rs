@@ -10,6 +10,7 @@ use zelazo::{
 use crate::{
     default_app::{self, DesktopApp},
     dialogs::dismissable,
+    i18n::tr,
     model::{FileManager, Msg},
 };
 
@@ -141,7 +142,7 @@ impl FileManager {
     }
 
     pub(crate) fn open_with_dialog(cx: &ViewCx, state: &OpenWith) -> Element<Msg> {
-        let list = virtual_list(cx, "open-with-list", "Applications", state.apps.len(), ROW_HEIGHT)
+        let list = virtual_list(cx, "open-with-list", tr("Applications"), state.apps.len(), ROW_HEIGHT)
             .height(LIST_HEIGHT)
             .build(|i| {
                 let Some(app) = state.apps.get(i) else {
@@ -184,7 +185,7 @@ impl FileManager {
                     })
             });
         let subtitle = state.mime.clone().unwrap_or_else(|| "unknown type".to_owned());
-        let command = text_input(cx, "ow-command", "Or type a command", state.command.clone())
+        let command = text_input(cx, "ow-command", tr("Or type a command"), state.command.clone())
             .build()
             .on_input(Msg::OpenWithCommand)
             .on_submit(|_| Msg::OpenWithRun);
@@ -192,7 +193,7 @@ impl FileManager {
         let default_box = checkbox(
             cx,
             "ow-default",
-            "Always use this application",
+            tr("Always use this application"),
             state.set_default && can_default,
         )
         .on_toggle(Msg::OpenWithDefault);
@@ -202,8 +203,10 @@ impl FileManager {
             "ow-buttons",
             Space::Sm,
             [
-                button(cx, "ow-cancel", "Cancel").ghost().on_press(Msg::CloseOpenWith),
-                button(cx, "ow-run", "Open")
+                button(cx, "ow-cancel", tr("Cancel"))
+                    .ghost()
+                    .on_press(Msg::CloseOpenWith),
+                button(cx, "ow-run", tr("Open"))
                     .primary()
                     .disabled(!can_run)
                     .build::<Msg>()
@@ -214,11 +217,11 @@ impl FileManager {
             dialog(
                 cx,
                 "open-with",
-                "Open with",
+                tr("Open with"),
                 [
                     muted("ow-mime", subtitle),
                     list,
-                    muted("ow-command-hint", "Or run a command (the files are appended):"),
+                    muted("ow-command-hint", tr("Or run a command (the files are appended):")),
                     command,
                     default_box,
                     buttons,

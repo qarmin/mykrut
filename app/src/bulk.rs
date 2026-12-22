@@ -8,6 +8,7 @@ use std::{
 use mykrut_core::{bulk_rename::render_batch, validate_name};
 
 use crate::{
+    i18n::tr,
     model::{Dialog, FileManager},
     undo::UndoOp,
 };
@@ -28,11 +29,11 @@ pub enum BulkMode {
 impl BulkMode {
     pub const ALL: [Self; 3] = [Self::Template, Self::Replace, Self::Case];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Template => "Template",
-            Self::Replace => "Find and replace",
-            Self::Case => "Letter case",
+            Self::Template => tr("Template"),
+            Self::Replace => tr("Find and replace"),
+            Self::Case => tr("Letter case"),
         }
     }
 }
@@ -49,11 +50,11 @@ pub enum TextCase {
 impl TextCase {
     pub const ALL: [Self; 3] = [Self::Lower, Self::Upper, Self::Title];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Lower => "lowercase",
-            Self::Upper => "UPPERCASE",
-            Self::Title => "Title Case",
+            Self::Lower => tr("lowercase"),
+            Self::Upper => tr("UPPERCASE"),
+            Self::Title => tr("Title Case"),
         }
     }
 
@@ -226,7 +227,7 @@ pub fn plan(paths: &[PathBuf], rule: &Rule) -> Result<Vec<(PathBuf, PathBuf)>, S
 pub fn apply(paths: &[PathBuf], rule: &Rule) -> Result<Vec<UndoOp>, String> {
     let pairs: Vec<_> = plan(paths, rule)?.into_iter().filter(|(f, t)| f != t).collect();
     if pairs.is_empty() {
-        return Err("No name changes".to_owned());
+        return Err(tr("No name changes").to_owned());
     }
     mykrut_core::bulk_apply::apply(&pairs).map_err(|e| e.to_string())?;
     Ok(pairs

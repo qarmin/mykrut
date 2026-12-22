@@ -264,7 +264,7 @@ fn the_head_of_a_big_listing_shows_while_loading_and_is_ignored_afterwards() {
     h.settle();
     assert_eq!(h.app().tab().len(), 1);
     assert!(h.app().tab().loading, "the listing is still being read");
-    assert!(h.app().status().contains("1 items so far"), "{}", h.app().status());
+    assert!(h.app().status().contains("1 item so far"), "{}", h.app().status());
     h.send(head(h.app().tab().listing_token));
     h.settle();
     assert_eq!(h.app().tab().len(), 2, "a further chunk is appended");

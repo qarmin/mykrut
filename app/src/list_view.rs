@@ -11,6 +11,7 @@ use crate::{
     band::BandLayout,
     columns::Column,
     format_util::{display_name, human_mtime, human_size, kind_text},
+    i18n::tr,
     icons,
     listing::SortKey,
     model::{FileManager, Msg},
@@ -69,7 +70,7 @@ impl FileManager {
         let width = self.column_width(column) * zoom;
         let index = column.index();
         let grab = Element::new(format!("{pre}grab-{index}"), Role::Group)
-            .named("Resize column")
+            .named(tr("Resize column"))
             .layout(LayoutStyle {
                 size: Size {
                     width: Dimension::Px(GRAB_WIDTH),
@@ -105,7 +106,7 @@ impl FileManager {
         let arrow = (sort.key == key).then_some(if sort.descending { SORT_DOWN_ICON } else { SORT_UP_ICON });
         let id = format!("{pre}sort-{}", key.index());
         let name = match key {
-            SortKey::Modified if self.tab().in_trash() => "Deleted",
+            SortKey::Modified if self.tab().in_trash() => tr("Deleted"),
             _ => key.label(),
         };
         let label = name.to_owned();
@@ -167,7 +168,7 @@ impl FileManager {
                 n
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenHeaderMenu(p.window_x, p.window_y)));
-        let mut list = virtual_list(cx, &files_key, "Files", tab.len(), self.row_px);
+        let mut list = virtual_list(cx, &files_key, tr("Files"), tab.len(), self.row_px);
         if let Some(y) = tab.edge_scroll {
             list = list.scroll_to(tab.reveal, y);
         } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
@@ -212,13 +213,13 @@ impl FileManager {
             "trash-bar",
             Space::Sm,
             [
-                fill(zelazo::widgets::muted("trash-note", "Items in the trash")),
-                button(cx, "trash-restore", "Restore")
+                fill(zelazo::widgets::muted("trash-note", tr("Items in the trash"))),
+                button(cx, "trash-restore", tr("Restore"))
                     .secondary()
                     .disabled(!can_restore)
                     .build::<Msg>()
                     .on_press(Msg::RestoreSelected),
-                button(cx, "trash-empty", "Empty trash")
+                button(cx, "trash-empty", tr("Empty trash"))
                     .danger()
                     .on_press(Msg::EmptyTrash),
             ],

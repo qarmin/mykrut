@@ -12,6 +12,7 @@ use zelazo::{
 
 use crate::{
     format_util::human_size,
+    i18n::tr,
     model::{FileManager, Msg},
     props::Properties,
     props_tabs::{Apps, Checksum, FileFacts, PropsMsg, PropsPage, same_digest},
@@ -68,22 +69,23 @@ impl Properties {
 
 impl FileManager {
     fn permission_grid(cx: &ViewCx, mode: u32, mixed: u32) -> Element<Msg> {
-        let rows: Vec<Element<Msg>> = [("Owner", 0o100), ("Group", 0o010), ("Others", 0o001)]
+        let rows: Vec<Element<Msg>> = [(tr("Owner"), 0o100), (tr("Group"), 0o010), (tr("Others"), 0o001)]
             .into_iter()
             .enumerate()
             .map(|(i, (who, base))| {
-                let boxes = [("Read", 4), ("Write", 2), ("Execute", 1)]
-                    .into_iter()
-                    .map(|(what, weight)| {
-                        let bit = base * weight;
-                        let text = if mixed & bit == 0 {
-                            what.to_owned()
-                        } else {
-                            format!("{what} (mixed)")
-                        };
-                        checkbox(cx, &format!("perm-{i}-{weight}"), &text, mode & bit != 0)
-                            .on_toggle(move |on| Msg::PropsMode(bit, on))
-                    });
+                let boxes =
+                    [(tr("Read"), 4), (tr("Write"), 2), (tr("Execute"), 1)]
+                        .into_iter()
+                        .map(|(what, weight)| {
+                            let bit = base * weight;
+                            let text = if mixed & bit == 0 {
+                                what.to_owned()
+                            } else {
+                                format!("{what} (mixed)")
+                            };
+                            checkbox(cx, &format!("perm-{i}-{weight}"), &text, mode & bit != 0)
+                                .on_toggle(move |on| Msg::PropsMode(bit, on))
+                        });
                 let who_cell = Element::container(format!("perm-{i}-whobox"))
                     .layout(LayoutStyle {
                         size: Size {
@@ -109,7 +111,7 @@ impl FileManager {
             body.push(line(
                 cx,
                 "prop-total",
-                "Total size",
+                tr("Total size"),
                 &format!(
                     "{} in {} files, {} folders{suffix}",
                     human_size(c.bytes),
@@ -118,7 +120,7 @@ impl FileManager {
                 ),
             ));
         } else if props.counting {
-            body.push(line(cx, "prop-total", "Total size", "counting..."));
+            body.push(line(cx, "prop-total", tr("Total size"), "counting..."));
         }
         body
     }
@@ -130,21 +132,29 @@ impl FileManager {
             if edit.single().is_none() {
                 body.push(muted(
                     "props-chmod-note",
-                    "Boxes left as they are keep each item's own permission",
+                    tr("Boxes left as they are keep each item's own permission"),
                 ));
             }
             if let Some(enclosed) = props.enclosed {
                 body.push(
-                    checkbox(cx, "props-enclosed", "Apply to enclosed files and folders", enclosed)
-                        .on_toggle(|on| Msg::Props(PropsMsg::Enclosed(on))),
+                    checkbox(
+                        cx,
+                        "props-enclosed",
+                        tr("Apply to enclosed files and folders"),
+                        enclosed,
+                    )
+                    .on_toggle(|on| Msg::Props(PropsMsg::Enclosed(on))),
                 );
-                body.push(muted("props-enclosed-note", "Files keep their own execute permission"));
+                body.push(muted(
+                    "props-enclosed-note",
+                    tr("Files keep their own execute permission"),
+                ));
             }
             body.push(row(
                 cx,
                 "props-chmod-row",
                 Space::Sm,
-                [button(cx, "props-chmod", "Apply permissions")
+                [button(cx, "props-chmod", tr("Apply permissions"))
                     .secondary()
                     .on_press(Msg::PropsApplyMode)],
             ));
@@ -154,7 +164,7 @@ impl FileManager {
 
     fn open_with_page(cx: &ViewCx, file: &FileFacts, apps: &Apps) -> Vec<Element<Msg>> {
         let mime = file.mime.as_deref().unwrap_or("an unknown type");
-        let list = virtual_list(cx, "props-apps", "Applications", apps.list.len(), APP_ROW_HEIGHT)
+        let list = virtual_list(cx, "props-apps", tr("Applications"), apps.list.len(), APP_ROW_HEIGHT)
             .height(APP_LIST_HEIGHT)
             .build(|i| {
                 let Some(app) = apps.list.get(i) else {
@@ -202,7 +212,7 @@ impl FileManager {
                 cx,
                 "props-apps-buttons",
                 Space::Sm,
-                [button(cx, "props-set-default", "Set as default")
+                [button(cx, "props-set-default", tr("Set as default"))
                     .secondary()
                     .disabled(!can_set)
                     .build::<Msg>()
@@ -217,7 +227,7 @@ impl FileManager {
             radio_group(
                 cx,
                 "props-algo",
-                "Algorithm",
+                tr("Algorithm"),
                 Algorithm::ALL.map(Algorithm::label),
                 chosen,
             )
@@ -243,12 +253,12 @@ impl FileManager {
                     human_size(file.size)
                 ),
             ));
-            body.push(progress_bar("props-sum-progress", "Checksum progress", fraction));
+            body.push(progress_bar("props-sum-progress", tr("Checksum progress"), fraction));
             body.push(row(
                 cx,
                 "props-sum-buttons",
                 Space::Sm,
-                [button(cx, "props-sum-cancel", "Cancel")
+                [button(cx, "props-sum-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::Props(PropsMsg::CancelChecksum))],
             ));
@@ -262,20 +272,20 @@ impl FileManager {
                 cx,
                 "props-sum-buttons",
                 Space::Sm,
-                [button(cx, "props-sum-copy", "Copy")
+                [button(cx, "props-sum-copy", tr("Copy"))
                     .secondary()
                     .on_press(Msg::Props(PropsMsg::CopyChecksum))],
             ));
-            body.push(muted("props-compare-hint", "Compare with a published checksum:"));
+            body.push(muted("props-compare-hint", tr("Compare with a published checksum:")));
             body.push(
-                text_input(cx, "props-compare", "Compare with", checksum.compare.clone())
-                    .placeholder("Paste a checksum")
+                text_input(cx, "props-compare", tr("Compare with"), checksum.compare.clone())
+                    .placeholder(tr("Paste a checksum"))
                     .build()
                     .on_input(|text| Msg::Props(PropsMsg::Compare(text))),
             );
             match same_digest(digest, &checksum.compare) {
-                Some(true) => body.push(label("props-compare-result", "The checksums match")),
-                Some(false) => body.push(muted("props-compare-result", "The checksums differ")),
+                Some(true) => body.push(label("props-compare-result", tr("The checksums match"))),
+                Some(false) => body.push(muted("props-compare-result", tr("The checksums differ"))),
                 None => {}
             }
         } else if let Some(error) = &checksum.error {
@@ -284,7 +294,7 @@ impl FileManager {
                 cx,
                 "props-sum-buttons",
                 Space::Sm,
-                [button(cx, "props-sum-retry", "Calculate")
+                [button(cx, "props-sum-retry", tr("Calculate"))
                     .secondary()
                     .on_press(Msg::Props(PropsMsg::Algorithm(checksum.algorithm)))],
             ));
@@ -338,7 +348,7 @@ impl FileManager {
             cx,
             "props-buttons",
             Space::Sm,
-            [button(cx, "props-close", "Close")
+            [button(cx, "props-close", tr("Close"))
                 .primary()
                 .on_press(Msg::CloseProperties)],
         ));

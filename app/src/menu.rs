@@ -6,6 +6,7 @@ use zelazo::{
 
 use crate::{
     folder_pick::PickMsg,
+    i18n::{tr, trf},
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, MenuState, Msg},
     recent_edit::RecentMsg,
@@ -109,74 +110,75 @@ impl Action {
             starred,
         } = *ctx;
         match self {
-            Self::Open => {
-                MenuItem::new(default_app.map_or_else(|| "Open".to_owned(), |name| format!("Open with {name}")))
-            }
-            Self::OpenWith => MenuItem::new("Open with..."),
-            Self::Rename => MenuItem::new("Rename").disabled(!single).shortcut("F2"),
-            Self::Trash => MenuItem::new("Move to trash").shortcut("Del").destructive(),
-            Self::Copy => MenuItem::new("Copy").shortcut("Ctrl+C").divided(),
-            Self::Cut => MenuItem::new("Cut").shortcut("Ctrl+X"),
-            Self::CopyTo => MenuItem::new("Copy to..."),
-            Self::MoveTo => MenuItem::new("Move to..."),
-            Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
-            Self::PasteInto => MenuItem::new("Paste into folder").disabled(!can_paste),
-            Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
-            Self::NewFolderWith => MenuItem::new("New folder with selection...").divided(),
-            Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
-            Self::Refresh => MenuItem::new("Refresh"),
-            Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
-            Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
-            Self::Star => MenuItem::new(if starred { "Unstar" } else { "Star" }),
+            Self::Open => MenuItem::new(default_app.map_or_else(
+                || tr("Open").to_owned(),
+                |name| trf("Open with {app}", &[("app", name)]),
+            )),
+            Self::OpenWith => MenuItem::new(tr("Open with...")),
+            Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
+            Self::Trash => MenuItem::new(tr("Move to trash")).shortcut("Del").destructive(),
+            Self::Copy => MenuItem::new(tr("Copy")).shortcut("Ctrl+C").divided(),
+            Self::Cut => MenuItem::new(tr("Cut")).shortcut("Ctrl+X"),
+            Self::CopyTo => MenuItem::new(tr("Copy to...")),
+            Self::MoveTo => MenuItem::new(tr("Move to...")),
+            Self::Paste => MenuItem::new(tr("Paste")).disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::PasteInto => MenuItem::new(tr("Paste into folder")).disabled(!can_paste),
+            Self::NewFolder => MenuItem::new(tr("New folder")).divided().shortcut("Ctrl+Shift+N"),
+            Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")).divided(),
+            Self::NewFile => MenuItem::new(tr("New file")).shortcut("Ctrl+N"),
+            Self::Refresh => MenuItem::new(tr("Refresh")),
+            Self::Properties => MenuItem::new(tr("Properties")).shortcut("Ctrl+I").divided(),
+            Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
+            Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
             Self::NewTab => MenuItem::new(if folders > 1 {
-                "Open in new tabs"
+                tr("Open in new tabs")
             } else {
-                "Open in new tab"
+                tr("Open in new tab")
             })
             .disabled(folders == 0),
             Self::NewWindow => MenuItem::new(if folders > 1 {
-                "Open in new windows"
+                tr("Open in new windows")
             } else {
-                "Open in new window"
+                tr("Open in new window")
             }),
-            Self::CopyPath => MenuItem::new(if single { "Copy path" } else { "Copy paths" }),
-            Self::MakeLink => MenuItem::new(if single { "Make link" } else { "Make links" }),
-            Self::Extract => MenuItem::new("Extract here").disabled(!all_archives),
-            Self::ExtractTo => MenuItem::new("Extract to...").disabled(!all_archives),
-            Self::Compress => MenuItem::new("Compress..."),
-            Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
-            Self::OpenInTerminal => MenuItem::new("Open in terminal"),
-            Self::OpenAsRoot => MenuItem::new("Open as root"),
-            Self::Restore => MenuItem::new("Restore"),
-            Self::DeletePermanently => MenuItem::new("Delete permanently...")
+            Self::CopyPath => MenuItem::new(if single { tr("Copy path") } else { tr("Copy paths") }),
+            Self::MakeLink => MenuItem::new(if single { tr("Make link") } else { tr("Make links") }),
+            Self::Extract => MenuItem::new(tr("Extract here")).disabled(!all_archives),
+            Self::ExtractTo => MenuItem::new(tr("Extract to...")).disabled(!all_archives),
+            Self::Compress => MenuItem::new(tr("Compress...")),
+            Self::OpenTerminal => MenuItem::new(tr("Open terminal here")).divided(),
+            Self::OpenInTerminal => MenuItem::new(tr("Open in terminal")),
+            Self::OpenAsRoot => MenuItem::new(tr("Open as root")),
+            Self::Restore => MenuItem::new(tr("Restore")),
+            Self::DeletePermanently => MenuItem::new(tr("Delete permanently..."))
                 .shortcut("Shift+Del")
                 .destructive(),
-            Self::EmptyTrash => MenuItem::new("Empty trash").divided().destructive(),
-            Self::MountImage => MenuItem::new("Mount disk image"),
-            Self::OpenLocation => MenuItem::new("Open item location").disabled(!single),
-            Self::RenameBookmark => MenuItem::new("Rename..."),
-            Self::MoveBookmarkUp => MenuItem::new("Move up"),
-            Self::MoveBookmarkDown => MenuItem::new("Move down"),
-            Self::RemoveBookmark => MenuItem::new("Remove bookmark").divided().destructive(),
-            Self::ForgetRecent => MenuItem::new("Remove from recent"),
-            Self::ClearRecent => MenuItem::new("Clear recent files").destructive(),
-            Self::SelectAll => MenuItem::new("Select all").shortcut("Ctrl+A").divided(),
-            Self::SelectMatching => MenuItem::new("Select items matching...").shortcut("Ctrl+S"),
-            Self::InvertSelection => MenuItem::new("Invert selection").shortcut("Ctrl+Shift+I"),
+            Self::EmptyTrash => MenuItem::new(tr("Empty trash")).divided().destructive(),
+            Self::MountImage => MenuItem::new(tr("Mount disk image")),
+            Self::OpenLocation => MenuItem::new(tr("Open item location")).disabled(!single),
+            Self::RenameBookmark => MenuItem::new(tr("Rename...")),
+            Self::MoveBookmarkUp => MenuItem::new(tr("Move up")),
+            Self::MoveBookmarkDown => MenuItem::new(tr("Move down")),
+            Self::RemoveBookmark => MenuItem::new(tr("Remove bookmark")).divided().destructive(),
+            Self::ForgetRecent => MenuItem::new(tr("Remove from recent")),
+            Self::ClearRecent => MenuItem::new(tr("Clear recent files")).destructive(),
+            Self::SelectAll => MenuItem::new(tr("Select all")).shortcut("Ctrl+A").divided(),
+            Self::SelectMatching => MenuItem::new(tr("Select items matching...")).shortcut("Ctrl+S"),
+            Self::InvertSelection => MenuItem::new(tr("Invert selection")).shortcut("Ctrl+Shift+I"),
             Self::NewFromTemplate(index) => {
                 let name = menu
                     .templates
                     .get(usize::from(index))
                     .and_then(|t| t.file_stem())
                     .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-                MenuItem::new(format!("New {name}"))
+                MenuItem::new(trf("New {template}", &[("template", &name)]))
             }
             Self::RunScript(index) => {
                 let name = menu
                     .scripts
                     .get(usize::from(index))
                     .map_or_else(String::new, |s| mykrut_core::scripts::label(s));
-                let item = MenuItem::new(format!("Script: {name}"));
+                let item = MenuItem::new(trf("Script: {script}", &[("script", &name)]));
                 if index == 0 { item.divided() } else { item }
             }
             Self::RunUserAction(index) => {
@@ -188,16 +190,18 @@ impl Action {
                 if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {
-                let arrow = match (sort.key == key, sort.descending) {
-                    (true, true) => " (descending)",
-                    (true, false) => " (ascending)",
-                    _ => "",
+                let what = key.label().to_lowercase();
+                let args = [("key", what.as_str())];
+                let label = match (sort.key == key, sort.descending) {
+                    (true, true) => trf("Sort by {key} (descending)", &args),
+                    (true, false) => trf("Sort by {key} (ascending)", &args),
+                    _ => trf("Sort by {key}", &args),
                 };
-                let item = MenuItem::new(format!("Sort by {}{arrow}", key.label().to_lowercase()));
+                let item = MenuItem::new(label);
                 if key == SortKey::Name { item.divided() } else { item }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
-            Self::BulkRename => MenuItem::new("Bulk rename...").disabled(single).shortcut("F6"),
+            Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
         }
     }
 }

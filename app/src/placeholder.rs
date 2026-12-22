@@ -5,6 +5,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     model::{FileManager, Msg},
     view::fill,
 };
@@ -19,8 +20,8 @@ impl FileManager {
         let key = format!("t{ti}-placeholder");
         let text = match (&tab.error, tab.loading) {
             (Some(error), _) => error_text(&key, error.clone()),
-            (None, true) => muted(&key, "Loading..."),
-            (None, false) => muted(&key, "This folder is empty"),
+            (None, true) => muted(&key, tr("Loading...")),
+            (None, false) => muted(&key, tr("This folder is empty")),
         };
         let centered = Element::container(format!("{key}-box"))
             .layout(LayoutStyle {

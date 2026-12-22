@@ -18,6 +18,8 @@ impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
         crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
+        let language = crate::i18n::LanguageChoice::from_setting(persisted.language);
+        crate::i18n::set_language(language.resolve());
         let inbox = Inbox::new();
         let mut first = Tab::new(0, start);
         let default_view = ViewMode::from_index(persisted.view_mode);
@@ -108,6 +110,7 @@ impl FileManager {
             keymap: crate::keymap::Keymap::load(crate::bookmarks::config_dir().as_deref()),
             menu_bar_state: zelazo::widgets::MenuBarState::default(),
             icon_style: crate::icons::IconStyle::from_setting(persisted.icon_style),
+            language,
             watch: crate::watcher::Watch::default(),
             watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),

@@ -9,6 +9,7 @@ use zelazo::{
 
 use crate::{
     format_util::human_size,
+    i18n::tr,
     model::{Dialog, FileManager, Msg},
     transfer::{Finished, HISTORY_LEN, Transfer, summary_text},
     undo::UndoOp,
@@ -109,18 +110,24 @@ impl FileManager {
     fn transfer_entry(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
         let id = transfer.id;
         let key = |part: &str| format!("transfer-{id}-{part}");
-        let verb = if transfer.op == Op::Copy { "Copying" } else { "Moving" };
+        let verb = if transfer.op == Op::Copy {
+            tr("Copying")
+        } else {
+            tr("Moving")
+        };
         let p = &transfer.progress;
         let current = p
             .current
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let mut detail = format!(
-            "{} of {} files, {} of {}",
-            p.files_done,
-            p.files_total,
-            human_size(p.bytes_done),
-            human_size(p.bytes_total)
+        let mut detail = crate::i18n::trf(
+            "{done} of {total} files, {bytes_done} of {bytes_total}",
+            &[
+                ("done", &p.files_done.to_string()),
+                ("total", &p.files_total.to_string()),
+                ("bytes_done", &human_size(p.bytes_done)),
+                ("bytes_total", &human_size(p.bytes_total)),
+            ],
         );
         if let Some(speed) = transfer.speed_text() {
             detail = format!("{detail} - {speed}");
@@ -134,10 +141,14 @@ impl FileManager {
             Space::Sm,
             [
                 fill(muted(&key("label"), format!("{verb} {}", transfer.label))),
-                button(cx, key("pause"), if transfer.paused { "Resume" } else { "Pause" })
-                    .secondary()
-                    .on_press(Msg::TransferPause(id)),
-                button(cx, key("cancel"), "Cancel")
+                button(
+                    cx,
+                    key("pause"),
+                    if transfer.paused { tr("Resume") } else { tr("Pause") },
+                )
+                .secondary()
+                .on_press(Msg::TransferPause(id)),
+                button(cx, key("cancel"), tr("Cancel"))
                     .danger()
                     .on_press(Msg::TransferCancel(id)),
             ],
@@ -157,13 +168,13 @@ impl FileManager {
     /// The finished transfers, newest first, each with what went where and how it ended.
     pub(crate) fn transfer_history_view(&self, cx: &ViewCx) -> Element<Msg> {
         let mut body: Vec<Element<Msg>> = if self.transfer_history.is_empty() {
-            vec![muted("history-empty", "No copies or moves finished yet.")]
+            vec![muted("history-empty", tr("No copies or moves finished yet."))]
         } else {
             self.transfer_history
                 .iter()
                 .enumerate()
                 .map(|(i, done)| {
-                    let to = if done.op == Op::Copy { "Copy" } else { "Move" };
+                    let to = if done.op == Op::Copy { tr("Copy") } else { tr("Move") };
                     let text = format!("{to} {}: {}", done.label, done.result);
                     if done.incomplete {
                         error_text(&format!("history-{i}"), text)
@@ -178,16 +189,16 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "history-clear", "Clear")
+                button(cx, "history-clear", tr("Clear"))
                     .ghost()
                     .disabled(self.transfer_history.is_empty())
                     .on_press(Msg::ClearTransferHistory),
-                button(cx, "dialog-cancel", "Close")
+                button(cx, "dialog-cancel", tr("Close"))
                     .primary()
                     .on_press(Msg::DialogCancel),
             ],
         ));
-        crate::dialogs::dismissable(dialog(cx, "dialog", "Finished transfers", body), Msg::DialogCancel)
+        crate::dialogs::dismissable(dialog(cx, "dialog", tr("Finished transfers"), body), Msg::DialogCancel)
     }
 
     pub(crate) fn conflict_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
@@ -207,9 +218,9 @@ impl FileManager {
             "conflict-buttons",
             Space::Sm,
             [
-                choice("conflict-replace", "Replace", Conflict::Overwrite, false),
-                choice("conflict-skip", "Skip", Conflict::Skip, false),
-                choice("conflict-both", "Keep both", Conflict::KeepBoth, false),
+                choice("conflict-replace", tr("Replace"), Conflict::Overwrite, false),
+                choice("conflict-skip", tr("Skip"), Conflict::Skip, false),
+                choice("conflict-both", tr("Keep both"), Conflict::KeepBoth, false),
             ],
         );
         let all = row(
@@ -217,9 +228,9 @@ impl FileManager {
             "conflict-all",
             Space::Sm,
             [
-                choice("conflict-replace-all", "Replace all", Conflict::Overwrite, true),
-                choice("conflict-skip-all", "Skip all", Conflict::Skip, true),
-                button(cx, "conflict-cancel", "Cancel")
+                choice("conflict-replace-all", tr("Replace all"), Conflict::Overwrite, true),
+                choice("conflict-skip-all", tr("Skip all"), Conflict::Skip, true),
+                button(cx, "conflict-cancel", tr("Cancel"))
                     .danger()
                     .on_press(Msg::TransferCancel(transfer.id)),
             ],
@@ -228,7 +239,7 @@ impl FileManager {
             dialog(
                 cx,
                 "transfer",
-                "File exists",
+                tr("File exists"),
                 [
                     muted("conflict-what", transfer.label.clone()),
                     muted("conflict-text", text),

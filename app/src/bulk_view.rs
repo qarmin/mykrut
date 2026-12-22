@@ -12,6 +12,7 @@ use zelazo::{
 use crate::{
     bulk::{BulkMode, BulkMsg, PATTERN_HELP, TextCase},
     dialogs::dismissable,
+    i18n::tr,
     model::{FileManager, Msg},
 };
 
@@ -32,43 +33,43 @@ impl FileManager {
         match form.mode {
             BulkMode::Template => vec![
                 muted("bulk-help", PATTERN_HELP),
-                text_input(cx, "dialog-name", "Pattern", self.dialog_text.clone())
+                text_input(cx, "dialog-name", tr("Pattern"), self.dialog_text.clone())
                     .build()
                     .on_input(Msg::DialogInput)
                     .on_submit(|_| Msg::DialogOk),
             ],
             BulkMode::Replace => vec![
-                muted("bulk-find-label", "Find"),
-                text_input(cx, "bulk-find", "Find", form.find.clone())
+                muted("bulk-find-label", tr("Find")),
+                text_input(cx, "bulk-find", tr("Find"), form.find.clone())
                     .build()
                     .on_input(|t| Msg::Bulk(BulkMsg::Find(t)))
                     .on_submit(|_| Msg::DialogOk),
-                muted("bulk-replace-label", "Replace with"),
-                text_input(cx, "bulk-replace", "Replace with", form.replace.clone())
-                    .placeholder("Nothing removes the found text")
+                muted("bulk-replace-label", tr("Replace with")),
+                text_input(cx, "bulk-replace", tr("Replace with"), form.replace.clone())
+                    .placeholder(tr("Nothing removes the found text"))
                     .build()
                     .on_input(|t| Msg::Bulk(BulkMsg::Replace(t)))
                     .on_submit(|_| Msg::DialogOk),
-                checkbox(cx, "bulk-match-case", "Match case", form.match_case)
+                checkbox(cx, "bulk-match-case", tr("Match case"), form.match_case)
                     .on_toggle(|on| Msg::Bulk(BulkMsg::MatchCase(on))),
             ],
             BulkMode::Case => vec![
                 radio_group(
                     cx,
                     "bulk-case",
-                    "Letter case",
+                    tr("Letter case"),
                     TextCase::ALL.map(TextCase::label),
                     TextCase::ALL.iter().position(|c| *c == form.case),
                 )
                 .horizontal()
                 .on_select(|i| Msg::Bulk(BulkMsg::Case(TextCase::ALL.get(i).copied().unwrap_or_default()))),
-                muted("bulk-case-note", "The extension keeps its letters."),
+                muted("bulk-case-note", tr("The extension keeps its letters.")),
             ],
         }
     }
 
     fn bulk_preview(cx: &ViewCx, pairs: &[(PathBuf, PathBuf)]) -> Element<Msg> {
-        virtual_list(cx, "bulk-preview", "Preview", pairs.len(), PREVIEW_ROW_HEIGHT)
+        virtual_list(cx, "bulk-preview", tr("Preview"), pairs.len(), PREVIEW_ROW_HEIGHT)
             .height(PREVIEW_HEIGHT)
             .build(|i| {
                 let Some((from, to)) = pairs.get(i) else {
@@ -131,16 +132,16 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "dialog-cancel", "Cancel")
+                button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", "Rename")
+                button(cx, "dialog-ok", tr("Rename"))
                     .primary()
                     .disabled(changes == 0)
                     .on_press(Msg::DialogOk),
             ],
         ));
-        let title = format!("Rename {} items", paths.len());
+        let title = crate::i18n::trn(paths.len() as u64, "Rename {n} item", "Rename {n} items", &[]);
         dismissable(
             dialog_with_width(cx, "dialog", &title, DIALOG_WIDTH, body),
             Msg::DialogCancel,

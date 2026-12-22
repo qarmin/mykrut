@@ -36,8 +36,11 @@ impl FileManager {
                 if self.drag_files {
                     self.drag_ghost = Some(at);
                     let count = self.drag_paths.len();
-                    self.status_note = Some(format!(
-                        "Dragging {count} item(s): release on a folder, the other pane or a sidebar place"
+                    self.status_note = Some(crate::i18n::trn(
+                        count as u64,
+                        "Dragging {n} item: release on a folder, the other pane or a sidebar place",
+                        "Dragging {n} items: release on a folder, the other pane or a sidebar place",
+                        &[],
                     ));
                 } else {
                     self.band_step(at, delta, layout);

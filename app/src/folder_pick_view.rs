@@ -13,6 +13,7 @@ use zelazo::{
 
 use crate::{
     folder_pick::{FolderPick, LIST_KEY, PickGoal, PickMsg, goal_verb},
+    i18n::tr,
     icons,
     model::{FileManager, Msg},
 };
@@ -71,12 +72,12 @@ impl FileManager {
         };
         let title = format!("{} {count} {things} to", goal_verb(pick.goal));
         let has_parent = pick.dir.parent().is_some_and(|p| !crate::mock::outside_sandbox(p));
-        let up = button(cx, "pick-up", "Up")
+        let up = button(cx, "pick-up", tr("Up"))
             .secondary()
             .disabled(!has_parent)
             .on_press(Msg::Pick(PickMsg::Up));
         let location = muted("pick-location", pick.dir.display().to_string());
-        let new_folder = button(cx, "pick-new", "New folder")
+        let new_folder = button(cx, "pick-new", tr("New folder"))
             .ghost()
             .disabled(pick.new_name.is_some() || pick.loading || pick.error.is_some())
             .on_press(Msg::Pick(PickMsg::NewFolder));
@@ -98,7 +99,10 @@ impl FileManager {
         let note = match (&pick.error, blocked) {
             (Some(error), _) => error.clone(),
             (None, Some(why)) => why.text().to_owned(),
-            (None, None) => format!("Into {}", pick.destination().display()),
+            (None, None) => crate::i18n::trf(
+                "Into {folder}",
+                &[("folder", &pick.destination().display().to_string())],
+            ),
         };
         let confirm = button(cx, "pick-ok", goal_verb(pick.goal))
             .primary()
@@ -109,7 +113,7 @@ impl FileManager {
             "pick-buttons",
             Space::Sm,
             [
-                button(cx, "pick-cancel", "Cancel")
+                button(cx, "pick-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::Pick(PickMsg::Cancel)),
                 confirm,
@@ -134,15 +138,15 @@ impl FileManager {
 
     fn new_folder_field(cx: &ViewCx, pick: &FolderPick) -> Option<Element<Msg>> {
         let name = pick.new_name.as_ref()?;
-        let field = text_input(cx, NEW_NAME_KEY, "Folder name", name.clone())
+        let field = text_input(cx, NEW_NAME_KEY, tr("Folder name"), name.clone())
             .build()
             .on_input(|text| Msg::Pick(PickMsg::NewName(text)))
             .on_submit(|_| Msg::Pick(PickMsg::CreateFolder));
-        let create = button(cx, "pick-new-create", "Create")
+        let create = button(cx, "pick-new-create", tr("Create"))
             .secondary()
             .disabled(name.trim().is_empty())
             .on_press(Msg::Pick(PickMsg::CreateFolder));
-        let cancel = button(cx, "pick-new-cancel", "Cancel")
+        let cancel = button(cx, "pick-new-cancel", tr("Cancel"))
             .ghost()
             .on_press(Msg::Pick(PickMsg::CancelNew));
         let line = row(
@@ -195,7 +199,7 @@ impl FileManager {
         let reveal_y = pick
             .chosen
             .map_or(0.0, |i| f64::from(ROW_HEIGHT) * i as f64 - f64::from(LIST_HEIGHT) / 2.0);
-        let list = virtual_list(cx, LIST_KEY, "Folders", pick.folders.len(), ROW_HEIGHT)
+        let list = virtual_list(cx, LIST_KEY, tr("Folders"), pick.folders.len(), ROW_HEIGHT)
             .height(LIST_HEIGHT)
             .scroll_to(pick.reveal, reveal_y)
             .build(|i| {
@@ -237,9 +241,9 @@ impl FileManager {
             // Enter does not bubble, so the list hears it itself while it has the focus.
             .on_key(|key, modifiers| (key == Key::Enter).then_some(Msg::Pick(PickMsg::Key(key, modifiers))));
         let placeholder = if pick.loading {
-            Some("Loading...")
+            Some(tr("Loading..."))
         } else if pick.folders.is_empty() && pick.error.is_none() {
-            Some("No folders here.")
+            Some(tr("No folders here."))
         } else {
             None
         };

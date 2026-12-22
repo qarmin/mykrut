@@ -10,6 +10,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     model::{FileManager, Msg},
     transfer::ClipboardJob,
 };
@@ -58,7 +59,7 @@ impl FileManager {
             return Self::trash_paths(paths);
         }
         if paths.iter().any(|p| dest.starts_with(p)) {
-            self.status_note = Some("A folder cannot go into itself".to_owned());
+            self.status_note = Some(tr("A folder cannot go into itself").to_owned());
             return Task::none();
         }
         if paths.iter().all(|p| p.parent() == Some(dest.as_path())) {

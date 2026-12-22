@@ -124,11 +124,12 @@ impl FileManager {
             tab.selected.clear();
             tab.rebuild(shown);
         }
-        let verb = if star { "Starred" } else { "Unstarred" };
-        self.status_note = Some(match changed {
-            1 => format!("{verb} 1 item"),
-            n => format!("{verb} {n} items"),
-        });
+        let (one, other) = if star {
+            ("Starred {n} item", "Starred {n} items")
+        } else {
+            ("Unstarred {n} item", "Unstarred {n} items")
+        };
+        self.status_note = Some(crate::i18n::trn(changed as u64, one, other, &[]));
         Task::none()
     }
 

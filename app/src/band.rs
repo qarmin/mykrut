@@ -176,11 +176,7 @@ pub fn outline(band: &Band) -> Element<Msg> {
 
 /// A label with the number of dragged items next to the pointer, a child of the scrolling list like the outline.
 pub fn ghost(at: (f32, f32), count: usize) -> Element<Msg> {
-    let text = if count == 1 {
-        "1 item".to_owned()
-    } else {
-        format!("{count} items")
-    };
+    let text = crate::tab::count_items(count);
     Element::container("drag-ghost")
         .layout(LayoutStyle {
             position: Position::Absolute,

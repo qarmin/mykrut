@@ -14,6 +14,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     model::{FileManager, Msg},
     thumbs::Ready,
 };
@@ -160,8 +161,8 @@ impl FileManager {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let body: Element<Msg> = match &preview.body {
-            None => muted("preview-body", "Loading...".to_owned()),
-            Some(Body::Unsupported) => muted("preview-body", "No preview available".to_owned()),
+            None => muted("preview-body", tr("Loading...").to_owned()),
+            Some(Body::Unsupported) => muted("preview-body", tr("No preview available").to_owned()),
             Some(Body::Text(text)) => label("preview-body", text.clone()),
             Some(Body::Image(ready)) => {
                 let scale = (SHOWN_PX.0 / ready.width as f32)
@@ -176,7 +177,7 @@ impl FileManager {
                 })
             }
         };
-        let close = button(cx, "preview-close", "Close")
+        let close = button(cx, "preview-close", tr("Close"))
             .primary()
             .on_press(Msg::ClosePreview);
         let backdrop = dialog_with_width(

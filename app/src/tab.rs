@@ -10,6 +10,7 @@ use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
 use zelazo::app::{Modifiers, Task};
 
 use crate::{
+    i18n::{tr, trf, trn},
     listing::{self, Sort},
     model::Msg,
     search::Search,
@@ -197,7 +198,7 @@ impl Tab {
             return Task::none();
         }
         if crate::mock::outside_sandbox(&path) {
-            self.error = Some("MOCK mode: cannot leave the sandbox".to_owned());
+            self.error = Some(tr("MOCK mode: cannot leave the sandbox").to_owned());
             return Task::none();
         }
         if record_history && path != self.current {
@@ -334,28 +335,28 @@ impl Tab {
         let bytes = human_size(self.selected.bytes());
         let inside = (dirs <= COUNTED_FOLDERS).then(|| {
             let count = self.selected.items_in_folders();
-            format!("containing {count} {}", if count == 1 { "item" } else { "items" })
+            trn(count as u64, "containing {n} item", "containing {n} items", &[])
         });
-        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         let name = |path: &Path| {
             path.file_name()
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
         };
+        let selected = |what: &str| trf("{what} selected", &[("what", what)]);
         let text = match (self.selected.single(), dirs, files) {
-            (Some((path, picked)), _, _) if !picked.dir => format!("{} selected ({bytes})", name(path)),
+            (Some((path, picked)), _, _) if !picked.dir => format!("{} ({bytes})", selected(&name(path))),
             (Some((path, _)), _, _) => match inside {
-                Some(inside) => format!("{} selected ({inside})", name(path)),
-                None => format!("{} selected", name(path)),
+                Some(inside) => format!("{} ({inside})", selected(&name(path))),
+                None => selected(&name(path)),
             },
             (None, dirs, 0) => {
-                let head = format!("{} selected", plural(dirs, "folder", "folders"));
+                let head = selected(&count_folders(dirs));
                 inside.map_or(head.clone(), |inside| format!("{head} ({inside})"))
             }
-            (None, 0, files) => format!("{} selected ({bytes})", plural(files, "file", "files")),
+            (None, 0, files) => format!("{} ({bytes})", selected(&count_files(files))),
             (None, dirs, files) => {
-                let head = format!("{} selected", plural(dirs, "folder", "folders"));
+                let head = selected(&count_folders(dirs));
                 let head = inside.map_or(head.clone(), |inside| format!("{head} ({inside})"));
-                format!("{head}, {} ({bytes})", plural(files, "file", "files"))
+                format!("{head}, {} ({bytes})", count_files(files))
             }
         };
         Some(text)
@@ -366,23 +367,20 @@ impl Tab {
             return error.clone();
         }
         if self.loading {
+            let folder = self.current.display().to_string();
             if self.partial {
-                return format!(
-                    "Loading {} ({} items so far)...",
-                    self.current.display(),
-                    self.all.len()
+                return trn(
+                    self.all.len() as u64,
+                    "Loading {folder} ({n} item so far)...",
+                    "Loading {folder} ({n} items so far)...",
+                    &[("folder", &folder)],
                 );
             }
-            return format!("Loading {}...", self.current.display());
+            return trf("Loading {folder}...", &[("folder", &folder)]);
         }
         let folders = self.folders;
         let files = self.len() - folders;
-        let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
-        let mut text = format!(
-            "{}, {}",
-            plural(folders, "folder", "folders"),
-            plural(files, "file", "files")
-        );
+        let mut text = format!("{}, {}", count_folders(folders), count_files(files));
         if let Some(summary) = self.selection_summary() {
             let _ = write!(text, " | {summary}");
         }
@@ -519,6 +517,18 @@ impl Tab {
             scroll
         }
     }
+}
+
+pub fn count_folders(n: usize) -> String {
+    trn(n as u64, "{n} folder", "{n} folders", &[])
+}
+
+pub fn count_files(n: usize) -> String {
+    trn(n as u64, "{n} file", "{n} files", &[])
+}
+
+pub fn count_items(n: usize) -> String {
+    trn(n as u64, "{n} item", "{n} items", &[])
 }
 
 #[cfg(test)]

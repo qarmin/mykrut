@@ -16,6 +16,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
     search_walk::{Criteria, spawn_walk},
@@ -53,10 +54,10 @@ pub enum Collection {
 }
 
 impl Collection {
-    pub const fn title(self) -> &'static str {
+    pub fn title(self) -> &'static str {
         match self {
-            Self::Recent => "Recently used files",
-            Self::Starred => "Starred files",
+            Self::Recent => tr("Recently used files"),
+            Self::Starred => tr("Starred files"),
         }
     }
 
@@ -284,13 +285,17 @@ impl FileManager {
             ];
             if view.kind == Collection::Recent {
                 items.push(
-                    button(cx, "recent-clear", "Clear list")
+                    button(cx, "recent-clear", tr("Clear list"))
                         .ghost()
                         .disabled(self.tab().len() == 0)
                         .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear)),
                 );
             }
-            items.push(button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose));
+            items.push(
+                button(cx, "search-close", tr("Close"))
+                    .ghost()
+                    .on_press(Msg::SearchClose),
+            );
             return row(cx, "search-bar", Space::Sm, items);
         }
         row(
@@ -302,7 +307,7 @@ impl FileManager {
                     text_input(
                         cx,
                         "search",
-                        "Search in this folder and below",
+                        tr("Search in this folder and below"),
                         search.criteria.query.clone(),
                     )
                     .build()
@@ -311,7 +316,7 @@ impl FileManager {
                 dropdown(
                     cx,
                     "search-kind",
-                    "Type",
+                    tr("Type"),
                     &KindFilter::ALL.map(|k| k.label().to_owned()),
                     search.kind_menu,
                     KIND_WIDTH,
@@ -320,7 +325,7 @@ impl FileManager {
                 dropdown(
                     cx,
                     "search-date",
-                    "Modified",
+                    tr("Modified"),
                     &DateFilter::ALL.map(|d| d.label().to_owned()),
                     search.date_menu,
                     DATE_WIDTH,
@@ -329,15 +334,18 @@ impl FileManager {
                 dropdown(
                     cx,
                     "search-size",
-                    "Size",
+                    tr("Size"),
                     &SizeFilter::ALL.map(|s| s.label().to_owned()),
                     search.size_menu,
                     SIZE_WIDTH,
                     Msg::SearchSize,
                 ),
-                checkbox(cx, "search-contents", "Contents", search.criteria.contents).on_toggle(Msg::SearchContents),
+                checkbox(cx, "search-contents", tr("Contents"), search.criteria.contents)
+                    .on_toggle(Msg::SearchContents),
                 muted("search-status", status),
-                button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose),
+                button(cx, "search-close", tr("Close"))
+                    .ghost()
+                    .on_press(Msg::SearchClose),
             ],
         )
     }

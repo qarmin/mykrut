@@ -12,7 +12,10 @@ use zelazo::{
     widgets::{TreeInput, TreeRow, button, row, tree_view},
 };
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    i18n::tr,
+    model::{FileManager, Msg},
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum SidebarMode {
@@ -24,10 +27,10 @@ pub enum SidebarMode {
 impl SidebarMode {
     const ALL: [Self; 2] = [Self::Places, Self::Tree];
 
-    const fn label(self) -> &'static str {
+    fn label(self) -> &'static str {
         match self {
-            Self::Places => "Places",
-            Self::Tree => "Tree",
+            Self::Places => tr("Places"),
+            Self::Tree => tr("Tree"),
         }
     }
 }
@@ -88,7 +91,7 @@ impl SideTree {
         if let Some(home) = dirs::home_dir() {
             roots.push(("Home".to_owned(), home));
         }
-        roots.push(("File System".to_owned(), crate::places::fs_root()));
+        roots.push((tr("File System").to_owned(), crate::places::fs_root()));
         Self {
             mode,
             roots,
@@ -356,7 +359,7 @@ impl FileManager {
         // zelazo keeps a row at least as wide as its indent, so deep rows would stick out of a narrow sidebar.
         let room = (self.sidebar_px - MARK_AND_LABEL).max(0.0) / deepest;
         let indent = cx.controls().tree_indent.min(room).max(MIN_INDENT);
-        let view = tree_view(cx, TREE_KEY, "Folders", tree.rows(), height)
+        let view = tree_view(cx, TREE_KEY, tr("Folders"), tree.rows(), height)
             .indent(indent)
             .selected(tree.selected_row())
             .reveal_selected(tree.reveal)

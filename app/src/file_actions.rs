@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use zelazo::app::Task;
 
 use crate::{
+    i18n::tr,
     model::{Dialog, FileManager, Msg},
     undo::UndoOp,
 };
@@ -107,7 +108,7 @@ impl FileManager {
         }
         if dialog == Dialog::SelectPattern {
             let Some(pattern) = mykrut_core::NamePattern::parse(&self.dialog_text) else {
-                self.error = Some("Enter a pattern such as *.jpg".to_owned());
+                self.error = Some(tr("Enter a pattern such as *.jpg").to_owned());
                 return Task::none();
             };
             let count = self.tab_mut().select_matching(&pattern);
@@ -120,7 +121,8 @@ impl FileManager {
         if dialog == Dialog::ConnectServer {
             let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
             if !crate::remote::is_remote_uri(&uri) {
-                self.error = Some("Enter an address such as sftp://host, smb://host/share or ftp://host".to_owned());
+                self.error =
+                    Some(tr("Enter an address such as sftp://host, smb://host/share or ftp://host").to_owned());
                 return Task::none();
             }
             return self.apply_remote(Msg::RemoteOpen(uri));
@@ -142,14 +144,14 @@ impl FileManager {
         if let Dialog::Compress(paths) = dialog {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
             let password = std::mem::take(&mut self.compress_password);
-            self.status_note = Some("Compressing...".to_owned());
+            self.status_note = Some(tr("Compressing...").to_owned());
             return Task::run(move || {
                 if let Err(e) = crate::mock_chaos::gate("compress") {
                     return Msg::Finished(Err(e));
                 }
                 match crate::archive::compress(&dir, &name, &paths, Some(&password)) {
                     Ok(path) => Msg::Done {
-                        note: "Archive created".to_owned(),
+                        note: tr("Archive created").to_owned(),
                         op: Some(UndoOp::Create { path }),
                     },
                     Err(e) => Msg::Finished(Err(e)),
@@ -193,15 +195,14 @@ impl FileManager {
             }
             let result = match dialog {
                 Dialog::NewFolder => block_on(mykrut_core::create_directory(&parent, &name))
-                    .map(|path| ("Folder created".to_owned(), Some(UndoOp::Create { path }))),
-                Dialog::NewFile => {
-                    create_file(&parent, &name).map(|path| ("File created".to_owned(), Some(UndoOp::Create { path })))
-                }
+                    .map(|path| (tr("Folder created").to_owned(), Some(UndoOp::Create { path }))),
+                Dialog::NewFile => create_file(&parent, &name)
+                    .map(|path| (tr("File created").to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::NewFromTemplate(template) => mykrut_core::templates::create_from(&template, &parent, &name)
-                    .map(|path| ("Document created".to_owned(), Some(UndoOp::Create { path })))
+                    .map(|path| (tr("Document created").to_owned(), Some(UndoOp::Create { path })))
                     .map_err(|e| format!("{name}: {e}")),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
-                    .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
+                    .map(|to| (tr("Renamed").to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_)
                 | Dialog::BulkRename(_)
                 | Dialog::NewFolderWith(_)
@@ -248,7 +249,7 @@ impl FileManager {
         if archives.is_empty() {
             return Task::none();
         }
-        self.status_note = Some("Extracting...".to_owned());
+        self.status_note = Some(tr("Extracting...").to_owned());
         Task::run(move || {
             if let Err(e) = crate::mock_chaos::gate("extract") {
                 return Msg::Finished(Err(e));

@@ -94,13 +94,13 @@ impl SortKey {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Name => "Name",
-            Self::Size => "Size",
-            Self::Modified => "Modified",
-            Self::Kind => "Type",
-            Self::Permissions => "Permissions",
-            Self::Owner => "Owner",
-            Self::Group => "Group",
+            Self::Name => crate::i18n::tr("Name"),
+            Self::Size => crate::i18n::tr("Size"),
+            Self::Modified => crate::i18n::tr("Modified"),
+            Self::Kind => crate::i18n::tr("Type"),
+            Self::Permissions => crate::i18n::tr("Permissions"),
+            Self::Owner => crate::i18n::tr("Owner"),
+            Self::Group => crate::i18n::tr("Group"),
         }
     }
 }

@@ -9,6 +9,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::{tr, trf},
     model::{FileManager, Msg},
     side_tree::{SidebarMode, TreeMsg},
     tab::ViewMode,
@@ -197,79 +198,79 @@ impl Command {
     }
 
     fn item_with(self, app: &FileManager, own: Option<String>) -> MenuItem {
-        let step_label = |verb: &str, op: Option<&crate::undo::UndoOp>| match op {
-            Some(op) => format!("{verb} {}", op.what()),
-            None => verb.to_owned(),
+        let step_label = |verb: &'static str, step: &'static str, op: Option<&crate::undo::UndoOp>| match op {
+            Some(op) => trf(step, &[("step", tr(op.what()))]),
+            None => tr(verb).to_owned(),
         };
-        let undo_label = step_label("Undo", app.undo_stack.last());
-        let redo_label = step_label("Redo", app.redo_stack.last());
+        let undo_label = step_label("Undo", "Undo {step}", app.undo_stack.last());
+        let redo_label = step_label("Redo", "Redo {step}", app.redo_stack.last());
         let (label, keys): (&str, &str) = match self {
-            Self::NewWindow => ("New window", ""),
-            Self::NewTab => ("New tab", "Ctrl+T"),
-            Self::NewFolder => ("New folder", "Ctrl+Shift+N"),
-            Self::NewFile => ("New file", "Ctrl+N"),
-            Self::ConnectServer => ("Connect to server...", ""),
-            Self::Properties => ("Properties", "Ctrl+I"),
-            Self::CloseTab => ("Close tab", "Ctrl+W"),
-            Self::ReopenTab => ("Reopen closed tab", "Ctrl+Shift+T"),
+            Self::NewWindow => (tr("New window"), ""),
+            Self::NewTab => (tr("New tab"), "Ctrl+T"),
+            Self::NewFolder => (tr("New folder"), "Ctrl+Shift+N"),
+            Self::NewFile => (tr("New file"), "Ctrl+N"),
+            Self::ConnectServer => (tr("Connect to server..."), ""),
+            Self::Properties => (tr("Properties"), "Ctrl+I"),
+            Self::CloseTab => (tr("Close tab"), "Ctrl+W"),
+            Self::ReopenTab => (tr("Reopen closed tab"), "Ctrl+Shift+T"),
             Self::Undo => (undo_label.as_str(), "Ctrl+Z"),
             Self::Redo => (redo_label.as_str(), "Ctrl+Y"),
-            Self::Cut => ("Cut", "Ctrl+X"),
-            Self::Copy => ("Copy", "Ctrl+C"),
-            Self::Paste => ("Paste", "Ctrl+V"),
-            Self::CopyTo => ("Copy to...", ""),
-            Self::MoveTo => ("Move to...", ""),
-            Self::MakeLink => ("Make link", ""),
-            Self::SelectAll => ("Select all", "Ctrl+A"),
-            Self::SelectMatching => ("Select items matching...", "Ctrl+S"),
-            Self::InvertSelection => ("Invert selection", "Ctrl+Shift+I"),
-            Self::Rename => ("Rename", "F2"),
-            Self::Trash => ("Move to trash", "Del"),
-            Self::Settings => ("Preferences", "Ctrl+,"),
-            Self::Refresh => ("Refresh", "F5"),
+            Self::Cut => (tr("Cut"), "Ctrl+X"),
+            Self::Copy => (tr("Copy"), "Ctrl+C"),
+            Self::Paste => (tr("Paste"), "Ctrl+V"),
+            Self::CopyTo => (tr("Copy to..."), ""),
+            Self::MoveTo => (tr("Move to..."), ""),
+            Self::MakeLink => (tr("Make link"), ""),
+            Self::SelectAll => (tr("Select all"), "Ctrl+A"),
+            Self::SelectMatching => (tr("Select items matching..."), "Ctrl+S"),
+            Self::InvertSelection => (tr("Invert selection"), "Ctrl+Shift+I"),
+            Self::Rename => (tr("Rename"), "F2"),
+            Self::Trash => (tr("Move to trash"), "Del"),
+            Self::Settings => (tr("Preferences"), "Ctrl+,"),
+            Self::Refresh => (tr("Refresh"), "F5"),
             Self::ShowHidden => (
                 if app.show_hidden {
-                    "Hide hidden files"
+                    tr("Hide hidden files")
                 } else {
-                    "Show hidden files"
+                    tr("Show hidden files")
                 },
                 "Ctrl+H",
             ),
-            Self::ListView => ("List", ""),
-            Self::GridView => ("Icons", ""),
-            Self::CompactView => ("Compact", ""),
-            Self::ToggleSplit => ("Split view", "F3"),
+            Self::ListView => (tr("List"), ""),
+            Self::GridView => (tr("Icons"), ""),
+            Self::CompactView => (tr("Compact"), ""),
+            Self::ToggleSplit => (tr("Split view"), "F3"),
             Self::DetailsPane => (
                 if app.show_details {
-                    "Hide details pane"
+                    tr("Hide details pane")
                 } else {
-                    "Show details pane"
+                    tr("Show details pane")
                 },
                 "F11",
             ),
             Self::FolderTree => (
                 if app.side_tree.mode == SidebarMode::Tree {
-                    "Show places in sidebar"
+                    tr("Show places in sidebar")
                 } else {
-                    "Show folder tree in sidebar"
+                    tr("Show folder tree in sidebar")
                 },
                 "",
             ),
-            Self::Preview => ("Quick preview", "Space"),
-            Self::ZoomIn => ("Zoom in", "Ctrl++"),
-            Self::ZoomOut => ("Zoom out", "Ctrl+-"),
-            Self::ZoomReset => ("Normal size", "Ctrl+0"),
-            Self::Back => ("Back", "Alt+Left"),
-            Self::Forward => ("Forward", "Alt+Right"),
-            Self::Up => ("Open parent", "Alt+Up"),
-            Self::Home => ("Home", "Alt+Home"),
-            Self::Location => ("Location...", "Ctrl+L"),
-            Self::Search => ("Search", "Ctrl+F"),
-            Self::Recent => ("Recent files", ""),
-            Self::Starred => ("Starred files", ""),
-            Self::Network => ("Network", ""),
-            Self::Transfers => ("Finished transfers", ""),
-            Self::AddBookmark => ("Add bookmark", "Ctrl+D"),
+            Self::Preview => (tr("Quick preview"), "Space"),
+            Self::ZoomIn => (tr("Zoom in"), "Ctrl++"),
+            Self::ZoomOut => (tr("Zoom out"), "Ctrl+-"),
+            Self::ZoomReset => (tr("Normal size"), "Ctrl+0"),
+            Self::Back => (tr("Back"), "Alt+Left"),
+            Self::Forward => (tr("Forward"), "Alt+Right"),
+            Self::Up => (tr("Open parent"), "Alt+Up"),
+            Self::Home => (tr("Home"), "Alt+Home"),
+            Self::Location => (tr("Location..."), "Ctrl+L"),
+            Self::Search => (tr("Search"), "Ctrl+F"),
+            Self::Recent => (tr("Recent files"), ""),
+            Self::Starred => (tr("Starred files"), ""),
+            Self::Network => (tr("Network"), ""),
+            Self::Transfers => (tr("Finished transfers"), ""),
+            Self::AddBookmark => (tr("Add bookmark"), "Ctrl+D"),
             Self::Bookmark(index) => {
                 let name = app.bookmarks.entries.get(index).map_or("", |b| b.name.as_str());
                 return MenuItem::new(name);
@@ -382,6 +383,7 @@ impl FileManager {
         // Everything `Command::item` reads; the bar is rebuilt only when one of these changes.
         let deps = (
             self.menu_bar_state.open,
+            crate::i18n::current(),
             self.show_hidden,
             self.side_tree.mode,
             self_count(self).min(2),
@@ -400,7 +402,7 @@ impl FileManager {
             let menus: Vec<Menu> = TITLES
                 .iter()
                 .zip(self.bar_commands())
-                .map(|(title, commands)| Menu::new(*title, commands.iter().map(|c| c.item(self))))
+                .map(|(title, commands)| Menu::new(tr(title), commands.iter().map(|c| c.item(self))))
                 .collect();
             menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar)
         })

@@ -11,6 +11,7 @@ use zelazo::{
 use crate::{
     columns::permissions_text,
     format_util::{human_mtime, human_size, kind_text},
+    i18n::tr,
     icons,
     model::{FileManager, Msg},
     tab::Tab,
@@ -59,12 +60,16 @@ fn fact(cx: &ViewCx, key: &str, name: &str, value: String) -> Element<Msg> {
     row(cx, key, Space::Sm, [name_cell, value_cell])
 }
 
+/// Long names without spaces would push the pane wider than its fixed width.
+fn title(text: String) -> Element<Msg> {
+    heading("details-title", text).ellipsis()
+}
+
 fn contents_text(folders: usize, files: usize) -> String {
-    let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
     format!(
         "{}, {}",
-        plural(folders, "folder", "folders"),
-        plural(files, "file", "files")
+        crate::tab::count_folders(folders),
+        crate::tab::count_files(files)
     )
 }
 
@@ -76,23 +81,38 @@ impl FileManager {
             (Some(entry), _) => self.single_details(cx, tab, entry, &mut items),
             (None, 0) => {
                 items.push(picture_frame(icons::themed("details-icon", FOLDER_ICON, ICON)));
-                items.push(heading("details-title", tab.title()));
+                items.push(title(tab.title()));
                 let folders = tab.entries().filter(|e| e.is_dir()).count();
                 let files = tab.len() - folders;
                 let bytes: u64 = tab.entries().filter(|e| !e.is_dir()).map(|e| e.size).sum();
-                items.push(fact(cx, "details-contents", "Contents", contents_text(folders, files)));
-                items.push(fact(cx, "details-size", "Files size", human_size(bytes)));
+                items.push(fact(
+                    cx,
+                    "details-contents",
+                    tr("Contents"),
+                    contents_text(folders, files),
+                ));
+                items.push(fact(cx, "details-size", tr("Files size"), human_size(bytes)));
             }
             (None, count) => {
-                items.push(heading("details-title", format!("{count} items selected")));
+                items.push(title(crate::i18n::trn(
+                    count as u64,
+                    "{n} item selected",
+                    "{n} items selected",
+                    &[],
+                )));
                 let folders = tab.selected.folder_count();
                 items.push(fact(
                     cx,
                     "details-contents",
-                    "Contents",
+                    tr("Contents"),
                     contents_text(folders, count - folders),
                 ));
-                items.push(fact(cx, "details-size", "Files size", human_size(tab.selected.bytes())));
+                items.push(fact(
+                    cx,
+                    "details-size",
+                    tr("Files size"),
+                    human_size(tab.selected.bytes()),
+                ));
             }
         }
         Element::container(DETAILS_KEY)
@@ -105,6 +125,7 @@ impl FileManager {
                     height: Dimension::Percent(100.0),
                 },
                 shrink: 0.0,
+                overflow_x: Overflow::Clip,
                 overflow_y: Overflow::Clip,
                 ..LayoutStyle::default()
             })
@@ -117,30 +138,42 @@ impl FileManager {
 
     fn single_details(&self, cx: &ViewCx, tab: &Tab, entry: &FileEntry, items: &mut Vec<Element<Msg>>) {
         items.push(picture_frame(self.details_picture(entry)));
-        items.push(heading(
-            "details-title",
-            crate::format_util::display_name(entry.name()).into_owned(),
+        items.push(title(crate::format_util::display_name(entry.name()).into_owned()));
+        items.push(fact(
+            cx,
+            "details-type",
+            tr("Type"),
+            kind_text(entry.mime, entry.is_dir()),
         ));
-        items.push(fact(cx, "details-type", "Type", kind_text(entry.mime, entry.is_dir())));
         let size = if entry.is_dir() {
             self.folder_size_text(entry)
         } else {
             human_size(entry.size)
         };
-        items.push(fact(cx, "details-size", "Size", size));
-        items.push(fact(cx, "details-modified", "Modified", human_mtime(entry.mtime)));
-        items.push(fact(cx, "details-permissions", "Permissions", permissions_text(entry)));
-        items.push(fact(cx, OWNER_FACT, "Owner", format_user(entry.permissions.uid)));
+        items.push(fact(cx, "details-size", tr("Size"), size));
+        items.push(fact(cx, "details-modified", tr("Modified"), human_mtime(entry.mtime)));
+        items.push(fact(
+            cx,
+            "details-permissions",
+            tr("Permissions"),
+            permissions_text(entry),
+        ));
+        items.push(fact(cx, OWNER_FACT, tr("Owner"), format_user(entry.permissions.uid)));
         if let Some(parent) = entry.path.parent().filter(|p| *p != tab.current) {
-            items.push(fact(cx, "details-location", "Location", parent.display().to_string()));
+            items.push(fact(
+                cx,
+                "details-location",
+                tr("Location"),
+                parent.display().to_string(),
+            ));
         }
         items.push(row(
             cx,
             "details-actions",
             Space::Sm,
             [
-                button(cx, "details-open", "Open").on_press(Msg::OpenSelected),
-                button(cx, "details-properties", "Properties")
+                button(cx, "details-open", tr("Open")).on_press(Msg::OpenSelected),
+                button(cx, "details-properties", tr("Properties"))
                     .secondary()
                     .on_press(Msg::ShowProperties),
             ],

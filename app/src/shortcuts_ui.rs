@@ -8,6 +8,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     menu_bar_ui::Command,
     model::{FileManager, Msg},
 };
@@ -38,10 +39,10 @@ pub struct ShortcutEdit {
 /// The name of a command in the list; the menu words some entries after the state, which would read oddly here.
 fn name(command: Command, app: &FileManager) -> String {
     match command {
-        Command::Undo => "Undo".to_owned(),
-        Command::Redo => "Redo".to_owned(),
-        Command::ShowHidden => "Show or hide hidden files".to_owned(),
-        Command::FolderTree => "Folder tree or places in sidebar".to_owned(),
+        Command::Undo => tr("Undo").to_owned(),
+        Command::Redo => tr("Redo").to_owned(),
+        Command::ShowHidden => tr("Show or hide hidden files").to_owned(),
+        Command::FolderTree => tr("Folder tree or places in sidebar").to_owned(),
         other => other.item(app).label,
     }
 }
@@ -137,14 +138,14 @@ impl FileManager {
         let edit = &self.shortcut_edit;
         let hint = match (&edit.note, edit.capturing) {
             (Some(note), _) => note.clone(),
-            (None, Some(_)) => "Press the new keys; Escape cancels".to_owned(),
-            (None, None) => "Change a shortcut and press the new keys".to_owned(),
+            (None, Some(_)) => tr("Press the new keys; Escape cancels").to_owned(),
+            (None, None) => tr("Change a shortcut and press the new keys").to_owned(),
         };
         let rows = Command::bindable().enumerate().map(|(i, command)| {
             let own = self.keymap.chord_for(command);
             let keys_key = format!("set-key-{i}-keys");
             let keys = match (&own, edit.capturing == Some(command)) {
-                (_, true) => label(&keys_key, "Press keys..."),
+                (_, true) => label(&keys_key, tr("Press keys...")),
                 (Some(own), false) => label(&keys_key, own.as_str()),
                 (None, false) => muted(
                     &keys_key,
@@ -162,15 +163,15 @@ impl FileManager {
                 })
                 .child(keys);
             let change = if edit.capturing == Some(command) {
-                button(cx, format!("set-key-{i}-change"), "Cancel")
+                button(cx, format!("set-key-{i}-change"), tr("Cancel"))
                     .ghost()
                     .on_press(Msg::Keys(KeysMsg::Cancel))
             } else {
-                button(cx, format!("set-key-{i}-change"), "Change")
+                button(cx, format!("set-key-{i}-change"), tr("Change"))
                     .ghost()
                     .on_press(Msg::Keys(KeysMsg::Capture(command)))
             };
-            let reset = button(cx, format!("set-key-{i}-reset"), "Reset")
+            let reset = button(cx, format!("set-key-{i}-reset"), tr("Reset"))
                 .ghost()
                 .disabled(own.is_none())
                 .on_press(Msg::Keys(KeysMsg::Reset(command)));

@@ -9,6 +9,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     menu::Action,
     model::{FileManager, MenuState, Msg},
     side_tree::{TREE_KEY, TreeMsg},
@@ -156,7 +157,7 @@ impl FileManager {
                 return self.tab_mut().navigate(path, false);
             }
             Action::NewWindow if !crate::spawn::open_window(&path) => {
-                self.status_note = Some("Could not open a new window".to_owned());
+                self.status_note = Some(tr("Could not open a new window").to_owned());
             }
             Action::PasteInto => return self.apply(Msg::PasteInto(path)),
             Action::OpenInTerminal => crate::spawn::open_terminal(&path),

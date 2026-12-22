@@ -19,6 +19,8 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Starred files (starred.rs): stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed); no star column like Nautilus.
 - Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 
+- Translation (i18n.rs, app/i18n/pl.toml): most texts go through `tr` / `trf` / `trn` (plural forms); still English are error and status messages built with `format!` in operations (archive, devices, udisks, remote, open with, make link, folder with selection, chmod results), media metadata labels, the drag ghost tooltip, sizes (KB, MB) and dates; no other language than Polish.
+
 ## File operations (glue to port off Slint)
 
 - System clipboard: files go through `Task::copy_files_to_clipboard`; missing: a cut flag (`x-special/gnome-copied-files` with `cut`) so a cut in mykrut moves when pasted in another file manager (the clipboard crate in zelazo sets only the URI list; a workaround through `xclip` or `wl-copy` needs those binaries, none is installed here).

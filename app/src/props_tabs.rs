@@ -13,6 +13,7 @@ use zelazo::app::Task;
 
 use crate::{
     default_app::{self, DesktopApp},
+    i18n::tr,
     model::{FileManager, Msg},
 };
 
@@ -30,13 +31,13 @@ pub enum PropsPage {
 }
 
 impl PropsPage {
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::General => "General",
-            Self::Media => "Media",
-            Self::Permissions => "Permissions",
-            Self::OpenWith => "Open With",
-            Self::Checksum => "Checksum",
+            Self::General => tr("General"),
+            Self::Media => tr("Media"),
+            Self::Permissions => tr("Permissions"),
+            Self::OpenWith => tr("Open With"),
+            Self::Checksum => tr("Checksum"),
         }
     }
 }
@@ -140,7 +141,7 @@ impl Checksum {
                 token,
                 algorithm,
                 result: result.map_err(|e| match e {
-                    ChecksumError::NotAFile => "Not a regular file".to_owned(),
+                    ChecksumError::NotAFile => tr("Not a regular file").to_owned(),
                     other => other.to_string(),
                 }),
             })
@@ -219,7 +220,7 @@ impl FileManager {
             PropsMsg::CancelChecksum => {
                 props.checksum.cancel.cancel();
                 props.checksum.running = None;
-                props.checksum.error = Some("Cancelled".to_owned());
+                props.checksum.error = Some(tr("Cancelled").to_owned());
             }
             PropsMsg::ChecksumProgress { token, done } => {
                 if let Some(running) = props.checksum.running.as_mut().filter(|r| r.token == token) {

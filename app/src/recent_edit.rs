@@ -5,7 +5,10 @@ use std::path::PathBuf;
 
 use zelazo::app::Task;
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    i18n::tr,
+    model::{FileManager, Msg},
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecentMsg {
@@ -65,9 +68,9 @@ impl FileManager {
         tab.selected.clear();
         tab.rebuild(shown);
         self.status_note = Some(match forgotten.map(|p| p.len()) {
-            Some(1) => "Removed 1 file from the recent files".to_owned(),
+            Some(1) => tr("Removed 1 file from the recent files").to_owned(),
             Some(n) => format!("Removed {n} files from the recent files"),
-            None => "Cleared the recent files".to_owned(),
+            None => tr("Cleared the recent files").to_owned(),
         });
     }
 }

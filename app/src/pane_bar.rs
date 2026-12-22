@@ -5,6 +5,7 @@ use zelazo::{
 };
 
 use crate::{
+    i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
 };
@@ -105,7 +106,7 @@ impl FileManager {
     pub(crate) fn pane_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         let (tab, active, pre) = (self.tab_at(ti), ti == self.active, format!("t{ti}-"));
         let location = if active && tab.editing_path {
-            text_input(cx, &format!("{pre}{PATH_FIELD}"), "Location", tab.path_text.clone())
+            text_input(cx, &format!("{pre}{PATH_FIELD}"), tr("Location"), tab.path_text.clone())
                 .build()
                 .on_input(Msg::PathEdited)
                 .on_submit(|text| Msg::PathSubmit(text.to_owned()))
@@ -127,11 +128,17 @@ impl FileManager {
             &format!("{pre}pane-bar"),
             Space::Xs,
             [
-                button("back", "back", "Back", !tab.back.is_empty(), Msg::Back),
-                button("forward", "forward", "Forward", !tab.forward.is_empty(), Msg::Forward),
-                button("up", "up", "Up", tab.can_go_up(), Msg::Up),
+                button("back", "back", tr("Back"), !tab.back.is_empty(), Msg::Back),
+                button(
+                    "forward",
+                    "forward",
+                    tr("Forward"),
+                    !tab.forward.is_empty(),
+                    Msg::Forward,
+                ),
+                button("up", "up", tr("Up"), tab.can_go_up(), Msg::Up),
                 crate::view::fill(location),
-                button("view", tab.mode.icon(), "Toggle grid view", true, Msg::ToggleView),
+                button("view", tab.mode.icon(), tr("Toggle grid view"), true, Msg::ToggleView),
             ],
         );
         bar.map_node(|mut n| {

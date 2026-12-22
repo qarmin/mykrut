@@ -4,6 +4,7 @@ use mykrut_core::{FileEntry, FileType, uid_map};
 use zelazo::widgets::MenuItem;
 
 use crate::{
+    i18n::tr,
     listing::SortKey,
     menu::Action,
     model::{FileManager, MAX_COLUMN, MIN_COLUMN, MenuState},
@@ -84,7 +85,7 @@ impl Column {
     }
 
     fn menu_item(self, shown: bool) -> MenuItem {
-        let verb = if shown { "Hide" } else { "Show" };
+        let verb = if shown { tr("Hide") } else { tr("Show") };
         MenuItem::new(format!("{verb} {} column", self.label()))
     }
 }

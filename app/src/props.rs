@@ -12,6 +12,7 @@ use zelazo::app::{Inbox, Task};
 use crate::{
     chmod_edit::ChmodEdit,
     format_util::{human_mtime, human_size, kind_text},
+    i18n::tr,
     model::{FileManager, Msg},
     props_tabs::{Apps, Checksum, FileFacts, PropsPage},
 };
@@ -79,10 +80,10 @@ fn time_rows(path: &Path) -> Vec<(String, String)> {
     };
     let mut rows = Vec::new();
     if let Ok(accessed) = m.accessed() {
-        rows.push(("Accessed".to_owned(), human_mtime(accessed)));
+        rows.push((tr("Accessed").to_owned(), human_mtime(accessed)));
     }
     if let Ok(created) = m.created() {
-        rows.push(("Created".to_owned(), human_mtime(created)));
+        rows.push((tr("Created").to_owned(), human_mtime(created)));
     }
     rows
 }
@@ -95,25 +96,25 @@ impl Properties {
         let (title, media_title, media_rows);
         if let [entry] = entries {
             title = entry.name().to_owned();
-            rows.push(("Type".to_owned(), kind_text(entry.mime, entry.is_dir())));
+            rows.push((tr("Type").to_owned(), kind_text(entry.mime, entry.is_dir())));
             let parent = entry
                 .path
                 .parent()
                 .map_or_else(String::new, |p| p.display().to_string());
-            rows.push(("Location".to_owned(), parent));
+            rows.push((tr("Location").to_owned(), parent));
             if !entry.is_dir() {
                 rows.push((
-                    "Size".to_owned(),
+                    tr("Size").to_owned(),
                     format!("{} ({} bytes)", human_size(entry.size), entry.size),
                 ));
             }
-            rows.push(("Modified".to_owned(), human_mtime(entry.mtime)));
+            rows.push((tr("Modified").to_owned(), human_mtime(entry.mtime)));
             rows.extend(time_rows(&entry.path));
             if let Some(owner) = owner(&entry.path) {
-                owner_rows.push(("Owner".to_owned(), owner));
+                owner_rows.push((tr("Owner").to_owned(), owner));
             }
             owner_rows.push((
-                "Permissions".to_owned(),
+                tr("Permissions").to_owned(),
                 format!(
                     "{} ({:03o})",
                     rwx(entry.permissions.mode),
@@ -131,7 +132,7 @@ impl Properties {
             title = format!("{} items", entries.len());
             let files = entries.iter().filter(|e| !e.is_dir()).count();
             rows.push((
-                "Contents".to_owned(),
+                tr("Contents").to_owned(),
                 format!("{} folders, {files} files", entries.len() - files),
             ));
             media_title = String::new();

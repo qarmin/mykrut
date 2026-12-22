@@ -28,6 +28,8 @@ pub enum Preview {
     History(Vec<crate::transfer::Finished>),
     /// The icon style without saving it, so the screens rendered after this one keep the saved style.
     IconStyle(crate::icons::IconStyle),
+    /// The language without saving it, for the same reason.
+    Language(crate::i18n::Language),
     /// The folder tree in the sidebar over these roots, without saving the mode.
     SidebarTree(Vec<(String, std::path::PathBuf)>),
 }
@@ -116,7 +118,9 @@ impl Screen {
 
 /// Every registered screen.
 pub fn all() -> impl Iterator<Item = &'static Screen> {
-    BASE.iter().chain(crate::screens_more::MORE)
+    BASE.iter()
+        .chain(crate::screens_more::MORE)
+        .chain(crate::screens_i18n::LOCALIZED)
 }
 
 pub fn find(id: &str) -> Option<&'static Screen> {
@@ -514,6 +518,10 @@ impl FileManager {
             Preview::IconStyle(style) => {
                 self.icon_style = style;
                 crate::icons::set_style(style);
+            }
+            Preview::Language(lang) => {
+                crate::i18n::set_language(lang);
+                self.places = crate::places::standard_places();
             }
             Preview::SidebarTree(roots) => {
                 self.side_tree.set_roots(roots);

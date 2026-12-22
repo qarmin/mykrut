@@ -10,6 +10,7 @@ use zelazo::{
 
 use crate::{
     dialogs::dismissable,
+    i18n::tr,
     model::{Dialog, FileManager, Msg},
     spawn::Runnable,
 };
@@ -26,11 +27,11 @@ pub enum ScriptAction {
 impl ScriptAction {
     pub const ALL: [Self; 3] = [Self::Ask, Self::Run, Self::Open];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Ask => "Ask",
-            Self::Run => "Run",
-            Self::Open => "Open as text",
+            Self::Ask => tr("Ask"),
+            Self::Run => tr("Run"),
+            Self::Open => tr("Open as text"),
         }
     }
 
@@ -113,16 +114,16 @@ impl FileManager {
             "dialog-buttons",
             Space::Sm,
             [
-                button(cx, "dialog-cancel", "Cancel")
+                button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                button(cx, "script-open", "Display")
+                button(cx, "script-open", tr("Display"))
                     .secondary()
                     .on_press(Msg::RunScript(ScriptChoice::Open)),
-                button(cx, "script-terminal", "Run in Terminal")
+                button(cx, "script-terminal", tr("Run in Terminal"))
                     .secondary()
                     .on_press(Msg::RunScript(ScriptChoice::RunInTerminal)),
-                button(cx, "dialog-ok", "Run")
+                button(cx, "dialog-ok", tr("Run"))
                     .primary()
                     .on_press(Msg::RunScript(ScriptChoice::Run)),
             ],
@@ -131,7 +132,7 @@ impl FileManager {
             dialog(
                 cx,
                 "dialog",
-                "Run executable text file?",
+                tr("Run executable text file?"),
                 [muted("dialog-text", text), buttons],
             ),
             Msg::DialogCancel,

@@ -9,6 +9,7 @@ use zelazo::{
 
 use crate::{
     band::BandLayout,
+    i18n::tr,
     icons,
     list_view::pane_msg,
     model::{FileManager, Msg},
@@ -124,7 +125,7 @@ impl FileManager {
         let total_rows = tab.len().div_ceil(cols);
         let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
         let scroll_y = cx.scroll(&key).y;
-        let mut list = virtual_list(cx, &key, "Files", total_rows, row_h).of_items(cols, tab.len());
+        let mut list = virtual_list(cx, &key, tr("Files"), total_rows, row_h).of_items(cols, tab.len());
         if let Some(y) = tab.edge_scroll {
             list = list.scroll_to(tab.reveal, y);
         } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {

@@ -9,6 +9,7 @@ use zelazo::{
 use crate::{
     format_util::human_size,
     grid_view::grid_key,
+    i18n::tr,
     icons,
     model::{FileManager, Msg},
     nav::Nav,
@@ -118,7 +119,7 @@ impl FileManager {
             .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
             .with_children([self.toolbar(cx), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
-                zelazo::widgets::error_text("root-warning", "Running as root: changes affect the whole system")
+                zelazo::widgets::error_text("root-warning", tr("Running as root: changes affect the whole system"))
             }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
@@ -312,7 +313,7 @@ impl FileManager {
                     .on_drag(|_| Msg::Nop)
                     .on_drop(tab_drop_handler(i, self.tab_spans(cx)));
                 let close = Element::new(format!("{key}-close"), Role::Button)
-                    .named("Close tab")
+                    .named(tr("Close tab"))
                     .layout(LayoutStyle {
                         padding: Edges::all(2.0),
                         ..LayoutStyle::default()
@@ -336,7 +337,7 @@ impl FileManager {
             text_input(
                 cx,
                 crate::pane_bar::PATH_FIELD,
-                "Location",
+                tr("Location"),
                 self.tab().path_text.clone(),
             )
             .build()
@@ -345,44 +346,58 @@ impl FileManager {
         } else {
             self.breadcrumbs(cx, self.active, "")
         };
-        let hidden = checkbox(cx, "hidden", "Hidden", self.show_hidden).on_toggle(Msg::ShowHidden);
+        let hidden = checkbox(cx, "hidden", tr("Hidden"), self.show_hidden).on_toggle(Msg::ShowHidden);
         let has_selection = !self.tab().selected.is_empty();
         row(
             cx,
             "toolbar",
             Space::Xs,
             [
-                Self::icon_button(cx, "back", "back", "Back", !self.tab().back.is_empty(), Msg::Back),
+                Self::icon_button(cx, "back", "back", tr("Back"), !self.tab().back.is_empty(), Msg::Back),
                 Self::icon_button(
                     cx,
                     "forward",
                     "forward",
-                    "Forward",
+                    tr("Forward"),
                     !self.tab().forward.is_empty(),
                     Msg::Forward,
                 ),
-                Self::icon_button(cx, "up", "up", "Up", self.tab().can_go_up(), Msg::Up),
-                Self::icon_button(cx, "home", "home", "Home", true, Msg::Home),
-                Self::icon_button(cx, "refresh", "refresh", "Refresh", true, Msg::Refresh),
+                Self::icon_button(cx, "up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
+                Self::icon_button(cx, "home", "home", tr("Home"), true, Msg::Home),
+                Self::icon_button(cx, "refresh", "refresh", tr("Refresh"), true, Msg::Refresh),
                 fill(location),
                 Self::icon_button(
                     cx,
                     "view",
                     self.tab().mode.toggled().icon(),
-                    "Toggle grid view (Ctrl+G)",
+                    tr("Toggle grid view (Ctrl+G)"),
                     true,
                     Msg::ToggleView,
                 ),
-                Self::icon_button(cx, "split-btn", "view-dual", "Split view (F3)", true, Msg::ToggleSplit),
-                Self::icon_button(cx, "settings", "settings", "Settings (Ctrl+,)", true, Msg::OpenSettings),
-                Self::icon_button(cx, "copy", "copy", "Copy", has_selection, Msg::Copy),
-                Self::icon_button(cx, "cut", "cut", "Cut", has_selection, Msg::Cut),
-                Self::icon_button(cx, "paste", "paste", "Paste", true, Msg::Paste),
+                Self::icon_button(
+                    cx,
+                    "split-btn",
+                    "view-dual",
+                    tr("Split view (F3)"),
+                    true,
+                    Msg::ToggleSplit,
+                ),
+                Self::icon_button(
+                    cx,
+                    "settings",
+                    "settings",
+                    tr("Settings (Ctrl+,)"),
+                    true,
+                    Msg::OpenSettings,
+                ),
+                Self::icon_button(cx, "copy", "copy", tr("Copy"), has_selection, Msg::Copy),
+                Self::icon_button(cx, "cut", "cut", tr("Cut"), has_selection, Msg::Cut),
+                Self::icon_button(cx, "paste", "paste", tr("Paste"), true, Msg::Paste),
                 Self::icon_button(
                     cx,
                     "trash",
                     "delete",
-                    "Move to trash",
+                    tr("Move to trash"),
                     has_selection,
                     Msg::TrashSelected,
                 ),
@@ -417,7 +432,10 @@ impl FileManager {
         button(
             cx,
             "status-history",
-            format!("Transfers ({})", self.transfer_history.len()),
+            crate::i18n::trf(
+                "Transfers ({count})",
+                &[("count", &self.transfer_history.len().to_string())],
+            ),
         )
         .ghost()
         .on_press(Msg::ShowTransferHistory)
@@ -425,8 +443,8 @@ impl FileManager {
 
     fn zoom_slider(&self, cx: &ViewCx) -> Element<Msg> {
         let (value, range, name) = match self.tab().mode {
-            ViewMode::List | ViewMode::Compact => (self.row_px, ROW_HEIGHT_RANGE, "Row height"),
-            ViewMode::Grid => (self.item_size as f32, ITEM_SIZE_RANGE, "Item size"),
+            ViewMode::List | ViewMode::Compact => (self.row_px, ROW_HEIGHT_RANGE, tr("Row height")),
+            ViewMode::Grid => (self.item_size as f32, ITEM_SIZE_RANGE, tr("Item size")),
         };
         let slider = slider("zoom", name, f64::from(value), f64::from(range.0)..=f64::from(range.1))
             .step(1.0)

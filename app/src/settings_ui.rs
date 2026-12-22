@@ -10,6 +10,7 @@ use crate::{
     columns::Column,
     dialogs::dismissable,
     dir_counts::CountItems,
+    i18n::{LanguageChoice, tr},
     icons::IconStyle,
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
@@ -40,12 +41,12 @@ pub enum SettingsPage {
 impl SettingsPage {
     pub const ALL: [Self; 4] = [Self::Appearance, Self::Views, Self::Behavior, Self::Shortcuts];
 
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> &'static str {
         match self {
-            Self::Appearance => "Appearance",
-            Self::Views => "Views",
-            Self::Behavior => "Behavior",
-            Self::Shortcuts => "Shortcuts",
+            Self::Appearance => tr("Appearance"),
+            Self::Views => tr("Views"),
+            Self::Behavior => tr("Behavior"),
+            Self::Shortcuts => tr("Shortcuts"),
         }
     }
 }
@@ -118,6 +119,12 @@ impl FileManager {
                 crate::icons::set_style(*style);
                 self.persist();
             }
+            Msg::SetLanguage(choice) => {
+                self.language = *choice;
+                crate::i18n::set_language(choice.resolve());
+                self.places = crate::places::standard_places();
+                self.persist();
+            }
             Msg::SetColumn(column, visible) => {
                 if let Some(slot) = self.columns.get_mut(column.index()) {
                     *slot = *visible;
@@ -165,11 +172,13 @@ impl FileManager {
                 cx,
                 "set-buttons",
                 Space::Sm,
-                [button(cx, "set-close", "Close").primary().on_press(Msg::CloseSettings)],
+                [button(cx, "set-close", tr("Close"))
+                    .primary()
+                    .on_press(Msg::CloseSettings)],
             ),
         ];
         dismissable(
-            dialog_with_width(cx, "settings-dialog", "Settings", DIALOG_WIDTH, body),
+            dialog_with_width(cx, "settings-dialog", tr("Settings"), DIALOG_WIDTH, body),
             Msg::CloseSettings,
         )
     }
@@ -178,8 +187,8 @@ impl FileManager {
         let theme = radio_group(
             cx,
             "set-theme",
-            "Theme",
-            ["Dark", "Light"],
+            tr("Theme"),
+            [tr("Dark"), tr("Light")],
             Some(usize::from(!self.dark_theme)),
         )
         .horizontal()
@@ -187,19 +196,31 @@ impl FileManager {
         let icons = radio_group(
             cx,
             "set-icons",
-            "File icons",
+            tr("File icons"),
             IconStyle::ALL.map(IconStyle::label),
             IconStyle::ALL.iter().position(|s| *s == self.icon_style),
         )
         .horizontal()
         .on_select(|i| Msg::SetIconStyle(IconStyle::ALL.get(i).copied().unwrap_or_default()));
+        let choices: Vec<LanguageChoice> = LanguageChoice::all().collect();
+        let language = radio_group(
+            cx,
+            "set-language",
+            tr("Language"),
+            choices.iter().map(|c| c.label()),
+            choices.iter().position(|c| *c == self.language),
+        )
+        .horizontal()
+        .on_select(move |i| Msg::SetLanguage(choices.get(i).copied().unwrap_or_default()));
         vec![
-            label("set-theme-title", "Theme"),
+            label("set-language-title", tr("Language")),
+            language,
+            label("set-theme-title", tr("Theme")),
             theme,
-            label("set-icons-title", "File icons"),
+            label("set-icons-title", tr("File icons")),
             icons,
-            label("set-window-title", "Window"),
-            checkbox(cx, "set-menu-bar", "Show the menu bar", self.show_menu_bar).on_toggle(Msg::SetMenuBar),
+            label("set-window-title", tr("Window")),
+            checkbox(cx, "set-menu-bar", tr("Show the menu bar"), self.show_menu_bar).on_toggle(Msg::SetMenuBar),
         ]
     }
 
@@ -207,13 +228,13 @@ impl FileManager {
         let thumbs = radio_group(
             cx,
             "set-thumbs",
-            "Thumbnail size",
+            tr("Thumbnail size"),
             ["128", "256", "512", "1024"],
             Some(usize::from(self.thumb_size_index)),
         )
         .horizontal()
         .on_select(|i| Msg::SetThumbSize(i as u8));
-        let item = slider("set-item", "Item size", f64::from(self.item_size), 64.0..=256.0)
+        let item = slider("set-item", tr("Item size"), f64::from(self.item_size), 64.0..=256.0)
             .step(16.0)
             .on_change(|v| Msg::SetItemSize(v as u32));
         let column = |column: Column| {
@@ -230,23 +251,23 @@ impl FileManager {
             .map(|(key, part)| row(cx, key, Space::Md, part.iter().map(|c| column(*c))));
         let [columns, more_columns] = columns;
         vec![
-            label("set-files-title", "Files"),
-            checkbox(cx, "set-hidden", "Show hidden files", self.show_hidden).on_toggle(Msg::ShowHidden),
+            label("set-files-title", tr("Files")),
+            checkbox(cx, "set-hidden", tr("Show hidden files"), self.show_hidden).on_toggle(Msg::ShowHidden),
             checkbox(
                 cx,
                 "set-folders-first",
-                "Sort folders before files",
+                tr("Sort folders before files"),
                 self.behavior.folders_first,
             )
             .on_toggle(Msg::SetFoldersFirst),
-            label("set-col-title", "List columns"),
+            label("set-col-title", tr("List columns")),
             columns,
             more_columns,
-            label("set-item-title", "Grid item size"),
+            label("set-item-title", tr("Grid item size")),
             item,
-            label("set-thumb-title", "Thumbnail size (px)"),
+            label("set-thumb-title", tr("Thumbnail size (px)")),
             thumbs,
-            muted("set-note", "Thumbnails are cached in ~/.cache/thumbnails"),
+            muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),
         ]
     }
 
@@ -254,36 +275,36 @@ impl FileManager {
         let scripts = radio_group(
             cx,
             "set-scripts",
-            "Executable text files",
+            tr("Executable text files"),
             ScriptAction::ALL.map(ScriptAction::label),
             ScriptAction::ALL.iter().position(|a| *a == self.behavior.scripts),
         )
         .horizontal()
         .on_select(|i| Msg::SetScriptAction(ScriptAction::ALL.get(i).copied().unwrap_or_default()));
         vec![
-            label("set-behavior-title", "Opening"),
+            label("set-behavior-title", tr("Opening")),
             checkbox(
                 cx,
                 "set-single-click",
-                "Open items with a single click",
+                tr("Open items with a single click"),
                 self.behavior.single_click,
             )
             .on_toggle(Msg::SetSingleClick),
-            label("set-scripts-title", "Executable text files"),
+            label("set-scripts-title", tr("Executable text files")),
             scripts,
-            label("set-refresh-title", "Folders"),
+            label("set-refresh-title", tr("Folders")),
             checkbox(
                 cx,
                 "set-auto-refresh",
-                "Refresh automatically when files change (experimental)",
+                tr("Refresh automatically when files change (experimental)"),
                 self.auto_refresh,
             )
             .on_toggle(Msg::SetAutoRefresh),
-            label("set-count-title", "Count items in folders"),
+            label("set-count-title", tr("Count items in folders")),
             radio_group(
                 cx,
                 "set-count",
-                "Count items in folders",
+                tr("Count items in folders"),
                 CountItems::ALL.map(CountItems::label),
                 CountItems::ALL.iter().position(|c| *c == self.dir_counts.mode),
             )

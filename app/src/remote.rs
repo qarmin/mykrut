@@ -11,6 +11,7 @@ use tracing::warn;
 use zelazo::app::Task;
 
 use crate::{
+    i18n::tr,
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
 };
@@ -94,7 +95,7 @@ fn resolve_mounted(uri: &str) -> Option<PathBuf> {
 /// Anonymous (`gio mount -a`) without a password, otherwise the password goes to the prompt on stdin.
 fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
     if crate::mock::is_mock() {
-        return Err("MOCK mode: remote locations are disabled".to_owned());
+        return Err(tr("MOCK mode: remote locations are disabled").to_owned());
     }
     let mut command = Command::new("gio");
     command.arg("mount");
@@ -191,7 +192,7 @@ impl FileManager {
                 self.start_dialog(Dialog::Network(NetworkState::Scanning), String::new());
                 return Task::run(|| {
                     Msg::NetworkScanned(if crate::mock::is_mock() {
-                        Err("Network browsing is off in mock mode.".to_owned())
+                        Err(tr("Network browsing is off in mock mode.").to_owned())
                     } else {
                         crate::network::scan()
                     })

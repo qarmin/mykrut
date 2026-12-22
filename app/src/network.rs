@@ -10,6 +10,7 @@ use zelazo::{
 
 use crate::{
     dialogs::dismissable,
+    i18n::tr,
     model::{FileManager, Msg},
 };
 
@@ -138,10 +139,10 @@ pub fn scan() -> Result<Vec<NetworkHost>, String> {
 impl FileManager {
     pub(crate) fn network_view(cx: &ViewCx, state: &NetworkState) -> Element<Msg> {
         let mut body: Vec<Element<Msg>> = match state {
-            NetworkState::Scanning => vec![muted("network-note", "Looking for servers...")],
+            NetworkState::Scanning => vec![muted("network-note", tr("Looking for servers..."))],
             NetworkState::Failed(why) => vec![muted("network-note", why.clone())],
             NetworkState::Found(hosts) if hosts.is_empty() => {
-                vec![muted("network-note", "No servers announced on this network.")]
+                vec![muted("network-note", tr("No servers announced on this network."))]
             }
             NetworkState::Found(hosts) => hosts
                 .iter()
@@ -158,9 +159,11 @@ impl FileManager {
             cx,
             "dialog-buttons",
             Space::Sm,
-            [button(cx, "dialog-cancel", "Close").ghost().on_press(Msg::DialogCancel)],
+            [button(cx, "dialog-cancel", tr("Close"))
+                .ghost()
+                .on_press(Msg::DialogCancel)],
         ));
-        dismissable(dialog(cx, "dialog", "Network", body), Msg::DialogCancel)
+        dismissable(dialog(cx, "dialog", tr("Network"), body), Msg::DialogCancel)
     }
 }
 

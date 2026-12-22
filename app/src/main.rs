@@ -1,3 +1,6 @@
+// Translation templates (i18n::trf) use `{name}` placeholders outside format macros on purpose.
+#![allow(clippy::literal_string_with_formatting_args)]
+
 mod actions;
 mod archive;
 mod band;
@@ -23,6 +26,7 @@ mod folder_with;
 mod format_util;
 mod fs_atomic;
 mod grid_view;
+mod i18n;
 mod icon_files;
 mod icons;
 mod init;
@@ -55,6 +59,7 @@ mod recent_edit;
 mod remote;
 mod screens;
 mod screens_more;
+mod screens_i18n;
 mod script_prompt;
 mod search;
 mod search_walk;
@@ -92,6 +97,8 @@ mod tests_clipboard;
 mod tests_folder_with;
 #[cfg(test)]
 mod tests_frame;
+#[cfg(test)]
+mod tests_i18n;
 #[cfg(test)]
 mod tests_keys;
 #[cfg(test)]

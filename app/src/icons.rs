@@ -43,9 +43,9 @@ impl IconStyle {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Colored => "Colored",
-            Self::Mono => "Monochrome",
-            Self::System => "System",
+            Self::Colored => crate::i18n::tr("Colored"),
+            Self::Mono => crate::i18n::tr("Monochrome"),
+            Self::System => crate::i18n::tr("System theme"),
         }
     }
 }
