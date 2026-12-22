@@ -115,9 +115,7 @@ impl FileManager {
                     let name = template
                         .file_name()
                         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-                    let stem = crate::dialogs::stem_chars(&name, false);
-                    self.start_dialog(Dialog::NewFromTemplate(template), name);
-                    crate::dialogs::select_name(stem)
+                    self.start_name_dialog(Dialog::NewFromTemplate(template), name, false)
                 }
                 None => Task::none(),
             },

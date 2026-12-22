@@ -26,8 +26,7 @@ impl FileManager {
             .filter_map(|p| p.file_name())
             .map(|n| n.to_string_lossy().into_owned())
             .collect();
-        self.start_dialog(Dialog::NewFolderWith(paths), suggested_name(&names));
-        Task::none()
+        self.start_name_dialog(Dialog::NewFolderWith(paths), suggested_name(&names), true)
     }
 
     pub(crate) fn confirm_new_folder_with(&mut self, paths: Vec<PathBuf>) -> Task<Msg> {

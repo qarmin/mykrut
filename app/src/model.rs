@@ -287,16 +287,15 @@ impl FileManager {
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
-            Msg::StartNewFile => self.start_dialog(Dialog::NewFile, tr("New file.txt").to_owned()),
-            Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, tr("New folder").to_owned()),
+            Msg::StartNewFile => return self.start_name_dialog(Dialog::NewFile, tr("New file.txt").to_owned(), false),
+            Msg::StartNewFolder => return self.start_name_dialog(Dialog::NewFolder, tr("New folder").to_owned(), true),
             Msg::StartNewFolderWith => return self.start_new_folder_with(),
             Msg::FolderWithDone { folder, op } => return self.folder_with_done(folder, op),
             Msg::StartRename => match self.tab().selected_entries().as_slice() {
                 [entry] => {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
-                    let stem = crate::dialogs::stem_chars(&name, entry.is_dir());
-                    self.start_dialog(Dialog::Rename(path), name);
-                    return crate::dialogs::select_name(stem);
+                    let is_dir = entry.is_dir();
+                    return self.start_name_dialog(Dialog::Rename(path), name, is_dir);
                 }
                 [_, _, ..] => {
                     let paths = self.tab().selected_paths();
@@ -321,7 +320,7 @@ impl FileManager {
                         _ => "archive.zip".to_owned(),
                     };
                     self.compress_password.clear();
-                    self.start_dialog(Dialog::Compress(paths), name);
+                    return self.start_name_dialog(Dialog::Compress(paths), name, false);
                 }
             }
             Msg::StartBulkRename => {

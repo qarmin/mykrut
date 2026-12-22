@@ -81,6 +81,13 @@ impl FileManager {
         self.dialog_text = text;
     }
 
+    /// A dialog asking for a name, opened with the name before its extension selected (all of a folder name).
+    pub(crate) fn start_name_dialog(&mut self, dialog: Dialog, name: String, is_dir: bool) -> Task<Msg> {
+        let stem = crate::dialogs::stem_chars(&name, is_dir);
+        self.start_dialog(dialog, name);
+        crate::dialogs::select_name(stem)
+    }
+
     pub(crate) fn confirm_dialog(&mut self) -> Task<Msg> {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
