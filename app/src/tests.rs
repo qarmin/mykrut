@@ -64,6 +64,8 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     // an explorer run may have picked another language in this thread's settings
     app.language = crate::i18n::LanguageChoice::System;
     crate::i18n::set_language(crate::i18n::Language::English);
+    app.icon_style = crate::icons::IconStyle::Colored;
+    crate::icons::set_style(crate::icons::IconStyle::Colored);
     app.places = crate::places::standard_places();
     let defaults = crate::settings::PersistedSettings::default();
     app.columns = crate::columns::shown_in(&defaults);

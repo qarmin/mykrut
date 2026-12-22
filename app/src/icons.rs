@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     collections::HashMap,
     path::Path,
     sync::{
@@ -53,9 +54,17 @@ impl IconStyle {
 
 static STYLE: AtomicU8 = AtomicU8::new(0);
 
-/// Presentation setting shared by every icon call site (file rows, grid cells, sidebar).
+thread_local! {
+    static THREAD_STYLE: Cell<Option<IconStyle>> = const { Cell::new(None) };
+}
+
+/// Presentation setting shared by every icon call site (file rows, grid cells, sidebar). The UI thread keeps its own
+/// copy so harness tests running side by side cannot change each other's icons between two view builds.
 pub fn set_style(style: IconStyle) {
-    STYLE.store(style.setting(), Ordering::Relaxed);
+    THREAD_STYLE.with(|cell| cell.set(Some(style)));
+    if !cfg!(test) {
+        STYLE.store(style.setting(), Ordering::Relaxed);
+    }
     if style == IconStyle::System {
         std::thread::spawn(|| {
             system();
@@ -64,7 +73,9 @@ pub fn set_style(style: IconStyle) {
 }
 
 pub fn style() -> IconStyle {
-    IconStyle::from_setting(STYLE.load(Ordering::Relaxed))
+    THREAD_STYLE
+        .with(Cell::get)
+        .unwrap_or_else(|| IconStyle::from_setting(STYLE.load(Ordering::Relaxed)))
 }
 
 /// Bundled icons and system theme icons found so far, shared by every window and harness of the process.

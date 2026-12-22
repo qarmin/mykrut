@@ -236,6 +236,17 @@ fn render(path: &Path, size: ThumbSize, shared: &SharedAssets) -> Option<Ready> 
 
 impl crate::model::FileManager {
     /// Starts the background work for what the panes show: thumbnails and folder item counts.
+    /// Like [`Self::pump_thumbnails`], and when nothing started (and `view_changed` is false) nothing the view reads
+    /// changed either, so the window skips building it again (a scroll step builds it once instead of twice).
+    pub(crate) fn pump_keeping_view(&mut self, view_changed: bool) -> Task<Msg> {
+        let task = self.pump_thumbnails();
+        if task.is_none() && !view_changed {
+            Task::keep_view()
+        } else {
+            task
+        }
+    }
+
     pub(crate) fn pump_thumbnails(&mut self) -> Task<Msg> {
         Task::batch([self.pump_counts(), self.pump_grid_thumbnails()])
     }

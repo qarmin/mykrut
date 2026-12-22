@@ -387,9 +387,11 @@ impl FileManager {
                 if let Some(tab) = self.tabs.get_mut(tab) {
                     tab.visible = range;
                 }
-                return self.pump_thumbnails();
+                // the rename popover sits on its row only while that row is in the visible range
+                let reads_range = self.dialog.is_some();
+                return self.pump_keeping_view(reads_range);
             }
-            Msg::ThumbTick => return self.pump_thumbnails(),
+            Msg::ThumbTick => return self.pump_keeping_view(false),
             Msg::ToggleDetails => {
                 self.show_details = !self.show_details;
                 self.persist();
