@@ -193,7 +193,12 @@ fn new_file_creates_an_empty_file_and_refuses_to_overwrite() {
     h.advance(100);
     h.settle();
     assert_eq!(fs::read(dir.join("a.txt")).unwrap(), b"hello");
-    assert!(h.app().error.is_some());
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::NewFile),
+        "a name already in the folder keeps the dialog open"
+    );
+    assert!(!h.is_enabled("dialog-ok").unwrap());
     fs::remove_dir_all(&dir).unwrap();
 }
 
