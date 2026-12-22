@@ -20,20 +20,31 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
 }
 
+/// Longest name in bytes that Linux file systems take.
+const NAME_MAX_BYTES: usize = 255;
+
 /// What is worth telling about a name being typed for a new or renamed item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum NameHint {
+pub(crate) enum NameHint {
     Slash,
     Reserved,
+    TooLong,
+    /// An item of that name is already in the folder (a folder when `true`), as Nautilus warns while typing.
+    Exists(bool),
     Hidden,
 }
 
 impl NameHint {
-    fn of(name: &str) -> Option<Self> {
+    /// `existing` tells whether the folder already holds an item named so: `Some(is_dir)` when it does.
+    fn of(name: &str, existing: impl FnOnce(&str) -> Option<bool>) -> Option<Self> {
         if name.contains('/') {
             Some(Self::Slash)
         } else if name == "." || name == ".." {
             Some(Self::Reserved)
+        } else if name.len() > NAME_MAX_BYTES {
+            Some(Self::TooLong)
+        } else if let Some(is_dir) = existing(name) {
+            Some(Self::Exists(is_dir))
         } else if name.starts_with('.') {
             Some(Self::Hidden)
         } else {
@@ -41,18 +52,42 @@ impl NameHint {
         }
     }
 
-    fn text(self) -> &'static str {
+    pub(crate) fn text(self) -> &'static str {
         match self {
             Self::Slash => tr("A name cannot contain '/'."),
             Self::Reserved => tr("'.' and '..' cannot be used as a name."),
+            Self::TooLong => tr("The name is too long."),
+            Self::Exists(true) => tr("A folder with that name already exists."),
+            Self::Exists(false) => tr("A file with that name already exists."),
             Self::Hidden => tr("Names starting with a dot are hidden."),
         }
     }
+
+    /// The name cannot be used: the OK button waits for another one.
+    pub(crate) fn blocks(self) -> bool {
+        !matches!(self, Self::Hidden)
+    }
 }
 
-/// What to tell about `name` typed for a new or renamed item, if anything.
-pub(crate) fn name_hint(name: &str) -> Option<&'static str> {
-    NameHint::of(name).map(NameHint::text)
+impl FileManager {
+    /// What to tell about the name typed in `dialog` for an item of the current folder; `own` is the item being
+    /// renamed, whose own name is no clash. The listing is asked, not the disk, so typing never waits on a slow mount.
+    pub(crate) fn name_hint(&self, dialog: &Dialog) -> Option<NameHint> {
+        let own = match dialog {
+            Dialog::Rename(path) => Some(path.as_path()),
+            Dialog::NewFolder | Dialog::NewFile | Dialog::NewFromTemplate(_) | Dialog::NewFolderWith(_) => None,
+            _ => return None,
+        };
+        let name = self.dialog_text.trim();
+        NameHint::of(name, |name| {
+            let current = &self.tab().current;
+            self.tab()
+                .all
+                .iter()
+                .find(|e| e.name() == name && Some(e.path.as_path()) != own && e.path.parent() == Some(current))
+                .map(mykrut_core::FileEntry::is_dir)
+        })
+    }
 }
 
 impl FileManager {
@@ -180,7 +215,15 @@ impl FileManager {
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::DialogCancel),
-                button(cx, "dialog-ok", tr("OK")).primary().on_press(Msg::DialogOk),
+                {
+                    let blocked = self.name_hint(dialog_kind).is_some_and(NameHint::blocks);
+                    let ok = button(cx, "dialog-ok", tr("OK")).primary().disabled(blocked);
+                    if blocked {
+                        ok.build()
+                    } else {
+                        ok.on_press(Msg::DialogOk)
+                    }
+                },
             ],
         );
         let mut body = vec![field, buttons];
@@ -188,9 +231,7 @@ impl FileManager {
             body.splice(1..1, self.compress_options(cx));
         } else if *dialog_kind == Dialog::SelectPattern {
             body.insert(1, muted("dialog-pattern-hint", tr(PATTERN_HINT)));
-        } else if let Some(hint) =
-            NameHint::of(&self.dialog_text).filter(|_| !matches!(dialog_kind, Dialog::RenameBookmark(_)))
-        {
+        } else if let Some(hint) = self.name_hint(dialog_kind) {
             body.insert(1, muted("dialog-name-hint", hint.text()));
         }
         dismissable(dialog(cx, "dialog", title, body), Msg::DialogCancel)
@@ -269,11 +310,15 @@ mod hint_tests {
 
     #[test]
     fn a_name_that_cannot_be_used_or_will_be_hidden_gets_a_hint() {
-        assert_eq!(NameHint::of("a/b"), Some(NameHint::Slash));
-        assert_eq!(NameHint::of(".."), Some(NameHint::Reserved));
-        assert_eq!(NameHint::of(".git"), Some(NameHint::Hidden));
-        assert_eq!(NameHint::of("notes.txt"), None);
-        assert_eq!(NameHint::of(""), None);
+        let none = |_: &str| None;
+        assert_eq!(NameHint::of("a/b", none), Some(NameHint::Slash));
+        assert_eq!(NameHint::of("..", none), Some(NameHint::Reserved));
+        assert_eq!(NameHint::of(".git", none), Some(NameHint::Hidden));
+        assert_eq!(NameHint::of("notes.txt", none), None);
+        assert_eq!(NameHint::of("", none), None);
+        assert_eq!(NameHint::of(&"x".repeat(256), none), Some(NameHint::TooLong));
+        assert_eq!(NameHint::of("sub", |_| Some(true)), Some(NameHint::Exists(true)));
+        assert!(!NameHint::Hidden.blocks() && NameHint::Exists(false).blocks());
     }
 }
 

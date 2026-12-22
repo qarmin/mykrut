@@ -8,7 +8,7 @@ use zelazo::{
 };
 
 use crate::{
-    dialogs::{NAME_FIELD, name_hint},
+    dialogs::{NAME_FIELD, NameHint},
     i18n::tr,
     model::{Dialog, FileManager, Msg},
     view::fill,
@@ -31,6 +31,7 @@ impl FileManager {
 
     /// The popover anchored to the row or cell it is a child of.
     pub(crate) fn rename_popover(&self, cx: &ViewCx, is_dir: bool) -> Element<Msg> {
+        let hint = self.dialog.as_ref().and_then(|d| self.name_hint(d));
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
@@ -41,14 +42,18 @@ impl FileManager {
             cx,
             "rename-popover-line",
             Space::Sm,
-            [
-                fill(field),
-                button(cx, "dialog-ok", tr("Rename")).primary().on_press(Msg::DialogOk),
-            ],
+            [fill(field), {
+                let ok = button(cx, "dialog-ok", tr("Rename")).primary();
+                if hint.is_some_and(NameHint::blocks) {
+                    ok.disabled(true).build()
+                } else {
+                    ok.on_press(Msg::DialogOk)
+                }
+            }],
         );
         let title = if is_dir { tr("Rename folder") } else { tr("Rename file") };
         let mut body = vec![muted("rename-popover-title", title.to_owned()), line];
-        body.extend(name_hint(&self.dialog_text).map(|hint| muted("dialog-name-hint", hint.to_owned())));
+        body.extend(hint.map(|hint| muted("dialog-name-hint", hint.text().to_owned())));
         card(cx, POPOVER_KEY, body)
             .named(title.to_owned())
             .layer(Layer::Popup)
@@ -78,6 +83,9 @@ impl FileManager {
         let unchanged = path.file_name().is_some_and(|old| old == name);
         if !unchanged && let Err(e) = mykrut_core::validate_name(name) {
             self.error = Some(e.to_string());
+            return Task::none();
+        }
+        if !unchanged && self.name_hint(&Dialog::Rename(path)).is_some_and(NameHint::blocks) {
             return Task::none();
         }
         let next = if forward {

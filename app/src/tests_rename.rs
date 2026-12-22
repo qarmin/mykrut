@@ -113,3 +113,39 @@ fn tab_in_the_rename_popover_renames_and_goes_on_with_the_next_item() {
     assert!(h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_name_already_in_the_folder_is_hinted_and_cannot_be_confirmed() {
+    let dir = fixture("rename-exists");
+    let mut h = harness(&dir);
+    start_rename(&mut h, "a.txt", "row");
+    h.send(Msg::DialogInput("a.txt".to_owned()));
+    h.settle();
+    h.rect("dialog-name-hint").unwrap_err();
+    h.send(Msg::DialogInput("sub".to_owned()));
+    h.settle();
+    assert_eq!(
+        h.text("dialog-name-hint").as_deref(),
+        Some("A folder with that name already exists.")
+    );
+    assert!(!h.is_enabled("dialog-ok").unwrap());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().dialog.is_some(), "Enter does what the disabled button does");
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::Rename(dir.join("a.txt"))));
+    assert!(dir.join("a.txt").exists());
+
+    h.send(Msg::DialogCancel);
+    h.send(Msg::StartNewFolder);
+    h.send(Msg::DialogInput("a.txt".to_owned()));
+    h.settle();
+    assert_eq!(
+        h.text("dialog-name-hint").as_deref(),
+        Some("A file with that name already exists.")
+    );
+    assert!(!h.is_enabled("dialog-ok").unwrap());
+    fs::remove_dir_all(&dir).unwrap();
+}

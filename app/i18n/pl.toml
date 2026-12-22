@@ -481,6 +481,9 @@
 "Servers announced on this network. Click one to connect." = "Serwery ogłaszane w tej sieci. Kliknij jeden, aby się połączyć."
 
 "{time} left" = "zostało {time}"
+"The name is too long." = "Nazwa jest za długa."
+"A folder with that name already exists." = "Katalog o tej nazwie już istnieje."
+"A file with that name already exists." = "Plik o tej nazwie już istnieje."
 "Copy {name}" = "Kopiuj {name}"
 "Move {name}" = "Przenieś {name}"
 "Link {name}" = "Dowiąż {name}"

@@ -182,6 +182,11 @@ impl FileManager {
         if let Dialog::ConfirmDelete(paths) = dialog {
             return self.start_delete(paths);
         }
+        if self.name_hint(&dialog).is_some_and(crate::dialogs::NameHint::blocks) {
+            // Enter in the field while the hint says the name cannot be used does what the disabled button does
+            self.dialog = Some(dialog);
+            return Task::none();
+        }
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
             self.error = Some(e.to_string());
