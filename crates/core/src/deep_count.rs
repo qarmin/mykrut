@@ -19,6 +19,9 @@ pub struct DeepCountStats {
     pub files: u64,
     pub folders: u64,
     pub bytes: u64,
+    /// Folders that could not be listed and entries whose metadata could not be read (Nautilus says "some contents
+    /// unreadable"); the totals leave out what is below them.
+    pub unreadable: u64,
 }
 
 /// Recursive size and file/folder count of a directory, with cancellation and live progress, like Nautilus counts:
@@ -27,7 +30,8 @@ pub struct DeepCountStats {
 /// - Folders on another file system than `root` (mounts, `/proc` and `/sys` below `/`) are counted but not entered:
 ///   pseudo file systems report bogus sizes (`/proc/kcore` is about 128 TB) and a mounted disk is not part of the folder.
 /// - A file with several hard links in the tree is counted once, files and bytes.
-/// - Walks in parallel using jwalk (which sits on top of rayon); entries that cannot be read are logged and skipped.
+/// - Walks in parallel using jwalk (which sits on top of rayon); entries that cannot be read are logged, skipped and
+///   counted in `unreadable`.
 /// - `progress` is invoked at most every 120 ms with the running totals.
 ///
 /// The root directory itself is not counted as a folder; only its descendants.
@@ -56,6 +60,7 @@ pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountS
         let entry = match entry {
             Ok(e) => e,
             Err(err) => {
+                stats.unreadable += 1;
                 debug!(?err, "deep-count skipped entry");
                 continue;
             }
@@ -66,6 +71,13 @@ pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountS
         let ft = entry.file_type();
         if ft.is_dir() {
             stats.folders += 1;
+            if entry
+                .read_children
+                .as_ref()
+                .is_some_and(|children| children.error().is_some())
+            {
+                stats.unreadable += 1;
+            }
         } else if ft.is_file() {
             match entry.metadata() {
                 Ok(m) if m.nlink() > 1 && !linked.insert((m.dev(), m.ino())) => {}
@@ -75,6 +87,7 @@ pub fn deep_count(root: &Path, cancel: &CancelFlag, progress: impl Fn(DeepCountS
                 }
                 Err(err) => {
                     stats.files += 1;
+                    stats.unreadable += 1;
                     debug!(?err, path = %entry.path().display(), "metadata read failed");
                 }
             }
@@ -102,7 +115,29 @@ mod tests {
         fs::hard_link(dir.join("a/one.bin"), dir.join("a/b/again.bin")).unwrap();
         std::os::unix::fs::symlink(dir.join("a"), dir.join("link")).unwrap();
         let stats = deep_count(&dir, &CancelFlag::new(), |_| {});
-        assert_eq!((stats.files, stats.folders, stats.bytes), (2, 2, 150));
+        assert_eq!(
+            (stats.files, stats.folders, stats.bytes, stats.unreadable),
+            (2, 2, 150, 0)
+        );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_listed_is_counted_and_reported_unreadable() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::test_support::scratch_dir("deep-locked");
+        fs::create_dir_all(dir.join("locked/inner")).unwrap();
+        fs::write(dir.join("locked/inner/hidden.bin"), [0_u8; 10]).unwrap();
+        fs::write(dir.join("open.bin"), [0_u8; 7]).unwrap();
+        fs::set_permissions(dir.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+        let listable = fs::read_dir(dir.join("locked")).is_ok();
+        let stats = deep_count(&dir, &CancelFlag::new(), |_| {});
+        fs::set_permissions(dir.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
+        let _ = fs::remove_dir_all(&dir);
+        if listable {
+            return; // root reads any folder
+        }
+        assert_eq!((stats.files, stats.folders, stats.bytes), (1, 1, 7), "{stats:?}");
+        assert_eq!(stats.unreadable, 1, "{stats:?}");
     }
 }
