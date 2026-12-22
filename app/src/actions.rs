@@ -115,6 +115,12 @@ impl FileManager {
                 }
             }
             Msg::PasteFilesInto(dest, paths, _) if paths.is_empty() => {
+                return Task::read_clipboard_data(crate::paste_text::IMAGE_MIMES, move |data| {
+                    Msg::PasteImageInto(dest, data)
+                });
+            }
+            Msg::PasteImageInto(dest, Some(data)) => return crate::paste_text::paste_image_into(dest, data),
+            Msg::PasteImageInto(dest, None) => {
                 return Task::read_clipboard(move |text| Msg::PasteTextInto(dest, text));
             }
             Msg::PasteTextInto(dest, text) => return self.paste_text_into(dest, text),

@@ -249,3 +249,33 @@ fn paste_in_the_empty_space_menu_is_enabled_by_text_copied_elsewhere() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_picture_on_the_clipboard_is_pasted_as_an_image_file_before_any_text() {
+    let dir = fixture("paste-image");
+    let mut h = harness(&dir);
+    let png = b"\x89PNG\r\n\x1a\nfake".to_vec();
+    h.set_clipboard("ignored words");
+    h.set_clipboard_data("image/png", png.clone());
+    h.send(Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    assert!(h.app().can_paste());
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Close));
+    h.send(Msg::PasteFilesInto(dir.clone(), Vec::new(), Op::Copy));
+    let pasted = dir.join("Pasted image.png");
+    wait_for(&mut h, "pasted", |app| {
+        app.tab().entries().any(|e| e.name() == "Pasted image.png")
+    });
+    assert_eq!(fs::read(&pasted).unwrap(), png);
+    assert_eq!(
+        h.app().status_note.as_deref(),
+        Some("Pasted the image as Pasted image.png")
+    );
+    assert!(!dir.join("Pasted text.txt").exists());
+
+    h.set_clipboard_data("image/jpeg", b"jpeg".to_vec());
+    h.send(Msg::PasteFilesInto(dir.clone(), Vec::new(), Op::Copy));
+    wait_for(&mut h, "second paste", |_| dir.join("Pasted image.jpg").exists());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

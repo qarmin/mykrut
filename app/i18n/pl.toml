@@ -306,6 +306,8 @@
 "Pasted text.txt" = "Wklejony tekst.txt"
 "Nothing to paste" = "Nie ma nic do wklejenia"
 "Pasted the text as {name}" = "Wklejono tekst jako {name}"
+"Pasted image" = "Wklejony obraz"
+"Pasted the image as {name}" = "Wklejono obraz jako {name}"
 "Find and replace" = "Znajdź i zamień"
 "Folder created" = "Utworzono katalog"
 "Folder tree or places in sidebar" = "Drzewo katalogów lub miejsca w panelu bocznym"
