@@ -140,6 +140,9 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     });
     h.rect("trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert!(!h.app().tab().can_go_up(), "Up stays in the trash can");
+    h.send(Msg::Up);
+    assert_eq!(h.app().tab().current, trash);
     assert_eq!(h.text("t0-colhead-origin").as_deref(), Some("Original location"));
     let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
     let origin = h.text(format!("t0-row-{row}-origin").as_str()).unwrap_or_default();

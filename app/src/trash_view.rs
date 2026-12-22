@@ -61,6 +61,11 @@ pub fn contains(path: &Path) -> bool {
     trash_io::trash_files_dir().is_some_and(|t| path.starts_with(t)) || trash_io::is_in_trash(path)
 }
 
+/// The trash can as the Trash place shows it, not a folder inside it.
+pub fn is_root(path: &Path) -> bool {
+    trash_io::trash_files_dir().is_some_and(|t| path == t)
+}
+
 /// Where each trashed item of `entries` came from, for the "Original location" column.
 pub fn origins(entries: &[FileEntry]) -> HashMap<PathBuf, PathBuf> {
     entries
