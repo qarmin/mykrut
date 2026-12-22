@@ -67,6 +67,8 @@ pub enum Action {
     ExtractTo,
     Compress,
     OpenTerminal,
+    /// Open terminal in the single selected folder.
+    OpenInTerminal,
     OpenAsRoot,
     EmptyTrash,
     MountImage,
@@ -143,6 +145,7 @@ impl Action {
             Self::ExtractTo => MenuItem::new("Extract to...").disabled(!all_archives),
             Self::Compress => MenuItem::new("Compress..."),
             Self::OpenTerminal => MenuItem::new("Open terminal here").divided(),
+            Self::OpenInTerminal => MenuItem::new("Open in terminal"),
             Self::OpenAsRoot => MenuItem::new("Open as root"),
             Self::Restore => MenuItem::new("Restore"),
             Self::DeletePermanently => MenuItem::new("Delete permanently...")
@@ -203,8 +206,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
         ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow, Open,
-        OpenAsRoot, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename, Restore, SelectAll,
-        SelectMatching, SortBy, Star, Trash,
+        OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename, Restore,
+        SelectAll, SelectMatching, SortBy, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -232,10 +235,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             AddBookmark,
             Star,
             NewFolderWith,
-            NewFile,
-            Refresh,
-            OpenTerminal,
-            OpenAsRoot,
+            OpenInTerminal,
             Properties,
         ]
     } else if in_trash {
@@ -344,12 +344,17 @@ impl FileManager {
         };
         let image = matches!(selected.as_slice(), [e] if crate::devices::is_disk_image(&e.path));
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
+        let single_folder = matches!(selected.as_slice(), [only] if only.is_dir());
+        let all_folders = !selected.is_empty() && selected.iter().all(|e| e.is_dir());
         let mut actions = actions_for(row.is_some(), self.tab().in_trash());
         // Inapplicable entries are left out instead of greyed, so the item menu still fits a 700 px window.
         actions.retain(|action| match action {
             Action::Extract | Action::ExtractTo => all_archives,
             Action::BulkRename => selected.len() > 1,
-            Action::PasteInto => self.clipboard.is_some() && matches!(selected.as_slice(), [only] if only.is_dir()),
+            Action::Paste if row.is_some() => self.clipboard.is_some(),
+            Action::PasteInto => self.clipboard.is_some() && single_folder,
+            Action::NewTab | Action::NewWindow if row.is_some() => all_folders,
+            Action::OpenInTerminal => single_folder,
             _ => true,
         });
         let templates = match (&self.templates_dir, row, self.tab().in_trash()) {
@@ -474,7 +479,7 @@ impl FileManager {
             Action::ExtractTo => self.apply(Msg::Pick(PickMsg::StartExtract)),
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
-            Action::OpenTerminal => {
+            Action::OpenTerminal | Action::OpenInTerminal => {
                 crate::spawn::open_terminal(&self.menu_target_dir());
                 Task::none()
             }

@@ -343,7 +343,6 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
         Action::Rename,
         Action::Compress,
         Action::NewFolderWith,
-        Action::NewFile,
     ] {
         assert!(actions_for(true, false).contains(&action));
         h.send(Msg::RowDown {
@@ -352,8 +351,9 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
             clicks: 1,
         });
         h.settle();
-        let index = actions_for(true, false).iter().position(|a| *a == action).unwrap();
         h.send(Msg::OpenMenu(120.0, 120.0, Some(0)));
+        let shown = &h.app().menu.as_ref().unwrap().actions;
+        let index = shown.iter().position(|a| *a == action).unwrap();
         h.send(Msg::MenuPick(index));
         h.settle();
         assert!(h.app().menu.is_none(), "{action:?}: menu still open");
