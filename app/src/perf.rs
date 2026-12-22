@@ -164,7 +164,6 @@ fn large_directory() {
     reason = "benchmark locals named after the measured quantities"
 )]
 fn thumbnail_throughput() {
-    use imagia::{ColorType, Encode, Image, Subsampling};
     use mykrut_core::{ThumbSize, generate_or_fail};
     use rayon::prelude::*;
 
@@ -174,29 +173,7 @@ fn thumbnail_throughput() {
     let count = 200usize;
     let (w, h) = (4000u32, 3000u32);
     let t = Instant::now();
-    let paths: Vec<PathBuf> = (0..count).map(|i| dir.join(format!("p{i:04}.jpg"))).collect();
-    paths.par_iter().enumerate().for_each(|(i, p)| {
-        if p.exists() {
-            return;
-        }
-        let mut data = vec![0u8; (w * h * 3) as usize];
-        for (n, px) in data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
-            let (x, y) = ((n as u32 % w) as usize, (n as u32 / w) as usize);
-            px.copy_from_slice(&[
-                ((x + i * 7) % 256) as u8,
-                ((y * 2 + i) % 256) as u8,
-                ((x ^ y) % 256) as u8,
-            ]);
-        }
-        let image = Image::from_u8(w, h, ColorType::Rgb, data).unwrap();
-        let jpeg = image
-            .encode(Encode::Jpeg {
-                quality: 85,
-                subsampling: Subsampling::S420,
-            })
-            .unwrap();
-        std::fs::write(p, jpeg).unwrap();
-    });
+    let paths = write_test_jpegs(&dir, count, w, h);
     println!("generated {count} jpegs {w}x{h} in {:.1} s", t.elapsed().as_secs_f64());
 
     for (label, threads) in [("1 thread", 1usize), ("4 threads", 4), ("all cores", 0)] {
@@ -227,6 +204,97 @@ fn thumbnail_throughput() {
         ms(t),
         ms(t) * 1000.0 / ok as f64
     );
+}
+
+/// `count` distinct JPEG photos of `w` x `h` in `dir`, written only when missing.
+fn write_test_jpegs(dir: &std::path::Path, count: usize, w: u32, h: u32) -> Vec<PathBuf> {
+    use imagia::{ColorType, Encode, Image, Subsampling};
+    use rayon::prelude::*;
+
+    std::fs::create_dir_all(dir).unwrap();
+    let paths: Vec<PathBuf> = (0..count).map(|i| dir.join(format!("p{i:04}.jpg"))).collect();
+    paths.par_iter().enumerate().for_each(|(i, p)| {
+        if p.exists() {
+            return;
+        }
+        let mut data = vec![0u8; (w * h * 3) as usize];
+        for (n, px) in data.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            let (x, y) = ((n as u32 % w) as usize, (n as u32 / w) as usize);
+            px.copy_from_slice(&[
+                ((x + i * 7) % 256) as u8,
+                ((y * 2 + i) % 256) as u8,
+                ((x ^ y) % 256) as u8,
+            ]);
+        }
+        let image = Image::from_u8(w, h, ColorType::Rgb, data).unwrap();
+        let jpeg = image
+            .encode(Encode::Jpeg {
+                quality: 85,
+                subsampling: Subsampling::S420,
+            })
+            .unwrap();
+        std::fs::write(p, jpeg).unwrap();
+    });
+    paths
+}
+
+/// Scrolls the grid through a folder of photos screen by screen, waiting at each screen until its thumbnails are
+/// in: how long a screen takes to fill (cold: generated into the cache, warm: read from it) and the memory it ends with.
+#[test]
+#[ignore = "benchmark, writes tmp/perf_grid_images"]
+fn grid_thumbnails() {
+    let count = std::env::var("PERF_IMAGES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2000);
+    let dir = PathBuf::from("../tmp/perf_grid_images");
+    let t = Instant::now();
+    write_test_jpegs(&dir, count, 1600, 1200);
+    println!("{count} jpegs 1600x1200 ready in {:.1} s", t.elapsed().as_secs_f64());
+    let dir = dir.canonicalize().unwrap();
+    crate::tests::isolate_cache();
+    let cache = crate::tests::test_root().join(format!("mykrut-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(cache.join("thumbnails"));
+    for pass in ["cold", "warm"] {
+        let rss0 = rss_mb();
+        let mut h = perf_harness(&dir);
+        h.send(Msg::ToggleView);
+        h.settle();
+        h.frame().unwrap();
+        let t = Instant::now();
+        let mut screens = 0u32;
+        let mut slowest = 0.0f64;
+        loop {
+            let screen = Instant::now();
+            assert!(
+                h.wait_until(std::time::Duration::from_secs(60), |app| {
+                    let tab = app.tab();
+                    tab.visible
+                        .clone()
+                        .filter_map(|i| tab.entry(i))
+                        .all(|e| app.thumbs.ready(&e.path).is_some())
+                }),
+                "thumbnails did not finish"
+            );
+            h.frame().unwrap();
+            slowest = slowest.max(ms(screen));
+            screens += 1;
+            let visible_end = h.app().tab().visible.end;
+            if visible_end >= h.app().tab().len() {
+                break;
+            }
+            h.scroll("grid-0", 0.0, 560.0).unwrap();
+            h.frame().unwrap();
+        }
+        println!(
+            "{pass}: {screens} screens in {:.0} ms ({:.1} ms per screen, slowest {slowest:.0} ms), thumbs kept {:.1} MB, rss {:.1} MB (+{:.1})",
+            ms(t),
+            ms(t) / f64::from(screens),
+            h.app().thumbs.used_bytes() as f64 / 1048576.0,
+            rss_mb(),
+            rss_mb() - rss0
+        );
+    }
 }
 
 /// Frames only, for a profiler: `valgrind --tool=callgrind --collect-atstart=no --toggle-collect='*profiled_frames*'`
