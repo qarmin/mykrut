@@ -125,6 +125,8 @@ mod tests_link;
 #[cfg(test)]
 mod tests_menus;
 #[cfg(test)]
+mod tests_open_with;
+#[cfg(test)]
 mod tests_ops;
 #[cfg(test)]
 mod tests_ops_more;

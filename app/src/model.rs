@@ -468,6 +468,8 @@ impl FileManager {
             | Msg::OpenWithPick(_)
             | Msg::OpenWithDefault(_)
             | Msg::OpenWithCommand(_)
+            | Msg::OpenWithQuery(_)
+            | Msg::OpenWithStep(_)
             | Msg::OpenWithRun => return self.apply_open_with(msg),
             Msg::Pick(pick) => return self.apply_pick(pick),
             Msg::Tree(msg) => return self.apply_tree(msg),

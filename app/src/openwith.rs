@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use tracing::warn;
 use zelazo::{
-    app::{Element, Space, Task, ViewCx},
+    app::{Element, Key, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
     widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list},
 };
@@ -25,6 +25,10 @@ pub struct OpenWith {
     pub chosen: Option<usize>,
     pub set_default: bool,
     pub command: String,
+    /// Typed in the search field: only applications whose name or program contains it are listed.
+    pub query: String,
+    /// Bumped when Up / Down moves the choice, so the list scrolls it into view.
+    reveal: u64,
 }
 
 impl OpenWith {
@@ -51,9 +55,50 @@ impl OpenWith {
             chosen,
             set_default: false,
             command: String::new(),
+            query: String::new(),
+            reveal: 0,
+        }
+    }
+
+    /// Indexes into `apps` of the applications the search lets through, in list order.
+    pub fn shown(&self) -> Vec<usize> {
+        let query = self.query.trim().to_lowercase();
+        self.apps
+            .iter()
+            .enumerate()
+            .filter(|(_, app)| {
+                let program = app.exec.split_whitespace().next().unwrap_or_default();
+                query.is_empty() || app.name.to_lowercase().contains(&query) || program.to_lowercase().contains(&query)
+            })
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    fn set_query(&mut self, query: String) {
+        self.query = query;
+        let shown = self.shown();
+        if self.chosen.is_none_or(|c| !shown.contains(&c)) {
+            self.chosen = shown.first().copied();
+        }
+    }
+
+    /// Moves the choice `by` rows within the shown applications (Up / Down in the search field).
+    fn step(&mut self, by: isize) {
+        let shown = self.shown();
+        let at = self.chosen.and_then(|c| shown.iter().position(|i| *i == c));
+        let next = match at {
+            Some(at) => at.saturating_add_signed(by).min(shown.len().saturating_sub(1)),
+            None => 0,
+        };
+        if let Some(index) = shown.get(next) {
+            self.chosen = Some(*index);
+            self.reveal += 1;
         }
     }
 }
+
+pub const SEARCH_KEY: &str = "ow-search";
+const LIST_KEY: &str = "open-with-list";
 
 const MAX_CUSTOM_COMMANDS: usize = 8;
 
@@ -85,6 +130,7 @@ impl FileManager {
                     .collect();
                 if !paths.is_empty() {
                     self.open_with = Some(OpenWith::new(paths));
+                    return Task::focus(SEARCH_KEY);
                 }
             }
             Msg::CloseOpenWith => self.open_with = None,
@@ -96,6 +142,16 @@ impl FileManager {
             Msg::OpenWithDefault(value) => {
                 if let Some(state) = &mut self.open_with {
                     state.set_default = value;
+                }
+            }
+            Msg::OpenWithQuery(text) => {
+                if let Some(state) = &mut self.open_with {
+                    state.set_query(text);
+                }
+            }
+            Msg::OpenWithStep(by) => {
+                if let Some(state) = &mut self.open_with {
+                    state.step(by);
                 }
             }
             Msg::OpenWithCommand(text) => {
@@ -148,11 +204,18 @@ impl FileManager {
     }
 
     pub(crate) fn open_with_dialog(cx: &ViewCx, state: &OpenWith) -> Element<Msg> {
-        let list = virtual_list(cx, "open-with-list", tr("Applications"), state.apps.len(), ROW_HEIGHT)
+        let shown = state.shown();
+        let chosen_row = state.chosen.and_then(|c| shown.iter().position(|i| *i == c));
+        #[expect(clippy::cast_precision_loss, reason = "a row offset in pixels")]
+        let reveal_y = chosen_row.map_or(0.0, |row| {
+            f64::from(ROW_HEIGHT) * row as f64 - f64::from(LIST_HEIGHT) / 2.0
+        });
+        let list = virtual_list(cx, LIST_KEY, tr("Applications"), shown.len(), ROW_HEIGHT)
             .height(LIST_HEIGHT)
-            .build(|i| {
-                let Some(app) = state.apps.get(i) else {
-                    return Element::container(format!("ow-empty-{i}"));
+            .scroll_to(state.reveal, reveal_y)
+            .build(|row| {
+                let Some((i, app)) = shown.get(row).and_then(|i| state.apps.get(*i).map(|a| (*i, a))) else {
+                    return Element::container(format!("ow-empty-{row}"));
                 };
                 let selected = state.chosen == Some(i);
                 let mut label = app.name.clone();
@@ -162,7 +225,7 @@ impl FileManager {
                     label.push_str(" (recommended)");
                 }
                 let fill = if selected { color::SELECTION } else { color::SURFACE };
-                Element::new(format!("ow-row-{i}"), Role::ListItem)
+                Element::new(format!("ow-row-{row}"), Role::ListItem)
                     .named(app.name.clone())
                     .state(State {
                         selected,
@@ -181,7 +244,7 @@ impl FileManager {
                         fill: Some(Token::new(fill)),
                         ..Style::default()
                     })
-                    .child(Element::text(format!("ow-label-{i}"), label))
+                    .child(Element::text(format!("ow-label-{row}"), label))
                     .on_pointer_down(move |p| {
                         if p.clicks >= 2 {
                             Msg::OpenWithRun
@@ -190,7 +253,25 @@ impl FileManager {
                         }
                     })
             });
-        let subtitle = state.mime.clone().unwrap_or_else(|| "unknown type".to_owned());
+        let subtitle = state.mime.as_deref().map_or_else(
+            || tr("unknown type").to_owned(),
+            |mime| crate::format_util::kind_detail(Some(mime), false),
+        );
+        let search = text_input(cx, SEARCH_KEY, tr("Search applications"), state.query.clone())
+            .placeholder(tr("Search applications"))
+            .build()
+            .on_input(Msg::OpenWithQuery)
+            .on_submit(|_| Msg::OpenWithRun)
+            .on_key(|key, _| match key {
+                Key::Down => Some(Msg::OpenWithStep(1)),
+                Key::Up => Some(Msg::OpenWithStep(-1)),
+                _ => None,
+            });
+        let list = if shown.is_empty() {
+            muted("ow-no-match", tr("No application matches the search"))
+        } else {
+            list
+        };
         let command = text_input(cx, "ow-command", tr("Or type a command"), state.command.clone())
             .build()
             .on_input(Msg::OpenWithCommand)
@@ -226,6 +307,7 @@ impl FileManager {
                 tr("Open with"),
                 [
                     muted("ow-mime", subtitle),
+                    search,
                     list,
                     muted("ow-command-hint", tr("Or run a command (the files are appended):")),
                     command,

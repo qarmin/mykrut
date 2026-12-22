@@ -203,6 +203,10 @@ pub enum Msg {
     OpenWithPick(usize),
     OpenWithDefault(bool),
     OpenWithCommand(String),
+    /// The search field of the Open with dialog changed.
+    OpenWithQuery(String),
+    /// Up / Down in the search field: the choice moves within the applications shown.
+    OpenWithStep(isize),
     OpenWithRun,
     Activate(usize, Box<Self>),
     ToOtherPane(bool),
