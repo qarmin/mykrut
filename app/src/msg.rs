@@ -140,6 +140,8 @@ pub enum Msg {
     StartNewFile,
     StartRename,
     DialogInput(String),
+    /// A double click on a remembered server in the "Connect to server" dialog: connect to it.
+    ConnectRecent(String),
     CompressFormat(crate::archive::ArchiveFormat),
     CompressPassword(String),
     DialogOk,

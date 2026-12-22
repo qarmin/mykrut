@@ -442,6 +442,44 @@ fn connect_dialog_protocol_buttons_set_the_scheme_and_connect_waits_for_a_server
 }
 
 #[test]
+fn connect_dialog_lists_recent_servers_a_click_fills_the_address_and_a_double_click_connects() {
+    let dir = fixture("connect-recent");
+    crate::tests::isolate_cache();
+    let mut store = crate::servers::ServerStore::default();
+    store.remember(&format!("sftp://far.example.org/{}", "deep/".repeat(40)));
+    store.remember("smb://nas/share");
+    store.remember("sftp://me:secret@box/home");
+    crate::servers::save(&store).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::StartConnect);
+    h.settle();
+    assert_eq!(
+        h.text(crate::connect_recent::TITLE_KEY).as_deref(),
+        Some("Recent servers")
+    );
+    assert_eq!(
+        h.text("connect-recent-0-uri").as_deref(),
+        Some("sftp://me@box/home"),
+        "newest first, no password"
+    );
+    assert_eq!(h.text("connect-recent-1-uri").as_deref(), Some("smb://nas/share"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("connect-recent-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog_text, "smb://nas/share");
+    assert!(h.is_enabled("dialog-ok").unwrap());
+    assert!(h.app().dialog.is_some(), "a single click only fills the field");
+    h.double_click("connect-recent-1").unwrap();
+    h.settle();
+    assert!(
+        matches!(&h.app().dialog, Some(crate::model::Dialog::RemotePassword { uri, .. }) if uri == "smb://nas/share"),
+        "a double click connects (the share then asks for a password): {:?}",
+        h.app().dialog
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     let dir = fixture("server_edit");
     crate::tests::isolate_cache();

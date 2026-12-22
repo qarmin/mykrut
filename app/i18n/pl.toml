@@ -471,6 +471,7 @@
 # Connect to server dialog (connect_dialog.rs)
 "For example {address}" = "Na przykład {address}"
 "Start the address with a protocol, such as sftp:// or smb://" = "Zacznij adres od protokołu, np. sftp:// lub smb://"
+"Recent servers" = "Ostatnie serwery"
 
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]

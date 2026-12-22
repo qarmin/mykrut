@@ -1,5 +1,6 @@
 //! The "Connect to server" dialog: protocol buttons that set the scheme of the address, the address field with an
-//! example for the chosen protocol, and Connect, enabled once the address names a server.
+//! example for the chosen protocol, the servers connected before (`connect_recent.rs`), and Connect, enabled once the
+//! address names a server.
 
 use zelazo::{
     app::{Element, Space, ViewCx},
@@ -114,6 +115,7 @@ impl FileManager {
         if !hint.is_empty() {
             body.push(muted("connect-hint", hint));
         }
+        body.extend(self.connect_recent(cx));
         body.push(buttons);
         dismissable(dialog(cx, "dialog", tr("Connect to server"), body), Msg::DialogCancel)
     }
