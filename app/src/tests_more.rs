@@ -271,3 +271,42 @@ fn screenshot_preview() {
         .unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn set_as_wallpaper_is_offered_for_one_picture_and_hands_it_to_the_desktop() {
+    use crate::menu::Action;
+    let dir = fixture("wallpaper");
+    crate::tests_grid::write_png(&dir.join("sunset.png"), 32, 24, [200, 120, 40]);
+    fs::write(dir.join("a.txt"), "x").unwrap();
+    let mut h = harness(&dir);
+    let row_of = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        (0..h.app().tab().len())
+            .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == name))
+            .unwrap()
+    };
+    for (name, expected) in [("sunset.png", true), ("a.txt", false)] {
+        h.send(Msg::OpenMenu(120.0, 120.0, Some(row_of(&h, name))));
+        h.settle();
+        let has = h.app().menu.as_ref().unwrap().actions.contains(&Action::SetWallpaper);
+        assert_eq!(has, expected, "{name}");
+        h.send(Msg::Menu(zelazo::widgets::MenuInput::Close));
+    }
+    h.send(Msg::OpenMenu(120.0, 120.0, Some(row_of(&h, "sunset.png"))));
+    h.settle();
+    let at = h
+        .app()
+        .menu
+        .as_ref()
+        .unwrap()
+        .actions
+        .iter()
+        .position(|a| *a == Action::SetWallpaper);
+    h.click(format!("context-menu-item-{}", at.unwrap()).as_str()).unwrap();
+    let picture = dir.join("sunset.png");
+    wait_for(&mut h, "the picture handed to the desktop", |_| {
+        crate::wallpaper::SET.lock().unwrap().contains(&picture)
+    });
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -221,6 +221,15 @@ impl FileManager {
         if row.is_some() && image {
             actions.insert(1, Action::MountImage);
         }
+        if row.is_some()
+            && !self.tab().in_trash()
+            && matches!(selected.as_slice(), [only] if crate::wallpaper::suits(only))
+            && let Some(at) = actions
+                .iter()
+                .position(|a| matches!(a, Action::OpenWith | Action::Group(Group::OpenWith)))
+        {
+            actions.insert(at + 1, Action::SetWallpaper);
+        }
         if let Some(collection) = self.collection() {
             // The files of a collection belong to no folder, so what acts on the current folder is left out.
             actions.retain(|a| !NOT_IN_COLLECTION.contains(a));
@@ -362,6 +371,13 @@ impl FileManager {
             }
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),
             Action::MountImage => self.apply(Msg::MountImage),
+            Action::SetWallpaper => match self.tab().selected_entries().as_slice() {
+                [only] if crate::wallpaper::suits(only) => {
+                    let picture = only.path.clone();
+                    Task::run(move || Msg::Finished(crate::wallpaper::set(&picture)))
+                }
+                _ => Task::none(),
+            },
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
             Action::ToggleColumn(column) => self.apply(Msg::SetColumn(column, !self.column_shown(column))),
             Action::ForgetRecent => self.apply(Msg::Recent(RecentMsg::ForgetSelected)),

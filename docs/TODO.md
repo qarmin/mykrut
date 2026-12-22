@@ -18,6 +18,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Sidebar folder tree (side_tree.rs): the drop targets over the rows follow the scroll of the last frame (a wheel turned during a drag lags one frame); an unlisted folder always shows an expander until it is opened; the listing of an expanded folder is refreshed only when the active folder is that folder and reloads.
 - Starred files (starred.rs): stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed).
 - Application icon and desktop entry (`app/assets/icons/color/mykrut.svg`, `data/mykrut.desktop`, `just install-desktop`, window icon through `WindowOptions::icon`, app id `mykrut`): not tried on a real desktop (X11 taskbar icon, a Wayland compositor matching the window to the desktop entry).
+- Set as wallpaper (wallpaper.rs): only the commands are tested (no desktop here); not tried on a real GNOME, Cinnamon, MATE, XFCE or KDE session; COSMIC (cosmic-bg RON config) is not supported.
 - Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 
 - Translation (i18n.rs, app/i18n/pl.toml): the UI goes through `tr` / `trf` / `trn` (plural forms); still English are low-level error texts passed through from tools and services (gio, udisks, archive tools, system errors) and the full date format (ISO style in every language); no other language than Polish.

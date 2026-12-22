@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, thumbnails in the list, grid captions and their setting, drags (also out of the window), a folder's properties, location suggestions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, thumbnails in the list, a picture's menu, grid captions and their setting, drags (also out of the window), a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -25,9 +25,18 @@ pub mod id {
     pub const PATH_SUGGEST: &str = "path-suggest";
     pub const KEY_MENU: &str = "key-menu";
     pub const LIST_THUMBNAILS: &str = "list-thumbnails";
+    pub const PICTURE_MENU: &str = "picture-menu";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
+    Screen {
+        id: id::PICTURE_MENU,
+        about: "the item menu of a picture with Set as wallpaper under Open with, like Nautilus and Nemo",
+        build: |h, home| {
+            crate::screens::go(h, &home.join("Pictures/set"));
+            h.send(Msg::OpenMenu(320.0, 140.0, Some(1)));
+        },
+    },
     Screen {
         id: id::LIST_THUMBNAILS,
         about: "a folder of pictures in the list view: each row shows its thumbnail in place of the icon, like Nautilus and Nemo",
@@ -35,7 +44,9 @@ pub const EDIT_SCREENS: &[Screen] = &[
             crate::screens::go(h, &home.join("Pictures/set"));
             select(h, &["img_002.png"]);
             h.send(Msg::ThumbTick);
-            h.wait_until(crate::screens::WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+            h.wait_until(crate::screens::WAIT, |a| {
+                a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0
+            });
         },
     },
     Screen {

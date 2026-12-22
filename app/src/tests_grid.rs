@@ -59,13 +59,20 @@ fn list_rows_show_thumbnails_in_place_of_icons_and_compact_view_keeps_icons() {
     assert_eq!(h.app().tab().mode, ViewMode::List);
     h.send(Msg::ThumbTick);
     wait_for(&mut h, "3 thumbnails", |app| {
-        app.tab().entries().filter(|e| app.thumbs.ready(&e.path).is_some()).count() == 3
+        app.tab()
+            .entries()
+            .filter(|e| app.thumbs.ready(&e.path).is_some())
+            .count()
+            == 3
     });
     let row = h.app().tab().entries().position(|e| e.name() == "img001.png").unwrap();
     let slot = h.rect(format!("t0-row-{row}-thumbslot").as_str()).unwrap();
     let picture = h.rect(format!("t0-row-{row}-thumb").as_str()).unwrap();
     assert!((slot.width - slot.height).abs() < 0.5, "{slot:?}");
-    assert!(picture.width <= slot.width + 0.5 && picture.height < slot.height, "4:3 fits the square: {picture:?}");
+    assert!(
+        picture.width <= slot.width + 0.5 && picture.height < slot.height,
+        "4:3 fits the square: {picture:?}"
+    );
     h.rect(format!("t0-row-{row}-icon").as_str()).unwrap_err();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::SetViewMode(ViewMode::Compact));
