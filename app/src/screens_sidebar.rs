@@ -10,6 +10,7 @@ use crate::{
 pub mod id {
     pub const DROP_NEW_BOOKMARK: &str = "drop-new-bookmark";
     pub const CRUMB_TRAIL: &str = "crumb-trail";
+    pub const BOOKMARK_DRAG: &str = "bookmark-drag";
 }
 
 pub const SIDEBAR_SCREENS: &[Screen] = &[
@@ -31,6 +32,19 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
                 return;
             };
             let _ = h.drag_to(slot.x + slot.width / 2.0, slot.y + slot.height / 2.0);
+        },
+    },
+    Screen {
+        id: id::BOOKMARK_DRAG,
+        about: "the first bookmark dragged down onto the third one: that row gets the landing border",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let (Ok(first), Ok(third)) = (h.rect("place-1000"), h.rect("place-1002")) else {
+                return;
+            };
+            let _ = h.press_down(Selector::Point(first.x + 30.0, first.y + 5.0));
+            let _ = h.drag_to(first.x + 30.0, first.y + 15.0);
+            let _ = h.drag_to(third.x + 30.0, third.y + third.height / 2.0);
         },
     },
     Screen {

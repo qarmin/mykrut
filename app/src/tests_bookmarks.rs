@@ -73,3 +73,42 @@ fn a_bookmark_is_renamed_and_moved_from_its_menu() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_bookmark_dragged_onto_another_row_moves_there() {
+    let dir = fixture("bookmark-drag");
+    fs::create_dir(dir.join("other")).unwrap();
+    fs::create_dir(dir.join("third")).unwrap();
+    let mut h = harness(&dir);
+    for name in ["sub", "other", "third"] {
+        bookmark(&mut h, &dir.join(name));
+    }
+    let here = h.app().tab().current.clone();
+    let first = h.rect("place-1000").unwrap();
+    let last = h.rect("place-1002").unwrap();
+    h.press_down(zelazo::test::Selector::Point(first.x + 30.0, first.y + 5.0))
+        .unwrap();
+    h.drag_to(first.x + 30.0, first.y + 15.0).unwrap();
+    h.drag_to(last.x + 30.0, last.y + last.height / 2.0).unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().bookmark_drag,
+        Some(crate::bookmark_drag::BookmarkDrag { from: 0, to: 2 })
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.release(zelazo::test::Selector::Point(last.x + 30.0, last.y + last.height / 2.0))
+        .unwrap();
+    h.settle();
+    assert_eq!(h.app().bookmark_drag, None);
+    assert_eq!(names(&h), ["other", "third", "sub"]);
+    assert_eq!(h.app().tab().current, here, "a drag does not open the bookmark");
+    assert_eq!(
+        crate::bookmarks::load()
+            .entries
+            .last()
+            .map(|b| b.name.clone())
+            .as_deref(),
+        Some("sub")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

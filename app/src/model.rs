@@ -76,6 +76,8 @@ pub struct FileManager {
     pub drop_place: Option<PathBuf>,
     /// Dragged folders are over the "New bookmark" row of the sidebar.
     pub drop_bookmark: bool,
+    /// A bookmark row dragged to a new place in the list.
+    pub bookmark_drag: Option<crate::bookmark_drag::BookmarkDrag>,
     /// Folders are among `drag_paths`.
     pub drag_folders: bool,
     pub error: Option<String>,
@@ -290,6 +292,7 @@ impl FileManager {
             }
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
+            Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),
             Msg::Menu(input) => return self.menu_input(input),

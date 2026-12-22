@@ -241,6 +241,16 @@ pub enum Msg {
     ZoomBy(f32),
     SetZoom(f32),
     BookmarkMenu(f32, f32, std::path::PathBuf),
+    /// Bookmark row `from` is dragged over row `to`.
+    BookmarkDragged {
+        from: usize,
+        to: usize,
+    },
+    /// Bookmark row `from` was released over row `to`: it moves there.
+    BookmarkDropped {
+        from: usize,
+        to: usize,
+    },
     ShowProperties,
     CloseProperties,
     PropsMode(u32, bool),

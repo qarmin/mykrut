@@ -232,14 +232,14 @@ impl FileManager {
                 let path = PathBuf::from(&b.path);
                 let bookmark = Self::place_button(
                     cx,
-                    1000 + i,
+                    crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i,
                     &b.name,
                     "folder",
                     &path == current,
                     Msg::Go(path.clone()),
                     Some(PlaceMenu::Bookmark(path.clone())),
                 );
-                items.push(self.drop_spot(bookmark, &path));
+                items.push(self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path)));
             }
         }
         items.push(muted("servers-title", tr("Servers")));

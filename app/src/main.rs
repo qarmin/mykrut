@@ -6,6 +6,7 @@ mod archive;
 mod band;
 mod band_edge;
 mod behavior;
+mod bookmark_drag;
 mod bookmark_edit;
 mod bookmarks;
 mod bulk;

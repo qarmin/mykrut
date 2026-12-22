@@ -56,6 +56,16 @@ impl BookmarkStore {
         true
     }
 
+    /// Moves entry `from` to index `to`, the others keep their order; false when nothing changes.
+    pub fn move_to(&mut self, from: usize, to: usize) -> bool {
+        if from == to || to >= self.entries.len() || from >= self.entries.len() {
+            return false;
+        }
+        let entry = self.entries.remove(from);
+        self.entries.insert(to, entry);
+        true
+    }
+
     pub fn remove_by_path(&mut self, path: &str) {
         self.entries.retain(|e| e.path != path);
     }
@@ -111,6 +121,19 @@ mod tests {
         s.upsert("Second", &PathBuf::from("/a"));
         assert_eq!(s.entries.len(), 1);
         assert_eq!(s.entries[0].name, "Second");
+    }
+
+    #[test]
+    fn move_to_keeps_the_order_of_the_others() {
+        let mut s = BookmarkStore::default();
+        for name in ["a", "b", "c"] {
+            s.upsert(name, &PathBuf::from(format!("/{name}")));
+        }
+        assert!(s.move_to(0, 2));
+        assert!(!s.move_to(1, 1));
+        assert!(!s.move_to(0, 3));
+        let names: Vec<&str> = s.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["b", "c", "a"]);
     }
 
     #[test]
