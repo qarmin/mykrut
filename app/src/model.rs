@@ -355,6 +355,7 @@ impl FileManager {
             Msg::CloseTab(index) => self.close_tab(index),
             Msg::ReopenTab => return self.reopen_tab(),
             Msg::OpenInBackgroundTab(path) => return self.open_in_background_tab(path),
+            Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
             Msg::MiddleClickRow(index) => {
                 let folder = self.tab().entry(index).filter(|e| e.is_dir()).map(|e| e.path.clone());
                 if let Some(path) = folder {

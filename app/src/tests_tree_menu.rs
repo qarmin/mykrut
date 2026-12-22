@@ -98,3 +98,31 @@ fn files_dropped_on_a_tree_row_move_into_its_folder_and_resting_expands_it() {
     assert_eq!(h.app().drop_place, None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_breadcrumb_has_the_folder_menu_and_a_middle_click_opens_a_background_tab() {
+    let dir = fixture("crumb-menu");
+    fs::create_dir_all(dir.join("inner")).unwrap();
+    let mut h = crate::tests::harness(&dir.join("inner"));
+    let crumbs = dir.join("inner").components().count();
+    let parent = format!("crumb-{}", crumbs - 2);
+    h.context_click(parent.as_str()).unwrap();
+    h.settle();
+    let menu = h.app().menu.clone().expect("the crumb menu opened");
+    assert_eq!(menu.folder.as_deref(), Some(dir.as_path()));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let at = menu.actions.iter().position(|a| *a == Action::Open).unwrap();
+    h.send(Msg::MenuPick(at));
+    wait_for(&mut h, "parent listed", |app| {
+        app.tab().current == dir && !app.tab().loading
+    });
+
+    let inner = format!("crumb-{}", crumbs - 2);
+    h.send(Msg::Go(dir.join("inner")));
+    wait_for(&mut h, "inner listed", |app| !app.tab().loading);
+    h.middle_click(inner.as_str()).unwrap();
+    wait_for(&mut h, "background tab", |app| app.tabs.len() == 2);
+    assert_eq!(h.app().active, 0);
+    assert_eq!(h.app().tabs.get(1).map(|t| t.current.clone()), Some(dir.clone()));
+    fs::remove_dir_all(&dir).unwrap();
+}

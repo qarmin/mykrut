@@ -405,6 +405,14 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at, 0])));
         },
     },
+    Screen {
+        id: id::CRUMB_MENU,
+        about: "the menu of a breadcrumb: the folder menu of the parent folder",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::CrumbMenu(420.0, 70.0, home.to_path_buf()));
+        },
+    },
 ];
 
 /// A scripts folder in the sandbox: two scripts at the top and two in an "Images" subfolder.

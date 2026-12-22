@@ -183,7 +183,7 @@ impl FileManager {
             rows = rows.child(ghost);
         }
         if let Some(band) = self.band.filter(|_| active) {
-            rows = rows.child(crate::band::outline(&band));
+            rows = rows.child(crate::band::outline(&band, Self::pane_width(cx, ti)));
         }
         let pane_key = format!("{pre}files-pane");
         let pane = Element::container(pane_key)

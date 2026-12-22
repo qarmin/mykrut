@@ -30,7 +30,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| Path bar | yes, breadcrumbs or text (Ctrl+L) | yes, breadcrumbs, Ctrl+L edits as text | yes, breadcrumbs, editable location | yes, breadcrumbs that fold into `...`, Ctrl+L edits as text |
+| Path bar | yes, breadcrumbs or text (Ctrl+L) | yes, breadcrumbs, Ctrl+L edits as text | yes, breadcrumbs, editable location | yes, breadcrumbs that fold into `...`, Ctrl+L edits as text; a crumb's right click gives the folder menu (open, new tab / window, paste into, terminal, bookmark, star, copy path, properties), a middle click opens it in a background tab |
 | Location completion | yes, Tab completes | yes, suggestions while typing | partial, type-to-search can enter a path (to confirm) | yes, Tab completes folder names (any case if no exact match, `~` for home), a second Tab names the candidates in the status line; no dropdown |
 | History | yes, back / forward / up, Alt+arrows | yes, back / forward, Alt+arrows | yes, back / forward, history menu | yes, per tab and per pane, Alt+arrows, Backspace is up |
 | Sidebar | yes, places, devices, bookmarks, tree mode | partial, places, bookmarks, devices, other locations; no tree | partial, home, recents, favorites, devices, networks, trash; no tree | yes, places, bookmarks, devices with usage bars, servers; Places / Tree switch (Home and File System, lazy subfolders, current folder revealed, a row menu: open, new tab, new window, paste into, terminal, bookmark, star, copy path, properties; dropped files go into the row's folder, resting expands it), rows with folder icons (a place's own icon for its folder) |

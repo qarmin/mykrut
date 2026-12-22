@@ -232,6 +232,8 @@ pub enum Msg {
     /// A middle click on a row: a folder opens in a background tab.
     MiddleClickRow(usize),
     OpenInBackgroundTab(PathBuf),
+    /// Right click on a breadcrumb: the menu of that folder.
+    CrumbMenu(f32, f32, PathBuf),
     /// Copies of the selection beside it, named "name (1)" and so on.
     Duplicate,
     OpenSettings,

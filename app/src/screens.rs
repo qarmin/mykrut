@@ -53,6 +53,7 @@ pub mod id {
     pub const SORT_SUBMENU: &str = "sort-submenu";
     pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
     pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
+    pub const CRUMB_MENU: &str = "crumb-menu";
     pub const NEW_FOLDER: &str = "new-folder";
     pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RECENT: &str = "recent";

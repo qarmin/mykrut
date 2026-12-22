@@ -136,6 +136,11 @@ impl FileManager {
         let Some(path) = row.and_then(|row| self.side_tree.path_of(row)).map(Path::to_path_buf) else {
             return;
         };
+        self.folder_menu(path, at);
+    }
+
+    /// The menu of a folder that is not a row of the listing: a tree row or a breadcrumb.
+    pub(crate) fn folder_menu(&mut self, path: PathBuf, at: (f32, f32)) {
         self.menu = Some(MenuState {
             at,
             actions: FOLDER_ACTIONS.to_vec(),

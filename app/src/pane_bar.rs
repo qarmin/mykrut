@@ -80,11 +80,13 @@ impl FileManager {
                 std::path::Component::RootDir => "/".to_owned(),
                 other => other.as_os_str().to_string_lossy().into_owned(),
             };
-            crumbs.push(button(cx, format!("{pre}crumb-{i}"), label).ghost().on_press(pane_msg(
-                active,
-                ti,
-                Msg::Go(acc.clone()),
-            )));
+            let (menu, middle) = (acc.clone(), acc.clone());
+            let crumb = button(cx, format!("{pre}crumb-{i}"), label)
+                .ghost()
+                .on_press(pane_msg(active, ti, Msg::Go(acc.clone())))
+                .on_context_menu(move |p| Msg::CrumbMenu(p.window_x, p.window_y, menu.clone()))
+                .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()));
+            crumbs.push(crumb);
         }
         let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
             n.layout.overflow_x = Overflow::Clip;

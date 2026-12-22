@@ -151,8 +151,15 @@ pub fn drop_handler(
 }
 
 /// The outline of the band, a child of the scrolling list so it moves with the content.
-pub fn outline(band: &Band) -> Element<Msg> {
+/// The outline stays inside the pane (`pane_w` wide, 0 while unknown) when the pointer goes past its edges.
+pub fn outline(band: &Band, pane_w: f32) -> Element<Msg> {
     let (x0, y0, x1, y1) = band.rect();
+    let right = if pane_w > 0.0 {
+        pane_w - 2.0 * BORDER_WIDTH
+    } else {
+        f32::MAX
+    };
+    let (x0, y0, x1) = (x0.max(0.0), y0.max(0.0), x1.min(right));
     Element::container("band")
         .layout(LayoutStyle {
             position: Position::Absolute,
