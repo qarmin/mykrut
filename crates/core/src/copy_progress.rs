@@ -379,6 +379,7 @@ where
         errors: Vec::new(),
         skipped: 0,
         hard_links: tree::HardLinks::default(),
+        max_file_len: space::max_file_len(dest_dir),
     };
 
     let mut count = 0u64;

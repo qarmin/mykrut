@@ -268,3 +268,23 @@ fn a_mount_point_inside_a_folder_is_found() {
         assert!(found.starts_with("/dev/"), "{found:?}");
     }
 }
+
+#[test]
+fn a_file_too_large_for_the_target_file_system_is_refused_before_writing_and_the_rest_copied() {
+    space::FORCE_MAX_FILE_LEN.set(Some(10));
+    let src_dir = tmp();
+    let dst_dir = tmp();
+    let d = src_dir.join("d");
+    fs::create_dir(&d).unwrap();
+    fs::write(d.join("big.bin"), [7u8; 11]).unwrap();
+    fs::write(d.join("small.bin"), [7u8; 10]).unwrap();
+    let outcome = run(std::slice::from_ref(&d), &dst_dir, Op::Copy, &CancelFlag::new(), |_| {});
+    space::FORCE_MAX_FILE_LEN.set(None);
+    assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
+    assert!(outcome.errors[0].path.ends_with("d/big.bin"), "{outcome:?}");
+    assert!(outcome.errors[0].message.contains("too large"), "{outcome:?}");
+    assert!(!dst_dir.join("d/big.bin").exists());
+    assert_eq!(fs::read(dst_dir.join("d/small.bin")).unwrap(), [7u8; 10]);
+    let _ = fs::remove_dir_all(&src_dir);
+    let _ = fs::remove_dir_all(&dst_dir);
+}

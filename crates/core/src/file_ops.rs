@@ -20,6 +20,8 @@ pub enum FileOpError {
     NameNotAllowed(PathBuf),
     #[error("a mounted file system inside a folder is not moved to another file system (unmount it first): {0}")]
     MountPointInside(PathBuf),
+    #[error("the file is too large for the target file system (FAT holds files below 4 GiB): {0}")]
+    TooLargeForTarget(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]

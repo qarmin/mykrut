@@ -11,6 +11,10 @@ use crate::disk_space;
 
 /// File systems where a copy within the same file system shares the data (`copy_file_range` reflinks).
 const REFLINK_MAGICS: [i64; 2] = [0x9123_683E /* btrfs */, 0x5846_5342 /* XFS */];
+/// `MSDOS_SUPER_MAGIC`, the kernel's vfat and msdos; exFAT has no such limit.
+const FAT_MAGIC: i64 = 0x4d44;
+/// FAT stores the size of a file in 32 bits.
+const FAT_MAX_FILE_LEN: u64 = u32::MAX as u64;
 const UNITS: [&str; 5] = ["B", "kB", "MB", "GB", "TB"];
 const UNIT_STEP: f64 = 1000.0;
 
@@ -37,6 +41,22 @@ pub(super) fn shortfall(
     };
     let free = disk_space::query(dest_dir)?.free;
     (needed > free).then_some((needed, free))
+}
+
+/// The largest file `dest_dir`'s file system holds, when that is less than any disk: Nautilus refuses such a file
+/// before writing it, instead of failing after 4 GiB.
+pub(super) fn max_file_len(dest_dir: &Path) -> Option<u64> {
+    #[cfg(test)]
+    if let Some(max) = FORCE_MAX_FILE_LEN.get() {
+        return Some(max);
+    }
+    (fs_magic(dest_dir)? == FAT_MAGIC).then_some(FAT_MAX_FILE_LEN)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Makes every destination on this thread act as a file system with this file size limit, to test FAT.
+    pub(super) static FORCE_MAX_FILE_LEN: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
 
 fn fs_magic(path: &Path) -> Option<i64> {

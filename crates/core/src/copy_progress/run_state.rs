@@ -31,6 +31,8 @@ pub(super) struct RunState<R> {
     /// Count of entries skipped via [`Conflict::Skip`].
     pub(super) skipped: u64,
     pub(super) hard_links: HardLinks,
+    /// The largest file the destination file system can hold, when it has such a limit (FAT).
+    pub(super) max_file_len: Option<u64>,
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -192,6 +194,9 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             return Ok(Some(dest.to_path_buf()));
         }
 
+        if self.max_file_len.is_some_and(|max| meta.len() > max) {
+            return Err(FileOpError::TooLargeForTarget(src.to_path_buf()));
+        }
         if self.hard_links.link_again(meta, write_to) {
             self.bytes_done += meta.len();
         } else {
@@ -236,7 +241,13 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             // a cancelled or truncated file under the final name would look like a finished copy
             drop(output);
             let _ = std::fs::remove_file(dest);
-            return copied.map_err(Into::into);
+            return copied.map_err(|e| {
+                if e.raw_os_error() == Some(libc::EFBIG) {
+                    FileOpError::TooLargeForTarget(src.to_path_buf())
+                } else {
+                    e.into()
+                }
+            });
         }
         xattrs::copy(&input, &output);
         // Best effort, like `cp -p`: mode and times of the source (the file starts at the process umask).
