@@ -37,12 +37,10 @@ images = [
     "dep:imagia",
     "dep:hayro-ccitt",
     "dep:hayro-jbig2",
-    "dep:hayro-jpeg2000",
 ]
 std = [
     "hayro-ccitt?/std",
     "hayro-jbig2?/std",
-    "hayro-jpeg2000?/std",
     "dep:rustc-hash",
 ]
 unsafe = [
@@ -50,7 +48,6 @@ unsafe = [
     "dep:zlib-rs",
     "dep:memchr",
     "hayro-jbig2?/simd",
-    "hayro-jpeg2000?/simd",
 ]
 
 [lib]
@@ -68,11 +65,6 @@ default-features = false
 
 [dependencies.hayro-jbig2]
 version = "0.5.0"
-optional = true
-default-features = false
-
-[dependencies.hayro-jpeg2000]
-version = "0.6.0"
 optional = true
 default-features = false
 
@@ -104,7 +96,7 @@ default-features = false
 version = "0.3"
 optional = true
 default-features = false
-features = ["jpeg"]
+features = ["jpeg", "jpeg2000"]
 
 [dev-dependencies.aes]
 version = "0.8.4"
