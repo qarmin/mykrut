@@ -100,8 +100,7 @@ fn a_file_that_cannot_leave_its_folder_leaves_nothing_in_the_trash(root: &Path) 
     assert_eq!(fs::read(locked.join("stuck.txt")).unwrap(), b"stuck");
     for sub in ["files", "info"] {
         let left: Vec<_> = fs::read_dir(data.join("Trash").join(sub))
-            .map(|dir| dir.flatten().map(|e| e.path()).collect())
-            .unwrap_or_default();
+            .map_or_else(|_| Vec::new(), |dir| dir.flatten().map(|e| e.path()).collect());
         assert!(left.is_empty(), "left in {sub}: {left:?}");
     }
 }
