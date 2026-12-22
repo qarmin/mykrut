@@ -422,7 +422,6 @@ impl FileManager {
                 self.show_sidebar = !self.show_sidebar;
                 self.persist();
             }
-            Msg::Quit => return Task::quit(),
             Msg::OpenSelected => return self.open_selected(),
             Msg::DirCounted(_) | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
             Msg::ThumbReady { path, ready } => {
@@ -499,7 +498,7 @@ impl FileManager {
             Msg::Star(star) => return self.apply_star(star),
             Msg::Keys(msg) => return self.apply_keys(msg),
             Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
-            Msg::Frame(zelazo::widgets::FrameInput::Close) => return Task::quit(),
+            Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return Task::quit(),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsMode(..)

@@ -71,9 +71,8 @@ impl FileManager {
             (Key::F(5), _) if modifiers.shift => self.apply(Msg::ToOtherPane(false)),
             (Key::F(6), _) if modifiers.shift => self.apply(Msg::ToOtherPane(true)),
             (Key::F(6), _) => self.apply(Msg::StartBulkRename),
-            (Key::F(5), _) => self.tab_mut().load(),
+            (Key::F(5), _) | (Key::Char('r'), true) => self.tab_mut().load(),
             (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
-            (Key::Char('r'), true) => self.tab_mut().load(),
             (Key::Char('m'), true) => self.apply(Msg::MakeLink),
             (Key::Char('q'), true) => self.apply(Msg::Quit),
             (Key::PageUp, true) if modifiers.shift => self.apply(Msg::MoveTab {
