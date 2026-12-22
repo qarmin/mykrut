@@ -16,6 +16,7 @@ const ROW_HEIGHT: f32 = 26.0;
 const POPUP_WIDTH: f32 = 360.0;
 const POPUP_GAP: f32 = 2.0;
 const SEPARATOR: char = '/';
+/// The suggestions of the window toolbar's location field; a split pane's field `t{n}-path` has `t{n}-path-suggest`.
 pub const POPUP_KEY: &str = "path-suggest";
 
 /// The suggestions for the location text they were read for.
@@ -134,6 +135,7 @@ impl FileManager {
             _ => None,
         });
         let suggest = &self.tab().suggest;
+        let popup_key = format!("{key}-suggest");
         if suggest.names.is_empty() || suggest.text != self.tab().path_text {
             return field;
         }
@@ -141,9 +143,9 @@ impl FileManager {
             .names
             .iter()
             .enumerate()
-            .map(|(i, name)| suggestion_row(i, name, suggest.pick == Some(i)))
+            .map(|(i, name)| suggestion_row(&popup_key, i, name, suggest.pick == Some(i)))
             .collect();
-        let popup = card(cx, POPUP_KEY, rows)
+        let popup = card(cx, &popup_key, rows)
             .layer(Layer::Popup)
             .anchored(Anchor::new(AnchorSide::Bottom).gap(POPUP_GAP).fit())
             .map_node(|mut n| {
@@ -163,14 +165,14 @@ impl FileManager {
     }
 }
 
-fn suggestion_row(index: usize, name: &str, picked: bool) -> Element<Msg> {
+fn suggestion_row(popup_key: &str, index: usize, name: &str, picked: bool) -> Element<Msg> {
     let fill = if picked {
         tokens::color::SELECTION
     } else {
         tokens::color::SURFACE
     };
     let shown = format!("{name}{SEPARATOR}");
-    Element::new(format!("{POPUP_KEY}-{index}"), Role::ListItem)
+    Element::new(format!("{popup_key}-{index}"), Role::ListItem)
         .named(shown.clone())
         .state(State {
             selected: picked,
@@ -189,7 +191,7 @@ fn suggestion_row(index: usize, name: &str, picked: bool) -> Element<Msg> {
             fill: Some(Token::new(fill)),
             ..Style::default()
         })
-        .child(Element::text(format!("{POPUP_KEY}-{index}-label"), shown))
+        .child(Element::text(format!("{popup_key}-{index}-label"), shown))
         .on_pointer_down(move |_| Msg::PathSuggestOpen(index))
 }
 
