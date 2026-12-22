@@ -58,6 +58,7 @@ pub enum Action {
     DeletePermanently,
     CopyPath,
     MakeLink,
+    Duplicate,
     SortBy(SortKey),
     ToggleColumn(crate::columns::Column),
     RemoveBookmark,
@@ -195,6 +196,7 @@ impl Action {
             }),
             Self::CopyPath => MenuItem::new(if single { tr("Copy path") } else { tr("Copy paths") }),
             Self::MakeLink => MenuItem::new(if single { tr("Make link") } else { tr("Make links") }),
+            Self::Duplicate => MenuItem::new(tr("Duplicate")),
             Self::Extract => MenuItem::new(tr("Extract here")).disabled(!all_archives),
             Self::ExtractTo => MenuItem::new(tr("Extract to...")).disabled(!all_archives),
             Self::Compress => MenuItem::new(tr("Compress...")),
@@ -265,10 +267,10 @@ impl Action {
 
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
-        AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
-        ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow, Open,
-        OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename, Restore,
-        SelectAll, SelectMatching, Star, Trash,
+        AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, Duplicate, EmptyTrash,
+        Extract, ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow,
+        Open, OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename,
+        Restore, SelectAll, SelectMatching, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -291,6 +293,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             MoveTo,
             CopyPath,
             MakeLink,
+            Duplicate,
             Paste,
             PasteInto,
             AddBookmark,

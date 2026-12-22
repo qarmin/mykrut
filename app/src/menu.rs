@@ -20,7 +20,7 @@ const MAX_TEMPLATES: usize = 20;
 const MAX_SCRIPTS: usize = 40;
 /// Applications listed in the Open with submenu; the rest are in the dialog behind "Other application...".
 const MAX_APPS: usize = 12;
-const NOT_IN_COLLECTION: [Action; 9] = [
+const NOT_IN_COLLECTION: [Action; 10] = [
     Action::Paste,
     Action::PasteInto,
     Action::NewFolder,
@@ -30,6 +30,7 @@ const NOT_IN_COLLECTION: [Action; 9] = [
     Action::OpenTerminal,
     Action::OpenAsRoot,
     Action::AddBookmark,
+    Action::Duplicate,
 ];
 
 impl FileManager {
@@ -206,7 +207,7 @@ impl FileManager {
             actions.splice(at..at, entries);
         }
         if row.is_some() && self.tab().search.is_some() {
-            actions.retain(|a| *a != Action::NewFolderWith);
+            actions.retain(|a| !matches!(a, Action::NewFolderWith | Action::Duplicate));
             actions.insert(1, Action::OpenLocation);
         }
         if row.is_some() && image {
@@ -314,6 +315,7 @@ impl FileManager {
             Action::MoveTo => self.apply(Msg::Pick(PickMsg::Start(Op::Move))),
             Action::CopyPath => self.copy_paths_as_text(),
             Action::MakeLink => self.apply(Msg::MakeLink),
+            Action::Duplicate => self.apply(Msg::Duplicate),
             Action::Paste => self.apply(Msg::Paste),
             Action::PasteInto => match self.tab().selected_paths().as_slice() {
                 [folder] => self.apply(Msg::PasteInto(folder.clone())),

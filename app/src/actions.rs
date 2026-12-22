@@ -43,6 +43,13 @@ impl FileManager {
         }
     }
 
+    /// Copies go beside the originals, so there must be a folder of their own: not the trash, search results or a
+    /// collection.
+    pub(crate) fn can_duplicate(&self) -> bool {
+        let tab = self.tab();
+        !tab.in_trash() && tab.search.is_none()
+    }
+
     fn begin_transfer(&mut self, job: ClipboardJob) {
         let dest = self.tab().current.clone();
         self.begin_transfer_to(job, dest);
@@ -101,6 +108,12 @@ impl FileManager {
                 }
             }
             Msg::PasteInto(dest) => return self.paste_into(dest),
+            Msg::Duplicate => {
+                let paths = self.tab().selected_paths();
+                if !paths.is_empty() && self.can_duplicate() {
+                    self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
+                }
+            }
             Msg::PasteFilesInto(dest, paths, op) => {
                 let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
                 if !paths.is_empty() {

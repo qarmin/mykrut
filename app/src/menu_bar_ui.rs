@@ -33,6 +33,7 @@ pub enum Command {
     CopyTo,
     MoveTo,
     MakeLink,
+    Duplicate,
     SelectAll,
     SelectMatching,
     InvertSelection,
@@ -84,6 +85,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::CopyTo, "copy-to"),
     (Command::MoveTo, "move-to"),
     (Command::MakeLink, "make-link"),
+    (Command::Duplicate, "duplicate"),
     (Command::SelectAll, "select-all"),
     (Command::SelectMatching, "select-matching"),
     (Command::InvertSelection, "invert-selection"),
@@ -137,6 +139,7 @@ const EDIT: &[Command] = &[
     Command::CopyTo,
     Command::MoveTo,
     Command::MakeLink,
+    Command::Duplicate,
     Command::SelectAll,
     Command::SelectMatching,
     Command::InvertSelection,
@@ -221,6 +224,7 @@ impl Command {
             Self::CopyTo => (tr("Copy to..."), ""),
             Self::MoveTo => (tr("Move to..."), ""),
             Self::MakeLink => (tr("Make link"), ""),
+            Self::Duplicate => (tr("Duplicate"), ""),
             Self::SelectAll => (tr("Select all"), "Ctrl+A"),
             Self::SelectMatching => (tr("Select items matching..."), "Ctrl+S"),
             Self::InvertSelection => (tr("Invert selection"), "Ctrl+Shift+I"),
@@ -292,6 +296,7 @@ impl Command {
             Self::Trash | Self::Cut | Self::Copy | Self::CopyTo | Self::MoveTo | Self::MakeLink | Self::Properties => {
                 self_count(app) == 0
             }
+            Self::Duplicate => self_count(app) == 0 || !app.can_duplicate(),
             Self::Paste => app.clipboard.is_none(),
             Self::CloseTab => app.tabs.len() < 2,
             Self::ReopenTab => app.closed_tabs.is_empty(),
@@ -320,6 +325,7 @@ impl Command {
             Self::CopyTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Copy)),
             Self::MoveTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Move)),
             Self::MakeLink => Msg::MakeLink,
+            Self::Duplicate => Msg::Duplicate,
             Self::SelectAll => Msg::SelectAll,
             Self::SelectMatching => Msg::StartSelectPattern,
             Self::InvertSelection => Msg::InvertSelection,

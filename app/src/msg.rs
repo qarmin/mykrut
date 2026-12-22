@@ -228,6 +228,8 @@ pub enum Msg {
     },
     StartCompress,
     MakeLink,
+    /// Copies of the selection beside it, named "name (1)" and so on.
+    Duplicate,
     OpenSettings,
     CloseSettings,
     SettingsPage(crate::settings_ui::SettingsPage),
