@@ -544,7 +544,11 @@ fn move_to_trash(
                             Ok(())
                         }
                     })
-                    .map_err(|e| (info_file_path.to_owned(), e))?;
+                    .map_err(|e| {
+                        // A cut sidecar (a full disk) would be a broken trash entry that also takes the name.
+                        let _ = std::fs::remove_file(&info_file_path);
+                        (info_file_path.to_owned(), e)
+                    })?;
             }
         }
         let path = files_folder.join(&in_trash_name);
@@ -583,6 +587,8 @@ fn move_items_no_replace(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> Result
 
     let needs_cross_device_copy = e.kind() == ErrorKind::CrossesDevices;
     if !needs_cross_device_copy {
+        // The source is untouched, so the empty placeholder goes, or it stays in the trash without a sidecar.
+        let _ = if file_type.is_dir() { fs::remove_dir(dst) } else { fs::remove_file(dst) };
         return Err((src.to_owned(), e));
     }
     if file_type.is_symlink() {

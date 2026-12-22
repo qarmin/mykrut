@@ -42,7 +42,7 @@ diff -ru -x Cargo.lock -x examples -x tests -x Cargo.toml.orig -x .cargo_vcs_inf
  
 diff -ru -x Cargo.lock -x examples -x tests -x Cargo.toml.orig -x .cargo_vcs_info.json -x CHANGELOG.md ../tmp/vendor_orig/trash/src/freedesktop.rs trash/src/freedesktop.rs
 --- ../tmp/vendor_orig/trash/src/freedesktop.rs	2026-12-22 04:50:09.119075013 +0100
-+++ trash/src/freedesktop.rs	2026-12-22 04:50:24.263171379 +0100
++++ trash/src/freedesktop.rs	2026-12-22 17:19:04.362949066 +0100
 @@ -512,13 +512,7 @@
      let mut appendage = 0usize;
      loop {
@@ -58,7 +58,29 @@ diff -ru -x Cargo.lock -x examples -x tests -x Cargo.toml.orig -x .cargo_vcs_inf
          // Length of name + length of '.trashinfo'
          let mut info_name = OsString::with_capacity(in_trash_name.len() + 10);
          info_name.push(&in_trash_name);
-@@ -610,6 +604,37 @@
+@@ -550,7 +544,11 @@
+                             Ok(())
+                         }
+                     })
+-                    .map_err(|e| (info_file_path.to_owned(), e))?;
++                    .map_err(|e| {
++                        // A cut sidecar (a full disk) would be a broken trash entry that also takes the name.
++                        let _ = std::fs::remove_file(&info_file_path);
++                        (info_file_path.to_owned(), e)
++                    })?;
+             }
+         }
+         let path = files_folder.join(&in_trash_name);
+@@ -589,6 +587,8 @@
+ 
+     let needs_cross_device_copy = e.kind() == ErrorKind::CrossesDevices;
+     if !needs_cross_device_copy {
++        // The source is untouched, so the empty placeholder goes, or it stays in the trash without a sidecar.
++        let _ = if file_type.is_dir() { fs::remove_dir(dst) } else { fs::remove_file(dst) };
+         return Err((src.to_owned(), e));
+     }
+     if file_type.is_symlink() {
+@@ -610,6 +610,37 @@
      Ok(())
  }
  
