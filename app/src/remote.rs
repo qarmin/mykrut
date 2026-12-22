@@ -184,7 +184,7 @@ impl FileManager {
                         self.error = Some(crate::i18n::trf(
                             "Mounted, but no folder found for {uri}",
                             &[("uri", &uri)],
-                        ))
+                        ));
                     }
                     (Err(e), _) if e == GIO_MISSING => self.error = Some(e),
                     (Err(_), _) if anonymous => {

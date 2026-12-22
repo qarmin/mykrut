@@ -282,7 +282,7 @@ impl FileManager {
                         self.error = Some(crate::i18n::trf(
                             "Could not save the default application: {error}",
                             &[("error", &e.to_string())],
-                        ))
+                        ));
                     }
                 }
             }
