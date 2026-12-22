@@ -140,7 +140,7 @@ impl FileManager {
             &key("head"),
             Space::Sm,
             [
-                fill(muted(&key("label"), format!("{verb} {}", transfer.label))),
+                fill(muted(&key("label"), format!("{verb} {}", transfer.label)).ellipsis()),
                 button(
                     cx,
                     key("pause"),
@@ -160,7 +160,7 @@ impl FileManager {
             [
                 head,
                 progress_bar(&key("bar"), verb, p.fraction()),
-                muted(&key("detail"), detail),
+                muted(&key("detail"), detail).ellipsis(),
             ],
         )
     }
@@ -241,7 +241,7 @@ impl FileManager {
                 "transfer",
                 tr("File exists"),
                 [
-                    muted("conflict-what", transfer.label.clone()),
+                    muted("conflict-what", transfer.label.clone()).ellipsis(),
                     muted("conflict-text", text),
                     buttons,
                     all,
