@@ -186,12 +186,12 @@ fn history_sample() -> Vec<crate::transfer::Finished> {
         first: None,
     };
     vec![
-        done(Op::Move, "4 items to Backup", "Moved 2 (cancelled)", true),
-        done(Op::Copy, "notes.txt to Desktop", "Copied 1", false),
+        done(Op::Move, "4 items to Backup", "Moved 2 items, cancelled", true),
+        done(Op::Copy, "notes.txt to Desktop", "Copied 1 item", false),
         done(
             Op::Copy,
             "12 items to usb-stick",
-            "Copied 11, 1 failed: photo.jpg: permission denied",
+            "Copied 11 items, 1 failed: photo.jpg: permission denied",
             true,
         ),
     ]

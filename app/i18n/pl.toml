@@ -296,6 +296,7 @@
 "Preview" = "Podgląd"
 "Copying" = "Kopiowanie"
 "Moving" = "Przenoszenie"
+"cancelled" = "przerwano"
 "Copying finished" = "Kopiowanie zakończone"
 "Moving finished" = "Przenoszenie zakończone"
 "Deleting finished" = "Usuwanie zakończone"
@@ -328,7 +329,6 @@
 "Change" = "Zmień"
 "Cleared the recent files" = "Wyczyszczono ostatnie pliki"
 "Compressing..." = "Kompresowanie..."
-"Copied" = "Skopiowano"
 "Created" = "Utworzono"
 "Deleted" = "Usunięto"
 "Original location" = "Pierwotne położenie"
@@ -352,7 +352,6 @@
 "MOCK MODE | " = "TRYB TESTOWY | "
 "MOCK mode: cannot leave the sandbox" = "Tryb testowy: nie można opuścić piaskownicy"
 "MOCK mode: remote locations are disabled" = "Tryb testowy: zdalne lokalizacje są wyłączone"
-"Moved" = "Przeniesiono"
 "Network browsing is off in mock mode." = "Przeglądanie sieci jest wyłączone w trybie testowym."
 "New file.txt" = "Nowy plik.txt"
 "No name changes" = "Żadna nazwa się nie zmienia"
@@ -520,6 +519,9 @@
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]
+"Moved {n} item" = ["Przeniesiono {n} element", "Przeniesiono {n} elementy", "Przeniesiono {n} elementów"]
+"{n} skipped" = ["pominięto {n}", "pominięto {n}", "pominięto {n}"]
+"{n} failed: {first}" = ["{n} nieudany: {first}", "{n} nieudane: {first}", "{n} nieudanych: {first}"]
 "Cut {n} item" = ["Wycięto {n} element", "Wycięto {n} elementy", "Wycięto {n} elementów"]
 "Renamed {n} item" = ["Zmieniono nazwę {n} elementu", "Zmieniono nazwy {n} elementów", "Zmieniono nazwy {n} elementów"]
 "Extracted {n} item" = ["Rozpakowano {n} element", "Rozpakowano {n} elementy", "Rozpakowano {n} elementów"]

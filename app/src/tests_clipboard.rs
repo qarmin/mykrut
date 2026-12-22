@@ -154,14 +154,14 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     let done = h.app().transfer_history.front().cloned().unwrap();
     assert!(
-        !done.incomplete && done.result == "Copied 1" && done.label == "a.txt to sub",
+        !done.incomplete && done.result == "Copied 1 item" && done.label == "a.txt to sub",
         "{done:?}"
     );
     h.click("status-history").unwrap();
     h.settle();
     assert_eq!(h.app().dialog, Some(Dialog::TransferHistory));
     h.rect("history-0-icon").unwrap();
-    assert_eq!(h.text("history-0-result").unwrap(), "Copied 1");
+    assert_eq!(h.text("history-0-result").unwrap(), "Copied 1 item");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::DialogCancel);
     h.send(Msg::Go(dir.clone()));

@@ -49,7 +49,7 @@ fn copy_and_paste_into_another_folder() {
     wait_for(&mut h, "copy", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(dir.join("a.txt").exists());
-    assert!(h.app().status().contains("Copied 1"), "{}", h.app().status());
+    assert!(h.app().status().contains("Copied 1 item"), "{}", h.app().status());
     fs::remove_dir_all(&dir).unwrap();
 }
 

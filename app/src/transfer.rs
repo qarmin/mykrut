@@ -12,7 +12,7 @@ use zelazo::app::Inbox;
 
 use crate::{
     format_util::{human_duration, human_size},
-    i18n::{tr, trf},
+    i18n::{tr, trf, trn},
     model::Msg,
 };
 
@@ -280,16 +280,28 @@ pub struct Finished {
 }
 
 pub fn summary_text(op: Op, summary: &Summary) -> String {
-    let verb = if op == Op::Copy { tr("Copied") } else { tr("Moved") };
-    let mut text = format!("{verb} {}", summary.succeeded);
+    let (one, other) = if op == Op::Copy {
+        ("Copied {n} item", "Copied {n} items")
+    } else {
+        ("Moved {n} item", "Moved {n} items")
+    };
+    let mut text = trn(summary.succeeded, one, other, &[]);
     if summary.skipped > 0 {
-        let _ = write!(text, ", skipped {}", summary.skipped);
+        text.push_str(", ");
+        text.push_str(&trn(summary.skipped, "{n} skipped", "{n} skipped", &[]));
     }
     if summary.cancelled {
-        text.push_str(" (cancelled)");
+        text.push_str(", ");
+        text.push_str(tr("cancelled"));
     }
     if let Some(first) = summary.errors.first() {
-        let _ = write!(text, ", {} failed: {first}", summary.errors.len());
+        text.push_str(", ");
+        text.push_str(&trn(
+            summary.errors.len() as u64,
+            "{n} failed: {first}",
+            "{n} failed: {first}",
+            &[("first", first)],
+        ));
     }
     text
 }
