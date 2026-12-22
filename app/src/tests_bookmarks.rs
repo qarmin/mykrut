@@ -42,6 +42,18 @@ fn a_bookmark_is_renamed_and_moved_from_its_menu() {
     assert_eq!(names(&h), ["sub", "other"]);
 
     open_menu(&mut h, 0);
+    let tree = h.tree_painted().unwrap();
+    let border = |key: &str| {
+        tree.nodes
+            .iter()
+            .find(|n| n.key.as_str() == key)
+            .and_then(|n| n.paint.as_ref().and_then(|p| p.border.clone()))
+    };
+    assert!(
+        border("place-1000").is_some(),
+        "the bookmark with the open menu is outlined"
+    );
+    assert_ne!(border("place-1000"), border("place-1001"));
     h.click(zelazo::test::Find::text("Rename...")).unwrap();
     h.settle();
     assert_eq!(h.app().dialog_text, "sub");

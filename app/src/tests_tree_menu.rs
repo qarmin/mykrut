@@ -126,3 +126,30 @@ fn a_breadcrumb_has_the_folder_menu_and_a_middle_click_opens_a_background_tab() 
     assert_eq!(h.app().tabs.get(1).map(|t| t.current.clone()), Some(dir.clone()));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_tree_row_with_an_open_menu_is_outlined() {
+    let dir = fixture("side-tree-menu-mark");
+    fs::create_dir_all(dir.join("alpha")).unwrap();
+    let mut h = tree_harness(&dir);
+    h.context_click("side-tree-row-1").unwrap();
+    h.settle();
+    let border = |h: &mut zelazo::test::Harness<crate::model::FileManager>, key: &str| {
+        let tree = h.tree_painted().unwrap();
+        tree.nodes
+            .iter()
+            .find(|n| n.key.as_str() == key)
+            .and_then(|n| n.paint.as_ref().and_then(|p| p.border.clone()))
+    };
+    assert!(
+        border(&mut h, "side-tree-drop-1").is_some(),
+        "the menu's row is outlined"
+    );
+    assert!(border(&mut h, "side-tree-drop-0").is_none());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.key(zelazo::app::Key::Escape).unwrap();
+    h.settle();
+    assert!(h.app().menu.is_none());
+    h.rect("side-tree-drop").unwrap_err();
+    fs::remove_dir_all(&dir).unwrap();
+}

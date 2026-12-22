@@ -49,7 +49,7 @@ impl FileManager {
             })
         }));
         let mut children = vec![tree];
-        if self.drag_files {
+        if self.drag_files || self.menu_folder().is_some() {
             children.push(self.drop_rows(cx, scroll_y, row_height));
         }
         crate::view::fill(
@@ -62,7 +62,13 @@ impl FileManager {
         )
     }
 
-    /// Transparent rows lying over the tree's visible rows, each a drop target for its folder.
+    /// The folder whose menu is open (a tree row's or a crumb's), outlined in the tree like GTK marks a row with a menu.
+    fn menu_folder(&self) -> Option<&Path> {
+        self.menu.as_ref().and_then(|m| m.folder.as_deref())
+    }
+
+    /// Transparent rows lying over the tree's visible rows, each a drop target for its folder while files are dragged;
+    /// the row of an open menu gets the accent outline.
     fn drop_rows(&self, cx: &ViewCx, scroll_y: f64, row_height: f32) -> Element<Msg> {
         let tree = &self.side_tree;
         let viewport = cx.size(TREE_KEY).map_or(0.0, |s| s.height);
@@ -79,12 +85,14 @@ impl FileManager {
                 shrink: 0.0,
                 ..LayoutStyle::default()
             });
-            let landing = self.drag_files && self.drop_place.as_deref() == Some(path);
+            let landing =
+                self.drag_files && self.drop_place.as_deref() == Some(path) || self.menu_folder() == Some(path);
+            let spot = crate::place_drop::landing_border(spot, landing);
+            if !self.drag_files {
+                return Some(spot);
+            }
             let target = path.to_path_buf();
-            Some(
-                crate::place_drop::landing_border(spot, landing)
-                    .on_hover(move |over| Msg::Tree(TreeMsg::DropHover(target.clone(), over))),
-            )
+            Some(spot.on_hover(move |over| Msg::Tree(TreeMsg::DropHover(target.clone(), over))))
         });
         let column = Element::container(format!("{DROP_KEY}-rows"))
             .layout(LayoutStyle {

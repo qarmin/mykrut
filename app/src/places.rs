@@ -252,6 +252,8 @@ impl FileManager {
                     Msg::Go(path.clone()),
                     Some(PlaceMenu::Bookmark(path.clone())),
                 );
+                let menu_open = self.menu.as_ref().is_some_and(|m| m.bookmark.as_ref() == Some(&path));
+                let bookmark = crate::place_drop::landing_border(bookmark, menu_open);
                 let bookmark = self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path));
                 items.push(place_tip(
                     cx,
