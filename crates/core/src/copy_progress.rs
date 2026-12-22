@@ -78,7 +78,7 @@ impl PauseFlag {
 
 /// How to resolve a destination that already exists. The app maps these to a
 /// Replace / Skip / Keep-both dialog; `unique_destination` implements Keep-both.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Conflict {
     /// Remove the existing destination, then write the source in its place.
     Overwrite,
@@ -86,6 +86,9 @@ pub enum Conflict {
     Skip,
     /// Copy alongside under a " (1)"-style unique name.
     KeepBoth,
+    /// Copy under this name in the same folder (the Rename field of Nautilus' and Nemo's dialog); a name that is taken
+    /// too is asked about again, an invalid one (empty, `.`, `..`, with a `/`) fails this item.
+    RenameTo(std::ffi::OsString),
     /// Abort the whole operation.
     Cancel,
 }

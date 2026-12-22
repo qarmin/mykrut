@@ -28,14 +28,14 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-fn with(srcs: &[PathBuf], dest: &Path, op: Op, answer: Conflict) -> CopyOutcome {
+fn with(srcs: &[PathBuf], dest: &Path, op: Op, answer: &Conflict) -> CopyOutcome {
     run_copy_with(
         srcs,
         dest,
         op,
         &CancelFlag::new(),
         &PauseFlag::new(),
-        |_| answer,
+        |_| answer.clone(),
         |_| {},
     )
 }
@@ -67,7 +67,7 @@ fn a_folder_is_not_copied_or_moved_into_itself_or_its_child() {
         (d.join("sub"), Op::Copy),
         (d.join("sub"), Op::Move),
     ] {
-        let out = with(std::slice::from_ref(&d), &dest, op, Conflict::KeepBoth);
+        let out = with(std::slice::from_ref(&d), &dest, op, &Conflict::KeepBoth);
         assert_eq!(
             (out.succeeded, out.errors.len()),
             (0, 1),
@@ -82,7 +82,7 @@ fn a_folder_is_not_copied_or_moved_into_itself_or_its_child() {
 fn pasting_a_folder_into_its_own_parent_copies_beside_it_and_moving_does_nothing() {
     let root = scratch("own-parent");
     let d = sample_folder(&root);
-    let out = with(std::slice::from_ref(&d), &root, Op::Copy, Conflict::Overwrite);
+    let out = with(std::slice::from_ref(&d), &root, Op::Copy, &Conflict::Overwrite);
     assert_eq!(out.succeeded, 1, "{out:?}");
     assert_eq!(names(&root), ["d", "d (1)"]);
     assert_eq!(
@@ -93,7 +93,7 @@ fn pasting_a_folder_into_its_own_parent_copies_beside_it_and_moving_does_nothing
     assert_eq!(fs::read(root.join("d (1)/sub/b.txt")).unwrap(), b"beta");
 
     for answer in [Conflict::Skip, Conflict::Overwrite, Conflict::KeepBoth] {
-        let out = with(std::slice::from_ref(&d), &root, Op::Move, answer);
+        let out = with(std::slice::from_ref(&d), &root, Op::Move, &answer);
         assert_eq!(out.succeeded, 0, "{answer:?}: {out:?}");
         assert_eq!(names(&d), ["a.txt", "sub"], "{answer:?} lost the folder");
         assert_eq!(fs::read(d.join("sub/b.txt")).unwrap(), b"beta");
@@ -107,11 +107,11 @@ fn overwriting_the_same_file_reached_through_a_symlinked_folder_keeps_it() {
     let link = root.join("link");
     symlink(&d, &link).unwrap();
     for op in [Op::Copy, Op::Move] {
-        with(&[d.join("a.txt")], &link, op, Conflict::Overwrite);
+        with(&[d.join("a.txt")], &link, op, &Conflict::Overwrite);
         assert_eq!(fs::read(d.join("a.txt")).unwrap(), b"alpha", "{op:?}");
     }
-    with(std::slice::from_ref(&d), &root, Op::Move, Conflict::Overwrite);
-    with(&[link.join("sub")], &d, Op::Move, Conflict::Overwrite);
+    with(std::slice::from_ref(&d), &root, Op::Move, &Conflict::Overwrite);
+    with(&[link.join("sub")], &d, Op::Move, &Conflict::Overwrite);
     assert_eq!(fs::read(d.join("sub/b.txt")).unwrap(), b"beta");
 }
 
@@ -174,7 +174,7 @@ fn symlinks_are_copied_as_links_also_dangling_ones() {
     symlink("missing", d.join("dangling")).unwrap();
     let dest = root.join("out");
     fs::create_dir(&dest).unwrap();
-    let out = with(std::slice::from_ref(&d), &dest, Op::Copy, Conflict::KeepBoth);
+    let out = with(std::slice::from_ref(&d), &dest, Op::Copy, &Conflict::KeepBoth);
     assert!(out.errors.is_empty(), "{out:?}");
     assert_eq!(fs::read_link(dest.join("d/rel")).unwrap(), Path::new("target.txt"));
     assert_eq!(fs::read_link(dest.join("d/dangling")).unwrap(), Path::new("missing"));
@@ -197,7 +197,7 @@ fn special_and_unreadable_files_fail_alone_without_blocking() {
     let dest = root.join("out");
     fs::create_dir(&dest).unwrap();
 
-    let out = with(std::slice::from_ref(&d), &dest, Op::Copy, Conflict::KeepBoth);
+    let out = with(std::slice::from_ref(&d), &dest, Op::Copy, &Conflict::KeepBoth);
 
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(fs::read(dest.join("d/ok.txt")).unwrap(), b"ok");
@@ -218,7 +218,7 @@ fn a_move_that_fails_in_part_keeps_the_source_tree() {
     // The merge cannot write into a read-only folder, so `sub/b.txt` fails and nothing of the source may be deleted.
     fs::set_permissions(dest.join("d/sub"), fs::Permissions::from_mode(0o555)).unwrap();
     let writable_anyway = fs::write(dest.join("d/sub/probe"), b"").is_ok();
-    let out = with(std::slice::from_ref(&d), &dest, Op::Move, Conflict::KeepBoth);
+    let out = with(std::slice::from_ref(&d), &dest, Op::Move, &Conflict::KeepBoth);
     fs::set_permissions(dest.join("d/sub"), fs::Permissions::from_mode(0o755)).unwrap();
     if writable_anyway {
         return;
@@ -234,7 +234,7 @@ fn moving_into_an_existing_folder_merges_and_removes_the_source() {
     let dest = root.join("out");
     fs::create_dir_all(dest.join("d/sub")).unwrap();
     fs::write(dest.join("d/sub/c.txt"), b"gamma").unwrap();
-    let out = with(std::slice::from_ref(&d), &dest, Op::Move, Conflict::KeepBoth);
+    let out = with(std::slice::from_ref(&d), &dest, Op::Move, &Conflict::KeepBoth);
     assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
     assert!(!d.exists());
     assert_eq!(names(&dest.join("d/sub")), ["b.txt", "c.txt"]);
@@ -253,7 +253,7 @@ fn a_copied_folder_keeps_mode_and_time_even_read_only_and_a_merged_one_keeps_its
     let dest = root.join("out");
     fs::create_dir(&dest).unwrap();
 
-    let out = with(std::slice::from_ref(&src), &dest, Op::Copy, Conflict::Skip);
+    let out = with(std::slice::from_ref(&src), &dest, Op::Copy, &Conflict::Skip);
 
     assert_eq!(out.succeeded, 1, "{out:?}");
     assert!(out.errors.is_empty(), "{out:?}");
@@ -266,7 +266,7 @@ fn a_copied_folder_keeps_mode_and_time_even_read_only_and_a_merged_one_keeps_its
     let merged = root.join("merged");
     fs::create_dir_all(merged.join("ro")).unwrap();
     fs::set_permissions(merged.join("ro"), fs::Permissions::from_mode(0o700)).unwrap();
-    let out = with(std::slice::from_ref(&src), &merged, Op::Copy, Conflict::Skip);
+    let out = with(std::slice::from_ref(&src), &merged, Op::Copy, &Conflict::Skip);
     assert!(out.errors.is_empty(), "{out:?}");
     assert_eq!(fs::metadata(merged.join("ro")).unwrap().mode() & 0o777, 0o700);
 
@@ -341,7 +341,7 @@ fn keep_both_keeps_the_bytes_of_a_name_that_is_not_utf8() {
     let root = scratch("odd-keep-both");
     let src = root.join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
     fs::write(&src, b"x").unwrap();
-    let out = with(std::slice::from_ref(&src), &root, Op::Copy, Conflict::KeepBoth);
+    let out = with(std::slice::from_ref(&src), &root, Op::Copy, &Conflict::KeepBoth);
     assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
     assert!(root.join(std::ffi::OsStr::from_bytes(b"caf\xe9 (1).txt")).exists());
 }
@@ -460,7 +460,7 @@ fn the_count_before_a_copy_reports_itself_and_a_cancel_there_copies_nothing() {
     let out_dir = root.join("cancelled");
     fs::create_dir(&out_dir).unwrap();
     let out = run_copy(std::slice::from_ref(&src), &out_dir, Op::Copy, &cancel, |_| {
-        cancel.cancel()
+        cancel.cancel();
     });
     assert!(out.cancelled, "{out:?}");
     assert_eq!(fs::read_dir(&out_dir).unwrap().count(), 0);

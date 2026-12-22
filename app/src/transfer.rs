@@ -220,14 +220,14 @@ fn work(
                 Conflict::Skip
             };
         }
-        if let Some(choice) = remembered {
-            return choice;
+        if let Some(choice) = &remembered {
+            return choice.clone();
         }
         inbox.send(Msg::TransferConflict(id, existing.to_path_buf()));
         match replies.recv() {
             Ok((choice, remember)) => {
                 if remember {
-                    remembered = Some(choice);
+                    remembered = Some(choice.clone());
                 }
                 choice
             }

@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     fs::{FileTimes, Metadata},
     os::unix::fs::{FileTypeExt, MetadataExt},
     path::{Path, PathBuf},
@@ -44,39 +45,54 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     /// When `dest` is the source itself (pasted into its own folder, or reached through a symlinked folder) the
     /// resolver is not asked: replacing it would delete the only copy, so a copy keeps both and a move skips.
     fn resolve_dest(&mut self, dest: &Path, same_entry: bool, src_is_dir: bool) -> Result<Option<Target>, FileOpError> {
-        let answer = match (same_entry, self.op) {
+        let mut answer = match (same_entry, self.op) {
             (false, _) => (self.resolver)(dest),
             (true, Op::Copy) => Conflict::KeepBoth,
             (true, Op::Move) => Conflict::Skip,
         };
-        match answer {
-            Conflict::Skip => {
-                self.skipped += 1;
-                Ok(None)
-            }
-            Conflict::Cancel => {
-                self.cancel.cancel();
-                Ok(None)
-            }
-            Conflict::KeepBoth => {
-                let parent = dest.parent().unwrap_or_else(|| Path::new("."));
-                Ok(Some(Target {
-                    path: unique_destination(parent, dest.file_name().unwrap_or_default()),
-                    replace: false,
-                }))
-            }
-            Conflict::Overwrite => {
-                let dest_is_dir = std::fs::symlink_metadata(dest).is_ok_and(|m| m.file_type().is_dir());
-                // rename replaces a file but not a folder, so only folders go away before the new data is in place
-                let replace = !src_is_dir && !dest_is_dir;
-                if !replace {
-                    remove_recursive(dest)?;
+        let mut dest = Cow::Borrowed(dest);
+        loop {
+            return match answer {
+                Conflict::RenameTo(name) => {
+                    let renamed = renamed_in_place(&dest, &name)?;
+                    if std::fs::symlink_metadata(&renamed).is_err() {
+                        return Ok(Some(Target {
+                            path: renamed,
+                            replace: false,
+                        }));
+                    }
+                    answer = (self.resolver)(&renamed);
+                    dest = Cow::Owned(renamed);
+                    continue;
                 }
-                Ok(Some(Target {
-                    path: dest.to_path_buf(),
-                    replace,
-                }))
-            }
+                Conflict::Skip => {
+                    self.skipped += 1;
+                    Ok(None)
+                }
+                Conflict::Cancel => {
+                    self.cancel.cancel();
+                    Ok(None)
+                }
+                Conflict::KeepBoth => {
+                    let parent = dest.parent().unwrap_or_else(|| Path::new("."));
+                    Ok(Some(Target {
+                        path: unique_destination(parent, dest.file_name().unwrap_or_default()),
+                        replace: false,
+                    }))
+                }
+                Conflict::Overwrite => {
+                    let dest_is_dir = std::fs::symlink_metadata(&dest).is_ok_and(|m| m.file_type().is_dir());
+                    // rename replaces a file but not a folder, so only folders go away before the new data is in place
+                    let replace = !src_is_dir && !dest_is_dir;
+                    if !replace {
+                        remove_recursive(&dest)?;
+                    }
+                    Ok(Some(Target {
+                        path: dest.into_owned(),
+                        replace,
+                    }))
+                }
+            };
         }
     }
 
@@ -408,6 +424,15 @@ pub(super) fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<
 struct Target {
     path: PathBuf,
     replace: bool,
+}
+
+/// `dest` with its file name replaced by the one the user typed.
+fn renamed_in_place(dest: &Path, name: &std::ffi::OsStr) -> Result<PathBuf, FileOpError> {
+    use std::os::unix::ffi::OsStrExt;
+    if name.is_empty() || name == "." || name == ".." || name.as_bytes().contains(&b'/') {
+        return Err(FileOpError::InvalidName(name.to_string_lossy().into_owned()));
+    }
+    Ok(dest.parent().unwrap_or_else(|| Path::new(".")).join(name))
 }
 
 /// Best effort, like `cp -p`: times and extended attributes first, since the source's mode may forbid opening the
