@@ -826,7 +826,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "626d4928326b646e70f65ed36fc7cf9f206bdb68a0019ee7c6b4709da4e084c4"
 dependencies = [
  "crc32fast",
- "miniz_oxide 0.9.1",
+ "miniz_oxide",
  "zlib-rs",
 ]
 
@@ -1214,7 +1214,7 @@ dependencies = [
  "hayro-jbig2",
  "imagia",
  "memchr",
- "miniz_oxide 0.8.9",
+ "miniz_oxide",
  "rustc-hash 2.1.5",
  "smallvec",
  "zlib-rs",
@@ -1411,7 +1411,7 @@ dependencies = [
  "fontdb",
  "harfrust",
  "kurbo",
- "miniz_oxide 0.9.1",
+ "miniz_oxide",
  "parking_lot 0.13.0",
  "paste",
  "roxmltree",
@@ -1872,15 +1872,6 @@ checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
 dependencies = [
  "mime",
  "unicase",
-]
-
-[[package]]
-name = "miniz_oxide"
-version = "0.8.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
-dependencies = [
- "adler2",
 ]
 
 [[package]]
