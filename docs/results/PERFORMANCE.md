@@ -114,6 +114,26 @@ Both measured as two builds run alternately in the same minute (12 core machine,
 
 `FileEntry::mime` became a `&'static str` (the tables of `mime_guess` and `infer`), so a listing allocates one string less per file. On btrfs and XFS `copy_file_range` reflinks, so a copy on the same file system costs almost nothing there. Of `list_sync` (about 60 ms) `read_dir` takes about 21 ms and the parallel `lstat` about 24 ms; the rest is building the entries.
 
+## Memory and start of the real window
+
+The release binary (`rdebug` profile, same optimisation) under Xvfb with `ZELAZO_RENDERER=cpu`, the 100k folder of the tables above. `tmp/scripts/startup_bench.py` (not in the repo) starts the program, polls its control socket until `presented_frames` is 1 and reads `/proc/<pid>/status` 3 s later; the refresh rows press F5 through the control socket every 1.5 s. RSS does not depend on the machine's load; the start times were taken under a load average of 7 to 9, so only the best of 7 runs means anything.
+
+| | before | after |
+|---|---|---|
+| first frame, small folder (best / median of 7) | 34 / 53 ms | 25 / 40 ms |
+| first frame, 100k folder (the first 2000 entries) | 24 / 32 ms | 20 / 59 ms |
+| RSS, small folder | 39 MB | 39 MB |
+| anonymous RSS, 100k folder, 3 s after start | 100 MB | 38 MB |
+| anonymous RSS after 10 refreshes of the 100k folder | 705 MB | 63 MB |
+
+What changed:
+
+- zelazo kept every message in the replayable log for good, also in a window: each listing (an `Arc` of 100k entries) and each streamed chunk stayed alive, and since the log held a clone of the message, `Arc::unwrap_or_clone` in `FileManager::listed` deep-copied the listing every time. A window now keeps the log only with a control socket or `ZELAZO_MESSAGE_LOG=1` (the refresh rows run with `ZELAZO_MESSAGE_LOG=0`, since they use the socket).
+- glibc keeps memory freed on another thread than the one that allocated it in that thread's arena (the listing is built on rayon and task threads and dropped on the window's thread); `MALLOC_ARENA_MAX=1` showed it (89 MB after 10 refreshes). The zelazo window calls `malloc_trim(0)` when it goes idle after an update: 0.1-0.5 ms, about 4 ms after a big free.
+- The listing allocates each path with its exact size (`PathBuf::push` doubled the buffer) and the streamed listing reserves its whole length once instead of doubling: `list_sync` of 100k files +40 MB -> +36.5 MB (core `perf` test, A/B three runs each).
+
+Not compared with Nemo, Nautilus or cosmic-files: none is installed in the container (installing one needs a change of its Dockerfile).
+
 ## Ideas not done yet
 
 - Measure the chunked listing on a real network file system.
