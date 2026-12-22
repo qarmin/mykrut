@@ -72,7 +72,7 @@ impl FileManager {
                 muted(&format!("{HEADER_KEY}-kind"), summary(entry)),
             ]);
         let rename = self.props_row().map(|_| {
-            zelazo::widgets::button(cx, &format!("{HEADER_KEY}-rename"), tr("Rename..."))
+            zelazo::widgets::button(cx, format!("{HEADER_KEY}-rename"), tr("Rename..."))
                 .ghost()
                 .on_press(Msg::PropsRename)
         });
