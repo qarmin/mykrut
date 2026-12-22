@@ -104,3 +104,22 @@ fn every_screen_renders_and_an_unknown_one_lists_the_catalog() {
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("conflict"));
 }
+
+#[test]
+fn the_chooser_options_show_the_save_bar_and_refuse_bad_values() {
+    let _serial = serial();
+    let (output, tree, _) = run_mock(&[
+        "--choose",
+        "save",
+        "--save-name",
+        "picked.txt",
+        "--choose-filter",
+        "*.txt",
+    ]);
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(tree.contains("Save as") && tree.contains("picked.txt") && tree.contains("*.txt"));
+    let (output, _, _) = run_mock(&["--choose", "everything"]);
+    assert!(!output.status.success(), "an unknown mode is refused");
+    let (output, _, _) = run_mock(&["--choose", "file", "--choose-filter", " ; "]);
+    assert!(!output.status.success(), "a filter without a glob is refused");
+}
