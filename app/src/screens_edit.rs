@@ -12,6 +12,7 @@ pub mod id {
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
     pub const LIST_EXPANDED: &str = "list-expanded";
     pub const GRID_CAPTIONS: &str = "grid-captions";
+    pub const GRID_LONG_NAMES: &str = "grid-long-names";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
     pub const DRAG_OUT: &str = "drag-out";
@@ -83,6 +84,16 @@ pub const EDIT_SCREENS: &[Screen] = &[
             h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Size));
             h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
             h.wait_until(crate::screens::WAIT, |app| app.counts_pending() == 0);
+        },
+    },
+    Screen {
+        id: id::GRID_LONG_NAMES,
+        about: "the end of Documents in the grid: long names break into two lines under the icon and end in an ellipsis",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+            h.settle();
+            let _ = h.press_key(zelazo::app::Key::End, zelazo::app::Modifiers::NONE);
         },
     },
     Screen {

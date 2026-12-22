@@ -22,7 +22,11 @@ pub fn grid_key(ti: usize) -> String {
     format!("grid-{ti}")
 }
 const CELL_PAD: f32 = 8.0;
-const LABEL_HEIGHT: f32 = 34.0;
+/// A name breaks into this many lines under its icon before it ends in an ellipsis, like Nautilus and Nemo.
+const NAME_LINES: std::num::NonZeroU8 = std::num::NonZeroU8::new(2).unwrap();
+/// Two lines of body text and a little room above them.
+const LABEL_HEIGHT: f32 = 44.0;
+const LABEL_TOP: f32 = 4.0;
 /// One line of caption text under the name.
 const CAPTION_HEIGHT: f32 = 20.0;
 /// Room for the cell's gap between the name and the caption.
@@ -318,6 +322,10 @@ impl FileManager {
                     width: Dimension::Px(size as f32),
                     height: Dimension::Px(LABEL_HEIGHT),
                 },
+                padding: Edges {
+                    top: LABEL_TOP,
+                    ..Edges::default()
+                },
                 shrink: 0.0,
                 ..LayoutStyle::default()
             }
@@ -329,7 +337,16 @@ impl FileManager {
                 } else {
                     TextAlign::Center
                 })
-                .text_overflow(TextOverflow::Ellipsis),
+                .text_vertical(if cells.compact {
+                    TextAlign::Center
+                } else {
+                    TextAlign::Start
+                })
+                .text_overflow(if cells.compact {
+                    TextOverflow::Ellipsis
+                } else {
+                    TextOverflow::EllipsisAfter(NAME_LINES)
+                }),
         );
         let base = if selected {
             color::SELECTION
