@@ -273,15 +273,16 @@ impl FileManager {
         let Some(search) = &self.tab().search else {
             return Element::container("no-search");
         };
+        let found = self.tab().len() as u64;
         let status = if search.searching {
-            format!("searching... {} found", self.tab().len())
+            crate::i18n::trn(found, "searching... {n} found", "searching... {n} found", &[])
         } else {
-            format!("{} found", self.tab().len())
+            crate::i18n::trn(found, "{n} found", "{n} found", &[])
         };
         if let Some(view) = &search.collection {
             let mut items = vec![
                 fill(muted("collection-title", view.kind.title())),
-                muted("search-status", format!("{} files", self.tab().len())),
+                muted("search-status", crate::i18n::trn(found, "{n} file", "{n} files", &[])),
             ];
             if view.kind == Collection::Recent {
                 items.push(

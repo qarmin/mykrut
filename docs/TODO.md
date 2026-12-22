@@ -19,7 +19,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Starred files (starred.rs): stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed); no star column like Nautilus.
 - Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 
-- Translation (i18n.rs, app/i18n/pl.toml): most texts go through `tr` / `trf` / `trn` (plural forms); still English are error and status messages built with `format!` in operations (archive, devices, udisks, remote, open with, make link, folder with selection, chmod results), media metadata labels, the drag ghost tooltip, sizes (KB, MB) and dates; no other language than Polish.
+- Translation (i18n.rs, app/i18n/pl.toml): the UI goes through `tr` / `trf` / `trn` (plural forms); still English are low-level error texts passed through from tools and services (gio, udisks, archive tools, system errors), sizes (KB, MB) and dates; no other language than Polish.
 
 ## File operations (glue to port off Slint)
 

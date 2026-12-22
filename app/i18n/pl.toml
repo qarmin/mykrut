@@ -413,3 +413,5 @@
 "Move {n} item to" = ["Przenieś {n} element do", "Przenieś {n} elementy do", "Przenieś {n} elementów do"]
 "Extract {n} archive to" = ["Rozpakuj {n} archiwum do", "Rozpakuj {n} archiwa do", "Rozpakuj {n} archiwów do"]
 "Restored {n} item" = ["Przywrócono {n} element", "Przywrócono {n} elementy", "Przywrócono {n} elementów"]
+"searching... {n} found" = ["wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}"]
+"{n} found" = ["znaleziono {n}", "znaleziono {n}", "znaleziono {n}"]
