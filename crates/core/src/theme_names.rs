@@ -115,6 +115,7 @@ pub fn names_for_logical(logical: &str) -> &'static [&'static str] {
         ("trash", &["user-trash"]),
         ("trash-full", &["user-trash-full", "user-trash"]),
         ("disk-removable", &["drive-removable-media", "drive-harddisk"]),
+        ("phone", &["phone", "multimedia-player"]),
         ("network", &["network-workgroup"]),
         ("server", &["network-server"]),
         ("recent", &["document-open-recent"]),
