@@ -29,6 +29,14 @@ fn f2_on_several_items_renames_them_by_find_and_replace() {
     h.type_text("bulk-replace", "Trip ").unwrap();
     h.settle();
     assert_eq!(h.text("bulk-summary").unwrap(), "2 of 4 names change");
+    let changed = (0..4)
+        .find(|i| h.text(format!("bulk-row-{i}-from").as_str()).as_deref() == Some("IMG_2.jpg"))
+        .unwrap();
+    assert_eq!(
+        h.text(format!("bulk-row-{changed}-to").as_str()).as_deref(),
+        Some("Trip 2.jpg")
+    );
+    assert_eq!(h.text("bulk-preview-to").as_deref(), Some("New name"));
     h.click("bulk-match-case").unwrap();
     h.settle();
     assert_eq!(h.text("bulk-summary").unwrap(), "0 of 4 names change");

@@ -12,8 +12,10 @@ use zelazo::{
 use crate::{
     bulk::{BulkMode, BulkMsg, PATTERN_HELP, TextCase},
     dialogs::dismissable,
-    i18n::tr,
+    i18n::{tr, trn},
+    icons,
     model::{FileManager, Msg},
+    view::fill,
 };
 
 const DIALOG_WIDTH: f32 = 560.0;
@@ -21,6 +23,22 @@ const DIALOG_WIDTH: f32 = 560.0;
 const MODE_MIN_HEIGHT: f32 = 160.0;
 const PREVIEW_ROW_HEIGHT: f32 = 26.0;
 const PREVIEW_HEIGHT: f32 = 182.0;
+
+const ARROW_ICON: &str = "forward";
+const ARROW_SIZE: u32 = 14;
+
+fn preview_row_layout(cx: &ViewCx) -> LayoutStyle {
+    LayoutStyle {
+        align_items: Align::Center,
+        gap: cx.space(Space::Sm),
+        padding: Edges::symmetric(0.0, 8.0),
+        size: Size {
+            width: Dimension::Percent(100.0),
+            height: Dimension::Px(PREVIEW_ROW_HEIGHT),
+        },
+        ..LayoutStyle::default()
+    }
+}
 
 fn file_name(path: &Path) -> String {
     path.file_name()
@@ -75,26 +93,34 @@ impl FileManager {
                 let Some((from, to)) = pairs.get(i) else {
                     return Element::container(format!("bulk-row-empty-{i}"));
                 };
-                let text = format!("{} -> {}", file_name(from), file_name(to));
-                let key = format!("bulk-row-{i}-text");
-                let cell = if from == to {
-                    muted(&key, text)
+                let key = format!("bulk-row-{i}");
+                let new_name = if from == to {
+                    muted(&format!("{key}-to"), file_name(to))
                 } else {
-                    label(&key, text)
+                    label(&format!("{key}-to"), file_name(to))
                 };
-                Element::new(format!("bulk-row-{i}"), Role::ListItem)
+                Element::new(key.clone(), Role::ListItem)
                     .named(file_name(from))
-                    .layout(LayoutStyle {
-                        align_items: Align::Center,
-                        padding: Edges::symmetric(0.0, 8.0),
-                        size: Size {
-                            width: Dimension::Percent(100.0),
-                            height: Dimension::Px(PREVIEW_ROW_HEIGHT),
-                        },
-                        ..LayoutStyle::default()
-                    })
-                    .child(cell)
+                    .layout(preview_row_layout(cx))
+                    .child(fill(muted(&format!("{key}-from"), file_name(from)).ellipsis()))
+                    .child(icons::mono(format!("{key}-arrow"), ARROW_ICON, ARROW_SIZE))
+                    .child(fill(new_name.ellipsis()))
             })
+    }
+
+    /// The column titles over the preview, lined up with its two names.
+    fn bulk_preview_header(cx: &ViewCx) -> Element<Msg> {
+        Element::container("bulk-preview-header")
+            .layout(preview_row_layout(cx))
+            .child(fill(muted("bulk-preview-from", tr("Original name"))))
+            .child(Element::container("bulk-preview-arrow-gap").layout(LayoutStyle {
+                size: Size {
+                    width: Dimension::Px(ARROW_SIZE as f32),
+                    height: Dimension::Auto,
+                },
+                ..LayoutStyle::default()
+            }))
+            .child(fill(muted("bulk-preview-to", tr("New name"))))
     }
 
     pub(crate) fn bulk_dialog(&self, cx: &ViewCx, paths: &[PathBuf]) -> Element<Msg> {
@@ -120,8 +146,14 @@ impl FileManager {
                 changes = pairs.iter().filter(|(f, t)| f != t).count();
                 body.push(muted(
                     "bulk-summary",
-                    format!("{changes} of {} names change", pairs.len()),
+                    trn(
+                        changes as u64,
+                        "{n} of {total} name changes",
+                        "{n} of {total} names change",
+                        &[("total", &pairs.len().to_string())],
+                    ),
                 ));
+                body.push(Self::bulk_preview_header(cx));
                 body.push(Self::bulk_preview(cx, pairs));
             }
             Some(Err(e)) => body.push(error_text("bulk-error", e.clone())),

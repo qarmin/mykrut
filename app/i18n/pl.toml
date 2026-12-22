@@ -473,6 +473,7 @@
 "For example {address}" = "Na przykład {address}"
 "Start the address with a protocol, such as sftp:// or smb://" = "Zacznij adres od protokołu, np. sftp:// lub smb://"
 "Recent servers" = "Ostatnie serwery"
+"Original name" = "Obecna nazwa"
 
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
@@ -504,6 +505,7 @@
 "Link {n} item" = ["Dowiąż {n} element", "Dowiąż {n} elementy", "Dowiąż {n} elementów"]
 "Choose for {n} item" = ["Wybierz dla {n} elementu", "Wybierz dla {n} elementów", "Wybierz dla {n} elementów"]
 "Dragging {n} item: release to choose copy, move or link" = ["Przeciąganie {n} elementu: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie", "Przeciąganie {n} elementów: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie", "Przeciąganie {n} elementów: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie"]
+"{n} of {total} name changes" = ["Zmienia się {n} z {total} nazw", "Zmieniają się {n} z {total} nazw", "Zmienia się {n} z {total} nazw"]
 "Dragging {n} item to another application" = ["Przeciąganie {n} elementu do innej aplikacji", "Przeciąganie {n} elementów do innej aplikacji", "Przeciąganie {n} elementów do innej aplikacji"]
 "Removed {n} file from the recent files" = ["Usunięto {n} plik z ostatnich plików", "Usunięto {n} pliki z ostatnich plików", "Usunięto {n} plików z ostatnich plików"]
 "Copy {n} item to" = ["Kopiuj {n} element do", "Kopiuj {n} elementy do", "Kopiuj {n} elementów do"]
