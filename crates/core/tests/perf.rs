@@ -207,3 +207,42 @@ fn trash_many_files() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Where a grid thumbnail of a photo goes when the cache has none: the scaled decode, the PNG written to the cache,
+/// and the PNG decoded again for the screen. Uses `PERF_THUMB_SRC` or `tmp/perf_grid_images/p0000.jpg` (the app's
+/// `grid_thumbnails` writes it; synthetic, so not photo-like for the PNG encoder).
+#[test]
+#[ignore = "benchmark, needs tmp/perf_grid_images"]
+fn thumbnail_steps() {
+    let src = std::env::var_os("PERF_THUMB_SRC")
+        .map_or_else(|| workspace().join("tmp/perf_grid_images/p0000.jpg"), PathBuf::from);
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
+    for side in [128u32, 256, 512, 1024] {
+        let best = |f: &mut dyn FnMut()| {
+            (0..9)
+                .map(|_| {
+                    let t = Instant::now();
+                    f();
+                    ms(t)
+                })
+                .fold(f64::MAX, f64::min)
+        };
+        let thumb = imagia::thumbnail_file(&src, side, side).unwrap();
+        let png = thumb.image.to_png().unwrap();
+        let decode = best(&mut || drop(imagia::thumbnail_file(&src, side, side).unwrap()));
+        let encode = best(&mut || drop(thumb.image.to_png().unwrap()));
+        let fast = imagia::Encode::PngWith {
+            level: 1,
+            filter: imagia::PngFilter::Adaptive,
+        };
+        let encode_fast = best(&mut || drop(thumb.image.encode(fast).unwrap()));
+        let fast_len = thumb.image.encode(fast).unwrap().len();
+        let shown = side.min(256);
+        let again = best(&mut || drop(imagia::thumbnail_image(&png, shown, shown).unwrap()));
+        println!(
+            "{side:>4} px: scaled decode {decode:.2} ms, png encode {encode:.2} ms ({} KB, level 1 {encode_fast:.2} ms {} KB), png decode for {shown} px {again:.2} ms",
+            png.len() / 1024,
+            fast_len / 1024
+        );
+    }
+}

@@ -49,5 +49,5 @@ pub use media_meta::{MediaInfo, MediaKind, probe as probe_media};
 pub use no_replace::rename_no_replace;
 pub use pattern::NamePattern;
 pub use rate::RateMeter;
-pub use thumbnails::{ThumbSize, generate_image as generate_thumbnail, generate_or_fail};
+pub use thumbnails::{ThumbSize, display_thumbnail, generate_image as generate_thumbnail, generate_or_fail};
 pub use types::{FileEntry, FileType, Location, Permissions};

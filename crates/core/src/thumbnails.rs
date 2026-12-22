@@ -26,12 +26,14 @@ use thiserror::Error;
 use tracing::{debug, warn};
 
 mod cache_file;
+mod display;
 mod media;
 #[cfg(test)]
 mod tests;
 
 use cache_file::write_png;
 pub use cache_file::{Origin, is_cache_fresh};
+pub use display::display_thumbnail;
 pub use media::{generate_audio, generate_pdf, generate_video, render_pdf_page, video_frame};
 
 #[derive(Debug, Error)]
@@ -186,6 +188,19 @@ pub fn too_small_path_for(uri: &str, size: ThumbSize) -> Option<PathBuf> {
 /// Decode an image file and write a `size`-px thumbnail to the freedesktop cache.
 /// Returns the path to the cached thumbnail. Re-uses an existing fresh cache entry.
 pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
+    Ok(match image_thumbnail(src, size)? {
+        Made::Found(path) | Made::Written { path, .. } => path,
+    })
+}
+
+/// Where an image's thumbnail comes from: a file to read (a fresh cache entry, or the original when it is no bigger
+/// than the thumbnail), or pixels just made and written to the cache.
+pub(crate) enum Made {
+    Found(PathBuf),
+    Written { path: PathBuf, image: Image },
+}
+
+pub(crate) fn image_thumbnail(src: &Path, size: ThumbSize) -> Result<Made> {
     let canonical = std::fs::canonicalize(src).map_err(|source| ThumbnailError::Canonicalize {
         path: src.to_path_buf(),
         source,
@@ -200,12 +215,12 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     // original directly instead of decoding it again to (re)discover that a
     // thumbnail would just be a copy.
     if too_small_is_fresh(&canonical, size, src_mtime) {
-        return Ok(canonical);
+        return Ok(Made::Found(canonical));
     }
 
     if is_cache_fresh(&target, src_mtime) {
         debug!(target = %target.display(), "cache hit");
-        return Ok(target);
+        return Ok(Made::Found(target));
     }
 
     let dim = size.pixels();
@@ -220,7 +235,7 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
             warn!(?err, src = %canonical.display(), "could not write too-small marker");
         }
         debug!(src = %canonical.display(), "image smaller than thumbnail; using original");
-        return Ok(canonical);
+        return Ok(Made::Found(canonical));
     }
 
     if let Some(parent) = target.parent() {
@@ -236,7 +251,10 @@ pub fn generate_image(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     )?;
 
     debug!(target = %target.display(), source = %canonical.display(), "thumbnail written");
-    Ok(target)
+    Ok(Made::Written {
+        path: target,
+        image: thumb.image,
+    })
 }
 
 /// Dispatch thumbnail generation by extension/MIME.
@@ -266,7 +284,7 @@ pub fn generate_or_fail(src: &Path, size: ThumbSize, app_name: &str) -> Option<P
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
+pub(crate) enum Kind {
     Image,
     Pdf,
     Video,
@@ -289,7 +307,7 @@ const RAW_EXT: &[&str] = &[
     "dng", "cr2", "cr3", "nef", "nrw", "arw", "srf", "sr2", "orf", "rw2", "raf", "pef", "srw", "mrw",
 ];
 
-fn classify(src: &Path) -> Kind {
+pub(crate) fn classify(src: &Path) -> Kind {
     let mime = mime_guess::from_path(src).first();
     if let Some(m) = mime.as_ref().map(mime_guess::Mime::essence_str) {
         if m.starts_with("image/") {
@@ -330,7 +348,7 @@ fn write_fitted(image: &Image, size: ThumbSize, target: &Path, origin: Origin<'_
     )
 }
 
-fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
+pub(crate) fn mark_failed(src: &Path, app_name: &str) -> Result<()> {
     let canonical = std::fs::canonicalize(src)?;
     let uri = file_uri(&canonical);
     let p = fail_path_for(&uri, app_name).ok_or(ThumbnailError::NoCacheDir)?;

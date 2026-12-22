@@ -20,6 +20,12 @@ const KEY_SOFTWARE: &str = "Software";
 const SOFTWARE: &str = "mykrut";
 /// The specification asks for 0600: a thumbnail shows what the user's files contain.
 const MODE: u32 = 0o600;
+/// fdeflate: a 512 px thumbnail of a photo encodes in a third of the time of imagia's default PNG at the same size
+/// (larger only at 1024 px, by about a fifth), and thumbnails are written while the user waits for them.
+const THUMBNAIL_PNG: imagia::Encode = imagia::Encode::PngWith {
+    level: 1,
+    filter: imagia::PngFilter::Adaptive,
+};
 /// The text chunks sit before the pixel data, so the head of the file is enough to check freshness.
 const HEAD_BYTES: u64 = 16 << 10;
 
@@ -56,7 +62,7 @@ pub fn is_cache_fresh(thumb: &Path, source_mtime: SystemTime) -> bool {
 pub(super) fn write_png(image: &Image, target: &Path, origin: Origin<'_>) -> Result<()> {
     let mtime = unix_seconds(origin.mtime).to_string();
     let png = imagia::png_text::write(
-        &image.to_png()?,
+        &image.encode(THUMBNAIL_PNG)?,
         &[(KEY_URI, origin.uri), (KEY_MTIME, &mtime), (KEY_SOFTWARE, SOFTWARE)],
     )?;
     let save_error = |source| ThumbnailError::Save {

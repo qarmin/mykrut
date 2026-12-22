@@ -262,3 +262,29 @@ fn an_audio_file_with_an_embedded_cover_gets_it_as_a_thumbnail() {
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_file(thumb);
 }
+
+#[test]
+fn a_display_thumbnail_is_the_same_whether_just_made_or_read_from_the_cache() {
+    let dir = tmp();
+    let src = dir.join("display.png");
+    let data: Vec<u8> = (0..600 * 400)
+        .flat_map(|i: u32| [(i % 600 % 256) as u8, (i / 600 % 256) as u8, 90, 255])
+        .collect();
+    let image = Image::from_u8(600, 400, ColorType::Rgba, data).unwrap();
+    fs::write(&src, image.to_png().unwrap()).unwrap();
+    let cached = cache_path_for(&file_uri(&fs::canonicalize(&src).unwrap()), ThumbSize::Large).unwrap();
+    let _ = fs::remove_file(&cached);
+
+    let made = display_thumbnail(&src, ThumbSize::Large, "fm-test", 128).unwrap();
+    assert!(cached.exists(), "the thumbnail was written to the cache");
+    let read = display_thumbnail(&src, ThumbSize::Large, "fm-test", 128).unwrap();
+    // 600x400 -> 256x171 in the cache -> 128x86 on the screen
+    assert_eq!((made.width(), made.height()), (128, 86));
+    assert_eq!((read.width(), read.height()), (128, 86));
+    let (made, read) = (made.into_rgba8(), read.into_rgba8());
+    let worst = made.iter().zip(&read).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+    assert!(worst <= 24, "made and read differ by {worst}");
+
+    let _ = fs::remove_file(&cached);
+    let _ = fs::remove_dir_all(&dir);
+}
