@@ -11,6 +11,8 @@ use crate::{listing::SortKey, model::Msg, tests::harness};
 fn perf_harness(dir: &std::path::Path) -> zelazo::test::Harness<crate::model::FileManager> {
     let mut h = harness(dir);
     h.runtime_mut().check_kept_views(false);
+    // like the app without --control: the log holds every message, so a listing taken by value would be copied
+    h.runtime_mut().keep_log(false);
     h
 }
 
