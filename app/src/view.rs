@@ -1,6 +1,8 @@
 use zelazo::{
     app::{App, Element, Key, Space, Task, ViewCx},
-    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
+    ir::{
+        Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token, tokens::color,
+    },
     widgets::{
         ElementExt, Split, button, checkbox, muted, row, separator, slider, split_view, text_input, with_tooltip,
     },
@@ -243,6 +245,7 @@ impl FileManager {
             let body = Element::container(format!("pane-{ti}"))
                 .layout(LayoutStyle {
                     direction: FlexDirection::Column,
+                    overflow_x: Overflow::Clip,
                     ..LayoutStyle::default()
                 })
                 .child(header)
@@ -251,8 +254,10 @@ impl FileManager {
         });
         let total = cx.size("split-panes").map_or(700.0, |s| s.width);
         let [left, right] = panes;
+        // Both panes shrink alike once the files area is narrower than two minimal panes (big text, details pane).
+        let min = MIN_PANE.min(total / 2.0);
         split_view("split-panes", Split::Horizontal, total * self.split_ratio, left, right)
-            .limits(MIN_PANE, (total - MIN_PANE).max(MIN_PANE))
+            .limits(min, (total - min).max(min))
             .on_resize(move |px| Msg::SplitResize(px / total))
     }
 
