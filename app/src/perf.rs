@@ -164,7 +164,7 @@ fn large_directory() {
     reason = "benchmark locals named after the measured quantities"
 )]
 fn thumbnail_throughput() {
-    use mykrut_core::{ThumbSize, generate_or_fail};
+    use mykrut_core::{ThumbSize, display_thumbnail, generate_or_fail};
     use rayon::prelude::*;
 
     crate::tests::isolate_cache();
@@ -204,6 +204,33 @@ fn thumbnail_throughput() {
         ms(t),
         ms(t) * 1000.0 / ok as f64
     );
+    // what a grid job does with the default size: the 512 px cache entry, 256 px pixels for the screen; "read back"
+    // decodes the cache PNG it just wrote, as grid jobs did before display_thumbnail
+    let read_back = |p: &PathBuf| {
+        generate_or_fail(p, ThumbSize::XLarge, "mykrut-bench")
+            .and_then(|thumb| imagia::thumbnail_file(thumb, 256, 256).ok())
+            .is_some()
+    };
+    let display = |p: &PathBuf| display_thumbnail(p, ThumbSize::XLarge, "mykrut-bench", 256).is_some();
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(4).build().unwrap();
+    let passes: [(&str, bool, &(dyn Fn(&PathBuf) -> bool + Sync)); 3] = [
+        ("made, read back", true, &read_back),
+        ("made", true, &display),
+        ("cached", false, &display),
+    ];
+    for (pass, cold, job) in passes {
+        if cold {
+            let cache = crate::tests::test_root().join(format!("mykrut-cache-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(cache.join("thumbnails"));
+        }
+        let t = Instant::now();
+        let ok = pool.install(|| paths.par_iter().filter(|p| job(p)).count());
+        let secs = t.elapsed().as_secs_f64();
+        println!(
+            "grid jobs 512px->256px {pass:>15}, 4 threads: {ok} in {secs:.2} s = {:.0}/s",
+            ok as f64 / secs
+        );
+    }
 }
 
 /// `count` distinct JPEG photos of `w` x `h` in `dir`, written only when missing.
