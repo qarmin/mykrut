@@ -71,6 +71,7 @@ mod remote;
 mod rename_popover;
 mod screens;
 mod screens_edit;
+mod screens_empty;
 mod screens_i18n;
 mod screens_more;
 mod screens_preview;
@@ -113,6 +114,8 @@ mod tests;
 
 #[cfg(test)]
 mod tests_clipboard;
+#[cfg(test)]
+mod tests_empty;
 #[cfg(test)]
 mod tests_expand;
 #[cfg(test)]

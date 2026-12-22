@@ -58,6 +58,7 @@ impl FileManager {
         target.free_space = free_space;
         match result {
             Ok(entries) => {
+                target.error = None;
                 let listing = Arc::unwrap_or_clone(entries);
                 if let Some(search) = &mut target.search {
                     search.stash = listing;

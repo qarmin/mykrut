@@ -27,6 +27,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Icon theme | yes, GTK icon theme | yes, system icon theme | yes, COSMIC / system icon theme | yes, bundled SVG icon set (colored or monochrome) or the system icon theme (freedesktop lookup with inheritance, shared-mime-info icon names; SVG preferred, PNG at the closest size) |
 | Dark / light | yes, follows the GTK theme | yes, follows libadwaita | yes, match desktop, dark, light | yes, own dark and light theme; Settings > Theme: System (follows the desktop's dark mode through the XDG portal and switches live), Dark, Light; "Use the accent color of the desktop" paints the accent in the desktop's color |
 | HiDPI, mixed-DPI monitors | partial, known icon flicker on mixed DPI | yes, fractional scaling | yes, fractional scaling | yes, per-window scale factor from the toolkit |
+| Empty states | partial, an empty folder shows nothing (to confirm) | yes, status pages with an icon: "Folder is Empty", "No Results Found", "Trash is Empty", "No Starred Files" | partial, "Empty folder", "Empty folder (has hidden items)", "No results found" | yes, a status page with an icon, a title and a help line: empty folder (with "It holds N hidden items" and a Show hidden files button when only hidden items are there), empty trash, nothing starred, no recent files, a search before anything is typed ("Search in FOLDER"), no results (with a Search file contents too button), a folder that cannot be listed (the error and Try again) |
 
 ## Navigation
 

@@ -84,6 +84,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ),
     ("c-network", include_bytes!("../assets/icons/color/network.svg")),
     ("c-recent", include_bytes!("../assets/icons/color/recent.svg")),
+    ("c-search", include_bytes!("../assets/icons/color/search.svg")),
     ("c-starred", include_bytes!("../assets/icons/color/starred.svg")),
     ("c-server", include_bytes!("../assets/icons/color/server.svg")),
     ("c-executable", include_bytes!("../assets/icons/color/executable.svg")),

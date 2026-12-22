@@ -178,7 +178,7 @@ impl FileManager {
         if tab.in_trash() {
             pane = pane.child(self.trash_bar(cx, ti));
         }
-        match self.placeholder(ti) {
+        match self.placeholder(cx, ti) {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),
         }

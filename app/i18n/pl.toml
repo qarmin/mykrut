@@ -446,6 +446,22 @@
 "Show sidebar" = "Pokaż panel boczny"
 "Quit" = "Zakończ"
 
+# Status pages of an empty pane (placeholder.rs)
+"This folder cannot be shown" = "Nie można wyświetlić tego katalogu"
+"Try again" = "Spróbuj ponownie"
+"Searching..." = "Wyszukiwanie..."
+"Search in {folder}" = "Szukaj w {folder}"
+"Type a name or choose a filter; subfolders are searched too" = "Wpisz nazwę lub wybierz filtr; podkatalogi też są przeszukiwane"
+"No results found" = "Nic nie znaleziono"
+"Try another name or fewer filters" = "Spróbuj innej nazwy lub mniejszej liczby filtrów"
+"Search file contents too" = "Szukaj też w zawartości plików"
+"No recent files" = "Brak ostatnio używanych plików"
+"Files you open appear here" = "Tu pojawią się otwierane pliki"
+"No starred files" = "Brak plików z gwiazdką"
+"Choose Star in the menu of a file or folder to keep it here" = "Wybierz Oznacz gwiazdką w menu pliku lub katalogu, aby go tu mieć"
+"Trash is empty" = "Kosz jest pusty"
+"Items moved to the trash appear here" = "Tu pojawią się elementy przeniesione do kosza"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
@@ -484,3 +500,4 @@
 "searching... {n} found" = ["wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}"]
 "{n} found" = ["znaleziono {n}", "znaleziono {n}", "znaleziono {n}"]
 "Bookmarked {n} folder" = ["Dodano {n} katalog do zakładek", "Dodano {n} katalogi do zakładek", "Dodano {n} katalogów do zakładek"]
+"It holds {n} hidden item" = ["Zawiera {n} ukryty element", "Zawiera {n} ukryte elementy", "Zawiera {n} ukrytych elementów"]
