@@ -462,6 +462,12 @@
 "Trash is empty" = "Kosz jest pusty"
 "Items moved to the trash appear here" = "Tu pojawią się elementy przeniesione do kosza"
 
+# Copy conflict dialog (conflict_sides.rs)
+"Original" = "Oryginał"
+"Unknown" = "Nieznany"
+"{date}, newer" = "{date}, nowszy"
+"{date}, older" = "{date}, starszy"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]

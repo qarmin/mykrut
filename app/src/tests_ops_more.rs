@@ -304,3 +304,32 @@ fn the_conflict_dialog_copies_under_a_typed_name() {
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_conflict_dialog_compares_both_files_and_names_the_newer_one() {
+    use std::time::{Duration, SystemTime};
+    let (dir, dest) = dir_with_dest("conflict-sides");
+    fs::write(dest.join("a.txt"), b"old file, longer").unwrap();
+    let day_ago = SystemTime::now() - Duration::from_hours(24);
+    fs::File::options()
+        .write(true)
+        .open(dest.join("a.txt"))
+        .unwrap()
+        .set_modified(day_ago)
+        .unwrap();
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::Copy);
+    go(&mut h, &dest);
+    h.send(Msg::Paste);
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
+    h.settle();
+    assert_eq!(h.text("conflict-existing-size").as_deref(), Some("16 B"));
+    assert_eq!(h.text("conflict-incoming-size").as_deref(), Some("5 B"));
+    assert!(h.text("conflict-existing-modified").unwrap().ends_with(", older"));
+    assert!(h.text("conflict-incoming-modified").unwrap().ends_with(", newer"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("conflict-skip").unwrap();
+    wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
+    fs::remove_dir_all(&dir).unwrap();
+}

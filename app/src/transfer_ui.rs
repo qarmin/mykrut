@@ -35,9 +35,9 @@ impl FileManager {
                     t.advance(progress);
                 }
             }
-            Msg::TransferConflict(id, path) => {
+            Msg::TransferConflict(id, path, sides) => {
                 if let Some(t) = self.transfer_mut(id) {
-                    t.ask(path);
+                    t.ask(path, sides);
                 }
             }
             Msg::ConflictRenameEdited(text) => {
@@ -268,12 +268,15 @@ impl FileManager {
                 "transfer",
                 tr("File exists"),
                 [
-                    muted("conflict-what", transfer.label.clone()).ellipsis(),
-                    muted("conflict-text", text),
-                    buttons,
-                    rename,
-                    all,
-                ],
+                    Some(muted("conflict-what", transfer.label.clone()).ellipsis()),
+                    Some(muted("conflict-text", text)),
+                    crate::conflict_sides::view(cx, transfer.sides),
+                    Some(buttons),
+                    Some(rename),
+                    Some(all),
+                ]
+                .into_iter()
+                .flatten(),
             ),
             Msg::TransferCancel(transfer.id),
         )

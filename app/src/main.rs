@@ -14,6 +14,7 @@ mod chmod_edit;
 mod chmod_tree;
 mod cli;
 mod columns;
+mod conflict_sides;
 mod date_format;
 mod default_app;
 mod details_pane;

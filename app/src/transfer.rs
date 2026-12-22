@@ -90,6 +90,8 @@ pub struct Transfer {
     pub label: String,
     pub progress: ProgressView,
     pub conflict: Option<PathBuf>,
+    /// Size and time of the two items of the conflict asked about.
+    pub sides: crate::conflict_sides::Sides,
     /// The name typed in the conflict dialog for "Rename", first a free name beside the existing item.
     pub rename_to: String,
     pub paused: bool,
@@ -109,6 +111,7 @@ impl Transfer {
             label: String::new(),
             progress,
             conflict: None,
+            sides: crate::conflict_sides::Sides::default(),
             rename_to: String::new(),
             paused: false,
             meter: RateMeter::default(),
@@ -128,6 +131,7 @@ impl Transfer {
             label: label_of(&job.paths, &dest),
             progress: ProgressView::default(),
             conflict: None,
+            sides: crate::conflict_sides::Sides::default(),
             rename_to: String::new(),
             paused: false,
             meter: RateMeter::default(),
@@ -174,7 +178,8 @@ impl Transfer {
     }
 
     /// A conflict with `existing` waits for an answer; the rename field starts with a free name beside it.
-    pub fn ask(&mut self, existing: PathBuf) {
+    pub fn ask(&mut self, existing: PathBuf, sides: crate::conflict_sides::Sides) {
+        self.sides = sides;
         self.rename_to = match (existing.parent(), existing.file_name()) {
             (Some(dir), Some(name)) => mykrut_core::unique_destination(dir, name)
                 .file_name()
@@ -238,7 +243,9 @@ fn work(
         if let Some(choice) = &remembered {
             return choice.clone();
         }
-        inbox.send(Msg::TransferConflict(id, existing.to_path_buf()));
+        let incoming = crate::conflict_sides::incoming_of(&sources, dest, existing);
+        let sides = crate::conflict_sides::Sides::read(existing, incoming.as_deref());
+        inbox.send(Msg::TransferConflict(id, existing.to_path_buf(), sides));
         match replies.recv() {
             Ok((choice, remember)) => {
                 if remember {

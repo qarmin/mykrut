@@ -190,7 +190,7 @@ impl FileManager {
         );
         let mut body = vec![field, buttons];
         if matches!(dialog_kind, Dialog::Compress(_)) {
-            body.splice(0..0, self.compress_options(cx));
+            body.splice(1..1, self.compress_options(cx));
         } else if *dialog_kind == Dialog::SelectPattern {
             body.insert(1, muted("dialog-pattern-hint", tr(PATTERN_HINT)));
         } else if let Some(hint) = NameHint::of(&self.dialog_text)
@@ -259,6 +259,7 @@ impl FileManager {
                     self.compress_password.clone(),
                 )
                 .masked(true)
+                .placeholder(tr("Password (optional)"))
                 .build()
                 .on_input(Msg::CompressPassword),
             );
