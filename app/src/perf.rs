@@ -159,10 +159,6 @@ fn large_directory() {
 
 #[test]
 #[ignore = "benchmark, writes tmp/perf_images"]
-#[expect(
-    clippy::many_single_char_names,
-    reason = "benchmark locals named after the measured quantities"
-)]
 fn thumbnail_throughput() {
     use mykrut_core::{ThumbSize, display_thumbnail, generate_or_fail};
     use rayon::prelude::*;
