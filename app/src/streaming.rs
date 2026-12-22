@@ -70,9 +70,9 @@ impl FileManager {
                         .copied()
                         .unwrap_or(self.default_view);
                     target.origins = if target.in_trash() {
-                        crate::trash_view::origins(&target.all)
+                        Arc::new(crate::trash_view::origins(&target.all))
                     } else {
-                        std::collections::HashMap::new()
+                        Arc::default()
                     };
                     target.rebuild(&shown);
                     target.select_located();

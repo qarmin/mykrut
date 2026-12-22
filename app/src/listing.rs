@@ -1,4 +1,9 @@
-use std::{cmp::Ordering, collections::HashSet, path::PathBuf, sync::Arc};
+use std::{
+    cmp::Ordering,
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use mykrut_core::FileEntry;
 use rayon::{
@@ -18,6 +23,8 @@ pub enum SortKey {
     Owner,
     Group,
     Starred,
+    /// The folder a trashed item came from; only the trash has the column.
+    Origin,
 }
 
 /// rwx for owner, group and others plus setuid, setgid and sticky; the file type bits above are left out.
@@ -65,7 +72,7 @@ impl Sort {
 }
 
 impl SortKey {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Name,
         Self::Size,
         Self::Modified,
@@ -74,6 +81,7 @@ impl SortKey {
         Self::Owner,
         Self::Group,
         Self::Starred,
+        Self::Origin,
     ];
     /// The keys offered in the empty-space menu; the others are picked from the header of their optional column.
     pub const MENU: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
@@ -92,6 +100,7 @@ impl SortKey {
             Self::Owner => 5,
             Self::Group => 6,
             Self::Starred => 7,
+            Self::Origin => 8,
         }
     }
 
@@ -105,6 +114,7 @@ impl SortKey {
             Self::Owner => crate::i18n::tr("Owner"),
             Self::Group => crate::i18n::tr("Group"),
             Self::Starred => crate::i18n::tr("Starred"),
+            Self::Origin => crate::i18n::tr("Original location"),
         }
     }
 }
@@ -116,6 +126,8 @@ pub struct Shown {
     pub folders_first: bool,
     /// The starred paths, read only when sorting by [`SortKey::Starred`].
     pub starred: Option<Arc<HashSet<PathBuf>>>,
+    /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`].
+    pub origins: Option<Arc<HashMap<PathBuf, PathBuf>>>,
 }
 
 /// An entry with the folded form of its name, see [`natural`].
@@ -125,10 +137,13 @@ struct Keyed<'a> {
     starred: bool,
     /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
     kind: Option<Arc<str>>,
+    /// The folded original folder, only when sorting by [`SortKey::Origin`].
+    origin: Option<Box<str>>,
 }
 
 fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
     let starred = shown.starred.as_deref().filter(|_| key == SortKey::Starred);
+    let origins = shown.origins.as_deref().filter(|_| key == SortKey::Origin);
     all.par_iter()
         .map(|entry| Keyed {
             entry,
@@ -138,6 +153,9 @@ fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>
                 .mime
                 .filter(|_| key == SortKey::Kind)
                 .map(|mime| crate::mime_names::description(mime).unwrap_or_else(|| Arc::from(mime))),
+            origin: origins
+                .and_then(|map| map.get(&entry.path))
+                .map(|original| natural::fold(&original.parent().unwrap_or(original).to_string_lossy())),
         })
         .collect()
 }
@@ -162,6 +180,7 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         SortKey::Group => a.permissions.gid.cmp(&b.permissions.gid),
         // ascending puts the starred items first, as Nautilus does on the first click
         SortKey::Starred => y.starred.cmp(&x.starred),
+        SortKey::Origin => x.origin.cmp(&y.origin),
     };
     let primary = if descending { primary.reverse() } else { primary };
     primary.then_with(|| {
@@ -256,16 +275,19 @@ mod tests {
         hidden: true,
         folders_first: true,
         starred: None,
+        origins: None,
     };
     const VISIBLE: Shown = Shown {
         hidden: false,
         folders_first: true,
         starred: None,
+        origins: None,
     };
     const MIXED: Shown = Shown {
         hidden: true,
         folders_first: false,
         starred: None,
+        origins: None,
     };
 
     #[test]
@@ -335,6 +357,28 @@ mod tests {
         assert_eq!(
             names_of(&v, &arrange(&v, &shown, SortKey::Starred, true)),
             ["d", "a", "b", "c"]
+        );
+    }
+
+    #[test]
+    fn origin_sort_orders_by_the_original_folder_then_by_name() {
+        let v = vec![entry("a", false, 1), entry("b", false, 1), entry("c", false, 1)];
+        let origins = HashMap::from([
+            (PathBuf::from("a"), PathBuf::from("/home/u/Music/a")),
+            (PathBuf::from("b"), PathBuf::from("/home/u/Documents/b")),
+            (PathBuf::from("c"), PathBuf::from("/home/u/Music/c")),
+        ]);
+        let shown = Shown {
+            origins: Some(Arc::new(origins)),
+            ..ALL
+        };
+        assert_eq!(
+            names_of(&v, &arrange(&v, &shown, SortKey::Origin, false)),
+            ["b", "a", "c"]
+        );
+        assert_eq!(
+            names_of(&v, &arrange(&v, &shown, SortKey::Origin, true)),
+            ["a", "c", "b"]
         );
     }
 

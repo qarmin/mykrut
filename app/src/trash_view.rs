@@ -10,8 +10,8 @@ use tracing::warn;
 use zelazo::{app::Element, ir::LayoutStyle};
 
 use crate::{
-    i18n::tr,
     list_view::{column_layout, list_text_style},
+    listing::SortKey,
     model::{FileManager, Msg},
 };
 
@@ -93,12 +93,12 @@ impl FileManager {
 
     pub(crate) fn origin_header(&self, ti: usize) -> Option<Element<Msg>> {
         self.shows_origins(ti).then(|| {
-            Element::text(format!("t{ti}-colhead-origin"), tr("Original location"))
-                .layout(LayoutStyle {
-                    align_items: zelazo::ir::Align::Center,
-                    ..column_layout(ORIGIN_WIDTH * self.list_zoom())
-                })
-                .style(list_text_style())
+            self.header_cell(
+                ti,
+                &format!("t{ti}-"),
+                SortKey::Origin,
+                &column_layout(ORIGIN_WIDTH * self.list_zoom()),
+            )
         })
     }
 

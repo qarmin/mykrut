@@ -119,7 +119,7 @@ pub struct Tab {
     /// Folders shown expanded in the list, see `expand.rs`.
     pub expanded: Vec<PathBuf>,
     /// Where each item of a trash can listing was trashed from, read from its `.trashinfo`.
-    pub origins: std::collections::HashMap<PathBuf, PathBuf>,
+    pub origins: Arc<std::collections::HashMap<PathBuf, PathBuf>>,
 }
 
 /// How many entries of a big folder are shown before the rest has been read.
@@ -133,7 +133,7 @@ impl Tab {
             path_text: path.display().to_string(),
             trail: path.clone(),
             expanded: Vec::new(),
-            origins: std::collections::HashMap::new(),
+            origins: Arc::default(),
             current: path,
             back: Vec::new(),
             forward: Vec::new(),
@@ -236,7 +236,7 @@ impl Tab {
         }
         self.selected.clear();
         self.expanded.clear();
-        self.origins.clear();
+        self.origins = Arc::default();
         self.anchor = None;
         self.cursor = None;
         self.error = None;
@@ -274,7 +274,15 @@ impl Tab {
     }
 
     pub fn rebuild(&mut self, shown: &listing::Shown) {
-        self.order = listing::arrange(&self.all, shown, self.sort.key, self.sort.descending);
+        self.order = if self.sort.key == listing::SortKey::Origin {
+            let shown = listing::Shown {
+                origins: Some(Arc::clone(&self.origins)),
+                ..shown.clone()
+            };
+            listing::arrange(&self.all, &shown, self.sort.key, self.sort.descending)
+        } else {
+            listing::arrange(&self.all, shown, self.sort.key, self.sort.descending)
+        };
         if !self.expanded.is_empty() {
             self.order = crate::expand::nest(&self.order, &self.all, &self.current, &self.expanded);
         }

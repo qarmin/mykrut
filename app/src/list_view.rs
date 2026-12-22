@@ -141,7 +141,7 @@ impl FileManager {
             .child(cell)
     }
 
-    fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
+    pub(crate) fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
         let sort = self.tab_at(ti).sort;
         let arrow = (sort.key == key).then_some(if sort.descending { SORT_DOWN_ICON } else { SORT_UP_ICON });
         let id = format!("{pre}sort-{}", key.index());
