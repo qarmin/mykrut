@@ -38,6 +38,29 @@ pub(super) struct Folder {
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
+    /// Cancelled, or the destination is full.
+    pub(super) fn stopped(&self) -> bool {
+        self.cancel.is_cancelled() || self.full
+    }
+
+    /// A failed entry; a full destination is recorded once and stops the run.
+    pub(super) fn record(&mut self, path: PathBuf, err: &FileOpError) {
+        warn!(path = %path.display(), ?err, "skip");
+        let full = matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOSPC | libc::EDQUOT)));
+        if full {
+            if !self.full {
+                self.full = true;
+                let message = FileOpError::DestinationFull(path.clone()).to_string();
+                self.errors.push(CopyError { path, message });
+            }
+            return;
+        }
+        self.errors.push(CopyError {
+            path,
+            message: err.to_string(),
+        });
+    }
+
     /// The names in `src`; an unreadable entry is recorded and left out.
     pub(super) fn children_of(&mut self, src: &Path) -> Result<std::vec::IntoIter<OsString>, FileOpError> {
         let mut names = Vec::new();
@@ -66,7 +89,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let top_dest = top.dest.clone();
         let mut stack = vec![top];
         while let Some(folder) = stack.last_mut() {
-            if self.cancel.is_cancelled() {
+            if self.stopped() {
                 break;
             }
             let Some(name) = folder.children.next() else {
@@ -85,16 +108,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             match self.copy_entry_step(&child_src, &child_dest, emitter) {
                 Ok(Step::Folder(child)) => stack.push(child),
                 Ok(Step::Done(_)) => {}
-                Err(err) => {
-                    warn!(path = %child_src.display(), ?err, "skip");
-                    self.errors.push(CopyError {
-                        path: child_src,
-                        message: err.to_string(),
-                    });
-                }
+                Err(err) => self.record(child_src, &err),
             }
         }
-        // cancelled: the folders left open are incomplete
+        // cancelled or stopped: the folders left open are incomplete
         for open in stack.iter().rev() {
             settle_aside(open.aside.as_deref(), &open.dest, false);
         }

@@ -38,6 +38,8 @@ pub(super) struct RunState<R> {
     pub(super) hard_links: HardLinks,
     /// The largest file the destination file system can hold, when it has such a limit (FAT).
     pub(super) max_file_len: Option<u64>,
+    /// The destination ran out of space (or quota): the run stops, as every following file would fail the same way.
+    pub(super) full: bool,
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {

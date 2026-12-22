@@ -366,6 +366,7 @@ where
         skipped: 0,
         hard_links: tree::HardLinks::default(),
         max_file_len: space::max_file_len(dest_dir),
+        full: false,
     };
 
     let mut count = 0u64;
@@ -380,6 +381,9 @@ where
         if cancel.is_cancelled() {
             warn!("cancelled");
             cancelled = true;
+            break;
+        }
+        if state.full {
             break;
         }
         // copy_entry/move_entry resolve any collision via the resolver (default = keep-both → unique name).
@@ -402,13 +406,7 @@ where
             }
             // Skipped on the user's request (conflict → Skip) - not an error.
             Ok(None) => {}
-            Err(err) => {
-                warn!(path = %src.display(), ?err, "skip");
-                state.errors.push(CopyError {
-                    path: src.clone(),
-                    message: err.to_string(),
-                });
-            }
+            Err(err) => state.record(src.clone(), &err),
         }
     }
 

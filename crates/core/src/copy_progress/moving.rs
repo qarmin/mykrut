@@ -124,7 +124,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         emitter: &mut ProgressEmitter<F>,
     ) -> Result<Option<PathBuf>, FileOpError> {
         for entry in std::fs::read_dir(src)? {
-            if self.cancel.is_cancelled() {
+            if self.stopped() {
                 return Ok(None);
             }
             let entry = match entry {
@@ -139,11 +139,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             };
             let child_src = entry.path();
             if let Err(err) = self.move_entry(&child_src, &dest.join(entry.file_name()), emitter) {
-                warn!(path = %child_src.display(), ?err, "skip");
-                self.errors.push(CopyError {
-                    path: child_src,
-                    message: err.to_string(),
-                });
+                self.record(child_src, &err);
             }
         }
         match std::fs::remove_dir(src) {

@@ -7,6 +7,7 @@ use std::{
     io::{Read, Seek, SeekFrom, Write},
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
+    sync::{Mutex, MutexGuard},
 };
 
 use mykrut_core::{CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, disk_space, run_copy_with};
@@ -15,6 +16,13 @@ mod common;
 use common::{scratch, scratch_in};
 
 const MIB: u64 = 1 << 20;
+
+/// The tests share the small file system and one of them fills it: they run one at a time.
+static SHM: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    SHM.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 fn copy(srcs: &[PathBuf], dest: &Path) -> CopyOutcome {
     run_copy_with(
@@ -38,6 +46,7 @@ fn small_file_system(near: &Path) -> Option<(PathBuf, u64)> {
 
 #[test]
 fn a_sparse_file_larger_than_the_free_space_copies_when_its_data_fits() {
+    let _shm = one_at_a_time();
     let root = scratch("space-sparse");
     let Some((far, free)) = small_file_system(&root) else {
         eprintln!("skipped: no small second file system at /dev/shm");
@@ -69,6 +78,7 @@ fn a_sparse_file_larger_than_the_free_space_copies_when_its_data_fits() {
 
 #[test]
 fn a_dense_file_larger_than_the_free_space_is_refused_before_writing() {
+    let _shm = one_at_a_time();
     let root = scratch("space-dense");
     let Some((far, free)) = small_file_system(&root) else {
         eprintln!("skipped: no small second file system at /dev/shm");
@@ -88,4 +98,52 @@ fn a_dense_file_larger_than_the_free_space_is_refused_before_writing() {
     assert_eq!((out.succeeded, out.errors.len()), (0, 1), "{out:?}");
     assert!(out.errors[0].message.contains("not enough free space"), "{out:?}");
     assert_eq!(landed, 0);
+}
+
+/// Small files take a whole page each on tmpfs, so the check (which counts their bytes) lets through a copy that fills
+/// the disk on the way: the files that fit are whole, the one that did not is not left half written, and the copy
+/// stops there with one error instead of one per remaining file.
+#[test]
+fn a_disk_that_fills_during_the_copy_leaves_no_partial_file() {
+    let _shm = one_at_a_time();
+    let root = scratch("space-fills");
+    let Some((far, free)) = small_file_system(&root) else {
+        eprintln!("skipped: no small second file system at /dev/shm");
+        return;
+    };
+    let src = root.join("many");
+    fs::create_dir_all(&src).unwrap();
+    for i in 0..200 {
+        fs::write(src.join(format!("f{i:03}.txt")), vec![b'x'; 1000]).unwrap();
+    }
+    let filler = far.join("filler");
+    let room = 100 * 4096;
+    let mut file = File::create(&filler).unwrap();
+    let chunk = vec![0u8; MIB as usize];
+    let mut left = free.saturating_sub(room);
+    while left > 0 {
+        let n = left.min(MIB);
+        if file.write_all(&chunk[..n as usize]).is_err() {
+            break;
+        }
+        left -= n;
+    }
+    drop(file);
+    let out = copy(std::slice::from_ref(&src), &far);
+    let copied: Vec<(String, u64)> = fs::read_dir(far.join("many"))
+        .unwrap()
+        .map(|e| {
+            let e = e.unwrap();
+            (
+                e.file_name().to_string_lossy().into_owned(),
+                e.metadata().unwrap().len(),
+            )
+        })
+        .collect();
+    let _ = fs::remove_dir_all(&far);
+    assert_eq!(out.errors.len(), 1, "{out:?}");
+    assert!(out.errors[0].message.contains("destination is full"), "{out:?}");
+    assert!(!out.cancelled);
+    assert!(!copied.is_empty() && copied.len() < 200, "{copied:?}");
+    assert!(copied.iter().all(|(_, len)| *len == 1000), "{copied:?}");
 }

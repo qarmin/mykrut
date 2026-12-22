@@ -34,6 +34,8 @@ pub enum FileOpError {
         "the source cannot be removed from its folder (read-only, or another user's in a sticky folder), so it is not moved: {0}"
     )]
     SourceNotRemovable(PathBuf),
+    #[error("the destination is full, so the rest was not copied (stopped at {0})")]
+    DestinationFull(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]
