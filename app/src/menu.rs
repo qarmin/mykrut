@@ -16,7 +16,8 @@ use crate::{
 
 /// A templates or scripts folder longer than this is cut, so its submenu stays within the window.
 const MAX_TEMPLATES: usize = 20;
-const MAX_SCRIPTS: usize = 20;
+/// Scripts in the whole tree of the scripts folder, subfolders included.
+const MAX_SCRIPTS: usize = 40;
 /// Applications listed in the Open with submenu; the rest are in the dialog behind "Other application...".
 const MAX_APPS: usize = 12;
 const NOT_IN_COLLECTION: [Action; 9] = [
@@ -76,24 +77,28 @@ impl FileManager {
         Task::none()
     }
 
+    fn entry_at(menu: &MenuState, path: &[usize]) -> Option<Action> {
+        let (&last, groups) = path.split_last()?;
+        let mut entries = menu.actions.clone();
+        for &index in groups {
+            let Some(Action::Group(group)) = entries.get(index) else {
+                return None;
+            };
+            entries = group.children(menu);
+        }
+        entries.get(last).copied()
+    }
+
     pub(crate) fn pick_menu(&mut self, index: usize) -> Task<Msg> {
         self.pick_menu_path(&[index])
     }
 
-    /// `path` is the index in the top menu, then in the submenu of that entry.
+    /// `path` is the index in the top menu, then in the submenu of that entry, and so on.
     fn pick_menu_path(&mut self, path: &[usize]) -> Task<Msg> {
         let Some(menu) = self.menu.take() else {
             return Task::none();
         };
-        let action = match path {
-            [top] => menu.actions.get(*top).copied(),
-            [top, sub] => match menu.actions.get(*top) {
-                Some(Action::Group(group)) => group.children(&menu).get(*sub).copied(),
-                _ => None,
-            },
-            _ => None,
-        };
-        let Some(action) = action else {
+        let Some(action) = Self::entry_at(&menu, path) else {
             return Task::none();
         };
         if let Some(folder) = menu.folder {
@@ -127,7 +132,7 @@ impl FileManager {
                 Task::none()
             }
             (Action::RunScript(i), _) => {
-                if let Some(script) = menu.scripts.get(usize::from(i)) {
+                if let Some(script) = menu.scripts.scripts.get(usize::from(i)) {
                     self.run_script(script);
                 }
                 Task::none()
@@ -172,8 +177,8 @@ impl FileManager {
             actions.insert(at + 1, Action::Group(Group::NewDocument));
         }
         let scripts = match (&self.scripts_dir, row, self.tab().in_trash()) {
-            (Some(dir), Some(_), false) => mykrut_core::scripts::list(dir, MAX_SCRIPTS),
-            _ => Vec::new(),
+            (Some(dir), Some(_), false) => crate::script_menu::ScriptTree::collect(dir, MAX_SCRIPTS),
+            _ => crate::script_menu::ScriptTree::default(),
         };
         if let (Some(at), false) = (
             actions.iter().position(|a| *a == Action::Properties),
@@ -294,6 +299,10 @@ impl FileManager {
         match action {
             Action::Open => self.open_selected(),
             Action::OpenWith | Action::OtherApplication => self.apply(Msg::ShowOpenWith),
+            Action::OpenScriptsFolder => match self.scripts_dir.clone() {
+                Some(dir) => self.tab_mut().navigate(dir, true),
+                None => Task::none(),
+            },
             Action::OpenLocation => self.apply(Msg::OpenLocation),
             Action::Rename => self.apply(Msg::StartRename),
             Action::Trash => self.trash_selected(),
@@ -376,7 +385,10 @@ mod tests {
             folder: None,
             all_archives: false,
             templates,
-            scripts: vec!["/s/Resize images.sh".into()],
+            scripts: crate::script_menu::ScriptTree {
+                scripts: vec!["/s/Resize images.sh".into()],
+                folders: Vec::new(),
+            },
             user_actions: Vec::new(),
             apps: Vec::new(),
             open: Vec::new(),

@@ -387,6 +387,8 @@
 
 "Other application..." = "Inna aplikacja..."
 
+"Open scripts folder" = "Otwórz katalog skryptów"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]

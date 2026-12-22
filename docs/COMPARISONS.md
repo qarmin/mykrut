@@ -81,7 +81,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 |---|---|---|---|---|
 | Actions defined by files | yes, `.nemo_action` files with conditions and placeholders | no | partial, context actions (to confirm how they are defined) | partial, `.nemo_action` files from `~/.local/share/mykrut/actions`, Nemo's user and system action folders: Selection, Extensions, Mimetypes, Separator, Quote, Dependencies, Active and the %F %U %P %N %f %p placeholders; an action with Conditions is hidden |
 | Extensions in code | yes, Python and C extensions (nemo-python) | yes, nautilus-python and C extensions | no | no, no plugin API planned |
-| Scripts folder | yes, `~/.local/share/nemo/scripts` | yes, `~/.local/share/nautilus/scripts` | no | partial, executables in `~/.local/share/mykrut/scripts` show in a Scripts submenu of the item menu and run on the selection with the Nautilus and Nemo variables; no subfolders as deeper submenus, at most 20, no entry that opens the folder |
+| Scripts folder | yes, `~/.local/share/nemo/scripts` | yes, `~/.local/share/nautilus/scripts` | no | yes, executables in `~/.local/share/mykrut/scripts` show in a Scripts submenu of the item menu (subfolders as deeper submenus, 3 levels, at most 40 scripts, then "Open scripts folder") and run on the selection with the Nautilus and Nemo variables |
 | Open with a typed command | yes | no | no, application chooser only | yes, the command is remembered in settings |
 | Open terminal here / as root | yes, terminal here, root through an action or extension | partial, only through an extension (nautilus-open-any-terminal); root no | partial, open in terminal; root no | yes, both built in |
 

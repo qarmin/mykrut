@@ -71,7 +71,7 @@ pub enum Action {
     ClearRecent,
     /// The template at this index of `MenuState::templates`.
     NewFromTemplate(u8),
-    /// The script at this index of `MenuState::scripts`.
+    /// The script at this index of `MenuState::scripts.scripts`.
     RunScript(u8),
     /// The action at this index of `MenuState::user_actions`.
     RunUserAction(u8),
@@ -79,6 +79,8 @@ pub enum Action {
     OpenWithApp(u8),
     /// The Open with dialog, at the end of the Open with submenu.
     OtherApplication,
+    /// Shows the scripts folder, at the end of the Scripts submenu (Nautilus "Open Scripts Folder").
+    OpenScriptsFolder,
     /// Opens a submenu instead of acting.
     Group(Group),
 }
@@ -91,6 +93,8 @@ pub enum Group {
     /// One entry per template of the templates folder (Nautilus "New Document").
     NewDocument,
     Scripts,
+    /// A subfolder of the scripts folder: the folder at this index of `MenuState::scripts.folders`.
+    ScriptFolder(u8),
 }
 
 impl Group {
@@ -104,16 +108,36 @@ impl Group {
             Self::NewDocument => (0..menu.templates.len())
                 .map(|i| Action::NewFromTemplate(i as u8))
                 .collect(),
-            Self::Scripts => (0..menu.scripts.len()).map(|i| Action::RunScript(i as u8)).collect(),
+            Self::Scripts => {
+                let mut children = Self::script_folder(menu, 0);
+                children.push(Action::OpenScriptsFolder);
+                children
+            }
+            Self::ScriptFolder(index) => Self::script_folder(menu, usize::from(index)),
         }
     }
 
-    fn label(self) -> &'static str {
+    /// The subfolders of a scripts folder first, then its scripts.
+    fn script_folder(menu: &MenuState, index: usize) -> Vec<Action> {
+        menu.scripts.folders.get(index).map_or_else(Vec::new, |folder| {
+            let folders = folder.folders.iter().map(|&i| Action::Group(Self::ScriptFolder(i)));
+            folders
+                .chain(folder.scripts.iter().map(|&i| Action::RunScript(i)))
+                .collect()
+        })
+    }
+
+    fn label(self, menu: &MenuState) -> String {
         match self {
-            Self::OpenWith => tr("Open with"),
-            Self::SortBy => tr("Sort by"),
-            Self::NewDocument => tr("New document"),
-            Self::Scripts => tr("Scripts"),
+            Self::OpenWith => tr("Open with").to_owned(),
+            Self::SortBy => tr("Sort by").to_owned(),
+            Self::NewDocument => tr("New document").to_owned(),
+            Self::Scripts => tr("Scripts").to_owned(),
+            Self::ScriptFolder(index) => menu
+                .scripts
+                .folders
+                .get(usize::from(index))
+                .map_or_else(String::new, |folder| folder.name.clone()),
         }
     }
 }
@@ -142,6 +166,7 @@ impl Action {
                     .map_or_else(String::new, |app| app.name.clone()),
             ),
             Self::OtherApplication => MenuItem::new(tr("Other application...")).divided(),
+            Self::OpenScriptsFolder => MenuItem::new(tr("Open scripts folder")).divided(),
             Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
             Self::Trash => MenuItem::new(tr("Move to trash")).shortcut("Del").destructive(),
             Self::Copy => MenuItem::new(tr("Copy")).shortcut("Ctrl+C").divided(),
@@ -203,6 +228,7 @@ impl Action {
             Self::RunScript(index) => {
                 let name = menu
                     .scripts
+                    .scripts
                     .get(usize::from(index))
                     .map_or_else(String::new, |s| mykrut_core::scripts::label(s));
                 MenuItem::new(name)
@@ -225,10 +251,10 @@ impl Action {
             }
             Self::Group(group) => {
                 let children = group.children(menu).into_iter().map(|child| child.item(ctx, menu));
-                let item = MenuItem::new(group.label()).submenu(children);
+                let item = MenuItem::new(group.label(menu)).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),
-                    Group::NewDocument | Group::OpenWith => item,
+                    Group::NewDocument | Group::OpenWith | Group::ScriptFolder(_) => item,
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),

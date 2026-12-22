@@ -139,15 +139,8 @@ impl FileManager {
         self.menu = Some(MenuState {
             at,
             actions: FOLDER_ACTIONS.to_vec(),
-            default_app: None,
-            bookmark: None,
             folder: Some(path),
-            all_archives: false,
-            templates: Vec::new(),
-            user_actions: Vec::new(),
-            scripts: Vec::new(),
-            apps: Vec::new(),
-            open: Vec::new(),
+            ..MenuState::default()
         });
     }
 

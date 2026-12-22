@@ -32,6 +32,8 @@ pub enum Preview {
     Language(crate::i18n::Language),
     /// The folder tree in the sidebar over these roots, without saving the mode.
     SidebarTree(Vec<(String, std::path::PathBuf)>),
+    /// Scripts from this folder instead of the user's.
+    ScriptsDir(std::path::PathBuf),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -50,6 +52,7 @@ pub mod id {
     pub const CONTEXT_MENU: &str = "context-menu";
     pub const SORT_SUBMENU: &str = "sort-submenu";
     pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
+    pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
     pub const NEW_FOLDER: &str = "new-folder";
     pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RECENT: &str = "recent";
@@ -529,6 +532,7 @@ impl FileManager {
                 self.side_tree.set_roots(roots);
                 self.side_tree.mode = crate::side_tree::SidebarMode::Tree;
             }
+            Preview::ScriptsDir(dir) => self.scripts_dir = Some(dir),
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);

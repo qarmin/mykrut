@@ -61,6 +61,7 @@ mod remote;
 mod screens;
 mod screens_more;
 mod screens_i18n;
+mod script_menu;
 mod script_prompt;
 mod search;
 mod search_walk;

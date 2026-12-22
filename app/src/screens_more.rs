@@ -380,4 +380,48 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at])));
         },
     },
+    Screen {
+        id: id::SCRIPTS_SUBMENU,
+        about: "the Scripts submenu of a file with a subfolder of scripts open",
+        build: |h, home| {
+            let Ok(scripts) = sample_scripts(home) else {
+                return;
+            };
+            h.send(Msg::Preview(Preview::ScriptsDir(scripts)));
+            with_selection(h, home, &["notes.txt"]);
+            let Some(row) = h.app().tab().entries().position(|e| e.name() == "notes.txt") else {
+                return;
+            };
+            h.send(Msg::OpenMenu(320.0, 120.0, Some(row)));
+            let group = crate::menu::Action::Group(crate::menu::Group::Scripts);
+            let Some(at) = h
+                .app()
+                .menu
+                .as_ref()
+                .and_then(|m| m.actions.iter().position(|a| *a == group))
+            else {
+                return;
+            };
+            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at, 0])));
+        },
+    },
 ];
+
+/// A scripts folder in the sandbox: two scripts at the top and two in an "Images" subfolder.
+fn sample_scripts(home: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = home.join(".local/share/mykrut/scripts");
+    std::fs::create_dir_all(dir.join("Images"))?;
+    for name in [
+        "Count words.sh",
+        "Send by mail.sh",
+        "Images/Resize.sh",
+        "Images/Rotate.sh",
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, b"#!/bin/sh\n")?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(dir)
+}

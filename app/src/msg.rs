@@ -335,7 +335,7 @@ pub enum Dialog {
     TransferHistory,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MenuState {
     pub at: (f32, f32),
     pub actions: Vec<Action>,
@@ -351,7 +351,7 @@ pub struct MenuState {
     /// Templates offered by the `NewFromTemplate` entries, by index.
     pub templates: Vec<std::path::PathBuf>,
     /// Scripts offered by the `RunScript` entries, by index.
-    pub scripts: Vec<std::path::PathBuf>,
+    pub scripts: crate::script_menu::ScriptTree,
     /// Applications offered by the `OpenWithApp` entries, by index.
     pub apps: Vec<crate::default_app::DesktopApp>,
     /// The open submenus, as `MenuInput::Open` gave them.

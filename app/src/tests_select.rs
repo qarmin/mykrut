@@ -237,7 +237,13 @@ fn a_script_from_the_item_menu_runs_on_the_selection() {
     let at = actions.iter().position(|a| *a == group).unwrap();
     assert_eq!(actions.get(at + 1), Some(&crate::menu::Action::Properties));
     let menu = h.app().menu.as_ref().unwrap();
-    assert_eq!(crate::menu::Group::Scripts.children(menu).len(), 1);
+    assert_eq!(
+        crate::menu::Group::Scripts.children(menu),
+        [
+            crate::menu::Action::RunScript(0),
+            crate::menu::Action::OpenScriptsFolder
+        ]
+    );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(crate::model::Msg::Menu(MenuInput::Pick(vec![at, 0])));
     h.settle();
@@ -253,9 +259,64 @@ fn a_script_from_the_item_menu_runs_on_the_selection() {
     h.settle();
     let background = h.app().menu.as_ref().unwrap().actions.clone();
     assert!(
-        !background.contains(&crate::menu::Action::RunScript(0)),
+        !background.contains(&crate::menu::Action::Group(crate::menu::Group::Scripts)),
         "scripts act on items only"
     );
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&scripts);
+}
+
+#[test]
+fn a_script_in_a_subfolder_runs_from_a_deeper_submenu_and_the_folder_opens_from_the_menu() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = folder("script-sub");
+    let scripts = mykrut_test_dir("script-sub-src");
+    let out = scripts.join("out.txt");
+    fs::create_dir_all(scripts.join("Images")).unwrap();
+    let script = scripts.join("Images/Tag.sh");
+    fs::write(&script, format!("#!/bin/sh\necho \"$@\" > '{}'\n", out.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut h = crate::tests::harness_with(&dir, |app| app.scripts_dir = Some(scripts.clone()));
+    let row = h.app().tab().entries().position(|e| e.name() == "a.jpg").unwrap();
+    h.send(crate::model::Msg::OpenMenu(300.0, 200.0, Some(row)));
+    h.settle();
+    let group = crate::menu::Action::Group(crate::menu::Group::Scripts);
+    let at = h
+        .app()
+        .menu
+        .as_ref()
+        .unwrap()
+        .actions
+        .iter()
+        .position(|a| *a == group)
+        .unwrap();
+    h.send(crate::model::Msg::Menu(MenuInput::Open(vec![at])));
+    h.send(crate::model::Msg::Menu(MenuInput::Open(vec![at, 0])));
+    h.settle();
+    assert_eq!(
+        h.text(format!("context-menu-item-{at}-0").as_str()).as_deref(),
+        Some("Images")
+    );
+    assert_eq!(
+        h.text(format!("context-menu-item-{at}-0-0").as_str()).as_deref(),
+        Some("Tag")
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(crate::model::Msg::Menu(MenuInput::Pick(vec![at, 0, 0])));
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("Started Tag"));
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !out.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(out.exists(), "the script ran");
+
+    h.send(crate::model::Msg::OpenMenu(300.0, 200.0, Some(row)));
+    h.send(crate::model::Msg::Menu(MenuInput::Pick(vec![at, 1])));
+    crate::tests::wait_for(&mut h, "scripts folder", |app| {
+        app.tab().current == scripts && !app.tab().loading
+    });
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&scripts);
 }

@@ -176,15 +176,7 @@ impl FileManager {
         self.menu = Some(MenuState {
             at: (x, y),
             actions: Column::ALL.map(Action::ToggleColumn).to_vec(),
-            default_app: None,
-            bookmark: None,
-            folder: None,
-            all_archives: false,
-            user_actions: Vec::new(),
-            templates: Vec::new(),
-            scripts: Vec::new(),
-            apps: Vec::new(),
-            open: Vec::new(),
+            ..MenuState::default()
         });
     }
 }
