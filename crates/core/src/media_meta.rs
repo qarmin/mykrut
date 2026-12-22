@@ -87,12 +87,15 @@ fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
     }
 }
 
+/// The start of a file read for its size; formats without a size header are decoded from it.
+const DIMENSIONS_READ_LIMIT: u64 = 1 << 20;
+
 fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
     use std::io::Read;
     let mut head = Vec::new();
     std::fs::File::open(path)
         .ok()?
-        .take(1 << 20)
+        .take(DIMENSIONS_READ_LIMIT)
         .read_to_end(&mut head)
         .ok()?;
     let info = imagia::info(&head).ok()?;
@@ -255,5 +258,29 @@ mod exif_tests {
             "{rows:?}"
         );
         assert!(rows.iter().any(|(k, v)| k == "Dimensions" && v.contains("16")));
+    }
+
+    #[test]
+    fn a_webp_larger_than_what_is_read_for_its_size_still_has_dimensions() {
+        let (width, height) = (900_u32, 700_u32);
+        let mut state = 0x9E37_79B9_u32;
+        let noise = (0..width * height * 3)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 17;
+                state ^= state << 5;
+                state as u8
+            })
+            .collect();
+        let webp = Image::from_u8(width, height, ColorType::Rgb, noise)
+            .unwrap()
+            .encode(Encode::Webp)
+            .unwrap();
+        assert!(webp.len() > DIMENSIONS_READ_LIMIT as usize, "{} bytes", webp.len());
+        let path = crate::test_support::scratch_dir("webp-size").join("noise.webp");
+        std::fs::write(&path, webp).unwrap();
+        let dimensions = image_dimensions(&path);
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(dimensions, Some((width, height)));
     }
 }
