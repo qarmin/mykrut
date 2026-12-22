@@ -25,6 +25,7 @@ pub const CHOOSER_ACCEPT: &str = "chooser-accept";
 pub const CHOOSER_CANCEL: &str = "chooser-cancel";
 pub const CHOOSER_PICKED: &str = "chooser-picked";
 pub const CHOOSER_FILTER: &str = "chooser-filter";
+pub const CHOOSER_NEW_FOLDER: &str = "chooser-new-folder";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChooseMode {
@@ -189,6 +190,13 @@ impl FileManager {
         }
         items.push(fill(middle));
         items.extend(note);
+        if matches!(chooser.mode, ChooseMode::Save | ChooseMode::Folder) {
+            items.push(
+                button(cx, CHOOSER_NEW_FOLDER, tr("New folder"))
+                    .ghost()
+                    .on_press(Msg::StartNewFolder),
+            );
+        }
         items.push(
             button(cx, CHOOSER_CANCEL, tr("Cancel"))
                 .ghost()

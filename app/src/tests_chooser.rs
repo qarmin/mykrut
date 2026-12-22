@@ -3,7 +3,9 @@ use std::fs;
 use zelazo::app::{Key, Modifiers};
 
 use crate::{
-    chooser::{CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_FILTER, CHOOSER_PICKED, ChooseMode, Chooser},
+    chooser::{
+        CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_FILTER, CHOOSER_NEW_FOLDER, CHOOSER_PICKED, ChooseMode, Chooser,
+    },
     chooser_save::CHOOSER_NOTE,
     model::Msg,
     tests::{fixture, harness_with},
@@ -58,6 +60,15 @@ fn a_folder_chooser_picks_the_folder_shown_and_ignores_files() {
         h.is_enabled(CHOOSER_ACCEPT).unwrap(),
         "the folder shown is the choice when nothing is selected"
     );
+    h.click(CHOOSER_NEW_FOLDER).unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::NewFolder),
+        "a folder chooser can make a folder"
+    );
+    h.send(Msg::DialogCancel);
+    h.settle();
     h.click_times("t0-row-1", 2).unwrap();
     h.settle();
     assert!(!h.take_quit(), "opening a file does not choose it");
