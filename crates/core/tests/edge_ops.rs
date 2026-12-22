@@ -173,7 +173,7 @@ fn overwriting_a_name_at_the_length_limit_replaces_it() {
         let out = with(&[src.join(&long)], &dest, op, &Conflict::Overwrite);
         assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{op:?}: {out:?}");
         assert_eq!(fs::read(dest.join(&long)).unwrap(), b"new", "{op:?}");
-        assert_eq!(names(&dest), [long.clone()], "{op:?}: a temporary file stayed");
+        assert_eq!(names(&dest), std::slice::from_ref(&long), "{op:?}: a temporary file stayed");
     }
 }
 
