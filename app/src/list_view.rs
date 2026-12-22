@@ -451,7 +451,7 @@ impl FileManager {
         )
     }
 
-    fn cell_text(&self, column: Column, entry: &FileEntry) -> String {
+    pub(crate) fn cell_text(&self, column: Column, entry: &FileEntry) -> String {
         match column {
             Column::Starred => String::new(),
             Column::Size if entry.is_dir() => self.folder_size_text(entry),

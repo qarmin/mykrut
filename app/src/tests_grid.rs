@@ -304,3 +304,43 @@ fn zooming_the_list_scales_only_the_list_text() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_grid_caption_chosen_in_the_settings_shows_under_each_name_and_makes_the_cells_taller() {
+    let dir = fixture("grid-caption");
+    fs::write(dir.join("sub/one"), b"").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SetViewMode(ViewMode::Grid));
+    h.settle();
+    let index = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        h.app().tab().entries().position(|e| e.name() == name).unwrap()
+    };
+    let (sub, file) = (index(&h, "sub"), index(&h, "a.txt"));
+    let plain = h.rect(format!("t0-cell-{file}").as_str()).unwrap();
+    h.rect(format!("t0-cell-{file}-caption").as_str()).unwrap_err();
+
+    h.send(Msg::OpenSettings);
+    h.click("set-pages-tab-1").unwrap();
+    h.click("set-grid-caption-1").unwrap();
+    assert_eq!(h.app().behavior.grid_caption, crate::grid_caption::GridCaption::Size);
+    h.send(Msg::CloseSettings);
+    wait_for(&mut h, "folder counts", |app| app.counts_pending() == 0);
+    h.settle();
+    assert_eq!(
+        h.text(format!("t0-cell-{sub}-caption").as_str()).as_deref(),
+        Some("1 item")
+    );
+    assert_eq!(
+        h.text(format!("t0-cell-{file}-caption").as_str()).as_deref(),
+        Some("5 B")
+    );
+    let taller = h.rect(format!("t0-cell-{file}").as_str()).unwrap();
+    assert!(taller.height > plain.height, "{taller:?} vs {plain:?}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::SetViewMode(ViewMode::Compact));
+    h.settle();
+    h.rect(format!("t0-cell-{file}-caption").as_str()).unwrap_err();
+    h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Nothing));
+    fs::remove_dir_all(&dir).unwrap();
+}

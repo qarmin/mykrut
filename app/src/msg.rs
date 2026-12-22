@@ -314,6 +314,7 @@ pub enum Msg {
     /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),
+    SetGridCaption(crate::grid_caption::GridCaption),
     /// Right click on the label of the tab at this index.
     TabMenu(f32, f32, usize),
     /// Media facts of the file shown in the details pane, `(label, value)` already translated.

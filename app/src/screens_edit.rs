@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the list in place: names edited under their row, expanded folders.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions.
 
 use crate::{
     model::Msg,
@@ -9,6 +9,7 @@ pub mod id {
     pub const RENAME_GRID: &str = "rename-grid";
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
     pub const LIST_EXPANDED: &str = "list-expanded";
+    pub const GRID_CAPTIONS: &str = "grid-captions";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -52,6 +53,16 @@ pub const EDIT_SCREENS: &[Screen] = &[
             if let Some(inner) = inner {
                 select(h, &[inner.as_str()]);
             }
+        },
+    },
+    Screen {
+        id: id::GRID_CAPTIONS,
+        about: "the home folder in the grid with the Size caption: item counts under folders, sizes under files",
+        build: |h, home| {
+            with_selection(h, home, &["projects"]);
+            h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Size));
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+            h.wait_until(crate::screens::WAIT, |app| app.counts_pending() == 0);
         },
     },
 ];

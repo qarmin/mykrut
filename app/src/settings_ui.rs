@@ -11,6 +11,7 @@ use crate::{
     columns::Column,
     dialogs::dismissable,
     dir_counts::Reach,
+    grid_caption::GridCaption,
     i18n::{LanguageChoice, tr},
     icons::IconStyle,
     model::{FileManager, Msg},
@@ -283,6 +284,16 @@ impl FileManager {
             more_columns,
             label("set-item-title", tr("Grid item size")),
             item,
+            label("set-caption-title", tr("Captions in the grid")),
+            radio_group(
+                cx,
+                "set-grid-caption",
+                tr("Captions in the grid"),
+                GridCaption::ALL.map(GridCaption::label),
+                GridCaption::ALL.iter().position(|c| *c == self.behavior.grid_caption),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetGridCaption(GridCaption::ALL.get(i).copied().unwrap_or_default())),
             label("set-thumb-title", tr("Thumbnail size (px)")),
             thumbs,
             muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),

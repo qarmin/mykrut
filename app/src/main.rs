@@ -27,6 +27,7 @@ mod folder_pick_view;
 mod folder_with;
 mod format_util;
 mod fs_atomic;
+mod grid_caption;
 mod grid_view;
 mod i18n;
 mod icon_files;

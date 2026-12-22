@@ -414,6 +414,7 @@ impl FileManager {
             | Msg::SetFoldersFirst(_)
             | Msg::SetTyping(_)
             | Msg::SetExpandable(_)
+            | Msg::SetGridCaption(_)
             | Msg::RowClick(_) => {
                 return self.apply_behavior(&msg);
             }

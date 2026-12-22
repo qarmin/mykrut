@@ -1,3 +1,4 @@
+use mykrut_core::FileEntry;
 use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{
@@ -22,6 +23,10 @@ pub fn grid_key(ti: usize) -> String {
 }
 const CELL_PAD: f32 = 8.0;
 const LABEL_HEIGHT: f32 = 34.0;
+/// One line of caption text under the name.
+const CAPTION_HEIGHT: f32 = 20.0;
+/// Room for the cell's gap between the name and the caption.
+const CAPTION_GAP: f32 = 4.0;
 /// Empty space above and below a cell, so a click between two rows lands on the background.
 const ROW_GAP: f32 = 4.0;
 /// Width of a cell of the compact view: an icon and a name beside it.
@@ -35,13 +40,16 @@ pub struct Cells {
     /// Side of the picture square.
     pub art: u32,
     pub compact: bool,
+    /// A caption line under the name (never in the compact view).
+    pub caption: bool,
 }
 
 impl Cells {
-    pub fn grid(item: u32) -> Self {
+    pub fn grid(item: u32, caption: bool) -> Self {
         Self {
             art: item,
             compact: false,
+            caption,
         }
     }
 
@@ -50,6 +58,7 @@ impl Cells {
         Self {
             art: (row_px - 2.0 * COMPACT_PAD).max(12.0) as u32,
             compact: true,
+            caption: false,
         }
     }
 
@@ -66,7 +75,15 @@ impl Cells {
         if self.compact {
             self.art as f32 + 2.0 * COMPACT_PAD
         } else {
-            self.art as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD
+            self.art as f32 + LABEL_HEIGHT + 2.0 * CELL_PAD + self.caption_height()
+        }
+    }
+
+    fn caption_height(self) -> f32 {
+        if self.caption {
+            CAPTION_HEIGHT + CAPTION_GAP
+        } else {
+            0.0
         }
     }
 
@@ -106,6 +123,7 @@ impl FileManager {
         Cells::grid(
             cx.viewport(&grid_key(ti))
                 .map_or(self.item_size, |s| fitted_item(s.width, self.item_size)),
+            self.behavior.grid_caption.column().is_some(),
         )
     }
 
@@ -164,6 +182,27 @@ impl FileManager {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),
         }
+    }
+
+    fn grid_caption(&self, pre: &str, index: usize, entry: &FileEntry, cells: Cells) -> Option<Element<Msg>> {
+        let column = self.behavior.grid_caption.column().filter(|_| cells.caption)?;
+        Some(
+            Element::text(format!("{pre}cell-{index}-caption"), self.cell_text(column, entry))
+                .layout(LayoutStyle {
+                    size: Size {
+                        width: Dimension::Px(cells.art as f32),
+                        height: Dimension::Px(CAPTION_HEIGHT),
+                    },
+                    shrink: 0.0,
+                    ..LayoutStyle::default()
+                })
+                .style(Style {
+                    foreground: Some(Token::new(color::ON_SURFACE_MUTED)),
+                    ..Style::default()
+                        .text_align(TextAlign::Center)
+                        .text_overflow(TextOverflow::Ellipsis)
+                }),
+        )
     }
 
     fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, cells: Cells) -> Element<Msg> {
@@ -358,6 +397,7 @@ impl FileManager {
             ))
             .child(frame.child(art))
             .child(label)
+            .with_children(self.grid_caption(&pre, index, entry, cells))
             .with_children(
                 (self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())),
             );
