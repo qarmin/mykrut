@@ -17,11 +17,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 mod data;
 mod folder;
 mod moving;
+mod prescan;
 mod quick_move;
 mod run_state;
 mod space;
@@ -31,6 +32,8 @@ mod tests;
 pub(crate) mod tree;
 mod xattrs;
 
+pub use prescan::prescan;
+use prescan::{Totals, counted_len, prescan_counting};
 use run_state::RunState;
 
 use crate::file_ops::FileOpError;
@@ -178,78 +181,6 @@ fn long_ago() -> Instant {
         .unwrap_or_else(Instant::now)
 }
 
-/// What an entry (from its `lstat`) adds to the totals as one item, the bytes it copies: the copy counts every regular
-/// file and symlink as done (a link with no bytes) and refuses special files, so the totals count the same.
-fn counted_len(is_file: bool, is_symlink: bool, len: u64) -> Option<u64> {
-    if is_file {
-        Some(len)
-    } else if is_symlink {
-        Some(0)
-    } else {
-        None
-    }
-}
-
-/// Pre-scan: walk every source path recursively to compute totals.
-/// Returns (`files_total`, `bytes_total`). Respects `cancel`.
-///
-/// Unreadable entries (permission denied, races, etc.) are skipped and logged
-/// rather than aborting the scan - the totals are only used to drive the
-/// progress bar, and the copy phase reports per-item failures itself. A single
-/// unreadable sub-directory must not turn the whole copy into a no-op.
-pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
-    prescan_counting(srcs, cancel, |_, _, _| {})
-}
-
-/// [`prescan`] that tells `counted(path, files, bytes)` the totals so far after every file it counts, so a walk of a
-/// huge tree on a cold cache shows that it is working.
-fn prescan_counting(srcs: &[PathBuf], cancel: &CancelFlag, mut counted: impl FnMut(&Path, u64, u64)) -> (u64, u64) {
-    let mut files = 0u64;
-    let mut bytes = 0u64;
-    for src in srcs {
-        if cancel.is_cancelled() {
-            return (files, bytes);
-        }
-        let meta = match std::fs::symlink_metadata(src) {
-            Ok(m) => m,
-            Err(err) => {
-                warn!(path = %src.display(), ?err, "prescan: skipping unreadable source");
-                continue;
-            }
-        };
-        let ft = meta.file_type();
-        if ft.is_dir() && !ft.is_symlink() {
-            for entry in walkdir::WalkDir::new(src).follow_links(false) {
-                if cancel.is_cancelled() {
-                    return (files, bytes);
-                }
-                let entry = match entry {
-                    Ok(e) => e,
-                    Err(err) => {
-                        debug!(?err, "prescan: skipping unreadable entry");
-                        continue;
-                    }
-                };
-                match entry.metadata() {
-                    Ok(m) => {
-                        if let Some(len) = counted_len(m.is_file(), m.is_symlink(), m.len()) {
-                            files += 1;
-                            bytes += len;
-                            counted(entry.path(), files, bytes);
-                        }
-                    }
-                    Err(err) => debug!(?err, "prescan: metadata read failed"),
-                }
-            }
-        } else if let Some(len) = counted_len(meta.is_file(), meta.is_symlink(), meta.len()) {
-            files += 1;
-            bytes += len;
-            counted(src, files, bytes);
-        }
-    }
-    (files, bytes)
-}
-
 /// A folder copied into itself or one of its subfolders would recurse until the path is too long (or the stack
 /// overflows); a move there cannot work either.
 fn refuse_into_itself(src: &Path, dest_dir: &Path) -> Result<(), FileOpError> {
@@ -378,7 +309,7 @@ where
     };
     let mut emitter = ProgressEmitter::new(on_progress);
     // while counting, nothing is done yet and the totals grow: the UI shows the walk instead of a frozen 0 of 0
-    let (files_total, bytes_total) = prescan_counting(&rest, cancel, |path, files, bytes| {
+    let totals = prescan_counting(&rest, cancel, |path, files, bytes| {
         emitter.maybe_emit(false, || Progress {
             op,
             current: path.to_path_buf(),
@@ -388,6 +319,11 @@ where
             bytes_total: bytes,
         });
     });
+    let Totals {
+        files: files_total,
+        bytes: bytes_total,
+        ..
+    } = totals;
     info!(
         files_total,
         bytes_total,
@@ -396,7 +332,7 @@ where
         "copy/move begin"
     );
 
-    if let Some((needed, free)) = space::shortfall(&rest, dest_dir, op, bytes_total, cancel) {
+    if let Some((needed, free)) = space::shortfall(&rest, dest_dir, op, totals, cancel) {
         warn!(needed, free, dest = %dest_dir.display(), "not enough space");
         return CopyOutcome {
             succeeded: 0,
