@@ -118,7 +118,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Drop from other applications | yes | yes | yes | yes, files dropped in are copied into the folder |
 | Keys at the drop choose the action | yes, Ctrl copies, Shift moves, Alt asks | yes, Ctrl copies, Shift moves, Ctrl+Shift links (GTK), Alt asks | to confirm | yes, Ctrl copies, Shift moves, Ctrl+Shift makes "Link to NAME" links, Alt opens a menu at the pointer (Copy here, Move here, Link here, Cancel); the ghost and the status line name the action while dragging; no key moves on the same device and copies across devices |
 | Drag out to other applications | yes | yes | yes | partial, selected files dragged past the window edge go on as a system drag (copy offered first, Shift offers move, Ctrl+Shift link; a move done by the receiver reloads the folder); X11 and XWayland only, on a native Wayland window the drag stays inside |
-| Drag ghost, spring-loaded folders | yes | yes, folders open while hovering | partial, drag icon; spring loading to confirm | yes, a label with the item count follows the pointer anywhere in the window; a folder or tab label the files rest on for 0.7 s opens, and the opened folder takes the files on its background too |
+| Drag ghost, spring-loaded folders | yes | yes, folders open while hovering | partial, drag icon; spring loading to confirm | yes, a label with the first item's icon and its name (the item count for several) follows the pointer anywhere in the window; a folder or tab label the files rest on for 0.7 s opens, and the opened folder takes the files on its background too |
 
 ## Thumbnails and preview
 

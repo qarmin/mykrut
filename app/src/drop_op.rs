@@ -79,6 +79,18 @@ impl DropOp {
     }
 
     /// The label of the ghost that follows the pointer.
+    /// The ghost's text for one dragged item, named like Nautilus names a single dragged file.
+    pub fn ghost_label_one(self, name: &str) -> String {
+        let template = match self {
+            Self::Auto => return name.to_owned(),
+            Self::Copy => "Copy {name}",
+            Self::Move => "Move {name}",
+            Self::Link => "Link {name}",
+            Self::Ask => "Choose for {name}",
+        };
+        crate::i18n::trf(template, &[("name", name)])
+    }
+
     pub fn ghost_label(self, count: usize) -> String {
         let n = count as u64;
         match self {

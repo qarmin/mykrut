@@ -2,7 +2,10 @@
 
 use zelazo::{
     app::{DragMove, Element, Task},
-    ir::{BORDER_WIDTH, Dimension, Edges, Layer, LayoutStyle, Position, Size, Style, Token, tokens::color},
+    ir::{
+        Align, BORDER_WIDTH, Dimension, Edges, FlexDirection, Layer, LayoutStyle, Position, Size, Style, Token,
+        tokens::color,
+    },
 };
 
 use crate::{
@@ -14,6 +17,10 @@ use crate::{
 const GHOST_OFFSET: f32 = 14.0;
 const GHOST_PAD_X: f32 = 8.0;
 const GHOST_PAD_Y: f32 = 3.0;
+const GHOST_GAP: f32 = 6.0;
+const GHOST_ICON: u32 = 16;
+/// A long dragged name ends in an ellipsis instead of stretching the label across the window.
+const GHOST_MAX_WIDTH: f32 = 320.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BandLayout {
@@ -184,7 +191,7 @@ pub fn outline(band: &Band, pane_w: f32) -> Element<Msg> {
 }
 
 /// A label with the number of dragged items next to the pointer, a child of the scrolling list like the outline.
-pub fn ghost(at: (f32, f32), text: String) -> Element<Msg> {
+pub fn ghost(at: (f32, f32), icon: Option<Element<Msg>>, text: String) -> Element<Msg> {
     Element::container("drag-ghost")
         .layout(LayoutStyle {
             position: Position::Absolute,
@@ -195,6 +202,13 @@ pub fn ghost(at: (f32, f32), text: String) -> Element<Msg> {
                 bottom: None,
             },
             padding: Edges::symmetric(GHOST_PAD_Y, GHOST_PAD_X),
+            direction: FlexDirection::Row,
+            align_items: Align::Center,
+            gap: GHOST_GAP,
+            max_size: Size {
+                width: Dimension::Px(GHOST_MAX_WIDTH),
+                height: Dimension::Auto,
+            },
             ..LayoutStyle::default()
         })
         .style(Style {
@@ -204,14 +218,30 @@ pub fn ghost(at: (f32, f32), text: String) -> Element<Msg> {
         })
         // Above the panes and unclipped, so the label follows the pointer over the sidebar and the other pane too.
         .layer(Layer::Drag)
-        .child(Element::text("drag-ghost-label", text))
+        .with_children(icon)
+        .child(Element::text("drag-ghost-label", text).ellipsis())
 }
 
 impl FileManager {
     /// The ghost of the files being dragged out of pane `ti`, when they are.
     pub(crate) fn drag_ghost_for(&self, ti: usize) -> Option<Element<Msg>> {
         let at = self.drag_ghost.filter(|_| self.drag_files && ti == self.active)?;
-        Some(ghost(at, self.drag_op.ghost_label(self.drag_paths.len())))
+        let tab = self.tab_at(ti);
+        let first = self
+            .drag_paths
+            .first()
+            .and_then(|path| tab.entries().find(|e| &e.path == path));
+        let icon = first.map(|entry| {
+            let starred = self.starred.contains(&entry.path);
+            crate::icons::for_entry("drag-ghost-icon", entry, GHOST_ICON, starred)
+        });
+        let text = match (self.drag_paths.as_slice(), first) {
+            ([_], Some(entry)) => self
+                .drag_op
+                .ghost_label_one(&crate::format_util::display_name(entry.name())),
+            _ => self.drag_op.ghost_label(self.drag_paths.len()),
+        };
+        Some(ghost(at, icon, text))
     }
 
     pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {

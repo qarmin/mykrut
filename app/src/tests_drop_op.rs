@@ -45,7 +45,7 @@ fn ctrl_held_at_the_drop_copies_instead_of_moving() {
     let mut h = harness(&dir);
     let note = drag_holding(&mut h, "a.txt", "sub", Modifiers::CTRL);
     assert!(
-        note.contains("Copying 1 item") && note.ends_with("| Copy 1 item"),
+        note.contains("Copying 1 item") && note.ends_with("| Copy a.txt"),
         "{note}"
     );
     wait_for(&mut h, "copy", |app| {
@@ -67,7 +67,7 @@ fn ctrl_and_shift_held_at_the_drop_make_a_link_in_the_folder() {
     };
     let note = drag_holding(&mut h, "a.txt", "sub", both);
     assert!(
-        note.contains("Linking 1 item") && note.ends_with("| Link 1 item"),
+        note.contains("Linking 1 item") && note.ends_with("| Link a.txt"),
         "{note}"
     );
     wait_for(&mut h, "link", |_| link.symlink_metadata().is_ok());
@@ -86,7 +86,7 @@ fn alt_held_at_the_drop_asks_in_a_menu_at_the_pointer_and_the_pick_acts() {
     let to = h.rect(format!("t0-row-{folder}").as_str()).unwrap();
     let note = drag_holding(&mut h, "a.txt", "sub", Modifiers::ALT);
     assert!(
-        note.contains("release to choose") && note.ends_with("| Choose for 1 item"),
+        note.contains("release to choose") && note.ends_with("| Choose for a.txt"),
         "{note}"
     );
     let menu = h.rect("context-menu").unwrap();

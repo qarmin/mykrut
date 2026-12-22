@@ -481,6 +481,10 @@
 "Servers announced on this network. Click one to connect." = "Serwery ogłaszane w tej sieci. Kliknij jeden, aby się połączyć."
 
 "{time} left" = "zostało {time}"
+"Copy {name}" = "Kopiuj {name}"
+"Move {name}" = "Przenieś {name}"
+"Link {name}" = "Dowiąż {name}"
+"Choose for {name}" = "Wybierz dla {name}"
 "(some contents unreadable)" = "(części zawartości nie można odczytać)"
 "{h} h {m} min" = "{h} godz. {m} min"
 
