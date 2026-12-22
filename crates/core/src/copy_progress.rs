@@ -20,6 +20,7 @@ use std::{
 use tracing::{debug, info, warn};
 
 mod data;
+mod folder;
 mod quick_move;
 mod run_state;
 mod space;

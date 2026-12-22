@@ -12,6 +12,7 @@ use tracing::{debug, warn};
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     data::COPY_CHUNK,
+    folder::{Folder, Step},
     tree::{HardLinks, first_mount_point, removable, remove_recursive, remove_tree_forcing_own_folders},
     xattrs,
 };
@@ -111,9 +112,22 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         dest: &Path,
         emitter: &mut ProgressEmitter<F>,
     ) -> Result<Option<PathBuf>, FileOpError> {
+        match self.copy_entry_step(src, dest, emitter)? {
+            Step::Done(dest) => Ok(dest),
+            Step::Folder(folder) => Ok(Some(self.copy_folder(folder, emitter))),
+        }
+    }
+
+    /// [`Self::copy_entry`] that hands a folder back once it is created, for the caller to fill.
+    pub(super) fn copy_entry_step<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        dest: &Path,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Step, FileOpError> {
         self.wait_if_paused();
         if self.cancel.is_cancelled() {
-            return Ok(None);
+            return Ok(Step::Done(None));
         }
         let meta = std::fs::symlink_metadata(src)?;
         let ft = meta.file_type();
@@ -129,7 +143,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let target = if dest_meta.is_some() && !merge_dirs {
             match self.resolve_dest(dest, same_entry, ft.is_dir())? {
                 Some(t) => t,
-                None => return Ok(None),
+                None => return Ok(Step::Done(None)),
             }
         } else {
             Target {
@@ -137,7 +151,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 replace: false,
             }
         };
-        self.copy_to(src, &meta, &target, emitter)
+        self.copy_to_step(src, &meta, &target, emitter)
     }
 
     /// Copies `src` to an already resolved destination. A replaced file is written under a temporary name first and
@@ -149,6 +163,19 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         target: &Target,
         emitter: &mut ProgressEmitter<F>,
     ) -> Result<Option<PathBuf>, FileOpError> {
+        match self.copy_to_step(src, meta, target, emitter)? {
+            Step::Done(dest) => Ok(dest),
+            Step::Folder(folder) => Ok(Some(self.copy_folder(folder, emitter))),
+        }
+    }
+
+    fn copy_to_step<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        meta: &Metadata,
+        target: &Target,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Step, FileOpError> {
         refuse_special(src, meta)?;
         let ft = meta.file_type();
         let dest = target.path.as_path();
@@ -167,7 +194,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             self.files_done += 1;
             self.emit(emitter, src, false);
-            return Ok(Some(dest.to_path_buf()));
+            return Ok(Step::Done(Some(dest.to_path_buf())));
         }
 
         if ft.is_dir() {
@@ -176,38 +203,14 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && dest.is_dir() => false,
                 Err(e) => return Err(creation_error(e, dest)),
             };
-            for entry in std::fs::read_dir(src)? {
-                let entry = match entry {
-                    Ok(e) => e,
-                    Err(err) => {
-                        warn!(dir = %src.display(), ?err, "skip unreadable child");
-                        self.errors.push(CopyError {
-                            path: src.to_path_buf(),
-                            message: err.to_string(),
-                        });
-                        continue;
-                    }
-                };
-                let child_src = entry.path();
-                let child_dest = dest.join(entry.file_name());
-                if self.cancel.is_cancelled() {
-                    return Ok(Some(dest.to_path_buf()));
-                }
-                // Record the failure and keep going with the siblings instead
-                // of aborting the whole directory on the first bad child.
-                if let Err(err) = self.copy_entry(&child_src, &child_dest, emitter) {
-                    warn!(path = %child_src.display(), ?err, "skip");
-                    self.errors.push(CopyError {
-                        path: child_src,
-                        message: err.to_string(),
-                    });
-                }
-            }
-            // after the children, so a read-only source folder does not refuse them; a merged folder keeps its own
-            if created {
-                keep_folder_metadata(src, dest, meta);
-            }
-            return Ok(Some(dest.to_path_buf()));
+            let children = self.children_of(src)?;
+            return Ok(Step::Folder(Box::new(Folder {
+                src: src.to_path_buf(),
+                dest: dest.to_path_buf(),
+                meta: meta.clone(),
+                created,
+                children,
+            })));
         }
 
         if self.max_file_len.is_some_and(|max| meta.len() > max) {
@@ -217,7 +220,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             self.bytes_done += meta.len();
         } else {
             if !self.copy_file_chunked(src, write_to, meta, emitter)? {
-                return Ok(None);
+                return Ok(Step::Done(None));
             }
             self.hard_links.remember(meta, dest);
         }
@@ -227,7 +230,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         self.files_done += 1;
         // a burst of small files stays within the throttle (one message each would flood the UI), a large one shows
         self.emit(emitter, src, meta.len() >= COPY_CHUNK);
-        Ok(Some(dest.to_path_buf()))
+        Ok(Step::Done(Some(dest.to_path_buf())))
     }
 
     /// Copies the data in chunks (see `data.rs`). Returns `false` when cancelled; the partial file is
@@ -477,7 +480,7 @@ fn renamed_in_place(dest: &Path, name: &std::ffi::OsStr) -> Result<PathBuf, File
 
 /// Best effort, like `cp -p`: times and extended attributes first, since the source's mode may forbid opening the
 /// folder or writing its attributes.
-fn keep_folder_metadata(src: &Path, dest: &Path, meta: &Metadata) {
+pub(super) fn keep_folder_metadata(src: &Path, dest: &Path, meta: &Metadata) {
     if let Ok(dir) = std::fs::File::open(dest) {
         if let Ok(src_dir) = std::fs::File::open(src) {
             xattrs::copy(&src_dir, &dir);

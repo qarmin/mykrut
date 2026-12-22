@@ -1,0 +1,93 @@
+//! Filling a copied folder with a loop over an explicit stack instead of a recursion per level: a folder nested a
+//! few thousand levels deep overflowed the 2 MiB stack of the app's transfer thread and aborted the whole app.
+//! Each level keeps its child names rather than an open directory handle, so depth does not run into the open file
+//! limit either.
+
+use std::{
+    ffi::OsString,
+    fs::Metadata,
+    path::{Path, PathBuf},
+};
+
+use tracing::warn;
+
+use super::{
+    Conflict, CopyError, Progress, ProgressEmitter,
+    run_state::{RunState, keep_folder_metadata},
+};
+use crate::file_ops::FileOpError;
+
+/// What one step of a copy left: a finished entry (`None` when skipped or cancelled) or a created folder whose
+/// children are still to copy.
+pub(super) enum Step {
+    Done(Option<PathBuf>),
+    Folder(Box<Folder>),
+}
+
+pub(super) struct Folder {
+    pub(super) src: PathBuf,
+    pub(super) dest: PathBuf,
+    pub(super) meta: Metadata,
+    /// False when the copy merges into a folder that was there, which keeps its own metadata.
+    pub(super) created: bool,
+    pub(super) children: std::vec::IntoIter<OsString>,
+}
+
+impl<R: FnMut(&Path) -> Conflict> RunState<R> {
+    /// The names in `src`; an unreadable entry is recorded and left out.
+    pub(super) fn children_of(&mut self, src: &Path) -> Result<std::vec::IntoIter<OsString>, FileOpError> {
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(src)? {
+            match entry {
+                Ok(entry) => names.push(entry.file_name()),
+                Err(err) => {
+                    warn!(dir = %src.display(), ?err, "skip unreadable child");
+                    self.errors.push(CopyError {
+                        path: src.to_path_buf(),
+                        message: err.to_string(),
+                    });
+                }
+            }
+        }
+        Ok(names.into_iter())
+    }
+
+    /// Copies the children of `top` and of every folder below it; a failed child is recorded and its siblings go on.
+    /// Returns the destination of `top`, also when cancelled part way.
+    pub(super) fn copy_folder<F: FnMut(Progress)>(
+        &mut self,
+        top: Box<Folder>,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> PathBuf {
+        let top_dest = top.dest.clone();
+        let mut stack = vec![top];
+        while let Some(folder) = stack.last_mut() {
+            if self.cancel.is_cancelled() {
+                break;
+            }
+            let Some(name) = folder.children.next() else {
+                if let Some(done) = stack.pop()
+                    && done.created
+                {
+                    // after the children, so a read-only source folder does not refuse them
+                    keep_folder_metadata(&done.src, &done.dest, &done.meta);
+                }
+                continue;
+            };
+            let child_src = folder.src.join(&name);
+            let child_dest = folder.dest.join(&name);
+            match self.copy_entry_step(&child_src, &child_dest, emitter) {
+                Ok(Step::Folder(child)) => stack.push(child),
+                Ok(Step::Done(_)) => {}
+                Err(err) => {
+                    warn!(path = %child_src.display(), ?err, "skip");
+                    self.errors.push(CopyError {
+                        path: child_src,
+                        message: err.to_string(),
+                    });
+                }
+            }
+        }
+        top_dest
+    }
+}
