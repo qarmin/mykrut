@@ -1,0 +1,273 @@
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-22 07:49:51.542037287 +0100
++++ b/Cargo.toml	2026-12-22 07:49:51.562670172 +0100
+@@ -39,14 +39,6 @@
+ name = "hayro_interpret"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "extract_html"
+-path = "examples/extract_html.rs"
+-
+-[[example]]
+-name = "extract_images"
+-path = "examples/extract_images.rs"
+-
+ [dependencies.bitflags]
+ version = "2.10"
+ 
+@@ -74,9 +66,9 @@
+ [dependencies.kurbo]
+ version = "0.13.0"
+ 
+-[dependencies.moxcms]
+-version = "0.8.1"
+-features = ["in_place"]
++[dependencies.imagia]
++version = "0.3"
++default-features = false
+ 
+ [dependencies.rustc-hash]
+ version = "2"
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/color/icc.rs b/src/color/icc.rs
+--- a/src/color/icc.rs	2026-12-22 07:49:51.545738368 +0100
++++ b/src/color/icc.rs	2026-12-22 07:49:51.646563872 +0100
+@@ -1,20 +1,16 @@
+ use super::{ToLuma, ToRgb};
+-use moxcms::{
+-    ColorProfile, DataColorSpace, InPlaceTransformExecutor, Layout, Transform8BitExecutor,
+-    TransformOptions,
+-};
++use imagia::SrgbTransform;
+ use std::fmt::{Debug, Formatter};
+-use std::sync::{Arc, OnceLock};
++use std::sync::{Arc, LazyLock};
++
++const SRGB_MARKER: &[u8] = b"sRGB";
++const LAB_SIGNATURE: &[u8] = b"Lab ";
+ 
+ struct ICCColorRepr {
+     number_components: usize,
+     is_srgb: bool,
+     is_lab: bool,
+-    src_profile: Option<ColorProfile>,
+-    src_layout: Layout,
+-    transform_u8: OnceLock<Option<Arc<Transform8BitExecutor>>>,
+-    transform_in_place_u8: Option<Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>>,
+-    transform_in_place_luma_u8: Option<Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>>,
++    transform: SrgbTransform,
+ }
+ 
+ #[derive(Clone)]
+@@ -28,80 +24,37 @@
+ 
+ impl ICCProfile {
+     pub(super) fn new(profile: &[u8], number_components: usize) -> Option<Self> {
+-        let src_profile = ColorProfile::new_from_slice(profile).ok()?;
+-
+-        const SRGB_MARKER: &[u8] = b"sRGB";
++        let is_srgb = profile.get(52..56) == Some(SRGB_MARKER);
++        let is_lab = profile.get(16..20) == Some(LAB_SIGNATURE);
++        if is_lab {
++            return (number_components == 3).then(Self::lab);
++        }
++        let transform = SrgbTransform::new(profile).ok()?;
++        Self::from_transform(transform, is_srgb, number_components)
++    }
+ 
+-        let is_srgb = profile
+-            .get(52..56)
+-            .map(|device_model| device_model == SRGB_MARKER)
+-            .unwrap_or(false);
+-        Self::new_from_src_profile(src_profile, is_srgb, number_components)
+-    }
+-
+-    pub(super) fn new_from_src_profile(
+-        src_profile: ColorProfile,
+-        is_srgb: bool,
+-        number_components: usize,
+-    ) -> Option<Self> {
+-        let is_lab = src_profile.color_space == DataColorSpace::Lab;
+-        let src_layout = match number_components {
+-            1 => Layout::Gray,
+-            3 => Layout::Rgb,
+-            4 => Layout::Rgba,
+-            _ => {
+-                return None;
+-            }
+-        };
+-
+-        let dest_profile = ColorProfile::new_srgb();
+-        let transform_in_place_luma_u8 = if src_layout == Layout::Gray {
+-            let mut dest_luma_profile = ColorProfile::new_gray_with_gamma(1.0);
+-            dest_luma_profile.gray_trc = dest_profile.red_trc.clone();
+-            src_profile
+-                .create_in_place_transform_8bit(
+-                    src_layout,
+-                    &dest_luma_profile,
+-                    TransformOptions::default(),
+-                )
+-                .ok()
+-        } else {
+-            None
+-        };
+-        let transform_in_place_u8 = if src_layout == Layout::Rgb {
+-            src_profile
+-                .create_in_place_transform_8bit(
+-                    src_layout,
+-                    &dest_profile,
+-                    TransformOptions::default(),
+-                )
+-                .ok()
+-        } else {
+-            None
+-        };
+-        let (src_profile, transform_u8) = if transform_in_place_u8.is_some() {
+-            (Some(src_profile), OnceLock::new())
+-        } else {
+-            let transform_u8 = src_profile
+-                .create_transform_8bit(
+-                    src_layout,
+-                    &dest_profile,
+-                    Layout::Rgb,
+-                    TransformOptions::default(),
+-                )
+-                .ok()?;
+-            (None, OnceLock::from(Some(transform_u8)))
+-        };
++    /// The PDF `Lab` colour space; the white point is not applied (moxcms ignored it for the Lab profile as well).
++    pub(super) fn lab() -> Self {
++        static LAB: LazyLock<ICCProfile> = LazyLock::new(|| {
++            ICCProfile(Arc::new(ICCColorRepr {
++                number_components: 3,
++                is_srgb: false,
++                is_lab: true,
++                transform: SrgbTransform::lab(),
++            }))
++        });
++        LAB.clone()
++    }
+ 
++    fn from_transform(transform: SrgbTransform, is_srgb: bool, number_components: usize) -> Option<Self> {
++        if transform.channels() != number_components {
++            return None;
++        }
+         Some(Self(Arc::new(ICCColorRepr {
+             number_components,
+             is_srgb,
+-            is_lab,
+-            src_profile,
+-            src_layout,
+-            transform_u8,
+-            transform_in_place_u8,
+-            transform_in_place_luma_u8,
++            is_lab: false,
++            transform,
+         })))
+     }
+ 
+@@ -116,44 +69,23 @@
+     pub(super) fn is_lab(&self) -> bool {
+         self.0.is_lab
+     }
+-
+-    fn transform_u8(&self) -> Option<&Arc<Transform8BitExecutor>> {
+-        self.0
+-            .transform_u8
+-            .get_or_init(|| {
+-                self.0
+-                    .src_profile
+-                    .as_ref()?
+-                    .create_transform_8bit(
+-                        self.0.src_layout,
+-                        &ColorProfile::new_srgb(),
+-                        Layout::Rgb,
+-                        TransformOptions::default(),
+-                    )
+-                    .ok()
+-            })
+-            .as_ref()
+-    }
+-
+-    fn transform_in_place_u8(
+-        &self,
+-    ) -> Option<&Arc<dyn InPlaceTransformExecutor<u8> + Send + Sync>> {
+-        self.0.transform_in_place_u8.as_ref()
+-    }
+ }
+ 
+ impl ToRgb for ICCProfile {
+     fn convert(&self, input: &[u8], output: &mut [u8]) -> Option<()> {
+-        self.transform_u8()?.transform(input, output).ok()?;
+-
++        self.0.transform.to_rgb(input, output);
+         Some(())
+     }
+ 
+     fn convert_in_place(&self, input: &mut [u8]) -> Option<()> {
+-        if !self.is_srgb() {
+-            self.transform_in_place_u8()?.transform(input).ok()?;
++        if self.is_srgb() {
++            return Some(());
+         }
+-
++        if self.number_components() != 3 {
++            return None;
++        }
++        let source = input.to_vec();
++        self.0.transform.to_rgb(&source, input);
+         Some(())
+     }
+ }
+@@ -163,13 +95,6 @@
+         if self.number_components() != 1 {
+             return None;
+         }
+-
+-        self.0
+-            .transform_in_place_luma_u8
+-            .as_ref()?
+-            .transform(input)
+-            .ok()?;
+-
+-        Some(())
++        self.0.transform.gray_in_place(input).then_some(())
+     }
+ }
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/color/lab.rs b/src/color/lab.rs
+--- a/src/color/lab.rs	2026-12-22 07:49:51.546249376 +0100
++++ b/src/color/lab.rs	2026-12-22 07:49:51.646845015 +0100
+@@ -1,8 +1,7 @@
+ use super::ToRgb;
+ use super::icc::ICCProfile;
+ use hayro_syntax::object::Dict;
+-use hayro_syntax::object::dict::keys::{BLACK_POINT, RANGE, WHITE_POINT};
+-use moxcms::{ColorProfile, Xyzd};
++use hayro_syntax::object::dict::keys::RANGE;
+ 
+ #[derive(Debug, Clone)]
+ pub(crate) struct Lab {
+@@ -12,21 +11,8 @@
+ 
+ impl Lab {
+     pub(super) fn new(dict: &Dict<'_>) -> Option<Self> {
+-        let white_point = dict.get::<[f32; 3]>(WHITE_POINT).unwrap_or([1.0, 1.0, 1.0]);
+-        let _black_point = dict.get::<[f32; 3]>(BLACK_POINT).unwrap_or([0.0, 0.0, 0.0]);
+-        let range = dict
+-            .get::<[f32; 4]>(RANGE)
+-            .unwrap_or([-100.0, 100.0, -100.0, 100.0]);
+-
+-        let mut profile =
+-            ColorProfile::new_from_slice(include_bytes!("../../assets/LAB.icc")).ok()?;
+-        profile.white_point = Xyzd::new(
+-            white_point[0] as f64,
+-            white_point[1] as f64,
+-            white_point[2] as f64,
+-        );
+-
+-        let profile = ICCProfile::new_from_src_profile(profile, false, 3)?;
++        let range = dict.get::<[f32; 4]>(RANGE).unwrap_or([-100.0, 100.0, -100.0, 100.0]);
++        let profile = ICCProfile::lab();
+ 
+         Some(Self { range, profile })
+     }

@@ -51,6 +51,8 @@ imagia = { path = "../imagia" }
 hayro = { path = "vendor/hayro" }
 # hayro-syntax 0.10 decoding DCTDecode images with imagia instead of zune-jpeg (docs/EXTERNAL_DEPS.md)
 hayro-syntax = { path = "vendor/hayro-syntax" }
+# hayro-interpret 0.10 converting ICC, DeviceCMYK and Lab colours with imagia instead of moxcms (docs/EXTERNAL_DEPS.md)
+hayro-interpret = { path = "vendor/hayro-interpret" }
 # trash 5.4.2 cutting names too long for `<name>.trashinfo` instead of failing with ENAMETOOLONG (docs/EXTERNAL_DEPS.md)
 trash = { path = "vendor/trash" }
 
