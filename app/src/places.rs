@@ -15,6 +15,9 @@ use crate::{
     view::{fill, fixed},
 };
 
+/// Keeps the eject buttons and usage bars clear of the scroll bar drawn over the right edge.
+const SCROLL_BAR_ROOM: f32 = zelazo::layout::SCROLL_BAR + 6.0;
+
 const TRASH_ICON: &str = "trash";
 const RECENT_ICON: &str = "recent";
 /// Sidebar key index of the Recent entry (places count from 0, bookmarks from 1000, servers and network near 1500).
@@ -293,6 +296,7 @@ impl FileManager {
             node.layout.size.height = Dimension::Percent(100.0);
             node.layout.shrink = 0.0;
             node.layout.overflow_y = Overflow::Scroll;
+            node.layout.padding.right = SCROLL_BAR_ROOM;
             node
         })
     }
