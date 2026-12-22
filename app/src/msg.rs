@@ -230,6 +230,7 @@ pub enum Msg {
     StartCompress,
     MakeLink,
     ToggleSidebar,
+    UndoOfferExpired,
     Quit,
     /// A middle click on a row: a folder opens in a background tab.
     MiddleClickRow(usize),

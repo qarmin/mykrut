@@ -81,6 +81,8 @@ pub struct FileManager {
     pub themed_text_size: u32,
     pub item_exact: f32,
     pub undo_stack: Vec<UndoOp>,
+    /// The status bar offers Undo for the step just recorded, for a few seconds (Nautilus' undo toast).
+    pub undo_offer: bool,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
     pub follow_system_theme: bool,
@@ -179,8 +181,10 @@ impl FileManager {
     }
 
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
+        let depth = self.undo_stack.len();
         let theme = self.apply_msg(msg);
-        Task::batch([theme, self.text_theme_task(), self.details_thumbnail()])
+        let offer = self.offer_undo(depth);
+        Task::batch([theme, self.text_theme_task(), self.details_thumbnail(), offer])
     }
 
     fn apply_msg(&mut self, msg: Msg) -> Task<Msg> {
@@ -429,7 +433,9 @@ impl FileManager {
                 return self.pump_thumbnails();
             }
             Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.apply_zoom(&msg),
-            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } => return self.apply_undo(msg),
+            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
+                return self.apply_undo(msg);
+            }
             Msg::OpenSettings
             | Msg::CloseSettings
             | Msg::SettingsPage(_)

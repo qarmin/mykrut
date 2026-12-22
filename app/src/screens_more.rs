@@ -421,6 +421,14 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::Preview(Preview::Sidebar(false)));
         },
     },
+    Screen {
+        id: id::UNDO_OFFER,
+        about: "the status bar offering to undo the rename that just finished",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::Preview(Preview::UndoOffer(home.join("notes.txt"))));
+        },
+    },
 ];
 
 /// A scripts folder in the sandbox: two scripts at the top and two in an "Images" subfolder.

@@ -248,3 +248,27 @@ fn rename_selects_the_name_without_the_extension_so_typing_keeps_it() {
     h.press_key(Key::Escape, Modifiers::NONE).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_finished_step_offers_undo_in_the_status_bar_until_it_expires() {
+    let dir = fixture("undo-offer");
+    let mut h = harness(&dir);
+    assert!(h.text(crate::undo::UNDO_OFFER_BUTTON).is_none());
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::MakeLink);
+    wait_for(&mut h, "link listed", |app| app.tab().len() == 3);
+    assert_eq!(h.text(crate::undo::UNDO_OFFER_BUTTON).as_deref(), Some("Undo create"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(crate::undo::UNDO_OFFER_BUTTON).unwrap();
+    wait_for(&mut h, "link removed", |app| app.tab().len() == 2);
+    assert!(h.text(crate::undo::UNDO_OFFER_BUTTON).is_none());
+
+    h.send(Msg::Redo);
+    wait_for(&mut h, "link back", |app| app.tab().len() == 3);
+    assert!(h.text(crate::undo::UNDO_OFFER_BUTTON).is_some());
+    h.advance(9_000);
+    h.settle();
+    assert!(h.text(crate::undo::UNDO_OFFER_BUTTON).is_none());
+    dir.join("Link to a.txt").symlink_metadata().unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -36,6 +36,8 @@ pub enum Preview {
     Sidebar(bool),
     /// Scripts from this folder instead of the user's.
     ScriptsDir(std::path::PathBuf),
+    /// A finished rename of this file, offered for undo in the status bar.
+    UndoOffer(std::path::PathBuf),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -57,6 +59,7 @@ pub mod id {
     pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
     pub const CRUMB_MENU: &str = "crumb-menu";
     pub const NO_SIDEBAR: &str = "no-sidebar";
+    pub const UNDO_OFFER: &str = "undo-offer";
     pub const NEW_FOLDER: &str = "new-folder";
     pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RECENT: &str = "recent";
@@ -538,6 +541,11 @@ impl FileManager {
             }
             Preview::ScriptsDir(dir) => self.scripts_dir = Some(dir),
             Preview::Sidebar(shown) => self.show_sidebar = shown,
+            Preview::UndoOffer(to) => {
+                let from = to.with_file_name("old name.txt");
+                self.undo_stack.push(crate::undo::UndoOp::Rename { from, to });
+                self.undo_offer = true;
+            }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);

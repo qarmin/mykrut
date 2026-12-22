@@ -86,6 +86,7 @@ impl FileManager {
             row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
             item_exact: persisted.grid_px.clamp(64, 256) as f32,
             undo_stack: Vec::new(),
+            undo_offer: false,
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
             follow_system_theme: persisted.follow_system_theme,

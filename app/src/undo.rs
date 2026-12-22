@@ -1,15 +1,23 @@
 use std::{
     io::ErrorKind,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use mykrut_core::{CancelFlag, Op, trash_io::restore_by_original};
-use zelazo::app::Task;
+use zelazo::{
+    app::{Element, Task, ViewCx},
+    widgets::button,
+};
 
 use crate::{
-    i18n::tr,
+    i18n::{tr, trf},
     model::{FileManager, Msg},
 };
+
+const UNDO_OFFER_TIMER: &str = "undo-offer";
+const UNDO_OFFER_TIME: Duration = Duration::from_secs(8);
+pub(crate) const UNDO_OFFER_BUTTON: &str = "status-undo";
 
 /// A finished file operation that can be undone and redone.
 #[derive(Clone, Debug, PartialEq)]
@@ -138,6 +146,31 @@ impl UndoOp {
 }
 
 impl FileManager {
+    /// Shows the Undo button after a message recorded a step (`depth` is the stack before it) and hides it later.
+    pub(crate) fn offer_undo(&mut self, depth: usize) -> Task<Msg> {
+        match self.undo_stack.len().cmp(&depth) {
+            std::cmp::Ordering::Greater => {
+                self.undo_offer = true;
+                Task::timer(UNDO_OFFER_TIMER, UNDO_OFFER_TIME, Msg::UndoOfferExpired)
+            }
+            std::cmp::Ordering::Less => {
+                self.undo_offer = false;
+                Task::none()
+            }
+            std::cmp::Ordering::Equal => Task::none(),
+        }
+    }
+
+    /// The status bar button of the offer; an empty slot when there is nothing to offer.
+    pub(crate) fn undo_offer_button(&self, cx: &ViewCx) -> Element<Msg> {
+        match self.undo_stack.last().filter(|_| self.undo_offer) {
+            Some(op) => button(cx, UNDO_OFFER_BUTTON, trf("Undo {step}", &[("step", tr(op.what()))]))
+                .ghost()
+                .on_press(Msg::Undo),
+            None => Element::container(UNDO_OFFER_BUTTON),
+        }
+    }
+
     pub(crate) fn record(&mut self, op: UndoOp) {
         self.follow_stars(&op, false);
         self.undo_stack.push(op);
@@ -203,6 +236,7 @@ impl FileManager {
                 }
                 return self.reload_all();
             }
+            Msg::UndoOfferExpired => self.undo_offer = false,
             Msg::Done { note, op } => {
                 self.status_note = Some(note);
                 if let Some(op) = op {
