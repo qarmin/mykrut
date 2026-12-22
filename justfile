@@ -83,13 +83,14 @@ explore-bg from='126' to='170':
     mkdir -p tmp/logs
     EXPLORE_FROM={{from}} EXPLORE_TO={{to}} setsid nohup scripts/timed.sh explore cargo test --release -p mykrut explorer_many_seeds -- --ignored > tmp/logs/explore.txt 2>&1 & echo $! > tmp/explore.pid
 
+# without --all, which would also rewrite the path dependencies ../zelazo and ../imagia
 [group('fix')]
 fmt:
-    cargo fmt --all
+    cargo fmt
 
 [group('fix')]
 fmt-check:
-    cargo fmt --all -- --check
+    cargo fmt -- --check
 
 [group('fix')]
 clippy:
