@@ -4,7 +4,7 @@
 use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{button, column, dialog, error_text, muted, progress_bar, row},
+    widgets::{ElementExt, button, column, dialog, error_text, muted, progress_bar, row, text_input},
 };
 
 use crate::{
@@ -15,6 +15,8 @@ use crate::{
     undo::UndoOp,
     view::fill,
 };
+
+const CONFLICT_NAME: &str = "conflict-name";
 
 impl FileManager {
     fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
@@ -35,7 +37,12 @@ impl FileManager {
             }
             Msg::TransferConflict(id, path) => {
                 if let Some(t) = self.transfer_mut(id) {
-                    t.conflict = Some(path);
+                    t.ask(path);
+                }
+            }
+            Msg::ConflictRenameEdited(text) => {
+                if let Some(t) = self.transfers.iter_mut().find(|t| t.conflict.is_some()) {
+                    t.rename_to = text;
                 }
             }
             Msg::ConflictAnswer(choice, remember) => {
@@ -207,7 +214,27 @@ impl FileManager {
             .as_ref()
             .and_then(|existing| existing.file_name())
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let text = format!("\"{name}\" already exists in the destination.");
+        let text = crate::i18n::trf("\"{name}\" already exists in the destination.", &[("name", &name)]);
+        let typed = transfer.rename_to.trim().to_owned();
+        let can_rename = !typed.is_empty() && typed != name && mykrut_core::validate_name(&typed).is_ok();
+        let rename = row(
+            cx,
+            "conflict-rename-row",
+            Space::Sm,
+            [
+                fill(
+                    text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
+                        .build()
+                        .on_input(Msg::ConflictRenameEdited)
+                        .on_submit(move |text| Msg::ConflictAnswer(Conflict::RenameTo(text.trim().into()), false)),
+                ),
+                button(cx, "conflict-rename", tr("Rename"))
+                    .secondary()
+                    .disabled(!can_rename)
+                    .build()
+                    .on_press(Msg::ConflictAnswer(Conflict::RenameTo(typed.into()), false)),
+            ],
+        );
         let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
             button(cx, key, label.to_owned())
                 .secondary()
@@ -244,6 +271,7 @@ impl FileManager {
                     muted("conflict-what", transfer.label.clone()).ellipsis(),
                     muted("conflict-text", text),
                     buttons,
+                    rename,
                     all,
                 ],
             ),

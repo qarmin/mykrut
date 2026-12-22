@@ -15,6 +15,8 @@
 "Properties" = "Właściwości"
 "Move tab left" = "Przesuń kartę w lewo"
 "Move tab right" = "Przesuń kartę w prawo"
+"New name" = "Nowa nazwa"
+"\"{name}\" already exists in the destination." = "\"{name}\" już istnieje w miejscu docelowym."
 "New bookmark" = "Nowa zakładka"
 "Close other tabs" = "Zamknij pozostałe karty"
 "Close tabs to the right" = "Zamknij karty po prawej"

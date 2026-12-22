@@ -90,6 +90,8 @@ pub struct Transfer {
     pub label: String,
     pub progress: ProgressView,
     pub conflict: Option<PathBuf>,
+    /// The name typed in the conflict dialog for "Rename", first a free name beside the existing item.
+    pub rename_to: String,
     pub paused: bool,
     pub meter: RateMeter,
     cancel: CancelFlag,
@@ -107,6 +109,7 @@ impl Transfer {
             label: String::new(),
             progress,
             conflict: None,
+            rename_to: String::new(),
             paused: false,
             meter: RateMeter::default(),
             cancel: CancelFlag::new(),
@@ -125,6 +128,7 @@ impl Transfer {
             label: label_of(&job.paths, &dest),
             progress: ProgressView::default(),
             conflict: None,
+            rename_to: String::new(),
             paused: false,
             meter: RateMeter::default(),
             cancel: cancel.clone(),
@@ -167,6 +171,17 @@ impl Transfer {
             let _ = write!(text, ", {} left", human_duration(left));
         }
         Some(text)
+    }
+
+    /// A conflict with `existing` waits for an answer; the rename field starts with a free name beside it.
+    pub fn ask(&mut self, existing: PathBuf) {
+        self.rename_to = match (existing.parent(), existing.file_name()) {
+            (Some(dir), Some(name)) => mykrut_core::unique_destination(dir, name)
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            _ => String::new(),
+        };
+        self.conflict = Some(existing);
     }
 
     pub fn answer(&mut self, choice: Conflict, remember: bool) {

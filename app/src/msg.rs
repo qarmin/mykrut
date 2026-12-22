@@ -132,6 +132,7 @@ pub enum Msg {
     TransferConflict(u64, PathBuf),
     TransferDone(u64, Summary),
     ConflictAnswer(Conflict, bool),
+    ConflictRenameEdited(String),
     TransferCancel(u64),
     TransferPause(u64),
     TrashSelected,

@@ -272,3 +272,34 @@ fn a_finished_step_offers_undo_in_the_status_bar_until_it_expires() {
     dir.join("Link to a.txt").symlink_metadata().unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_conflict_dialog_copies_under_a_typed_name() {
+    let (dir, dest) = dir_with_dest("conflict-rename");
+    fs::write(dest.join("a.txt"), b"old").unwrap();
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::Copy);
+    go(&mut h, &dest);
+    h.send(Msg::Paste);
+    wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
+    assert_eq!(
+        h.app().conflicting().map(|t| t.rename_to.clone()).as_deref(),
+        Some("a (1).txt"),
+        "a free name is suggested"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::ConflictRenameEdited("a.txt".to_owned()));
+    h.settle();
+    assert!(
+        !h.is_enabled("conflict-rename").unwrap(),
+        "the existing name is refused"
+    );
+    h.send(Msg::ConflictRenameEdited("copied.txt".to_owned()));
+    h.settle();
+    h.click("conflict-rename").unwrap();
+    wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
+    assert_eq!(fs::read(dest.join("copied.txt")).unwrap(), b"hello");
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"old");
+    fs::remove_dir_all(&dir).unwrap();
+}
