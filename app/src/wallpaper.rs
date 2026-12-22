@@ -1,5 +1,6 @@
 //! "Set as wallpaper" of the item menu, like Nautilus and Nemo: the picture goes to the desktop's own setting (gsettings,
-//! xfconf-query or plasma-apply-wallpaperimage after `XDG_CURRENT_DESKTOP`). Refused in mock mode.
+//! xfconf-query, plasma-apply-wallpaperimage or the cosmic-bg config file after `XDG_CURRENT_DESKTOP`). Refused in
+//! mock mode.
 
 use std::{fmt::Write, os::unix::ffi::OsStrExt, path::Path, process::Command};
 
@@ -25,6 +26,11 @@ const XFCE_CHANNEL: &str = "xfce4-desktop";
 /// Every monitor and workspace has its own `.../last-image` property in the XFCE desktop channel.
 const XFCE_IMAGE_SUFFIX: &str = "/last-image";
 const PLASMA_APPLY: &str = "plasma-apply-wallpaperimage";
+/// cosmic-bg reads its cosmic-config entries from files below `~/.config/cosmic`; it watches them.
+const COSMIC_BG_DIR: &str = "cosmic/com.system76.CosmicBackground/v1";
+const COSMIC_ALL: &str = "all";
+const COSMIC_SAME_ON_ALL: &str = "same-on-all";
+const COSMIC_SOURCE_FIELD: &str = "source:";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Desktop {
@@ -34,6 +40,7 @@ pub enum Desktop {
     Mate,
     Xfce,
     Kde,
+    Cosmic,
 }
 
 impl Desktop {
@@ -48,6 +55,7 @@ impl Desktop {
         ("mate", Self::Mate),
         ("xfce", Self::Xfce),
         ("kde", Self::Kde),
+        ("cosmic", Self::Cosmic),
     ];
 
     /// The first known name of a colon-separated `XDG_CURRENT_DESKTOP` ("ubuntu:GNOME").
@@ -105,7 +113,7 @@ pub fn commands(desktop: Desktop, picture: &Path) -> Vec<Vec<String>> {
         Desktop::Cinnamon => vec![gsettings("org.cinnamon.desktop.background", "picture-uri", uri)],
         Desktop::Mate => vec![gsettings("org.mate.background", "picture-filename", plain)],
         Desktop::Kde => vec![vec![PLASMA_APPLY.to_owned(), plain]],
-        Desktop::Xfce => Vec::new(),
+        Desktop::Xfce | Desktop::Cosmic => Vec::new(),
     }
 }
 
@@ -123,6 +131,54 @@ pub fn xfce_commands(listed: &str, picture: &Path) -> Vec<Vec<String>> {
                 .collect()
         })
         .collect()
+}
+
+/// The cosmic-bg entry for every output showing `picture`: `existing` with only its `source` line replaced, so the
+/// scaling and rotation chosen in COSMIC Settings stay, or a fresh entry with the defaults of COSMIC Settings.
+pub fn cosmic_entry(existing: Option<&str>, picture: &Path) -> String {
+    let escaped = picture.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"");
+    let source = format!("{COSMIC_SOURCE_FIELD} Path(\"{escaped}\"),");
+    if let Some(existing) = existing
+        && existing
+            .lines()
+            .any(|l| l.trim_start().starts_with(COSMIC_SOURCE_FIELD))
+    {
+        return existing
+            .lines()
+            .map(|line| {
+                let field = line.trim_start();
+                if field.starts_with(COSMIC_SOURCE_FIELD) {
+                    let indent: String = line.chars().take_while(|c| c.is_whitespace()).collect();
+                    format!("{indent}{source}")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    format!(
+        "(\n    output: \"all\",\n    {source}\n    filter_by_theme: true,\n    rotation_frequency: 300,\n    filter_method: \
+         Lanczos,\n    scaling_mode: Zoom,\n    sampling_method: Alphanumeric,\n)"
+    )
+}
+
+#[cfg_attr(test, expect(dead_code, reason = "tests never change the real wallpaper"))]
+fn set_cosmic(picture: &Path) -> Result<(), String> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::home_dir().map(|home| home.join(".config")))
+        .ok_or_else(|| tr("This desktop's wallpaper cannot be set from here").to_owned())?;
+    let dir = config.join(COSMIC_BG_DIR);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let all = dir.join(COSMIC_ALL);
+    let existing = std::fs::read_to_string(&all).ok();
+    let write = |path: &Path, text: &str| {
+        crate::fs_atomic::write_atomic(path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    write(&all, &cosmic_entry(existing.as_deref(), picture))?;
+    write(&dir.join(COSMIC_SAME_ON_ALL), "true")
 }
 
 /// Pictures `set` would have handed to the desktop: tests never change the real wallpaper. Not thread-local since
@@ -146,6 +202,11 @@ pub fn set(picture: &Path) -> Result<String, String> {
     {
         let desktop =
             Desktop::current().ok_or_else(|| tr("This desktop's wallpaper cannot be set from here").to_owned())?;
+        if desktop == Desktop::Cosmic {
+            set_cosmic(picture)?;
+            tracing::info!(?desktop, picture = %picture.display(), "wallpaper set");
+            return Ok(tr("Wallpaper set").to_owned());
+        }
         let commands = match desktop {
             Desktop::Xfce => xfce_commands(&output(&[XFCONF_QUERY, "-c", XFCE_CHANNEL, "-l"])?, picture),
             other => commands(other, picture),
@@ -186,7 +247,8 @@ mod tests {
         assert_eq!(Desktop::parse("X-Cinnamon"), Some(Desktop::Cinnamon));
         assert_eq!(Desktop::parse("KDE"), Some(Desktop::Kde));
         assert_eq!(Desktop::parse("XFCE"), Some(Desktop::Xfce));
-        assert_eq!(Desktop::parse("COSMIC"), None);
+        assert_eq!(Desktop::parse("COSMIC"), Some(Desktop::Cosmic));
+        assert_eq!(Desktop::parse("Hyprland"), None);
         assert_eq!(Desktop::parse(""), None);
     }
 
@@ -207,5 +269,21 @@ mod tests {
         assert_eq!(commands.len(), 2);
         assert_eq!(commands[1][4], "/backdrop/screen0/monitoreDP-1/workspace0/last-image");
         assert_eq!(commands[1][6], "/p.jpg");
+    }
+
+    #[test]
+    fn cosmic_keeps_its_entry_and_changes_only_the_source() {
+        let existing = "(\n    output: \"all\",\n    source: Path(\"/usr/share/backgrounds/old.jpg\"),\n    scaling_mode: Fit((0.0, 0.0, 0.0)),\n)";
+        let entry = cosmic_entry(Some(existing), Path::new("/home/u/a \"b\".png"));
+        assert_eq!(
+            entry,
+            "(\n    output: \"all\",\n    source: Path(\"/home/u/a \\\"b\\\".png\"),\n    scaling_mode: Fit((0.0, 0.0, 0.0)),\n)"
+        );
+        let fresh = cosmic_entry(None, Path::new("/p.jpg"));
+        assert!(
+            fresh.starts_with("(\n    output: \"all\",\n    source: Path(\"/p.jpg\"),"),
+            "{fresh}"
+        );
+        assert!(fresh.contains("scaling_mode: Zoom,"), "{fresh}");
     }
 }
