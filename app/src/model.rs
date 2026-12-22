@@ -331,39 +331,18 @@ impl FileManager {
             Msg::SelectAll => self.tab_mut().select_all(),
             Msg::InvertSelection => self.tab_mut().invert_selection(),
             Msg::StartSelectPattern => self.start_dialog(Dialog::SelectPattern, String::new()),
-            Msg::NewTab => {
-                self.split = None;
-                self.new_tab();
-                return self.tab_mut().load();
-            }
-            Msg::CloseTab(index) => self.close_tab(index),
-            Msg::TabMenu(x, y, index) => self.open_tab_menu(x, y, index),
-            Msg::ReopenTab => return self.reopen_tab(),
-            Msg::OpenInBackgroundTab(path) => return self.open_in_background_tab(path),
+            Msg::NewTab
+            | Msg::CloseTab(_)
+            | Msg::TabMenu(..)
+            | Msg::ReopenTab
+            | Msg::OpenInBackgroundTab(_)
+            | Msg::MiddleClickRow(_)
+            | Msg::SelectTab(_)
+            | Msg::MoveTab { .. }
+            | Msg::CycleTab(_)
+            | Msg::ToggleSplit => return self.apply_tabs(msg),
             Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
-            Msg::MiddleClickRow(index) => {
-                let folder = self.tab().entry(index).filter(|e| e.is_dir()).map(|e| e.path.clone());
-                if let Some(path) = folder {
-                    return self.open_in_background_tab(path);
-                }
-            }
-            Msg::SelectTab(index) => {
-                if index < self.tabs.len() {
-                    self.set_active(index);
-                }
-            }
             Msg::Nop => {}
-            Msg::MoveTab { from, to } => self.move_tab(from, to),
-            Msg::CycleTab(forward) => {
-                let n = self.tabs.len();
-                let next = match self.other_pane() {
-                    Some(other) => other,
-                    None if forward => (self.active + 1) % n,
-                    None => (self.active + n - 1) % n,
-                };
-                self.set_active(next);
-            }
-            Msg::ToggleSplit => return self.toggle_split(),
             Msg::SidebarResize(px) => {
                 self.sidebar_px = px.clamp(120.0, 500.0);
                 self.persist();

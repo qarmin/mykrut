@@ -22,6 +22,44 @@ pub struct ClosedTab {
 }
 
 impl FileManager {
+    pub(crate) fn apply_tabs(&mut self, msg: Msg) -> Task<Msg> {
+        match msg {
+            Msg::NewTab => {
+                self.split = None;
+                self.new_tab();
+                return self.tab_mut().load();
+            }
+            Msg::CloseTab(index) => self.close_tab(index),
+            Msg::TabMenu(x, y, index) => self.open_tab_menu(x, y, index),
+            Msg::ReopenTab => return self.reopen_tab(),
+            Msg::OpenInBackgroundTab(path) => return self.open_in_background_tab(path),
+            Msg::MiddleClickRow(index) => {
+                let folder = self.tab().entry(index).filter(|e| e.is_dir()).map(|e| e.path.clone());
+                if let Some(path) = folder {
+                    return self.open_in_background_tab(path);
+                }
+            }
+            Msg::SelectTab(index) => {
+                if index < self.tabs.len() {
+                    self.set_active(index);
+                }
+            }
+            Msg::MoveTab { from, to } => self.move_tab(from, to),
+            Msg::CycleTab(forward) => {
+                let n = self.tabs.len();
+                let next = match self.other_pane() {
+                    Some(other) => other,
+                    None if forward => (self.active + 1) % n,
+                    None => (self.active + n - 1) % n,
+                };
+                self.set_active(next);
+            }
+            Msg::ToggleSplit => return self.toggle_split(),
+            _ => {}
+        }
+        Task::none()
+    }
+
     pub(crate) fn set_active(&mut self, index: usize) {
         let active = self.active;
         let slot = self
