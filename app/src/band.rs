@@ -1,6 +1,5 @@
 //! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
 
-use mykrut_core::copy_progress::Op;
 use zelazo::{
     app::{DragMove, Element, Task},
     ir::{BORDER_WIDTH, Dimension, Edges, Layer, LayoutStyle, Position, Size, Style, Token, tokens::color},
@@ -10,7 +9,6 @@ use crate::{
     band_edge::Viewport,
     list_view::pane_msg,
     model::{FileManager, Msg},
-    transfer::ClipboardJob,
 };
 
 const GHOST_OFFSET: f32 = 14.0;
@@ -105,6 +103,7 @@ pub fn drag_handler(
                 delta: (d.dx, d.dy),
                 layout,
                 edge: viewport.edge_at(origin.1 + d.y),
+                held: d.held,
             },
         )
     }
@@ -145,6 +144,7 @@ pub fn drop_handler(
                 at: (origin.0 + d.x, origin.1 + d.y),
                 layout,
                 pane_w,
+                held: d.held,
             },
         )
     }
@@ -182,8 +182,7 @@ pub fn outline(band: &Band, pane_w: f32) -> Element<Msg> {
 }
 
 /// A label with the number of dragged items next to the pointer, a child of the scrolling list like the outline.
-pub fn ghost(at: (f32, f32), count: usize) -> Element<Msg> {
-    let text = crate::tab::count_items(count);
+pub fn ghost(at: (f32, f32), text: String) -> Element<Msg> {
     Element::container("drag-ghost")
         .layout(LayoutStyle {
             position: Position::Absolute,
@@ -210,7 +209,7 @@ impl FileManager {
     /// The ghost of the files being dragged out of pane `ti`, when they are.
     pub(crate) fn drag_ghost_for(&self, ti: usize) -> Option<Element<Msg>> {
         let at = self.drag_ghost.filter(|_| self.drag_files && ti == self.active)?;
-        Some(ghost(at, self.drag_paths.len()))
+        Some(ghost(at, self.drag_op.ghost_label(self.drag_paths.len())))
     }
 
     pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
@@ -219,8 +218,15 @@ impl FileManager {
 
     /// Selected files released over the other pane or over a folder go there: moved on the same device, copied
     /// otherwise.
-    pub(crate) fn drag_end(&mut self, at: (f32, f32), layout: BandLayout, pane_w: f32) -> Task<Msg> {
+    pub(crate) fn drag_end(
+        &mut self,
+        at: (f32, f32),
+        layout: BandLayout,
+        pane_w: f32,
+        held: zelazo::app::Modifiers,
+    ) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
+        self.drag_op = crate::drop_op::DropOp::Auto;
         let over_tab = self.drop_tab.take();
         let over_place = self.drop_place.take();
         let over_bookmark = std::mem::take(&mut self.drop_bookmark);
@@ -234,19 +240,16 @@ impl FileManager {
             return Task::none();
         }
         let paths = std::mem::take(&mut self.drag_paths);
-        let moves_to = |dest: &std::path::Path| crate::place_drop::same_device(&paths, dest);
         if over_bookmark {
             self.bookmark_dropped(&paths);
             return Task::none();
         }
         if let Some(place) = over_place {
-            return self.drop_on_place(paths, place);
+            return self.drop_into(paths, place, held);
         }
         if let Some(tab) = over_tab.filter(|&tab| tab != self.active && tab < self.tabs.len()) {
             let dest = self.tab_at(tab).current.clone();
-            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
-            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
-            return Task::none();
+            return self.drop_into(paths, dest, held);
         }
         if (0.0..=pane_w).contains(&at.0) {
             let band = Band {
@@ -265,14 +268,11 @@ impl FileManager {
                 None if self.tab().current != self.drag_from && !self.tab().in_trash() => self.tab().current.clone(),
                 None => return Task::none(),
             };
-            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
-            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
-            return Task::none();
+            return self.drop_into(paths, dest, held);
         }
         if let Some(other) = self.other_pane() {
             let dest = self.tab_at(other).current.clone();
-            let op = if moves_to(&dest) { Op::Move } else { Op::Copy };
-            self.begin_transfer_to(ClipboardJob { paths, op }, dest);
+            return self.drop_into(paths, dest, held);
         }
         Task::none()
     }

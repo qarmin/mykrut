@@ -20,6 +20,7 @@ mod devices;
 mod dialog_start;
 mod dialogs;
 mod dir_counts;
+mod drop_op;
 mod expand;
 mod file_actions;
 mod folder_pick;
@@ -156,6 +157,8 @@ mod tests_columns;
 mod tests_counts;
 #[cfg(test)]
 mod tests_details;
+#[cfg(test)]
+mod tests_drop_op;
 #[cfg(test)]
 mod tests_edge;
 #[cfg(test)]

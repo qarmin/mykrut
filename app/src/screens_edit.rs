@@ -1,4 +1,6 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags.
+
+use zelazo::{app::Modifiers, test::Selector};
 
 use crate::{
     model::Msg,
@@ -10,6 +12,7 @@ pub mod id {
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
     pub const LIST_EXPANDED: &str = "list-expanded";
     pub const GRID_CAPTIONS: &str = "grid-captions";
+    pub const DRAG_COPY: &str = "drag-copy";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -63,6 +66,27 @@ pub const EDIT_SCREENS: &[Screen] = &[
             h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Size));
             h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
             h.wait_until(crate::screens::WAIT, |app| app.counts_pending() == 0);
+        },
+    },
+    Screen {
+        id: id::DRAG_COPY,
+        about: "notes.txt dragged onto the projects folder with Ctrl held: the folder is the target, the status line says it copies",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            let tab = h.app().tab();
+            let row = |name: &str| tab.entries().position(|e| e.name() == name);
+            let (Some(file), Some(folder)) = (row("notes.txt"), row("projects")) else {
+                return;
+            };
+            let (Ok(from), Ok(to)) = (
+                h.rect(format!("t0-row-{file}").as_str()),
+                h.rect(format!("t0-row-{folder}").as_str()),
+            ) else {
+                return;
+            };
+            let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
+            h.set_modifiers(Modifiers::CTRL);
+            let _ = h.drag_to(to.x + 40.0, to.y + 5.0);
         },
     },
 ];

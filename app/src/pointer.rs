@@ -33,16 +33,12 @@ impl FileManager {
                 delta,
                 layout,
                 edge,
+                held,
             } => {
                 if self.drag_files {
                     self.drag_ghost = Some(at);
-                    let count = self.drag_paths.len();
-                    self.status_note = Some(crate::i18n::trn(
-                        count as u64,
-                        "Dragging {n} item: release on a folder, the other pane or a sidebar place",
-                        "Dragging {n} items: release on a folder, the other pane or a sidebar place",
-                        &[],
-                    ));
+                    self.drag_op = crate::drop_op::DropOp::from_held(held);
+                    self.status_note = Some(self.drag_op.note(self.drag_paths.len()));
                 } else {
                     self.band_step(at, delta, layout);
                 }
@@ -73,7 +69,12 @@ impl FileManager {
             }
             Msg::SpringOpen { tab, row } => return self.spring_open(tab, row),
             Msg::SpringTab(tab) => self.spring_tab(tab),
-            Msg::DragEnd { at, layout, pane_w } => return self.drag_end(at, layout, pane_w),
+            Msg::DragEnd {
+                at,
+                layout,
+                pane_w,
+                held,
+            } => return self.drag_end(at, layout, pane_w, held),
             Msg::BackgroundDown => {
                 self.menu = None;
                 self.drag_files = false;

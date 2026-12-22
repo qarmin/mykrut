@@ -62,6 +62,7 @@ pub enum Msg {
         delta: (f32, f32),
         layout: crate::band::BandLayout,
         edge: crate::band_edge::Edge,
+        held: zelazo::app::Modifiers,
     },
     /// The pane scrolls a step under a rubber band held near its edge.
     BandEdgeTick,
@@ -77,6 +78,8 @@ pub enum Msg {
         at: (f32, f32),
         layout: crate::band::BandLayout,
         pane_w: f32,
+        /// Keys held at the release: they choose copy, move or link (`drop_op::DropOp`).
+        held: zelazo::app::Modifiers,
     },
     /// The pointer came onto (`over`) or left a folder row of tab `tab` while files are dragged.
     DropOver {

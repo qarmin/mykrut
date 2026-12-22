@@ -4,10 +4,7 @@ use std::path::{Path, PathBuf};
 
 use zelazo::app::Task;
 
-use crate::{
-    model::{FileManager, Msg},
-    undo::UndoOp,
-};
+use crate::model::{FileManager, Msg};
 
 /// Nemo and Nautilus name a new link "Link to NAME".
 const LINK_PREFIX: &str = "Link to ";
@@ -39,21 +36,7 @@ impl FileManager {
         if targets.is_empty() {
             return Task::none();
         }
-        let dir = self.tab().current.clone();
-        Task::run(move || {
-            if let Err(e) = crate::mock_chaos::gate("link") {
-                return Msg::Finished(Err(e));
-            }
-            match make_links(&targets, &dir) {
-                Ok(made) => Msg::Done {
-                    note: crate::i18n::trn(made.len() as u64, "Created {n} link", "Created {n} links", &[]),
-                    op: Some(UndoOp::Batch(
-                        made.into_iter().map(|path| UndoOp::Create { path }).collect(),
-                    )),
-                },
-                Err(e) => Msg::Finished(Err(e)),
-            }
-        })
+        crate::drop_op::links_task(targets, self.tab().current.clone())
     }
 }
 

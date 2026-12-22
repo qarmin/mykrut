@@ -3,16 +3,14 @@
 
 use std::path::{Path, PathBuf};
 
-use mykrut_core::copy_progress::Op;
 use zelazo::{
-    app::{Element, Task},
+    app::Element,
     ir::{Token, tokens::color},
 };
 
 use crate::{
     i18n::tr,
     model::{FileManager, Msg},
-    transfer::ClipboardJob,
 };
 
 /// The files are on the same device as `dest`, so dropping them there moves instead of copying.
@@ -87,24 +85,5 @@ impl FileManager {
             path: path.clone(),
             over,
         })
-    }
-
-    pub(crate) fn drop_on_place(&mut self, paths: Vec<PathBuf>, dest: PathBuf) -> Task<Msg> {
-        if paths.is_empty() {
-            return Task::none();
-        }
-        if mykrut_core::trash_io::trash_files_dir().as_ref() == Some(&dest) {
-            return Self::trash_paths(paths);
-        }
-        if paths.iter().any(|p| dest.starts_with(p)) {
-            self.status_note = Some(tr("A folder cannot go into itself").to_owned());
-            return Task::none();
-        }
-        if paths.iter().all(|p| p.parent() == Some(dest.as_path())) {
-            return Task::none();
-        }
-        let op = if same_device(&paths, &dest) { Op::Move } else { Op::Copy };
-        self.begin_transfer_to(ClipboardJob { paths, op }, dest);
-        Task::none()
     }
 }

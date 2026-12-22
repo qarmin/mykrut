@@ -56,6 +56,8 @@ pub struct FileManager {
     /// under the drag replaces the listing and the selection with it.
     pub drag_paths: Vec<std::path::PathBuf>,
     pub drag_from: std::path::PathBuf,
+    /// What the dragged files do if released now, from the keys held at the last drag step.
+    pub drag_op: crate::drop_op::DropOp,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
     /// The folder row (tab, row) the dragged files would land in.
