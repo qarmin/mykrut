@@ -58,10 +58,9 @@ fn cancel_stops_copy_mid_run() {
     let srcs: Vec<PathBuf> = (0..50).map(|i| src_dir.join(format!("f{i}.txt"))).collect();
 
     let outcome = run(&srcs, &dst_dir, Op::Copy, &cancel, |p| {
+        // small files are throttled to a few events a second, so the first event cancels
         *copied.borrow_mut() = p.files_done;
-        if p.files_done >= 5 {
-            cancel_clone.cancel();
-        }
+        cancel_clone.cancel();
     });
 
     assert!(

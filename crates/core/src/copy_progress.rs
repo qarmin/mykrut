@@ -18,6 +18,7 @@ use std::{
 
 use tracing::{debug, info, warn};
 
+mod data;
 mod run_state;
 mod space;
 mod sparse;
@@ -149,10 +150,10 @@ impl<F: FnMut(Progress)> ProgressEmitter<F> {
         }
     }
 
-    fn maybe_emit(&mut self, p: Progress, force: bool) {
+    fn maybe_emit(&mut self, force: bool, progress: impl FnOnce() -> Progress) {
         let now = Instant::now();
         if force || now.duration_since(self.last_emit) >= self.min_gap {
-            (self.inner)(p);
+            (self.inner)(progress());
             self.last_emit = now;
         }
     }
@@ -408,17 +409,14 @@ where
     // Files that changed size between the prescan and their copy, skipped ones and failed ones leave the prescan
     // total off; a finished run ends at its end.
     let bytes_total = if cancelled { state.bytes_total } else { state.bytes_done };
-    emitter.maybe_emit(
-        Progress {
-            op,
-            current: PathBuf::new(),
-            files_done: state.files_done,
-            files_total: state.files_total,
-            bytes_done: state.bytes_done,
-            bytes_total,
-        },
-        true,
-    );
+    emitter.maybe_emit(true, || Progress {
+        op,
+        current: PathBuf::new(),
+        files_done: state.files_done,
+        files_total: state.files_total,
+        bytes_done: state.bytes_done,
+        bytes_total,
+    });
     let errors = std::mem::take(&mut state.errors);
     let skipped = state.skipped;
     info!(count, errors = errors.len(), cancelled, skipped, "copy/move done");

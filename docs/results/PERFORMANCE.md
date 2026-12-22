@@ -114,6 +114,16 @@ Both measured as two builds run alternately in the same minute (12 core machine,
 
 `FileEntry::mime` became a `&'static str` (the tables of `mime_guess` and `infer`), so a listing allocates one string less per file. On btrfs and XFS `copy_file_range` reflinks, so a copy on the same file system costs almost nothing there. Of `list_sync` (about 60 ms) `read_dir` takes about 21 ms and the parallel `lstat` about 24 ms; the rest is building the entries.
 
+## Core: copying many small files
+
+`copy_many_small_files` in the core `perf` test: `run_copy` of a tree of 20 000 files of a few bytes (20 folders), page cache warm, ext4, against `cp -a` of the same tree in the same round (load average 7-8, so compare the ratio). Before, every finished file forced a progress event (in the application one message to the UI thread per file) and `std::io::copy` asked both files for their metadata on every call and probed `sendfile` after the end: 8 `statx`, 3 `copy_file_range` and 1 `sendfile` per file. Now small files stay within the 33 ms throttle (a file of 4 MiB or more still forces its event) and `copy_file_range` is called directly (falling back to `std::io::copy` where it is refused, and for pseudo files that answer 0 at once): 4 `statx` (prescan, source, destination, sparse check) and 2 `copy_file_range` per file; `cp -a` makes 3 `statx`/`fstat`, 2 `copy_file_range`, 4 `flistxattr`.
+
+| | before | after |
+|---|---|---|
+| 20k small files, best of 3 | 681 ms (34 us per file) | 521 ms (26 us per file) |
+| `cp -a` in the same rounds | 504 ms | 482 ms |
+| progress events | 20 002 | 16 |
+
 ## Memory and start of the real window
 
 The release binary (`rdebug` profile, same optimisation) under Xvfb with `ZELAZO_RENDERER=cpu`, the 100k folder of the tables above. `tmp/scripts/startup_bench.py` (not in the repo) starts the program, polls its control socket until `presented_frames` is 1 and reads `/proc/<pid>/status` 3 s later; the refresh rows press F5 through the control socket every 1.5 s. RSS does not depend on the machine's load; the start times were taken under a load average of 7 to 9, so only the best of 7 runs means anything.

@@ -1,6 +1,5 @@
 use std::{
     fs::{FileTimes, Metadata},
-    io::{Read, Seek, SeekFrom},
     os::unix::fs::{FileTypeExt, MetadataExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -11,7 +10,7 @@ use tracing::{debug, warn};
 
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
-    sparse::{self, Segment},
+    data::COPY_CHUNK,
     tree::{HardLinks, first_mount_point, remove_recursive, remove_tree_forcing_own_folders},
     xattrs,
 };
@@ -80,7 +79,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     }
 
     /// Block while paused, returning early if cancelled. Cheap when not paused.
-    fn wait_if_paused(&self) {
+    pub(super) fn wait_if_paused(&self) {
         while self.pause.is_paused() && !self.cancel.is_cancelled() {
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -149,8 +148,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 finish_replace(write_to, dest)?;
             }
             self.files_done += 1;
-            // Force on file boundary so the UI count stays accurate even for fast tiny files.
-            self.emit(emitter, src.to_path_buf(), true);
+            self.emit(emitter, src, false);
             return Ok(Some(dest.to_path_buf()));
         }
 
@@ -206,12 +204,12 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             finish_replace(write_to, dest)?;
         }
         self.files_done += 1;
-        self.emit(emitter, src.to_path_buf(), true);
+        // a burst of small files stays within the throttle (one message each would flood the UI), a large one shows
+        self.emit(emitter, src, meta.len() >= COPY_CHUNK);
         Ok(Some(dest.to_path_buf()))
     }
 
-    /// Copies the data in chunks through `std::io::copy`, which uses `copy_file_range` (in-kernel, reflinks on
-    /// btrfs and XFS) and falls back to reading and writing. Returns `false` when cancelled; the partial file is
+    /// Copies the data in chunks (see `data.rs`). Returns `false` when cancelled; the partial file is
     /// removed then, and on a read or write error too.
     fn copy_file_chunked<F: FnMut(Progress)>(
         &mut self,
@@ -247,52 +245,6 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             let _ = output.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
         }
         debug!(src = %src.display(), dest = %dest.display(), size = meta.len(), "file copied");
-        Ok(true)
-    }
-
-    /// Copies the data ranges of `input` (holes stay holes); `false` when cancelled.
-    fn copy_data<F: FnMut(Progress)>(
-        &mut self,
-        mut input: &std::fs::File,
-        output: &mut std::fs::File,
-        src: &Path,
-        emitter: &mut ProgressEmitter<F>,
-    ) -> std::io::Result<bool> {
-        let segments = sparse::data_segments(input);
-        let sparse = segments != [Segment { start: 0, end: None }];
-        let mut pos = 0;
-        for segment in segments {
-            // a hole costs nothing to copy but counts toward the progress like the data does
-            self.bytes_done += segment.start.saturating_sub(pos);
-            pos = segment.start;
-            if sparse {
-                input.seek(SeekFrom::Start(pos))?;
-                output.seek(SeekFrom::Start(pos))?;
-            }
-            loop {
-                self.wait_if_paused();
-                if self.cancel.is_cancelled() {
-                    return Ok(false);
-                }
-                let want = segment.end.map_or(COPY_CHUNK, |end| COPY_CHUNK.min(end - pos));
-                if want == 0 {
-                    break;
-                }
-                let n = std::io::copy(&mut input.take(want), output)?;
-                if n == 0 {
-                    break;
-                }
-                pos += n;
-                self.bytes_done += n;
-                self.bytes_total = self.bytes_total.max(self.bytes_done);
-                self.emit(emitter, src.to_path_buf(), false);
-            }
-        }
-        if sparse {
-            let len = input.metadata()?.len();
-            output.set_len(len)?;
-            self.bytes_done += len.saturating_sub(pos);
-        }
         Ok(true)
     }
 
@@ -378,7 +330,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     self.files_done += 1;
                     self.bytes_done += meta.len();
                 }
-                self.emit(emitter, src.to_path_buf(), false);
+                self.emit(emitter, src, false);
                 Ok(Some(dest.to_path_buf()))
             }
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
@@ -408,18 +360,15 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         }
     }
 
-    fn emit<F: FnMut(Progress)>(&self, emitter: &mut ProgressEmitter<F>, current: PathBuf, force: bool) {
-        emitter.maybe_emit(
-            Progress {
-                op: self.op,
-                current,
-                files_done: self.files_done,
-                files_total: self.files_total,
-                bytes_done: self.bytes_done,
-                bytes_total: self.bytes_total,
-            },
-            force,
-        );
+    pub(super) fn emit<F: FnMut(Progress)>(&self, emitter: &mut ProgressEmitter<F>, current: &Path, force: bool) {
+        emitter.maybe_emit(force, || Progress {
+            op: self.op,
+            current: current.to_path_buf(),
+            files_done: self.files_done,
+            files_total: self.files_total,
+            bytes_done: self.bytes_done,
+            bytes_total: self.bytes_total,
+        });
     }
 }
 
@@ -501,9 +450,6 @@ fn finish_replace(part: &Path, dest: &Path) -> std::io::Result<()> {
         let _ = std::fs::remove_file(part);
     })
 }
-
-/// Bytes per `std::io::copy` call: small enough for cancel and progress to answer within a moment on a slow disk.
-const COPY_CHUNK: u64 = 4 << 20;
 
 fn is_same_entry(a: &Metadata, b: &Metadata) -> bool {
     a.dev() == b.dev() && a.ino() == b.ino()

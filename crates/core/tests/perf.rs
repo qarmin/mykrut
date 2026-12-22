@@ -82,3 +82,46 @@ fn copy_speed() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+#[ignore = "benchmark, writes 20k small files below tmp/test_out"]
+fn copy_many_small_files() {
+    const FILES: usize = 20_000;
+    const PER_FOLDER: usize = 1000;
+    let dir = workspace().join("tmp/test_out/core_perf_small");
+    let _ = std::fs::remove_dir_all(&dir);
+    let src = dir.join("src");
+    for i in 0..FILES {
+        let folder = src.join(format!("d{}", i / PER_FOLDER));
+        if i % PER_FOLDER == 0 {
+            std::fs::create_dir_all(&folder).unwrap();
+        }
+        std::fs::write(folder.join(format!("f{i}.txt")), format!("file {i}\n")).unwrap();
+    }
+    for round in 0..3 {
+        let out = dir.join(format!("out{round}"));
+        std::fs::create_dir_all(&out).unwrap();
+        let mut events = 0u64;
+        let t = Instant::now();
+        let outcome = run_copy(std::slice::from_ref(&src), &out, Op::Copy, &CancelFlag::new(), |_| {
+            events += 1;
+        });
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(outcome.succeeded, 1, "{:?}", outcome.errors);
+        let cp_out = dir.join(format!("cp{round}"));
+        let t = Instant::now();
+        let status = std::process::Command::new("cp")
+            .arg("-a")
+            .arg(&src)
+            .arg(&cp_out)
+            .status()
+            .unwrap();
+        let cp_ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(status.success());
+        println!(
+            "copy {FILES} small files round {round}: {ms:.0} ms ({:.1} us per file, {events} progress events), cp -a {cp_ms:.0} ms",
+            ms * 1000.0 / FILES as f64
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

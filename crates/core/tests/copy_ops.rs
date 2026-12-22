@@ -345,3 +345,48 @@ fn keep_both_keeps_the_bytes_of_a_name_that_is_not_utf8() {
     assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
     assert!(root.join(std::ffi::OsStr::from_bytes(b"caf\xe9 (1).txt")).exists());
 }
+
+#[test]
+fn a_pseudo_file_that_reports_no_size_is_copied_with_its_content() {
+    let root = scratch("procfs");
+    let src = PathBuf::from("/proc/version");
+    let expected = fs::read(&src).unwrap();
+    assert_eq!(fs::metadata(&src).unwrap().len(), 0, "procfs reports size 0");
+    let out = run_copy(std::slice::from_ref(&src), &root, Op::Copy, &CancelFlag::new(), |_| {});
+    assert_eq!(out.succeeded, 1, "{out:?}");
+    assert_eq!(fs::read(root.join("version")).unwrap(), expected);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn many_small_files_copy_whole_with_few_progress_events() {
+    const FILES: usize = 300;
+    let root = scratch("small");
+    let src = root.join("src");
+    fs::create_dir(&src).unwrap();
+    for i in 0..FILES {
+        fs::write(src.join(format!("f{i}")), format!("content {i}")).unwrap();
+    }
+    fs::write(src.join("empty"), b"").unwrap();
+    fs::create_dir(root.join("out")).unwrap();
+    let events = RefCell::new(Vec::<Progress>::new());
+    let out = run_copy(
+        std::slice::from_ref(&src),
+        &root.join("out"),
+        Op::Copy,
+        &CancelFlag::new(),
+        |p| {
+            events.borrow_mut().push(p);
+        },
+    );
+    assert_eq!(out.succeeded, 1, "{out:?}");
+    for i in 0..FILES {
+        let copy = fs::read_to_string(root.join(format!("out/src/f{i}"))).unwrap();
+        assert_eq!(copy, format!("content {i}"));
+    }
+    assert_eq!(fs::read(root.join("out/src/empty")).unwrap(), b"");
+    let events = events.into_inner();
+    assert!(events.len() < FILES / 10, "throttled, got {} events", events.len());
+    assert_eq!(events.last().unwrap().files_done, FILES as u64 + 1);
+    let _ = fs::remove_dir_all(&root);
+}
