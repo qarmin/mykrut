@@ -170,7 +170,7 @@ pub enum DefaultAppError {
 /// Persist `id` as the default application for `mime` in
 /// `$XDG_CONFIG_HOME/mimeapps.list`, preserving the rest of the file.
 pub fn set_default(mime: &str, id: &str) -> Result<(), DefaultAppError> {
-    let dir = dirs::config_dir().ok_or(DefaultAppError::NoConfigDir)?;
+    let dir = crate::settings::config_home().ok_or(DefaultAppError::NoConfigDir)?;
     let path = dir.join("mimeapps.list");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let updated = upsert_default_app(&existing, mime, id);
@@ -275,7 +275,7 @@ fn find_default_desktop_id(mime: &str) -> Option<String> {
 
 fn mimeapps_list_candidates() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = Vec::new();
-    if let Some(home) = dirs::config_dir() {
+    if let Some(home) = crate::settings::config_home() {
         out.push(home.join("mimeapps.list"));
     }
     if let Some(data_home) = dirs::data_local_dir() {
