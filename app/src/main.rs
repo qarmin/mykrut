@@ -20,6 +20,7 @@ mod devices;
 mod dialog_start;
 mod dialogs;
 mod dir_counts;
+mod expand;
 mod file_actions;
 mod folder_pick;
 mod folder_pick_view;
@@ -105,6 +106,8 @@ mod tests;
 
 #[cfg(test)]
 mod tests_clipboard;
+#[cfg(test)]
+mod tests_expand;
 #[cfg(test)]
 mod tests_folder_with;
 #[cfg(test)]

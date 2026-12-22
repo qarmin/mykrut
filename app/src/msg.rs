@@ -30,6 +30,20 @@ pub enum Msg {
         result: Result<Arc<Vec<FileEntry>>, String>,
         free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
+    /// The listing of a folder expanded in the list of tab `tab` (its id), while its listing `token` is current.
+    SubListed {
+        tab: u64,
+        token: u64,
+        folder: PathBuf,
+        result: Result<Vec<FileEntry>, String>,
+    },
+    /// The expander of the folder at `row` of tab `tab` (its index) was pressed.
+    ToggleExpand {
+        tab: usize,
+        row: usize,
+    },
+    /// Folders in the list view get an expander.
+    SetExpandable(bool),
     ListedChunk {
         tab: u64,
         token: u64,

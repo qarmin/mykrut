@@ -35,6 +35,11 @@ pub const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/folder-templates.svg"),
     ),
     ("m-folder-videos", include_bytes!("../assets/icons/folder-videos.svg")),
+    (
+        "m-expander-closed",
+        include_bytes!("../assets/icons/expander-closed.svg"),
+    ),
+    ("m-expander-open", include_bytes!("../assets/icons/expander-open.svg")),
     ("m-folder", include_bytes!("../assets/icons/folder.svg")),
     ("m-forward", include_bytes!("../assets/icons/forward.svg")),
     ("m-home", include_bytes!("../assets/icons/home.svg")),

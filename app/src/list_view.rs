@@ -27,6 +27,12 @@ const SORT_UP_ICON: &str = "sort-up";
 const SORT_DOWN_ICON: &str = "sort-down";
 const STAR_ICON: u32 = 16;
 const STAR_ICON_NAME: &str = "starred";
+/// The expander slot of a folder row, its icon, and how far each level of expanded folders is indented.
+const EXPANDER: f32 = 18.0;
+const EXPANDER_ICON: u32 = 14;
+const EXPANDER_INDENT: f32 = 18.0;
+const EXPANDER_OPEN_ICON: &str = "expander-open";
+const EXPANDER_CLOSED_ICON: &str = "expander-closed";
 /// The star header is only 40 px wide: room for the star and the sort arrow.
 const STAR_HEADER_PAD: f32 = 2.0;
 
@@ -280,11 +286,12 @@ impl FileManager {
                 })
                 .style(list_text_style())
         };
+        let expander = self.expander(tab, ti, index, entry, zoom);
         let name = row(
             cx,
             &format!("{pre}row-{index}-namebox"),
             Space::Sm,
-            [
+            expander.into_iter().chain([
                 icons::for_entry(
                     format!("{pre}row-{index}-icon"),
                     entry,
@@ -296,7 +303,7 @@ impl FileManager {
                     display_name(entry.name()).into_owned(),
                     LayoutStyle::default(),
                 )),
-            ],
+            ]),
         )
         .map_node(|mut n| {
             n.layout.grow = 1.0;
@@ -387,6 +394,59 @@ impl FileManager {
                     _ => cell(column.key(), self.cell_text(column, entry), layout),
                 }
             }))
+    }
+
+    /// With expandable folders: the indent of the row's depth and an expander (an empty slot for a file, so names
+    /// line up).
+    fn expander(&self, tab: &Tab, ti: usize, index: usize, entry: &FileEntry, zoom: f32) -> Option<Element<Msg>> {
+        if !self.behavior.expandable || !tab.can_expand() {
+            return None;
+        }
+        let side = EXPANDER * zoom;
+        let indent = crate::expand::depth(&tab.current, &entry.path) as f32 * EXPANDER_INDENT * zoom;
+        let key = format!("t{ti}-row-{index}-expander");
+        let layout = LayoutStyle {
+            size: Size {
+                width: Dimension::Px(side),
+                height: Dimension::Px(side),
+            },
+            margin: Edges {
+                left: indent,
+                ..Edges::default()
+            },
+            shrink: 0.0,
+            align_items: Align::Center,
+            justify: Justify::Center,
+            ..LayoutStyle::default()
+        };
+        if !entry.is_dir() {
+            return Some(Element::container(key).layout(layout));
+        }
+        let open = tab.is_expanded(&entry.path);
+        let (icon, name) = if open {
+            (EXPANDER_OPEN_ICON, tr("Collapse"))
+        } else {
+            (EXPANDER_CLOSED_ICON, tr("Expand"))
+        };
+        Some(
+            Element::new(key.as_str(), Role::Button)
+                .named(name)
+                .state(State {
+                    expanded: Some(open),
+                    ..State::default()
+                })
+                .layout(layout)
+                .child(icons::mono(
+                    format!("{key}-icon"),
+                    icon,
+                    (EXPANDER_ICON as f32 * zoom).round() as u32,
+                ))
+                .on_press(pane_msg(
+                    ti == self.active,
+                    ti,
+                    Msg::ToggleExpand { tab: ti, row: index },
+                )),
+        )
     }
 
     fn cell_text(&self, column: Column, entry: &FileEntry) -> String {

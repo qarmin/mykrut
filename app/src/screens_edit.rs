@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about editing names in place.
+//! Screens of the registry in `screens.rs` about the list in place: names edited under their row, expanded folders.
 
 use crate::{
     model::Msg,
@@ -8,6 +8,7 @@ use crate::{
 pub mod id {
     pub const RENAME_GRID: &str = "rename-grid";
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
+    pub const LIST_EXPANDED: &str = "list-expanded";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -32,6 +33,25 @@ pub const EDIT_SCREENS: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["todo.md"]);
             h.send(Msg::StartRename);
+        },
+    },
+    Screen {
+        id: id::LIST_EXPANDED,
+        about: "expandable folders on: projects expanded in place, its files indented under it, one selected",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::SetExpandable(true));
+            let Some(row) = h.app().tab().entries().position(|e| e.name() == "projects") else {
+                return;
+            };
+            h.send(Msg::ToggleExpand { tab: 0, row });
+            h.wait_until(crate::screens::WAIT, |app| {
+                app.tab().expanded.len() == 1 && app.tab().len() > 20
+            });
+            let inner = h.app().tab().entries().nth(row + 1).map(|e| e.name().to_owned());
+            if let Some(inner) = inner {
+                select(h, &[inner.as_str()]);
+            }
         },
     },
 ];

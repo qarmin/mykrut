@@ -61,6 +61,8 @@ pub struct PersistedSettings {
     pub single_click: bool,
     #[serde(default = "default_true")]
     pub folders_first: bool,
+    #[serde(default)]
+    pub expandable_folders: bool,
     /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
     #[serde(default)]
     pub executable_scripts: u8,
@@ -190,6 +192,7 @@ impl Default for PersistedSettings {
             details_pane: false,
             single_click: false,
             folders_first: true,
+            expandable_folders: false,
             executable_scripts: 0,
             typing: 0,
             count_items: 0,

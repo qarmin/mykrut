@@ -271,6 +271,13 @@ impl FileManager {
                 self.behavior.folders_first,
             )
             .on_toggle(Msg::SetFoldersFirst),
+            checkbox(
+                cx,
+                "set-expandable",
+                tr("Expandable folders in the list view"),
+                self.behavior.expandable,
+            )
+            .on_toggle(Msg::SetExpandable),
             label("set-col-title", tr("List columns")),
             columns,
             more_columns,

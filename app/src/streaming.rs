@@ -84,7 +84,12 @@ impl FileManager {
             self.start_dialog(Dialog::MissingBookmark(folder), String::new());
         }
         self.sync_watch();
-        self.pump_thumbnails()
+        let relist = self
+            .tabs
+            .iter()
+            .position(|t| t.id == tab)
+            .map_or_else(Task::none, |ti| self.relist_expanded(ti));
+        Task::batch([self.pump_thumbnails(), relist])
     }
 }
 

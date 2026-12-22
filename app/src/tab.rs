@@ -114,6 +114,8 @@ pub struct Tab {
     pub search: Option<Search>,
     /// The deepest folder visited below `current` on its line: the path bar keeps its crumbs after going up.
     pub trail: PathBuf,
+    /// Folders shown expanded in the list, see `expand.rs`.
+    pub expanded: Vec<PathBuf>,
 }
 
 /// How many entries of a big folder are shown before the rest has been read.
@@ -126,6 +128,7 @@ impl Tab {
             id,
             path_text: path.display().to_string(),
             trail: path.clone(),
+            expanded: Vec::new(),
             current: path,
             back: Vec::new(),
             forward: Vec::new(),
@@ -226,6 +229,7 @@ impl Tab {
             search.generation.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         }
         self.selected.clear();
+        self.expanded.clear();
         self.anchor = None;
         self.cursor = None;
         self.error = None;
@@ -261,6 +265,9 @@ impl Tab {
 
     pub fn rebuild(&mut self, shown: &listing::Shown) {
         self.order = listing::arrange(&self.all, shown, self.sort.key, self.sort.descending);
+        if !self.expanded.is_empty() {
+            self.order = crate::expand::nest(&self.order, &self.all, &self.current, &self.expanded);
+        }
         self.folders = self.entries().filter(|e| e.is_dir()).count();
         if !self.selected.is_empty() {
             let present: HashSet<&Path> = self
@@ -277,6 +284,11 @@ impl Tab {
 
     /// Adds a chunk of a listing being streamed; the order is merged, the cursor and anchor stay on their entries.
     pub fn append(&mut self, entries: &[FileEntry], shown: &listing::Shown) {
+        if !self.expanded.is_empty() {
+            self.all.extend_from_slice(entries);
+            self.rebuild_keeping_cursor(shown);
+            return;
+        }
         let from = self.all.len();
         let entry_at = |row: Option<usize>, order: &[u32]| row.and_then(|r| order.get(r).copied());
         let (cursor, anchor) = (entry_at(self.cursor, &self.order), entry_at(self.anchor, &self.order));

@@ -107,6 +107,7 @@ impl FileManager {
         settings.details_pane = self.show_details;
         settings.single_click = self.behavior.single_click;
         settings.folders_first = self.behavior.folders_first;
+        settings.expandable_folders = self.behavior.expandable;
         settings.executable_scripts = self.behavior.scripts.index();
         settings.typing = self.behavior.typing.index();
         settings.count_items = self.dir_counts.mode.index();

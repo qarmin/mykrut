@@ -75,6 +75,7 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     app.default_view = crate::tab::ViewMode::List;
     app.folder_views.clear();
     app.folder_sorts.clear();
+    app.behavior.expandable = false;
     app.default_sort = crate::listing::Sort::default();
     app.tab_mut().sort = crate::listing::Sort::default();
     let inbox = app.inbox.clone();

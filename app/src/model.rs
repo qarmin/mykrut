@@ -241,6 +241,7 @@ impl FileManager {
                 result,
                 free_space,
             } => return self.listed(tab, token, result, free_space),
+            Msg::SubListed { .. } | Msg::ToggleExpand { .. } => return self.apply_expand(msg),
             Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, &entries),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
@@ -409,7 +410,11 @@ impl FileManager {
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
-            Msg::SetSingleClick(_) | Msg::SetFoldersFirst(_) | Msg::SetTyping(_) | Msg::RowClick(_) => {
+            Msg::SetSingleClick(_)
+            | Msg::SetFoldersFirst(_)
+            | Msg::SetTyping(_)
+            | Msg::SetExpandable(_)
+            | Msg::RowClick(_) => {
                 return self.apply_behavior(&msg);
             }
             Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),

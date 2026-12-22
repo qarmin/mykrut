@@ -98,6 +98,8 @@ impl FileManager {
             (Key::End, false) => self.step(Step::Last, extend, cols),
             (Key::PageUp, false) => self.step(Step::PageUp(page), extend, cols),
             (Key::PageDown, false) => self.step(Step::PageDown(page), extend, cols),
+            (Key::Right, false) if !grid && self.behavior.expandable => self.expand_by_key(true),
+            (Key::Left, false) if !grid && self.behavior.expandable => self.expand_by_key(false),
             (Key::Left, false) if grid => self.step(Step::Left, extend, cols),
             (Key::Right, false) if grid => self.step(Step::Right, extend, cols),
             (Key::Char('+' | '='), true) => self.apply(Msg::Zoom(16)),

@@ -14,6 +14,8 @@ pub struct Behavior {
     pub folders_first: bool,
     pub scripts: crate::script_prompt::ScriptAction,
     pub typing: Typing,
+    /// Folders in the list view can be expanded in place (Nautilus' "Expandable folders", Nemo).
+    pub expandable: bool,
 }
 
 /// What a letter typed in a folder does: jump to a matching name (Nemo, cosmic-files) or start a search (Nautilus).
@@ -50,6 +52,7 @@ impl Behavior {
             folders_first: settings.folders_first,
             scripts: crate::script_prompt::ScriptAction::from_index(settings.executable_scripts),
             typing: Typing::from_index(settings.typing),
+            expandable: settings.expandable_folders,
         }
     }
 }
@@ -67,6 +70,20 @@ impl FileManager {
         match *msg {
             Msg::SetTyping(typing) => {
                 self.behavior.typing = typing;
+                self.persist();
+            }
+            Msg::SetExpandable(on) => {
+                self.behavior.expandable = on;
+                if !on {
+                    let shown = self.shown();
+                    for tab in &mut self.tabs {
+                        let folders = std::mem::take(&mut tab.expanded);
+                        for folder in folders {
+                            tab.expanded.push(folder.clone());
+                            tab.collapse(&folder, &shown);
+                        }
+                    }
+                }
                 self.persist();
             }
             Msg::SetSingleClick(on) => {
