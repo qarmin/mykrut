@@ -450,7 +450,9 @@ impl FileManager {
             | Msg::ResizeColumn(..) => {
                 return self.apply_settings(&msg);
             }
-            Msg::SetSingleClick(_) | Msg::SetFoldersFirst(_) | Msg::RowClick(_) => return self.apply_behavior(&msg),
+            Msg::SetSingleClick(_) | Msg::SetFoldersFirst(_) | Msg::SetTyping(_) | Msg::RowClick(_) => {
+                return self.apply_behavior(&msg);
+            }
             Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),
             Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {

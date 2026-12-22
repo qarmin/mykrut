@@ -288,6 +288,7 @@ pub enum Msg {
     Star(bool),
     /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
     StarPath(std::path::PathBuf, bool),
+    SetTyping(crate::behavior::Typing),
     SearchEdited(String),
     SearchKind(DropdownInput),
     SearchDate(DropdownInput),

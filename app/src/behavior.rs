@@ -13,6 +13,34 @@ pub struct Behavior {
     pub single_click: bool,
     pub folders_first: bool,
     pub scripts: crate::script_prompt::ScriptAction,
+    pub typing: Typing,
+}
+
+/// What a letter typed in a folder does: jump to a matching name (Nemo, cosmic-files) or start a search (Nautilus).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Typing {
+    #[default]
+    FindName,
+    StartSearch,
+}
+
+impl Typing {
+    pub const ALL: [Self; 2] = [Self::FindName, Self::StartSearch];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::FindName => crate::i18n::tr("Selects a matching name"),
+            Self::StartSearch => crate::i18n::tr("Starts a search"),
+        }
+    }
+
+    pub fn from_index(index: u8) -> Self {
+        Self::ALL.get(usize::from(index)).copied().unwrap_or_default()
+    }
+
+    pub fn index(self) -> u8 {
+        Self::ALL.iter().position(|t| *t == self).map_or(0, |i| i as u8)
+    }
 }
 
 impl Behavior {
@@ -21,6 +49,7 @@ impl Behavior {
             single_click: settings.single_click,
             folders_first: settings.folders_first,
             scripts: crate::script_prompt::ScriptAction::from_index(settings.executable_scripts),
+            typing: Typing::from_index(settings.typing),
         }
     }
 }
@@ -35,6 +64,10 @@ impl FileManager {
 
     pub(crate) fn apply_behavior(&mut self, msg: &Msg) -> Task<Msg> {
         match *msg {
+            Msg::SetTyping(typing) => {
+                self.behavior.typing = typing;
+                self.persist();
+            }
             Msg::SetSingleClick(on) => {
                 self.behavior.single_click = on;
                 self.persist();
@@ -52,5 +85,21 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+
+    /// A printable key pressed over the files.
+    pub(crate) fn typed(&mut self, c: char) -> Task<Msg> {
+        let in_collection = self.collection().is_some();
+        if self.behavior.typing == Typing::FindName || in_collection {
+            self.tab_mut().type_ahead(c);
+            return Task::none();
+        }
+        let mut query = self
+            .tab()
+            .search
+            .as_ref()
+            .map_or_else(String::new, |s| s.criteria.query.clone());
+        query.push(c);
+        Task::batch([self.apply(Msg::SearchOpen), self.apply(Msg::SearchEdited(query))])
     }
 }

@@ -158,3 +158,30 @@ fn open_item_location_leaves_the_results_and_selects_the_hit_in_its_folder() {
     assert_eq!(tab.entry(tab.cursor.unwrap()).unwrap().name(), "Needle.txt");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn with_typing_set_to_search_a_letter_over_the_files_starts_a_search_with_it() {
+    let dir = fixture("search-typing");
+    fs::write(dir.join("sub/apple.txt"), b"x").unwrap();
+    fs::write(dir.join("banana.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('b'), Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().tab().search.is_none(), "the default finds a name");
+    assert_eq!(h.app().tab().selected_paths(), [dir.join("banana.txt")]);
+
+    h.send(Msg::SetTyping(crate::behavior::Typing::StartSearch));
+    h.press_key(Key::Char('a'), Modifiers::NONE).unwrap();
+    h.settle();
+    h.press_key(Key::Char('p'), Modifiers::NONE).unwrap();
+    h.settle();
+    let query = h.app().tab().search.as_ref().map(|s| s.criteria.query.clone());
+    assert_eq!(
+        query.as_deref(),
+        Some("ap"),
+        "the second letter lands in the focused field after the first"
+    );
+    assert_eq!(hits(&mut h), ["sub/apple.txt"]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

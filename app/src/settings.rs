@@ -64,6 +64,9 @@ pub struct PersistedSettings {
     /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
     #[serde(default)]
     pub executable_scripts: u8,
+    /// What a letter typed in a folder does, `behavior::Typing` index: 0=select a matching name, 1=start a search.
+    #[serde(default)]
+    pub typing: u8,
     /// Item counts of folders in the Size column, `Reach` index: 0=local folders only, 1=all, 2=never.
     #[serde(default)]
     pub count_items: u8,
@@ -188,6 +191,7 @@ impl Default for PersistedSettings {
             single_click: false,
             folders_first: true,
             executable_scripts: 0,
+            typing: 0,
             count_items: 0,
             thumbnails: 0,
             window_size: default_window_size(),

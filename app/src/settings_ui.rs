@@ -7,6 +7,7 @@ use zelazo::{
 };
 
 use crate::{
+    behavior::Typing,
     columns::Column,
     dialogs::dismissable,
     dir_counts::Reach,
@@ -302,6 +303,16 @@ impl FileManager {
             .on_toggle(Msg::SetSingleClick),
             label("set-scripts-title", tr("Executable text files")),
             scripts,
+            label("set-typing-title", tr("Typing in a folder")),
+            radio_group(
+                cx,
+                "set-typing",
+                tr("Typing in a folder"),
+                Typing::ALL.map(Typing::label),
+                Typing::ALL.iter().position(|t| *t == self.behavior.typing),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetTyping(Typing::ALL.get(i).copied().unwrap_or_default())),
             label("set-refresh-title", tr("Folders")),
             checkbox(
                 cx,
