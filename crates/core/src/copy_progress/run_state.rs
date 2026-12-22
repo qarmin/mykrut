@@ -13,6 +13,7 @@ use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     sparse::{self, Segment},
     tree::{HardLinks, first_mount_point, remove_recursive, remove_tree_forcing_own_folders},
+    xattrs,
 };
 use crate::file_ops::{FileOpError, unique_destination};
 
@@ -188,7 +189,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             // after the children, so a read-only source folder does not refuse them; a merged folder keeps its own
             if created {
-                keep_folder_metadata(dest, meta);
+                keep_folder_metadata(src, dest, meta);
             }
             return Ok(Some(dest.to_path_buf()));
         }
@@ -239,6 +240,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             let _ = std::fs::remove_file(dest);
             return copied.map_err(Into::into);
         }
+        xattrs::copy(&input, &output);
         // Best effort, like `cp -p`: mode and times of the source (the file starts at the process umask).
         let _ = output.set_permissions(meta.permissions());
         if let (Ok(accessed), Ok(modified)) = (meta.accessed(), meta.modified()) {
@@ -448,10 +450,16 @@ struct Target {
     replace: bool,
 }
 
-/// Best effort, like `cp -p`: times first, since the source's mode may forbid opening the folder.
-fn keep_folder_metadata(dest: &Path, meta: &Metadata) {
-    if let (Ok(accessed), Ok(modified), Ok(dir)) = (meta.accessed(), meta.modified(), std::fs::File::open(dest)) {
-        let _ = dir.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
+/// Best effort, like `cp -p`: times and extended attributes first, since the source's mode may forbid opening the
+/// folder or writing its attributes.
+fn keep_folder_metadata(src: &Path, dest: &Path, meta: &Metadata) {
+    if let Ok(dir) = std::fs::File::open(dest) {
+        if let Ok(src_dir) = std::fs::File::open(src) {
+            xattrs::copy(&src_dir, &dir);
+        }
+        if let (Ok(accessed), Ok(modified)) = (meta.accessed(), meta.modified()) {
+            let _ = dir.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
+        }
     }
     let _ = std::fs::set_permissions(dest, meta.permissions());
 }

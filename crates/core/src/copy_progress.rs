@@ -24,6 +24,7 @@ mod sparse;
 #[cfg(test)]
 mod tests;
 pub(crate) mod tree;
+mod xattrs;
 
 use run_state::RunState;
 
