@@ -107,6 +107,8 @@ pub struct Tab {
     pub error: Option<String>,
     pub path_text: String,
     pub editing_path: bool,
+    /// Folders offered under the location field while it is edited.
+    pub suggest: crate::path_suggest::Suggestions,
     pub listing_token: u64,
     pub free_space: Option<DiskSpace>,
     pub type_ahead: Option<TypeAhead>,
@@ -150,6 +152,7 @@ impl Tab {
             partial: false,
             error: None,
             editing_path: false,
+            suggest: crate::path_suggest::Suggestions::default(),
             listing_token: 0,
             free_space: None,
             type_ahead: None,

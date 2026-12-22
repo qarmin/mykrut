@@ -116,6 +116,12 @@ pub enum Msg {
     MenuPick(usize),
     Menu(zelazo::widgets::MenuInput),
     PathEdited(String),
+    /// Folder suggestions read for the location text of the tab with this id.
+    PathSuggested(u64, crate::path_suggest::Suggestions),
+    /// Down (true) or Up in the location field: choose among the suggestions.
+    PathSuggestStep(bool),
+    /// A suggestion was clicked: open that folder.
+    PathSuggestOpen(usize),
     /// Tab in the location field: complete the folder name being typed.
     CompletePath,
     PathSubmit(String),

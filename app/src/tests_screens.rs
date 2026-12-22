@@ -142,6 +142,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         crate::screens_edit::id::GRID_CAPTIONS,
         screens::id::DETAILS_IMAGE,
         crate::screens_edit::id::PROPERTIES_FOLDER,
+        crate::screens_edit::id::PATH_SUGGEST,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

@@ -55,6 +55,7 @@ mod network;
 mod openwith;
 mod pane_bar;
 mod paste_text;
+mod path_suggest;
 mod place_drop;
 mod placeholder;
 mod places;
@@ -131,6 +132,8 @@ mod tests_open_with;
 mod tests_ops;
 #[cfg(test)]
 mod tests_ops_more;
+#[cfg(test)]
+mod tests_path_suggest;
 #[cfg(test)]
 mod tests_pick;
 #[cfg(test)]

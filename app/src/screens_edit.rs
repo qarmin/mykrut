@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags, a folder's properties.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags, a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -15,6 +15,7 @@ pub mod id {
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
     pub const PROPERTIES_FOLDER: &str = "properties-folder";
+    pub const PATH_SUGGEST: &str = "path-suggest";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -124,6 +125,19 @@ pub const EDIT_SCREENS: &[Screen] = &[
             h.wait_until(crate::screens::WAIT, |a| {
                 a.properties.as_ref().is_some_and(|p| !p.counting)
             });
+        },
+    },
+    Screen {
+        id: id::PATH_SUGGEST,
+        about: "Ctrl+L and a typed path: the home folder's subfolders under the location field, the second one chosen",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let _ = h.press_key(zelazo::app::Key::Char('l'), Modifiers::CTRL);
+            let text = home.join("D").display().to_string();
+            h.send(Msg::PathEdited(text.clone()));
+            h.wait_until(crate::screens::WAIT, |a| a.tab().suggest.text == text);
+            h.send(Msg::PathSuggestStep(true));
+            h.send(Msg::PathSuggestStep(true));
         },
     },
 ];

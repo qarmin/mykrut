@@ -284,19 +284,27 @@ impl FileManager {
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),
             Msg::Menu(input) => return self.menu_input(input),
-            Msg::PathEdited(text) => self.tab_mut().path_text = text,
+            Msg::PathEdited(text) => return self.path_edited(text),
+            Msg::PathSuggested(id, found) => self.path_suggested(id, found),
+            Msg::PathSuggestStep(down) => self.path_suggest_step(down),
+            Msg::PathSuggestOpen(index) => {
+                if let Some(path) = self.tab().suggest.path(index) {
+                    return self.tab_mut().navigate(path, true);
+                }
+            }
             Msg::CompletePath => return self.complete_path(),
             Msg::EditPath => {
                 let tab = self.tab_mut();
                 tab.editing_path = true;
                 tab.path_text = tab.current.display().to_string();
+                tab.suggest = crate::path_suggest::Suggestions::default();
                 return Task::focus(crate::pane_bar::PATH_FIELD);
             }
             Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
                 return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
             }
             Msg::PathSubmit(text) => {
-                let path = PathBuf::from(text.trim());
+                let path = PathBuf::from(self.path_to_open(&text).trim());
                 if path.is_dir() {
                     return self.tab_mut().navigate(path, true);
                 }

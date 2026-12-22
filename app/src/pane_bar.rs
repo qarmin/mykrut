@@ -179,10 +179,12 @@ impl FileManager {
     pub(crate) fn pane_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         let (tab, active, pre) = (self.tab_at(ti), ti == self.active, format!("t{ti}-"));
         let location = if active && tab.editing_path {
-            text_input(cx, &format!("{pre}{PATH_FIELD}"), tr("Location"), tab.path_text.clone())
+            let key = format!("{pre}{PATH_FIELD}");
+            let field = text_input(cx, &key, tr("Location"), tab.path_text.clone())
                 .build()
                 .on_input(Msg::PathEdited)
-                .on_submit(|text| Msg::PathSubmit(text.to_owned()))
+                .on_submit(|text| Msg::PathSubmit(text.to_owned()));
+            self.path_field(cx, &key, field)
         } else {
             self.breadcrumbs(cx, ti, &pre)
         };
@@ -265,6 +267,7 @@ impl FileManager {
         Task::batch([
             Task::select_text(PATH_FIELD, caret, caret),
             Task::select_text(pane_key, caret, caret),
+            self.suggest_path(),
         ])
     }
 }

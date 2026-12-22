@@ -345,7 +345,7 @@ impl FileManager {
 
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
         let location = if self.tab().editing_path {
-            text_input(
+            let field = text_input(
                 cx,
                 crate::pane_bar::PATH_FIELD,
                 tr("Location"),
@@ -353,7 +353,8 @@ impl FileManager {
             )
             .build()
             .on_input(Msg::PathEdited)
-            .on_submit(|text| Msg::PathSubmit(text.to_owned()))
+            .on_submit(|text| Msg::PathSubmit(text.to_owned()));
+            self.path_field(cx, crate::pane_bar::PATH_FIELD, field)
         } else {
             self.breadcrumbs(cx, self.active, "")
         };
