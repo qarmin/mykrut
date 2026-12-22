@@ -9,29 +9,17 @@ use std::{
     fs,
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
 };
+
+mod common;
 
 use mykrut_core::{CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, run_copy_with};
 
-static NEXT: AtomicU64 = AtomicU64::new(0);
 /// Larger than one copy chunk, so every file sends a progress event of its own; small enough for a 64 MB `/dev/shm`
 /// shared by tests running at once.
 const BIG: usize = (4 << 20) + 4096;
 
-fn scratch_in(base: &Path, name: &str) -> PathBuf {
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let dir = base.join(format!("{name}-{}-{n}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
-fn scratch(name: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test_out/core_it");
-    fs::create_dir_all(&root).unwrap();
-    scratch_in(&root.canonicalize().unwrap(), name)
-}
+use common::{scratch, scratch_in};
 
 fn other_file_system(near: &Path) -> Option<PathBuf> {
     let shm = Path::new("/dev/shm");

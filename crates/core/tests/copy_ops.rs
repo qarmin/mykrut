@@ -7,26 +7,13 @@ use std::{
     fs,
     os::unix::fs::{MetadataExt, PermissionsExt, symlink},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
     time::{Duration, SystemTime},
 };
 
+mod common;
+
+use common::scratch;
 use mykrut_core::{CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, Progress, run_copy, run_copy_with};
-
-static NEXT: AtomicU64 = AtomicU64::new(0);
-
-fn scratch(name: &str) -> PathBuf {
-    let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test_out/core_it");
-    fs::create_dir_all(&root).unwrap();
-    let dir = root
-        .canonicalize()
-        .unwrap()
-        .join(format!("{name}-{}-{n}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
-    dir
-}
 
 fn with(srcs: &[PathBuf], dest: &Path, op: Op, answer: &Conflict) -> CopyOutcome {
     run_copy_with(

@@ -9,6 +9,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod common;
+
 use mykrut_core::{CancelFlag, Op, Progress, run_copy};
 
 const MIB: usize = 1024 * 1024;
@@ -17,12 +19,7 @@ const START_LEN: usize = 9 * MIB;
 const SMALL_LEN: usize = MIB;
 
 fn scratch(name: &str) -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test_out/core_it");
-    fs::create_dir_all(&root).unwrap();
-    let dir = root
-        .canonicalize()
-        .unwrap()
-        .join(format!("{name}-{}", std::process::id()));
+    let dir = common::root().join(format!("{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(dir.join("src")).unwrap();
     fs::create_dir_all(dir.join("dest")).unwrap();
