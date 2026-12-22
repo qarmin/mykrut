@@ -63,6 +63,7 @@ mod remote;
 mod screens;
 mod screens_i18n;
 mod screens_more;
+mod screens_sidebar;
 mod screens_tabs;
 mod script_menu;
 mod script_prompt;

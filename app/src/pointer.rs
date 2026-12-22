@@ -18,6 +18,7 @@ impl FileManager {
                 self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
                 if self.drag_files {
                     self.drag_paths = self.tab().selected_paths();
+                    self.drag_folders = self.tab().selected.folder_count() > 0;
                     self.drag_from = self.tab().current.clone();
                 }
                 self.drag_ghost = None;
@@ -53,6 +54,7 @@ impl FileManager {
                 self.band_edge_stop();
             }
             Msg::PlaceHover { ref path, over } => self.place_hover(path, over),
+            Msg::BookmarkSlotHover(over) => self.bookmark_slot_hover(over),
             Msg::TabHover { tab, over } => {
                 if over && self.drag_files {
                     self.drop_tab = Some(tab);

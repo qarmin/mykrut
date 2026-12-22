@@ -219,8 +219,12 @@ impl FileManager {
                 items.push(progress_bar("root-usage", tr("Used space"), fraction));
             }
         }
-        if !self.bookmarks.entries.is_empty() {
+        let dragging_folders = self.dragging_folders();
+        if !self.bookmarks.entries.is_empty() || dragging_folders {
             items.push(muted("bookmarks-title", tr("Bookmarks")));
+            if dragging_folders {
+                items.push(self.new_bookmark_slot(cx));
+            }
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
                 let bookmark = Self::place_button(

@@ -79,6 +79,8 @@ pub enum Msg {
     StartNetwork,
     NetworkScanned(Result<Vec<crate::network::NetworkHost>, String>),
     NetworkOpen(String),
+    /// Dragged files came onto (`true`) or left the "New bookmark" row of the sidebar.
+    BookmarkSlotHover(bool),
     PlaceHover {
         path: PathBuf,
         over: bool,

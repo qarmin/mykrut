@@ -32,7 +32,45 @@ pub(crate) fn landing_border(entry: Element<Msg>, landing: bool) -> Element<Msg>
     })
 }
 
+/// The drop row below the bookmarks that bookmarks dragged folders (Nautilus "New bookmark").
+pub const NEW_BOOKMARK_KEY: &str = "bookmark-new-drop";
+
 impl FileManager {
+    /// Folders are being dragged, so the sidebar offers to bookmark them.
+    pub(crate) fn dragging_folders(&self) -> bool {
+        self.drag_files && self.drag_folders && self.drag_ghost.is_some()
+    }
+
+    /// The "New bookmark" row shown while folders are dragged; dropping them there bookmarks every folder.
+    pub(crate) fn new_bookmark_slot(&self, cx: &zelazo::app::ViewCx) -> Element<Msg> {
+        let slot = zelazo::widgets::button(cx, NEW_BOOKMARK_KEY, tr("New bookmark"))
+            .ghost()
+            .align(zelazo::ir::TextAlign::Start)
+            .with_icon(crate::icons::themed(format!("{NEW_BOOKMARK_KEY}-icon"), "folder", 18))
+            .on_press(Msg::Nop);
+        landing_border(slot, self.drop_bookmark).on_hover(Msg::BookmarkSlotHover)
+    }
+
+    pub(crate) fn bookmark_slot_hover(&mut self, over: bool) {
+        self.drop_bookmark = over && self.dragging_folders();
+    }
+
+    /// Dragged items dropped on the "New bookmark" row: the folders among them become bookmarks.
+    pub(crate) fn bookmark_dropped(&mut self, paths: &[PathBuf]) {
+        let folders: Vec<&PathBuf> = paths.iter().filter(|p| p.is_dir()).collect();
+        for folder in &folders {
+            self.bookmark_folder(folder);
+        }
+        if folders.len() > 1 {
+            self.status_note = Some(crate::i18n::trn(
+                folders.len() as u64,
+                "Bookmarked {n} folder",
+                "Bookmarked {n} folders",
+                &[],
+            ));
+        }
+    }
+
     pub(crate) fn place_hover(&mut self, path: &Path, over: bool) {
         if over && self.drag_files {
             self.drop_place = Some(path.to_path_buf());

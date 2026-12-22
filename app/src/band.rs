@@ -223,6 +223,7 @@ impl FileManager {
         let dragging = std::mem::take(&mut self.drag_files);
         let over_tab = self.drop_tab.take();
         let over_place = self.drop_place.take();
+        let over_bookmark = std::mem::take(&mut self.drop_bookmark);
         self.drop_target = None;
         self.band = None;
         self.band_edge_stop();
@@ -234,6 +235,10 @@ impl FileManager {
         }
         let paths = std::mem::take(&mut self.drag_paths);
         let moves_to = |dest: &std::path::Path| crate::place_drop::same_device(&paths, dest);
+        if over_bookmark {
+            self.bookmark_dropped(&paths);
+            return Task::none();
+        }
         if let Some(place) = over_place {
             return self.drop_on_place(paths, place);
         }

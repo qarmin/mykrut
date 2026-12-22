@@ -71,3 +71,33 @@ fn files_dropped_on_trash_are_trashed() {
     wait_for(&mut h, "restored by undo", |_| dir.join("a.txt").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_dropped_on_the_new_bookmark_row_is_bookmarked() {
+    let dir = fixture("drop-new-bookmark");
+    let mut h = harness(&dir);
+    let row = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "sub"))
+        .unwrap();
+    let key = format!("t0-row-{row}");
+    h.click(key.as_str()).unwrap();
+    h.settle();
+    h.rect(crate::place_drop::NEW_BOOKMARK_KEY).unwrap_err();
+    let from = h.rect(key.as_str()).unwrap();
+    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
+    h.drag_to(from.x + 40.0, from.y + 80.0).unwrap();
+    h.settle();
+    let slot = h.rect(crate::place_drop::NEW_BOOKMARK_KEY).unwrap();
+    let onto = (slot.x + slot.width / 2.0, slot.y + slot.height / 2.0);
+    h.drag_to(onto.0, onto.1).unwrap();
+    h.settle();
+    assert!(h.app().drop_bookmark);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.release(Selector::Point(onto.0, onto.1)).unwrap();
+    h.settle();
+    let sub = dir.join("sub").to_string_lossy().into_owned();
+    assert!(h.app().bookmarks.entries.iter().any(|b| b.path == sub));
+    assert!(dir.join("sub").exists(), "nothing moved");
+    h.rect(crate::place_drop::NEW_BOOKMARK_KEY).unwrap_err();
+    fs::remove_dir_all(&dir).unwrap();
+}

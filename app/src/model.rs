@@ -64,6 +64,10 @@ pub struct FileManager {
     pub drop_tab: Option<usize>,
     /// The sidebar entry (its folder) under the dragged files.
     pub drop_place: Option<PathBuf>,
+    /// Dragged folders are over the "New bookmark" row of the sidebar.
+    pub drop_bookmark: bool,
+    /// Folders are among `drag_paths`.
+    pub drag_folders: bool,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
@@ -259,6 +263,7 @@ impl FileManager {
             | Msg::BandEnd
             | Msg::TabHover { .. }
             | Msg::PlaceHover { .. }
+            | Msg::BookmarkSlotHover(_)
             | Msg::DropOver { .. }
             | Msg::SpringOpen { .. }
             | Msg::SpringTab(_)

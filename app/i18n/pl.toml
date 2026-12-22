@@ -15,6 +15,7 @@
 "Properties" = "Właściwości"
 "Move tab left" = "Przesuń kartę w lewo"
 "Move tab right" = "Przesuń kartę w prawo"
+"New bookmark" = "Nowa zakładka"
 "Close other tabs" = "Zamknij pozostałe karty"
 "Close tabs to the right" = "Zamknij karty po prawej"
 "Close tab" = "Zamknij kartę"
@@ -437,3 +438,4 @@
 "Restored {n} item" = ["Przywrócono {n} element", "Przywrócono {n} elementy", "Przywrócono {n} elementów"]
 "searching... {n} found" = ["wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}"]
 "{n} found" = ["znaleziono {n}", "znaleziono {n}", "znaleziono {n}"]
+"Bookmarked {n} folder" = ["Dodano {n} katalog do zakładek", "Dodano {n} katalogi do zakładek", "Dodano {n} katalogów do zakładek"]
