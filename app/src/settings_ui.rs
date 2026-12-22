@@ -9,6 +9,7 @@ use zelazo::{
 use crate::{
     behavior::Typing,
     columns::Column,
+    date_format::DateFormat,
     dialogs::dismissable,
     dir_counts::Reach,
     grid_caption::GridCaption,
@@ -294,6 +295,16 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetGridCaption(GridCaption::ALL.get(i).copied().unwrap_or_default())),
+            label("set-date-title", tr("Dates in the list")),
+            radio_group(
+                cx,
+                "set-date-format",
+                tr("Dates in the list"),
+                DateFormat::ALL.map(DateFormat::label),
+                DateFormat::ALL.iter().position(|f| *f == self.behavior.date_format),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetDateFormat(DateFormat::ALL.get(i).copied().unwrap_or_default())),
             label("set-thumb-title", tr("Thumbnail size (px)")),
             thumbs,
             muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),

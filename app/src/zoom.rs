@@ -111,6 +111,7 @@ impl FileManager {
         settings.executable_scripts = self.behavior.scripts.index();
         settings.typing = self.behavior.typing.index();
         settings.grid_caption = self.behavior.grid_caption.index();
+        settings.date_format = self.behavior.date_format.index();
         settings.count_items = self.dir_counts.mode.index();
         settings.thumbnails = self.thumbs.reach.index();
         settings.col_widths = self.col_widths.to_vec();

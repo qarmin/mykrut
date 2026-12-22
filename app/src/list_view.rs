@@ -11,7 +11,7 @@ use zelazo::{
 use crate::{
     band::BandLayout,
     columns::Column,
-    format_util::{display_name, human_mtime, human_size, kind_text},
+    format_util::{display_name, human_size, kind_text},
     i18n::tr,
     icons,
     listing::SortKey,
@@ -457,7 +457,7 @@ impl FileManager {
             Column::Starred => String::new(),
             Column::Size if entry.is_dir() => self.folder_size_text(entry),
             Column::Size => human_size(entry.size),
-            Column::Modified => human_mtime(entry.mtime),
+            Column::Modified => self.behavior.date_format.text(entry.mtime),
             Column::Kind => kind_text(entry.mime, entry.is_dir()),
             Column::Permissions => crate::columns::permissions_text(entry),
             Column::Owner => crate::columns::owner_text(entry),

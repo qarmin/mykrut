@@ -107,3 +107,32 @@ fn folders_mix_with_files_when_the_setting_is_off_and_it_is_saved() {
     assert!(crate::settings::load().single_click);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_date_setting_writes_todays_dates_as_today_in_the_list_and_the_details_pane() {
+    use crate::date_format::DateFormat;
+    let dir = fixture("date-format");
+    let mut h = harness(&dir);
+    let row = row_of(&h, "a.txt");
+    let cell = format!("t0-row-{row}-modified");
+    assert!(
+        h.text(cell.as_str()).unwrap().starts_with("20"),
+        "full by default in tests"
+    );
+    h.send(Msg::OpenSettings);
+    h.click("set-pages-tab-1").unwrap();
+    h.click("set-date-format-0").unwrap();
+    assert_eq!(h.app().behavior.date_format, DateFormat::Short);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::CloseSettings);
+    h.settle();
+    let text = h.text(cell.as_str()).unwrap();
+    assert!(text.starts_with("Today "), "{text}");
+    h.click(cell.as_str()).unwrap();
+    h.send(Msg::ToggleDetails);
+    h.settle();
+    assert!(h.text("details-modified-value").unwrap().starts_with("Today "));
+    h.send(Msg::ToggleDetails);
+    h.send(Msg::SetDateFormat(DateFormat::Full));
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -328,6 +328,7 @@ pub enum Msg {
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),
     SetGridCaption(crate::grid_caption::GridCaption),
+    SetDateFormat(crate::date_format::DateFormat),
     /// Right click on the label of the tab at this index.
     TabMenu(f32, f32, usize),
     /// Media facts of the file shown in the details pane, `(label, value)` already translated.

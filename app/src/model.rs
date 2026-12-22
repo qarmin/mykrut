@@ -419,6 +419,7 @@ impl FileManager {
             | Msg::SetTyping(_)
             | Msg::SetExpandable(_)
             | Msg::SetGridCaption(_)
+            | Msg::SetDateFormat(_)
             | Msg::RowClick(_) => {
                 return self.apply_behavior(&msg);
             }

@@ -72,6 +72,9 @@ pub struct PersistedSettings {
     /// The line under a name in the grid view, `GridCaption` index: 0=nothing, 1=size, 2=modified, 3=type.
     #[serde(default)]
     pub grid_caption: u8,
+    /// How the list writes dates, `DateFormat` index: 0=short (Today 10:21), 1=full (2026-12-22 10:21).
+    #[serde(default)]
+    pub date_format: u8,
     /// Item counts of folders in the Size column, `Reach` index: 0=local folders only, 1=all, 2=never.
     #[serde(default)]
     pub count_items: u8,
@@ -199,6 +202,7 @@ impl Default for PersistedSettings {
             executable_scripts: 0,
             typing: 0,
             grid_caption: 0,
+            date_format: 0,
             count_items: 0,
             thumbnails: 0,
             window_size: default_window_size(),

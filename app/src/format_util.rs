@@ -35,14 +35,21 @@ pub fn human_duration(d: std::time::Duration) -> String {
 
 /// "YYYY-MM-DD HH:MM" in the local time zone (the C library's, so `TZ` and `/etc/localtime` apply).
 pub fn human_mtime(t: SystemTime) -> String {
-    let Ok(dur) = t.duration_since(UNIX_EPOCH) else {
-        return String::new();
-    };
-    let total = dur.as_secs() as i64;
-    ymdhm_text(total + local_offset(total))
+    local_secs(t).map_or_else(String::new, ymdhm_text)
 }
 
-fn ymdhm_text(secs: i64) -> String {
+/// Seconds since the epoch shifted into the local time zone, so whole days of it are local calendar days.
+pub fn local_secs(t: SystemTime) -> Option<i64> {
+    let total = t.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
+    Some(total + local_offset(total))
+}
+
+/// (year, month 1-12, day, hour, minute) of seconds from [`local_secs`].
+pub fn calendar(local: i64) -> (i32, u32, u32, u32, u32) {
+    epoch_to_ymdhm(local)
+}
+
+pub fn ymdhm_text(secs: i64) -> String {
     let (y, mo, d, h, mi) = epoch_to_ymdhm(secs);
     format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}")
 }

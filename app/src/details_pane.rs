@@ -10,7 +10,7 @@ use zelazo::{
 
 use crate::{
     columns::permissions_text,
-    format_util::{human_mtime, human_size, kind_text},
+    format_util::{human_size, kind_text},
     i18n::tr,
     icons,
     model::{FileManager, Msg},
@@ -181,7 +181,12 @@ impl FileManager {
             human_size(entry.size)
         };
         items.push(fact(cx, "details-size", tr("Size"), size));
-        items.push(fact(cx, "details-modified", tr("Modified"), human_mtime(entry.mtime)));
+        items.push(fact(
+            cx,
+            "details-modified",
+            tr("Modified"),
+            self.behavior.date_format.text(entry.mtime),
+        ));
         items.push(fact(
             cx,
             "details-permissions",

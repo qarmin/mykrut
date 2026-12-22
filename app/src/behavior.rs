@@ -17,6 +17,7 @@ pub struct Behavior {
     /// Folders in the list view can be expanded in place (Nautilus' "Expandable folders", Nemo).
     pub expandable: bool,
     pub grid_caption: crate::grid_caption::GridCaption,
+    pub date_format: crate::date_format::DateFormat,
 }
 
 /// What a letter typed in a folder does: jump to a matching name (Nemo, cosmic-files) or start a search (Nautilus).
@@ -55,6 +56,7 @@ impl Behavior {
             typing: Typing::from_index(settings.typing),
             expandable: settings.expandable_folders,
             grid_caption: crate::grid_caption::GridCaption::from_index(settings.grid_caption),
+            date_format: crate::date_format::DateFormat::from_index(settings.date_format),
         }
     }
 }
@@ -76,6 +78,10 @@ impl FileManager {
             }
             Msg::SetGridCaption(caption) => {
                 self.behavior.grid_caption = caption;
+                self.persist();
+            }
+            Msg::SetDateFormat(format) => {
+                self.behavior.date_format = format;
                 self.persist();
             }
             Msg::SetExpandable(on) => {
