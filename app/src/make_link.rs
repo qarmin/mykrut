@@ -23,7 +23,9 @@ pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, Strin
         let Some(name) = target.file_name() else {
             continue;
         };
-        let link = mykrut_core::unique_destination(dir, format!("{LINK_PREFIX}{}", name.to_string_lossy()));
+        let mut link_name = std::ffi::OsString::from(LINK_PREFIX);
+        link_name.push(name);
+        let link = mykrut_core::unique_destination(dir, link_name);
         std::os::unix::fs::symlink(link_target(target, dir), &link).map_err(|e| format!("{}: {e}", link.display()))?;
         made.push(link);
     }
@@ -58,6 +60,18 @@ mod tests {
         assert_eq!(fs::read_to_string(second.first().unwrap()).unwrap(), "hello");
         let far = make_links(&[dir.join("sub")], &dir.join("sub")).unwrap();
         assert_eq!(fs::read_link(far.first().unwrap()).unwrap(), dir.join("sub"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_link_keeps_the_bytes_of_a_name_that_is_not_utf8() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = crate::tests::fixture("make-link-bytes");
+        let name = std::ffi::OsStr::from_bytes(b"caf\xe9.txt");
+        fs::write(dir.join(name), b"x").unwrap();
+        let made = make_links(&[dir.join(name)], &dir).unwrap();
+        let link = made.first().unwrap().file_name().unwrap().as_bytes().to_vec();
+        assert_eq!(link, b"Link to caf\xe9.txt");
         fs::remove_dir_all(&dir).unwrap();
     }
 }
