@@ -14,7 +14,7 @@ pub struct Outcome {
 }
 
 impl Outcome {
-    fn fail(&mut self, path: PathBuf, why: String) {
+    pub(crate) fn fail(&mut self, path: PathBuf, why: String) {
         self.failed += 1;
         self.first_failure.get_or_insert((path, why));
     }

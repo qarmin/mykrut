@@ -87,14 +87,16 @@ fn the_open_with_tab_sets_the_default_application_of_the_type() {
 }
 
 #[test]
-fn several_items_show_only_the_general_facts_without_tabs() {
+fn several_items_show_the_general_facts_and_the_permissions() {
     let dir = fixture("props-many");
     let mut h = harness(&dir);
     h.send(Msg::SelectAll);
     h.send(Msg::ShowProperties);
     h.settle();
-    assert_eq!(h.app().properties.as_ref().unwrap().pages(), [PropsPage::General]);
-    h.rect("props-pages-tab-0").unwrap_err();
+    assert_eq!(
+        h.app().properties.as_ref().unwrap().pages(),
+        [PropsPage::General, PropsPage::Permissions]
+    );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -138,5 +140,34 @@ fn a_file_s_permissions_tab_has_no_enclosed_choice() {
     h.send(Msg::ShowProperties);
     h.settle();
     assert_eq!(h.app().properties.as_ref().unwrap().enclosed, None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn several_files_get_the_toggled_bits_and_keep_their_own_others() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("props-multi-chmod");
+    let doc = dir.join("doc.txt");
+    let run = dir.join("run.sh");
+    fs::write(&doc, b"x").unwrap();
+    fs::set_permissions(&doc, fs::Permissions::from_mode(0o644)).unwrap();
+    fs::write(&run, b"x").unwrap();
+    fs::set_permissions(&run, fs::Permissions::from_mode(0o755)).unwrap();
+    let mode = |p: &std::path::Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    let mut h = harness(&dir);
+    wait_for(&mut h, "listing", |app| {
+        app.tab().entries().any(|e| e.name() == "run.sh")
+    });
+    h.send(Msg::SelectAll);
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let key = tab_key(&h, PropsPage::Permissions);
+    h.click(key.as_str()).unwrap();
+    h.settle();
+    h.rect("props-chmod-note").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("perm-1-2").unwrap();
+    h.click("props-chmod").unwrap();
+    wait_for(&mut h, "both changed", |_| mode(&doc) == 0o664 && mode(&run) == 0o775);
     fs::remove_dir_all(&dir).unwrap();
 }

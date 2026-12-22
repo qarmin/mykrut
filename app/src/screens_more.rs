@@ -88,6 +88,16 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::PROPERTIES_MULTI_PERMISSIONS,
+        about: "the Permissions tab of two files whose execute bits differ, group write ticked",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "script.sh"]);
+            h.send(Msg::ShowProperties);
+            h.send(Msg::Props(PropsMsg::Page(PropsPage::Permissions)));
+            h.send(Msg::PropsMode(0o020, true));
+        },
+    },
+    Screen {
         id: id::LIST_COLUMNS,
         about: "the list with the Permissions, Owner and Group columns shown and Type hidden",
         build: |h, home| {

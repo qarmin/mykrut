@@ -7,6 +7,7 @@ mod bookmark_edit;
 mod bookmarks;
 mod bulk;
 mod bulk_view;
+mod chmod_edit;
 mod chmod_tree;
 mod cli;
 mod columns;

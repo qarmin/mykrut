@@ -10,6 +10,7 @@ use mykrut_core::{
 use zelazo::app::{Inbox, Task};
 
 use crate::{
+    chmod_edit::ChmodEdit,
     format_util::{human_mtime, human_size, kind_text},
     model::{FileManager, Msg},
     props_tabs::{Apps, Checksum, FileFacts, PropsPage},
@@ -29,8 +30,8 @@ pub struct Properties {
     pub media_rows: Vec<(String, String)>,
     pub counts: Option<Counts>,
     pub counting: bool,
-    /// Path and permission bits being edited; only for a single selected item.
-    pub chmod: Option<(PathBuf, u32)>,
+    /// The permission bits being edited; several items are edited at once, symbolic links among them left out.
+    pub chmod: Option<ChmodEdit>,
     /// For a single folder: whether Apply also changes everything inside it (`chmod_tree`).
     pub enclosed: Option<bool>,
     /// Owner and permission text rows of a single item, shown above the permission checkboxes.
@@ -152,10 +153,14 @@ impl Properties {
                 inbox.clone(),
             );
         }
-        let chmod = match entries {
-            [entry] => Some((entry.path.clone(), entry.permissions.mode & 0o777)),
-            _ => None,
-        };
+        let chmod = ChmodEdit::new(match entries {
+            [entry] => vec![(entry.path.clone(), entry.permissions.mode)],
+            _ => entries
+                .iter()
+                .filter(|e| !e.is_symlink)
+                .map(|e| (e.path.clone(), e.permissions.mode))
+                .collect(),
+        });
         let enclosed = match entries {
             [entry] if entry.is_dir() && !entry.is_symlink => Some(false),
             _ => None,
@@ -239,24 +244,32 @@ impl FileManager {
             Msg::ShowProperties => self.show_properties(),
             Msg::CloseProperties => self.properties = None,
             Msg::PropsMode(bit, on) => {
-                if let Some((_, mode)) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
-                    *mode = if *on { *mode | bit } else { *mode & !bit };
+                if let Some(edit) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
+                    edit.set(*bit, *on);
                 }
             }
             Msg::PropsApplyMode => {
                 let Some(props) = self.properties.take() else {
                     return Task::none();
                 };
-                let Some((path, mode)) = props.chmod.clone() else {
+                let Some(edit) = &props.chmod else {
                     return Task::none();
                 };
-                if props.enclosed == Some(true) {
-                    return Task::run(move || Msg::Finished(crate::chmod_tree::apply(&path, mode).message()));
-                }
-                return Task::run(move || match mykrut_core::set_permissions(&path, mode) {
-                    Ok(()) => Msg::Finished(Ok(format!("Permissions set to {mode:03o}"))),
-                    Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
-                });
+                let plan = edit.plan();
+                return match (plan.as_slice(), props.enclosed) {
+                    ([(path, mode)], Some(true)) => {
+                        let (path, mode) = (path.clone(), *mode);
+                        Task::run(move || Msg::Finished(crate::chmod_tree::apply(&path, mode).message()))
+                    }
+                    ([(path, mode)], _) => {
+                        let (path, mode) = (path.clone(), *mode);
+                        Task::run(move || match mykrut_core::set_permissions(&path, mode) {
+                            Ok(()) => Msg::Finished(Ok(format!("Permissions set to {:03o}", mode & 0o777))),
+                            Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
+                        })
+                    }
+                    _ => Task::run(move || Msg::Finished(crate::chmod_edit::apply(&plan).message())),
+                };
             }
             Msg::Props(tab) => return self.apply_props_tab(tab.clone()),
             Msg::PropsCount(counts, done) => {

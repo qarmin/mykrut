@@ -67,7 +67,7 @@ impl Properties {
 }
 
 impl FileManager {
-    fn permission_grid(cx: &ViewCx, mode: u32) -> Element<Msg> {
+    fn permission_grid(cx: &ViewCx, mode: u32, mixed: u32) -> Element<Msg> {
         let rows: Vec<Element<Msg>> = [("Owner", 0o100), ("Group", 0o010), ("Others", 0o001)]
             .into_iter()
             .enumerate()
@@ -76,7 +76,12 @@ impl FileManager {
                     .into_iter()
                     .map(|(what, weight)| {
                         let bit = base * weight;
-                        checkbox(cx, &format!("perm-{i}-{weight}"), what, mode & bit != 0)
+                        let text = if mixed & bit == 0 {
+                            what.to_owned()
+                        } else {
+                            format!("{what} (mixed)")
+                        };
+                        checkbox(cx, &format!("perm-{i}-{weight}"), &text, mode & bit != 0)
                             .on_toggle(move |on| Msg::PropsMode(bit, on))
                     });
                 let who_cell = Element::container(format!("perm-{i}-whobox"))
@@ -120,8 +125,14 @@ impl FileManager {
 
     fn permissions_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
         let mut body = lines(cx, "own", &props.owner_rows);
-        if let Some((_, mode)) = &props.chmod {
-            body.push(Self::permission_grid(cx, *mode));
+        if let Some(edit) = &props.chmod {
+            body.push(Self::permission_grid(cx, edit.mode(), edit.mixed()));
+            if edit.single().is_none() {
+                body.push(muted(
+                    "props-chmod-note",
+                    "Boxes left as they are keep each item's own permission",
+                ));
+            }
             if let Some(enclosed) = props.enclosed {
                 body.push(
                     checkbox(cx, "props-enclosed", "Apply to enclosed files and folders", enclosed)
