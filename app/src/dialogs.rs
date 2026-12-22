@@ -142,6 +142,9 @@ impl FileManager {
         if let Dialog::EditServer(uri) = dialog_kind {
             return self.edit_server_view(cx, uri);
         }
+        if *dialog_kind == Dialog::ConnectServer {
+            return self.connect_dialog(cx);
+        }
         let title = match dialog_kind {
             Dialog::RemotePassword { uri, retry } => {
                 let host = crate::remote::display_authority(uri);
@@ -163,13 +166,11 @@ impl FileManager {
             Dialog::NewFile => tr("New file"),
             Dialog::NewFromTemplate(_) => tr("New document"),
             Dialog::SelectPattern => tr("Select items matching"),
-            Dialog::ConnectServer => tr("Connect to server"),
             Dialog::Compress(_) => tr("Compress"),
             Dialog::RenameBookmark(_) => tr("Rename bookmark"),
             _ => tr("Rename"),
         };
         let label = match dialog_kind {
-            Dialog::ConnectServer => tr("Address"),
             Dialog::SelectPattern => tr("Pattern"),
             _ => tr("Name"),
         };
@@ -193,8 +194,8 @@ impl FileManager {
             body.splice(1..1, self.compress_options(cx));
         } else if *dialog_kind == Dialog::SelectPattern {
             body.insert(1, muted("dialog-pattern-hint", tr(PATTERN_HINT)));
-        } else if let Some(hint) = NameHint::of(&self.dialog_text)
-            .filter(|_| !matches!(dialog_kind, Dialog::ConnectServer | Dialog::RenameBookmark(_)))
+        } else if let Some(hint) =
+            NameHint::of(&self.dialog_text).filter(|_| !matches!(dialog_kind, Dialog::RenameBookmark(_)))
         {
             body.insert(1, muted("dialog-name-hint", hint.text()));
         }

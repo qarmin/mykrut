@@ -89,6 +89,7 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         crate::screens_edit::id::GRID_CAPTIONS,
         crate::screens_empty::id::SEARCH_NONE,
         crate::screens_empty::id::EMPTY_HIDDEN,
+        screens::id::CONNECT,
         // last: its mode switch saves the sidebar mode for the screens built after it
         screens::id::SIDE_TREE,
     ] {

@@ -416,6 +416,32 @@ fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
 }
 
 #[test]
+fn connect_dialog_protocol_buttons_set_the_scheme_and_connect_waits_for_a_server_name() {
+    let dir = fixture("connect-protocols");
+    let mut h = harness(&dir);
+    h.send(Msg::StartConnect);
+    h.settle();
+    assert!(!h.is_enabled("dialog-ok").unwrap(), "no server typed yet");
+    assert_eq!(
+        h.text("connect-hint").as_deref(),
+        Some("For example sftp://user@host/path")
+    );
+    h.send(Msg::DialogInput("sftp://nas/media".to_owned()));
+    h.settle();
+    h.click("connect-protocol-smb").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog_text, "smb://nas/media");
+    assert!(h.is_enabled("dialog-ok").unwrap());
+    assert_eq!(h.text("connect-hint").as_deref(), Some("For example smb://host/share"));
+    h.send(Msg::DialogInput("nas".to_owned()));
+    h.settle();
+    assert!(!h.is_enabled("dialog-ok").unwrap());
+    assert!(h.text("connect-hint").unwrap().starts_with("Start the address"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     let dir = fixture("server_edit");
     crate::tests::isolate_cache();

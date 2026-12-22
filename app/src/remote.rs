@@ -27,6 +27,11 @@ pub fn is_remote_uri(text: &str) -> bool {
     REMOTE_SCHEMES.iter().any(|scheme| text.starts_with(scheme))
 }
 
+/// A remote address with a server name after its scheme, so connecting can be tried.
+pub fn names_a_server(text: &str) -> bool {
+    is_remote_uri(text) && parse_uri(text).is_some()
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct ParsedUri {
     scheme: String,

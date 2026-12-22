@@ -127,7 +127,7 @@ impl FileManager {
         }
         if dialog == Dialog::ConnectServer {
             let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
-            if !crate::remote::is_remote_uri(&uri) {
+            if !crate::remote::names_a_server(&uri) {
                 self.error =
                     Some(tr("Enter an address such as sftp://host, smb://host/share or ftp://host").to_owned());
                 return Task::none();

@@ -468,6 +468,10 @@
 "{date}, newer" = "{date}, nowszy"
 "{date}, older" = "{date}, starszy"
 
+# Connect to server dialog (connect_dialog.rs)
+"For example {address}" = "Na przykład {address}"
+"Start the address with a protocol, such as sftp:// or smb://" = "Zacznij adres od protokołu, np. sftp:// lub smb://"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
