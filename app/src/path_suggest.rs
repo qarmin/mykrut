@@ -15,6 +15,9 @@ const MAX_SHOWN: usize = 8;
 const ROW_HEIGHT: f32 = 26.0;
 const POPUP_WIDTH: f32 = 360.0;
 const POPUP_GAP: f32 = 2.0;
+const ICON_SIZE: u32 = 16;
+const ICON_GAP: f32 = 8.0;
+const FOLDER_ICON: &str = "folder";
 const SEPARATOR: char = '/';
 /// The suggestions of the window toolbar's location field; a split pane's field `t{n}-path` has `t{n}-path-suggest`.
 #[cfg(test)]
@@ -144,7 +147,10 @@ impl FileManager {
             .names
             .iter()
             .enumerate()
-            .map(|(i, name)| suggestion_row(&popup_key, i, name, suggest.pick == Some(i)))
+            .map(|(i, name)| {
+                let icon = suggest.path(i).map_or(FOLDER_ICON, |path| self.place_icon(&path));
+                suggestion_row(&popup_key, i, name, icon, suggest.pick == Some(i))
+            })
             .collect();
         let popup = card(cx, &popup_key, rows)
             .layer(Layer::Popup)
@@ -166,7 +172,7 @@ impl FileManager {
     }
 }
 
-fn suggestion_row(popup_key: &str, index: usize, name: &str, picked: bool) -> Element<Msg> {
+fn suggestion_row(popup_key: &str, index: usize, name: &str, icon: &str, picked: bool) -> Element<Msg> {
     let fill = if picked {
         tokens::color::SELECTION
     } else {
@@ -181,6 +187,7 @@ fn suggestion_row(popup_key: &str, index: usize, name: &str, picked: bool) -> El
         })
         .layout(LayoutStyle {
             align_items: Align::Center,
+            gap: ICON_GAP,
             padding: Edges::symmetric(0.0, 8.0),
             size: Size {
                 width: Dimension::Percent(100.0),
@@ -192,6 +199,11 @@ fn suggestion_row(popup_key: &str, index: usize, name: &str, picked: bool) -> El
             fill: Some(Token::new(fill)),
             ..Style::default()
         })
+        .child(crate::icons::themed(
+            format!("{popup_key}-{index}-icon"),
+            icon,
+            ICON_SIZE,
+        ))
         .child(Element::text(format!("{popup_key}-{index}-label"), shown))
         .on_pointer_down(move |_| Msg::PathSuggestOpen(index))
 }
