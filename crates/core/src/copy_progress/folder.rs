@@ -37,6 +37,21 @@ pub(super) struct Folder {
     pub(super) errors_before: usize,
 }
 
+impl Folder {
+    /// The source or destination of this folder when it is no longer a folder.
+    fn gone(&self) -> Option<PathBuf> {
+        [&self.dest, &self.src]
+            .into_iter()
+            .find(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
+            .cloned()
+    }
+}
+
+/// An error that a removed or replaced parent folder gives.
+fn missing_folder(err: &FileOpError) -> bool {
+    matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR)))
+}
+
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     /// Cancelled, or the destination is full.
     pub(super) fn stopped(&self) -> bool {
@@ -108,7 +123,23 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             match self.copy_entry_step(&child_src, &child_dest, emitter) {
                 Ok(Step::Folder(child)) => stack.push(child),
                 Ok(Step::Done(_)) => {}
-                Err(err) => self.record(child_src, &err),
+                Err(err) => match stack
+                    .last()
+                    .filter(|_| missing_folder(&err))
+                    .and_then(|folder| folder.gone())
+                {
+                    // One error for a folder another program removed, not one per child left in it.
+                    Some(gone) => {
+                        self.errors.push(CopyError {
+                            message: FileOpError::FolderGone(gone.clone()).to_string(),
+                            path: gone,
+                        });
+                        if let Some(folder) = stack.last_mut() {
+                            folder.children = Vec::new().into_iter();
+                        }
+                    }
+                    None => self.record(child_src, &err),
+                },
             }
         }
         // cancelled or stopped: the folders left open are incomplete

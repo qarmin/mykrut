@@ -36,6 +36,8 @@ pub enum FileOpError {
     SourceNotRemovable(PathBuf),
     #[error("the destination is full, so the rest was not copied (stopped at {0})")]
     DestinationFull(PathBuf),
+    #[error("the folder was removed or moved away during the copy, so the rest of it was not copied: {0}")]
+    FolderGone(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]
