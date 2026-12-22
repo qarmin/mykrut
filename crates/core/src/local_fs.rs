@@ -356,7 +356,7 @@ mod tests {
         let dir = folder_with(SNIFF_LIMIT + 1);
         let mut names = Vec::new();
         let all = LocalFs::list_streaming(&dir, 1000, |chunk| {
-            names.extend(chunk.into_iter().map(|e| e.display_name))
+            names.extend(chunk.into_iter().map(|e| e.display_name));
         })
         .unwrap();
         assert!(all.after_chunks);
