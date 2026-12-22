@@ -84,10 +84,15 @@ impl LocalFs {
             on_chunk(entries.clone());
             // growing by doubling left up to twice the listing's size allocated for good
             entries.reserve_exact(rest.len());
-            let mut chunks = rest.chunks(head.max(1) * CHUNK_FACTOR).peekable();
-            while let Some(chunk) = chunks.next() {
+            let mut rest = rest.as_slice();
+            while !rest.is_empty() {
+                // as big as what is listed so far: the consumer merges each chunk into everything before it, so equal
+                // chunks would cost it quadratic time in a huge folder
+                let size = (head.max(1) * CHUNK_FACTOR).max(entries.len()).min(rest.len());
+                let (chunk, after) = rest.split_at(size);
+                rest = after;
                 let stated = Self::stat_all(path, chunk);
-                if chunks.peek().is_some() {
+                if !rest.is_empty() {
                     on_chunk(stated.clone());
                 }
                 entries.extend(stated);
@@ -226,7 +231,7 @@ impl LocalFs {
 const DIRECTORY_MIME: &str = "inode/directory";
 /// Above this many entries a listing does not read file headers to find the type of extensionless files.
 const SNIFF_LIMIT: usize = 5_000;
-/// Chunks after the head are this many times bigger than the head.
+/// Chunks after the head are at least this many times bigger than the head.
 const CHUNK_FACTOR: usize = 5;
 
 /// `dir.join(name)` without the slack of `PathBuf::push`, which grows the buffer by doubling: about 30 bytes a
@@ -284,16 +289,16 @@ mod tests {
     }
 
     #[test]
-    fn a_huge_folder_reports_the_middle_chunks() {
-        let dir = folder_with(130);
+    fn a_huge_folder_reports_the_middle_chunks_each_as_big_as_all_before() {
+        let dir = folder_with(400);
         let mut chunks = Vec::new();
         let all = LocalFs::list_streaming(&dir, 10, |chunk| chunks.push(chunk.len())).unwrap();
         assert_eq!(
             chunks,
-            vec![10, 50, 50],
-            "head, two middle chunks, the last 20 come with the result"
+            vec![10, 50, 60, 120],
+            "head, middle chunks doubling the listing, the last 160 come with the result"
         );
-        assert_eq!(all.len(), 130);
+        assert_eq!(all.len(), 400);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
