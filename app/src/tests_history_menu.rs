@@ -81,7 +81,7 @@ fn the_mouse_side_buttons_go_back_and_forward_in_the_pane_under_the_pointer() {
     });
     h.nav_click("t0-files-pane", PointerButton::Back).unwrap();
     crate::tests::wait_for(&mut h, "back", |app| app.tab().current == dir);
-    h.nav_click("toolbar", PointerButton::Forward).unwrap();
+    h.nav_click("t0-files-pane", PointerButton::Forward).unwrap();
     crate::tests::wait_for(&mut h, "forward", |app| app.tab().current == dir.join("sub"));
 
     h.send(Msg::ToggleSplit);

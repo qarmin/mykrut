@@ -133,7 +133,6 @@ impl FileManager {
             }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
-            .on_nav_press(|press| history_step(press.button))
             .with_children(self.transfer_panel(cx))
             .with_children(self.chooser_bar(cx))
             .child(self.status_bar(cx))
@@ -248,7 +247,9 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .child(fill(self.files(cx, ti)))
-                .with_children(self.type_ahead_chip(ti));
+                .with_children(self.type_ahead_chip(ti))
+                // not on the window root: a listener there kept the toolbar tooltips from showing (zelazo)
+                .on_nav_press(|press| history_step(press.button));
             return crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         };
         let active = self.active;
