@@ -74,6 +74,7 @@ impl FileManager {
             drop_bookmark: false,
             bookmark_drag: None,
             deleting: None,
+            chooser: None,
             drag_folders: false,
             error: None,
             inbox,

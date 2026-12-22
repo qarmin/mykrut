@@ -249,6 +249,9 @@ pub enum Msg {
     DeleteProgress(u64),
     CancelDelete,
     DeleteDone(crate::deleting::DeleteEnd),
+    /// Hands the picked paths to the program that started the chooser.
+    ChooserAccept,
+    ChooserCancel,
     /// Bookmark row `from` is dragged over row `to`.
     BookmarkDragged {
         from: usize,

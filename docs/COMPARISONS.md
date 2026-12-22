@@ -173,4 +173,5 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Toolkit | GTK3, C and Python | GTK4 and libadwaita, C | libcosmic (iced), Rust | pure Rust, zelazo (CPU and GPU renderers) |
 | Crash resistance | partial, crashes reported | partial | partial, Rust, crashes on unexpected states reported | yes, no panics in lints, headless explorer runs random input |
 | Automated UI tests | no | partial, unit tests, no UI driving | partial, unit tests | yes, harness tests, golden trees per screen, an explorer |
+| File chooser for other programs | no | yes, the desktop's file chooser through its xdg-desktop-portal backend (GNOME) | yes, the file chooser of the COSMIC desktop portal | partial, `--choose file`, `files` or `folder` opens the window with a bar naming what to pick (Cancel, Open / Select); opening a file or Open prints the chosen paths on stdout, one per line, a cancel exits with an error; for scripts and portal backends that run a program (termfilechooser), no portal of its own |
 | Safe try-out | no | no | no | yes, `--mock` sandbox that never touches real data |

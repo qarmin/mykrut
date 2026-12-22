@@ -13,6 +13,7 @@ mod bulk;
 mod bulk_view;
 mod chmod_edit;
 mod chmod_tree;
+mod chooser;
 mod cli;
 mod columns;
 mod conflict_sides;
@@ -124,6 +125,8 @@ mod zoom;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod tests_chooser;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]

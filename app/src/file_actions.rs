@@ -20,6 +20,9 @@ impl FileManager {
             return self.tab_mut().navigate(path, true);
         }
         let path = entry.path.clone();
+        if let Some(task) = self.chooser_opened(std::slice::from_ref(&path)) {
+            return task;
+        }
         self.open_file(&path);
         Task::none()
     }
@@ -42,6 +45,9 @@ impl FileManager {
                     .filter(|e| !e.is_dir())
                     .map(|e| e.path.clone())
                     .collect();
+                if let Some(task) = self.chooser_opened(&files) {
+                    return task;
+                }
                 if files.len() >= BULK_OPEN_CONFIRM_AT {
                     self.dialog = Some(Dialog::ConfirmOpen(files));
                 } else {

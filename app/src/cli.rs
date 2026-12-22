@@ -12,12 +12,13 @@ use zelazo::{
 };
 
 use crate::{
+    chooser::{ChooseMode, Chooser, chosen_lines},
     icons, mock_chaos,
     model::{FileManager, Msg},
     screens,
 };
 
-pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P]
+pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder]
   DIR           folder to open (default: home)
   --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
   --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
@@ -25,6 +26,7 @@ pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree 
   --screen ID   show a named state of the application (implies --mock); an unknown id lists them
   --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
   --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
+  --choose MODE   pick a file, files or a folder for another program: prints the chosen paths, one per line, and exits with an error when cancelled
   --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
   F12 in the window shows frame times; --debug-overlay starts with it shown";
 
@@ -36,6 +38,8 @@ pub enum AppError {
     UnknownScreen { id: String, catalog: String },
     #[error("unknown option {arg}\n{}", USAGE)]
     UnknownOption { arg: String },
+    #[error("nothing was chosen")]
+    NothingChosen,
     #[error("--explore is not supported yet")]
     ExploreUnsupported,
     #[error("--film is not supported yet")]
@@ -59,6 +63,7 @@ fn start_directory(path: Option<PathBuf>) -> PathBuf {
 
 struct Options {
     screen: Option<String>,
+    choose: Option<ChooseMode>,
 }
 
 fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item = String>) -> Result<T> {
@@ -68,7 +73,8 @@ fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item
 }
 
 fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
-    let app = FileManager::new(dir.to_path_buf());
+    let mut app = FileManager::new(dir.to_path_buf());
+    app.chooser = options.choose.map(Chooser::new);
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
     let (width, height) = common.size.unwrap_or((1100, 700));
     let theme = app.theme_choice();
@@ -93,7 +99,10 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
 pub fn run() -> Result<()> {
     let mut common = Common::default();
     let mut dir = None;
-    let mut options = Options { screen: None };
+    let mut options = Options {
+        screen: None,
+        choose: None,
+    };
     let (mut latency, mut fail_rate) = (0_u64, 0.0_f64);
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -101,6 +110,10 @@ pub fn run() -> Result<()> {
             "--mock" => continue,
             "--screen" => {
                 options.screen = Some(value("--screen", &mut args)?);
+                continue;
+            }
+            "--choose" => {
+                options.choose = Some(value("--choose", &mut args)?);
                 continue;
             }
             "--latency" => {
@@ -130,7 +143,9 @@ pub fn run() -> Result<()> {
     let dir = start_directory(dir);
     match common.mode()? {
         Mode::Window { control, debug_overlay } => {
-            let app = FileManager::new(dir);
+            let mut app = FileManager::new(dir);
+            app.chooser = options.choose.map(Chooser::new);
+            let chosen = app.chooser.as_ref().map(|c| c.chosen.clone());
             let title = match (crate::mock::is_mock(), app.is_root) {
                 (true, _) => "mykrut - MOCK MODE (no real data)",
                 (false, true) => "mykrut (root)",
@@ -161,6 +176,12 @@ pub fn run() -> Result<()> {
                 harness.runtime_mut().send(Msg::WindowSizeTick);
                 Server::new(harness)
             })?;
+            if let Some(chosen) = chosen {
+                crate::mock::cleanup();
+                let lines = chosen_lines(&chosen).ok_or(AppError::NothingChosen)?;
+                println!("{lines}");
+                return Ok(());
+            }
         }
         Mode::Picture(picture) => {
             let text = cli::picture(headless(&dir, &common, &options)?, &picture)?;

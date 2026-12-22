@@ -15,6 +15,7 @@ pub mod id {
     pub const GRID_LONG_NAMES: &str = "grid-long-names";
     pub const DELETING: &str = "deleting";
     pub const TYPE_AHEAD: &str = "type-ahead";
+    pub const CHOOSER: &str = "chooser";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
     pub const DRAG_OUT: &str = "drag-out";
@@ -104,6 +105,16 @@ pub const EDIT_SCREENS: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &[]);
             h.send(Msg::Preview(crate::screens_preview::Preview::Deleting(12_345)));
+        },
+    },
+    Screen {
+        id: id::CHOOSER,
+        about: "started with --choose file: a bar above the status bar names the picked file and offers Cancel and Open",
+        build: |h, home| {
+            h.send(Msg::Preview(crate::screens_preview::Preview::Chooser(
+                crate::chooser::ChooseMode::File,
+            )));
+            with_selection(h, home, &["notes.txt"]);
         },
     },
     Screen {

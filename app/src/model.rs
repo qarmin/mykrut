@@ -154,6 +154,7 @@ impl FileManager {
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
+            Msg::ChooserAccept | Msg::ChooserCancel => return self.apply_chooser(&msg),
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),
             Msg::Menu(input) => return self.menu_input(input),

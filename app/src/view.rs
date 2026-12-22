@@ -130,6 +130,7 @@ impl FileManager {
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
             .with_children(self.transfer_panel(cx))
+            .with_children(self.chooser_bar(cx))
             .child(self.status_bar(cx))
             .on_shortcut(move |key, modifiers| {
                 if key == Key::Tab && !modifiers.ctrl {

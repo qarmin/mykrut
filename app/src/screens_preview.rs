@@ -31,6 +31,8 @@ pub enum Preview {
     UndoOffer(std::path::PathBuf),
     /// A permanent delete that removed this many entries so far, with no worker.
     Deleting(u64),
+    /// The window as a file chooser in this mode.
+    Chooser(crate::chooser::ChooseMode),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -72,6 +74,7 @@ impl FileManager {
             }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Deleting(removed) => self.deleting = Some(crate::deleting::Deleting::preview(removed)),
+            Preview::Chooser(mode) => self.chooser = Some(crate::chooser::Chooser::new(mode)),
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);
                 transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);

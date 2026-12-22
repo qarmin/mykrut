@@ -41,6 +41,8 @@ pub struct FileManager {
     pub status_note: Option<String>,
     /// A permanent delete running on a worker thread.
     pub deleting: Option<crate::deleting::Deleting>,
+    /// Set when started with `--choose`: the window picks files for another program.
+    pub chooser: Option<crate::chooser::Chooser>,
     pub band: Option<crate::band::Band>,
     pub band_base: Option<Vec<(std::path::PathBuf, crate::selection::Picked)>>,
     pub band_edge: crate::band_edge::Edge,
