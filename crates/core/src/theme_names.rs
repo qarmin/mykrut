@@ -117,6 +117,7 @@ pub fn names_for_logical(logical: &str) -> &'static [&'static str] {
         ("network", &["network-workgroup"]),
         ("server", &["network-server"]),
         ("recent", &["document-open-recent"]),
+        ("starred", &["starred", "emblem-favorite"]),
     ];
     TABLE
         .iter()
