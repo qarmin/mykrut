@@ -25,6 +25,8 @@ pub enum SortKey {
     Starred,
     /// The folder a trashed item came from; only the trash has the column.
     Origin,
+    Created,
+    Accessed,
 }
 
 /// rwx for owner, group and others plus setuid, setgid and sticky; the file type bits above are left out.
@@ -72,7 +74,8 @@ impl Sort {
 }
 
 impl SortKey {
-    pub const ALL: [Self; 9] = [
+    /// In [`Self::index`] order, which the settings file keeps.
+    pub const ALL: [Self; 11] = [
         Self::Name,
         Self::Size,
         Self::Modified,
@@ -82,6 +85,8 @@ impl SortKey {
         Self::Group,
         Self::Starred,
         Self::Origin,
+        Self::Created,
+        Self::Accessed,
     ];
     /// The keys offered in the empty-space menu; the others are picked from the header of their optional column.
     pub const MENU: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
@@ -101,6 +106,8 @@ impl SortKey {
             Self::Group => 6,
             Self::Starred => 7,
             Self::Origin => 8,
+            Self::Created => 9,
+            Self::Accessed => 10,
         }
     }
 
@@ -115,6 +122,8 @@ impl SortKey {
             Self::Group => crate::i18n::tr("Group"),
             Self::Starred => crate::i18n::tr("Starred"),
             Self::Origin => crate::i18n::tr("Location"),
+            Self::Created => crate::i18n::tr("Created"),
+            Self::Accessed => crate::i18n::tr("Accessed"),
         }
     }
 }
@@ -192,6 +201,9 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         // ascending puts the starred items first, as Nautilus does on the first click
         SortKey::Starred => y.starred.cmp(&x.starred),
         SortKey::Origin => x.origin.cmp(&y.origin),
+        // an unknown birth time sorts as the oldest
+        SortKey::Created => a.created.cmp(&b.created),
+        SortKey::Accessed => a.accessed.cmp(&b.accessed),
     };
     let primary = if descending { primary.reverse() } else { primary };
     primary

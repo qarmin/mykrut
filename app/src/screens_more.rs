@@ -140,6 +140,17 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::LIST_TIME_COLUMNS,
+        about: "the list with the Created and Accessed columns of Nautilus and Nemo beside Modified",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::SetColumn(Column::Kind, false));
+            for column in [Column::Created, Column::Accessed] {
+                h.send(Msg::SetColumn(column, true));
+            }
+        },
+    },
+    Screen {
         id: id::LIST_STAR_COLUMN,
         about: "the list with the star column of Nautilus sorted by it: a starred folder and file of Documents first",
         build: |h, home| {

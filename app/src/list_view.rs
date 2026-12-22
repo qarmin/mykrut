@@ -27,6 +27,8 @@ const SORT_UP_ICON: &str = "sort-up";
 const SORT_DOWN_ICON: &str = "sort-down";
 const STAR_ICON: u32 = 16;
 const STAR_ICON_NAME: &str = "starred";
+/// The Created cell of a file system that records no birth time.
+const UNKNOWN_TIME: &str = "-";
 /// The expander slot of a folder row, its icon, and how far each level of expanded folders is indented.
 const EXPANDER: f32 = 18.0;
 const EXPANDER_ICON: u32 = 14;
@@ -466,6 +468,10 @@ impl FileManager {
             Column::Permissions => crate::columns::permissions_text(entry),
             Column::Owner => crate::columns::owner_text(entry),
             Column::Group => crate::columns::group_text(entry),
+            Column::Created => entry
+                .created
+                .map_or_else(|| UNKNOWN_TIME.to_owned(), |time| self.behavior.date_format.text(time)),
+            Column::Accessed => self.behavior.date_format.text(entry.accessed),
         }
     }
 }

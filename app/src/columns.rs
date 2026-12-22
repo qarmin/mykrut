@@ -19,12 +19,27 @@ pub enum Column {
     Owner,
     Group,
     Starred,
+    Created,
+    Accessed,
 }
 
-pub const COUNT: usize = 7;
+pub const COUNT: usize = 9;
 
 impl Column {
+    /// In the order they are drawn and offered.
     pub const ALL: [Self; COUNT] = [
+        Self::Size,
+        Self::Modified,
+        Self::Created,
+        Self::Accessed,
+        Self::Kind,
+        Self::Permissions,
+        Self::Owner,
+        Self::Group,
+        Self::Starred,
+    ];
+    /// In [`Self::index`] order, the order of the visibility and width arrays and of the settings file.
+    pub const BY_INDEX: [Self; COUNT] = [
         Self::Size,
         Self::Modified,
         Self::Kind,
@@ -32,6 +47,8 @@ impl Column {
         Self::Owner,
         Self::Group,
         Self::Starred,
+        Self::Created,
+        Self::Accessed,
     ];
 
     pub fn index(self) -> usize {
@@ -43,6 +60,8 @@ impl Column {
             Self::Owner => 4,
             Self::Group => 5,
             Self::Starred => 6,
+            Self::Created => 7,
+            Self::Accessed => 8,
         }
     }
 
@@ -56,6 +75,8 @@ impl Column {
             Self::Owner => SortKey::Owner,
             Self::Group => SortKey::Group,
             Self::Starred => SortKey::Starred,
+            Self::Created => SortKey::Created,
+            Self::Accessed => SortKey::Accessed,
         }
     }
 
@@ -73,13 +94,15 @@ impl Column {
             Self::Owner => "owner",
             Self::Group => "group",
             Self::Starred => "starred",
+            Self::Created => "created",
+            Self::Accessed => "accessed",
         }
     }
 
     pub fn default_width(self) -> f32 {
         match self {
             Self::Size | Self::Owner | Self::Group => 90.0,
-            Self::Modified => 150.0,
+            Self::Modified | Self::Created | Self::Accessed => 150.0,
             Self::Kind => 140.0,
             Self::Permissions => 110.0,
             Self::Starred => 40.0,
@@ -142,11 +165,13 @@ pub fn shown_in(settings: &crate::settings::PersistedSettings) -> [bool; COUNT] 
         settings.col_owner_visible,
         settings.col_group_visible,
         settings.col_starred_visible,
+        settings.col_created_visible,
+        settings.col_accessed_visible,
     ]
 }
 
 pub fn widths_in(settings: &crate::settings::PersistedSettings) -> [f32; COUNT] {
-    Column::ALL.map(|column| {
+    Column::BY_INDEX.map(|column| {
         settings
             .col_widths
             .get(column.index())
@@ -240,8 +265,11 @@ mod tests {
 
     #[test]
     fn every_column_has_its_own_index() {
-        for (i, column) in Column::ALL.into_iter().enumerate() {
+        for (i, column) in Column::BY_INDEX.into_iter().enumerate() {
             assert_eq!(column.index(), i);
         }
+        let mut drawn = Column::ALL.map(Column::index);
+        drawn.sort_unstable();
+        assert_eq!(drawn, std::array::from_fn(|i| i));
     }
 }

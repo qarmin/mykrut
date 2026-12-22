@@ -118,7 +118,11 @@ pub struct PersistedSettings {
     pub col_group_visible: bool,
     #[serde(default)]
     pub col_starred_visible: bool,
-    /// Widths in pixels of the columns in `columns::Column` order; older files have only the first three.
+    #[serde(default)]
+    pub col_created_visible: bool,
+    #[serde(default)]
+    pub col_accessed_visible: bool,
+    /// Widths in pixels of the columns in `columns::Column::index` order; older files have only the first ones.
     #[serde(default = "default_col_widths")]
     pub col_widths: Vec<f32>,
     /// Upper bound on RAM held by loaded thumbnails, in MiB. Once reached, more
@@ -142,7 +146,7 @@ pub struct PersistedSettings {
 }
 
 pub fn default_col_widths() -> Vec<f32> {
-    crate::columns::Column::ALL
+    crate::columns::Column::BY_INDEX
         .map(crate::columns::Column::default_width)
         .to_vec()
 }
@@ -230,6 +234,8 @@ impl Default for PersistedSettings {
             col_owner_visible: false,
             col_group_visible: false,
             col_starred_visible: false,
+            col_created_visible: false,
+            col_accessed_visible: false,
             col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
             custom_commands: Vec::new(),
