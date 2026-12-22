@@ -83,8 +83,19 @@ pub fn kind_text(mime: Option<&str>, is_dir: bool) -> String {
         return crate::i18n::tr("Folder").to_owned();
     }
     match mime {
-        Some(m) => m.to_string(),
+        Some(m) => crate::mime_names::description(m).map_or_else(|| m.to_owned(), |d| d.to_string()),
         None => crate::i18n::tr("File").to_owned(),
+    }
+}
+
+/// The readable type and the MIME type after it in brackets, for Properties.
+pub fn kind_detail(mime: Option<&str>, is_dir: bool) -> String {
+    match mime.filter(|_| !is_dir) {
+        Some(m) => match crate::mime_names::description(m) {
+            Some(name) => format!("{name} ({m})"),
+            None => m.to_owned(),
+        },
+        None => kind_text(mime, is_dir),
     }
 }
 

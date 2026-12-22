@@ -11,7 +11,7 @@ use zelazo::app::{Inbox, Task};
 
 use crate::{
     chmod_edit::ChmodEdit,
-    format_util::{human_mtime, human_size, kind_text},
+    format_util::{human_mtime, human_size, kind_detail},
     i18n::tr,
     model::{FileManager, Msg},
     props_tabs::{Apps, Checksum, FileFacts, PropsPage},
@@ -96,7 +96,7 @@ impl Properties {
         let (title, media_title, media_rows);
         if let [entry] = entries {
             title = entry.name().to_owned();
-            rows.push((tr("Type").to_owned(), kind_text(entry.mime, entry.is_dir())));
+            rows.push((tr("Type").to_owned(), kind_detail(entry.mime, entry.is_dir())));
             let parent = entry
                 .path
                 .parent()

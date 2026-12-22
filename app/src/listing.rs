@@ -123,6 +123,8 @@ struct Keyed<'a> {
     entry: &'a FileEntry,
     folded: Box<str>,
     starred: bool,
+    /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
+    kind: Option<Arc<str>>,
 }
 
 fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
@@ -132,6 +134,10 @@ fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>
             entry,
             folded: natural::fold(entry.name()),
             starred: starred.is_some_and(|set| set.contains(&entry.path)),
+            kind: entry
+                .mime
+                .filter(|_| key == SortKey::Kind)
+                .map(|mime| crate::mime_names::description(mime).unwrap_or_else(|| Arc::from(mime))),
         })
         .collect()
 }
@@ -148,7 +154,8 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         SortKey::Name => Ordering::Equal,
         SortKey::Size => a.size.cmp(&b.size),
         SortKey::Modified => a.mtime.cmp(&b.mtime),
-        SortKey::Kind => a.mime.cmp(&b.mime),
+        // the names the Type column shows, so equal names sit together
+        SortKey::Kind => x.kind.cmp(&y.kind),
         SortKey::Permissions => (a.permissions.mode & PERMISSION_BITS).cmp(&(b.permissions.mode & PERMISSION_BITS)),
         // by id, not name: a name lookup per comparison is too slow for big folders and ids rarely differ in one
         SortKey::Owner => a.permissions.uid.cmp(&b.permissions.uid),

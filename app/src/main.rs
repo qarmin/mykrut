@@ -42,6 +42,7 @@ mod make_link;
 mod menu;
 mod menu_bar_ui;
 mod menu_entries;
+mod mime_names;
 mod mock;
 mod mock_chaos;
 mod mock_images;
