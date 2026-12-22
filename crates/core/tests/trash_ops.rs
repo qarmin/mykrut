@@ -42,6 +42,7 @@ async fn trash_restore_and_delete() {
     odd_names_come_back_byte_for_byte(&work);
     a_name_at_the_length_limit_goes_to_the_trash_and_back(&work);
     undo_finds_the_item_by_its_original_path(&work);
+    undo_takes_the_newest_of_two_trashed_from_one_path(&work);
     items_from_another_file_system_come_back(&root);
     delete_removes_a_link_not_its_target(&work).await;
     empty_trash_removes_everything(&work);
@@ -168,6 +169,21 @@ fn undo_finds_the_item_by_its_original_path(work: &Path) {
         trash_io::restore_by_original(&work.join("never-trashed")),
         Err(TrashError::NotInTrash(_))
     ));
+}
+
+/// The deletion date of a `.trashinfo` has whole seconds, so two items trashed from one path within a second tie on
+/// it; undo must still bring back the one trashed last.
+fn undo_takes_the_newest_of_two_trashed_from_one_path(work: &Path) {
+    let file = work.join("twice.txt");
+    for content in [b"first", b"later"] {
+        fs::write(&file, content).unwrap();
+        move_to_trash([&file]).unwrap();
+    }
+    trash_io::restore_by_original(&file).unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"later");
+    fs::remove_file(&file).unwrap();
+    trash_io::restore_by_original(&file).unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"first");
 }
 
 /// The trash crate copies an item into the home trash when its volume has no usable trash can; a plain rename

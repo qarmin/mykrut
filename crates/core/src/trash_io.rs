@@ -241,7 +241,11 @@ pub fn restore_by_original(orig: &Path) -> Result<()> {
     if matches.is_empty() {
         return Err(TrashError::NotInTrash(orig.to_path_buf()));
     }
-    matches.sort_by_key(|it| it.time_deleted);
+    // The deletion date has whole seconds; the info file's own time orders items trashed within one second.
+    matches.sort_by_cached_key(|it| {
+        let written = std::fs::metadata(&it.id).and_then(|meta| meta.modified()).ok();
+        (it.time_deleted, written)
+    });
     let newest = matches.pop().expect("non-empty checked above");
     // Own restore rather than trash::os_limited::restore_all: that one renames only, so an item the trash crate
     // copied into the home trash from another file system could not come back.
