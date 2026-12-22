@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
+use mykrut_core::{FileEntry, ThumbSize, display_thumbnail};
 use zelazo::{app::Task, raster::SharedAssets, scene::Rgba8Image};
 
 use crate::{
@@ -226,11 +226,10 @@ impl Thumbs {
 
 /// Generates (or finds in the freedesktop cache) the thumbnail and hands the pixels to the renderer's assets.
 fn render(path: &Path, size: ThumbSize, shared: &SharedAssets) -> Option<Ready> {
-    let thumb_path = generate_or_fail(path, size, APP_NAME)?;
     let px = size.pixels().min(MEMORY_THUMB_PX);
-    let thumb = imagia::thumbnail_file(&thumb_path, px, px).ok()?;
-    let (width, height) = (thumb.image.width(), thumb.image.height());
-    let data = thumb.image.into_rgba8();
+    let image = display_thumbnail(path, size, APP_NAME, px)?;
+    let (width, height) = (image.width(), image.height());
+    let data = image.into_rgba8();
     let source = shared.replace(&asset_name(path), Rgba8Image { width, height, data });
     Some(Ready { source, width, height })
 }
