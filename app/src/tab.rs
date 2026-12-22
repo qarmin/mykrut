@@ -112,6 +112,8 @@ pub struct Tab {
     pub type_ahead: Option<TypeAhead>,
     pub mode: ViewMode,
     pub search: Option<Search>,
+    /// The deepest folder visited below `current` on its line: the path bar keeps its crumbs after going up.
+    pub trail: PathBuf,
 }
 
 /// How many entries of a big folder are shown before the rest has been read.
@@ -123,6 +125,7 @@ impl Tab {
         Self {
             id,
             path_text: path.display().to_string(),
+            trail: path.clone(),
             current: path,
             back: Vec::new(),
             forward: Vec::new(),
@@ -201,11 +204,21 @@ impl Tab {
             self.error = Some(tr("MOCK mode: cannot leave the sandbox").to_owned());
             return Task::none();
         }
+        // going up to an ancestor selects the folder it was entered through, like Nautilus and Nemo
+        self.locate = self
+            .current
+            .strip_prefix(&path)
+            .ok()
+            .and_then(|inside| inside.components().next())
+            .map(|first| path.join(first));
         if record_history && path != self.current {
             self.back.push(std::mem::replace(&mut self.current, path));
             self.forward.clear();
         } else {
             self.current = path;
+        }
+        if !self.trail.starts_with(&self.current) {
+            self.trail = self.current.clone();
         }
         self.path_text = self.current.display().to_string();
         self.editing_path = false;

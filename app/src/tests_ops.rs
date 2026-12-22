@@ -185,6 +185,39 @@ fn breadcrumb_click_navigates() {
 }
 
 #[test]
+fn going_up_keeps_the_crumb_of_the_folder_left_and_selects_that_folder() {
+    let (dir, dest) = dir_with_dest("ct");
+    fs::create_dir(dest.join("deeper")).unwrap();
+    let mut h = harness(&dir);
+    go(&mut h, &dest.join("deeper"));
+    let depth = dir.components().count();
+    go(&mut h, &dir);
+    assert_eq!(h.app().tab().current, dir);
+    assert_eq!(
+        h.app().tab().selected_paths(),
+        [dest.clone()],
+        "the folder on the way back is selected"
+    );
+    let ahead = format!("crumb-{}", depth + 1);
+    assert_eq!(
+        h.text(ahead.as_str()).as_deref(),
+        Some("deeper"),
+        "the trail stays in the path bar"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.click(ahead.as_str()).unwrap();
+    wait_for(&mut h, "listing", |app| !app.tab().loading);
+    assert_eq!(h.app().tab().current, dest.join("deeper"));
+    h.send(Msg::Up);
+    wait_for(&mut h, "listing", |app| !app.tab().loading);
+    fs::create_dir(dir.join("other")).unwrap();
+    go(&mut h, &dir.join("other"));
+    assert!(h.text(ahead.as_str()).is_none(), "another branch drops the trail");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn tabs_keep_their_own_folder_and_selection() {
     let (dir, dest) = dir_with_dest("tabs");
     let mut h = harness(&dir);

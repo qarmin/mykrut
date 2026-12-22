@@ -1,6 +1,6 @@
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Align, Dimension, Edges, LayoutStyle, Overflow},
+    ir::{Align, Dimension, Edges, LayoutStyle, Overflow, Token, tokens::color},
     widgets::{ElementExt, button, row, text_input},
 };
 
@@ -47,22 +47,39 @@ fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
     fit.max(1)
 }
 
+/// The components of `path` and how many of them the strip hides at the start.
+fn fitting(
+    path: &std::path::Path,
+    strip_width: Option<f32>,
+    fallback: usize,
+) -> (Vec<std::path::Component<'_>>, usize) {
+    let components: Vec<_> = path.components().collect();
+    let max = strip_width.map_or(fallback, |width| {
+        let chars: Vec<usize> = components
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().chars().count())
+            .collect();
+        crumbs_that_fit(&chars, width)
+    });
+    let hidden = components.len().saturating_sub(max);
+    (components, hidden)
+}
+
 impl FileManager {
     /// Breadcrumbs of tab `ti`; `pre` is empty for the window toolbar and `t{ti}-` for a pane in split view.
     pub(crate) fn breadcrumbs(&self, cx: &ViewCx, ti: usize, pre: &str) -> Element<Msg> {
         let active = ti == self.active;
+        let tab = self.tab_at(ti);
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
         let mut acc = std::path::PathBuf::new();
-        let components: Vec<_> = self.tab_at(ti).current.components().collect();
+        let here = tab.current.components().count();
         let fallback = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
-        let max = cx.size(&format!("{pre}crumb-strip")).map_or(fallback, |strip| {
-            let chars: Vec<usize> = components
-                .iter()
-                .map(|c| c.as_os_str().to_string_lossy().chars().count())
-                .collect();
-            crumbs_that_fit(&chars, strip.width)
-        });
-        let hidden = components.len().saturating_sub(max);
+        let strip_width = cx.size(&format!("{pre}crumb-strip")).map(|strip| strip.width);
+        // the crumbs ahead of the current folder give way first when the strip is too narrow
+        let (components, hidden) = match fitting(&tab.trail, strip_width, fallback) {
+            (components, hidden) if hidden < here && tab.trail.starts_with(&tab.current) => (components, hidden),
+            _ => fitting(&tab.current, strip_width, fallback),
+        };
         for (i, component) in components.into_iter().enumerate() {
             acc.push(component);
             if i + 1 < hidden {
@@ -81,11 +98,23 @@ impl FileManager {
                 other => other.as_os_str().to_string_lossy().into_owned(),
             };
             let (menu, middle) = (acc.clone(), acc.clone());
-            let crumb = button(cx, format!("{pre}crumb-{i}"), label)
-                .ghost()
+            let crumb = button(cx, format!("{pre}crumb-{i}"), label);
+            let ahead = i + 1 > here;
+            let crumb = if i + 1 == here {
+                crumb.secondary()
+            } else {
+                crumb.ghost()
+            };
+            let crumb = crumb
                 .on_press(pane_msg(active, ti, Msg::Go(acc.clone())))
                 .on_context_menu(move |p| Msg::CrumbMenu(p.window_x, p.window_y, menu.clone()))
-                .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()));
+                .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()))
+                .map_node(|mut n| {
+                    if ahead {
+                        n.style.foreground = Some(Token::new(color::ON_SURFACE_MUTED));
+                    }
+                    n
+                });
             crumbs.push(crumb);
         }
         let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
