@@ -217,14 +217,25 @@ impl FileManager {
                     (ready.width as f32 * scale).round().max(1.0),
                     (ready.height as f32 * scale).round().max(1.0),
                 );
-                Element::image(format!("{pre}cell-{index}-thumb"), ready.source.clone()).layout(LayoutStyle {
+                let picture_layout = LayoutStyle {
                     size: Size {
                         width: Dimension::Px(w),
                         height: Dimension::Px(h),
                     },
                     shrink: 0.0,
                     ..LayoutStyle::default()
-                })
+                };
+                let picture = Element::image(format!("{pre}cell-{index}-thumb"), ready.source.clone());
+                if starred {
+                    Element::container(format!("{pre}cell-{index}-thumbbox"))
+                        .layout(picture_layout.clone())
+                        .with_children([
+                            picture.layout(picture_layout),
+                            icons::star_over(format!("{pre}cell-{index}-thumb-star"), w as u32),
+                        ])
+                } else {
+                    picture.layout(picture_layout)
+                }
             }
             None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, starred),
             None => icons::for_entry(

@@ -67,6 +67,16 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::GRID_STARRED,
+        about: "the grid of pictures with two selected thumbnails starred, the star drawn over their top right corner",
+        build: |h, home| {
+            crate::screens::photos(h, home);
+            crate::screens::select(h, &["img_001.png", "img_003.png"]);
+            h.send(Msg::Star(true));
+            crate::screens::select(h, &[]);
+        },
+    },
+    Screen {
         id: id::WINDOW_FRAME,
         about: "the title bar and borders mykrut draws itself where the desktop draws none (Wayland without server decorations)",
         build: |h, home| {

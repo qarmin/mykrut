@@ -135,6 +135,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         screens::id::STARRED,
         screens::id::NEW_FOLDER_WITH,
         screens::id::PROPERTIES_MULTI_PERMISSIONS,
+        screens::id::GRID_STARRED,
     ] {
         let mut h = harness(&home);
         screens::find(id).unwrap().show(&mut h, &home);

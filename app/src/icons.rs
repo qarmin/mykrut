@@ -215,6 +215,37 @@ pub fn colored<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Ms
     Element::image(key.into(), source).layout(fixed_square(size))
 }
 
+const MIN_EMBLEM: u32 = 8;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Corner {
+    TopRight,
+    BottomRight,
+}
+
+fn emblem<Msg>(key: String, name: &str, side: u32, corner: Corner) -> Element<Msg> {
+    let top = corner == Corner::TopRight;
+    themed(key, name, side).layout(LayoutStyle {
+        size: Size {
+            width: Dimension::Px(side as f32),
+            height: Dimension::Px(side as f32),
+        },
+        position: Position::Absolute,
+        inset: Edges {
+            top: top.then_some(0.0),
+            right: Some(0.0),
+            bottom: (!top).then_some(0.0),
+            left: None,
+        },
+        ..LayoutStyle::default()
+    })
+}
+
+/// The star of a starred item over a picture `art` px wide (a thumbnail), top right.
+pub fn star_over<Msg>(key: impl Into<String>, art: u32) -> Element<Msg> {
+    emblem(key.into(), STARRED_EMBLEM, (art / 4).max(MIN_EMBLEM), Corner::TopRight)
+}
+
 /// The icon of `entry` with emblems: an arrow for a symbolic link (bottom right), a star for a starred item (top right).
 pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, starred: bool) -> Element<Msg> {
     let key = key.into();
@@ -228,29 +259,18 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, star
     if !entry.is_symlink && !starred {
         return icon;
     }
-    let badge = (size / 2).max(8);
-    let emblem = |suffix: &str, name: &str, top: bool| {
-        themed(format!("{key}-{suffix}"), name, badge).layout(LayoutStyle {
-            size: Size {
-                width: Dimension::Px(badge as f32),
-                height: Dimension::Px(badge as f32),
-            },
-            position: Position::Absolute,
-            inset: Edges {
-                top: top.then_some(0.0),
-                right: Some(0.0),
-                bottom: (!top).then_some(0.0),
-                left: None,
-            },
-            ..LayoutStyle::default()
-        })
-    };
+    let badge = (size / 2).max(MIN_EMBLEM);
     let mut children = vec![icon];
     if entry.is_symlink {
-        children.push(emblem("link", "symlink-emblem", false));
+        children.push(emblem(
+            format!("{key}-link"),
+            "symlink-emblem",
+            badge,
+            Corner::BottomRight,
+        ));
     }
     if starred {
-        children.push(emblem("star", STARRED_EMBLEM, true));
+        children.push(emblem(format!("{key}-star"), STARRED_EMBLEM, badge, Corner::TopRight));
     }
     Element::container(format!("{key}-linkbox"))
         .layout(fixed_square(size))

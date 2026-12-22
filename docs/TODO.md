@@ -16,7 +16,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Quick preview: Space opens an image (up to 1280 px) or the head of a text file for the selected/cursor file (src/preview.rs, Escape or Space closes); arrow keys step to the previous or next file (folders skipped); the first page of a PDF is rendered through hayro (`render_pdf_page`); a video shows a frame a second in (`video_frame`, needs `ffmpeg` in PATH).
 - Context menus (copy, cut, paste, rename, trash, delete permanently, restore in the trash, open with, compress exist);; "Copy path" uses the text clipboard, "Open in new tabs" opens every selected folder, the trash entry of the sidebar has "Empty trash" on right click.
 - Sidebar folder tree (side_tree.rs): a right-clicked row is not highlighted while its menu is open; the drop targets over the rows follow the scroll of the last frame (a wheel turned during a drag lags one frame); an unlisted folder always shows an expander until it is opened; the listing of an expanded folder is refreshed only when the active folder is that folder and reloads.
-- Starred files (starred.rs): no star emblem on thumbnails; stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed); no star column like Nautilus.
+- Starred files (starred.rs): stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed); no star column like Nautilus.
 - Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 
 ## File operations (glue to port off Slint)

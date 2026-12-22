@@ -94,6 +94,7 @@ pub mod id {
     pub const STARRED: &str = "starred";
     pub const NEW_FOLDER_WITH: &str = "new-folder-with";
     pub const PROPERTIES_MULTI_PERMISSIONS: &str = "properties-multi-permissions";
+    pub const GRID_STARRED: &str = "grid-starred";
 }
 
 pub struct Screen {
@@ -157,7 +158,7 @@ pub(crate) fn with_selection(h: &mut Harness<FileManager>, home: &Path, names: &
     select(h, names);
 }
 
-fn photos(h: &mut Harness<FileManager>, home: &Path) {
+pub(crate) fn photos(h: &mut Harness<FileManager>, home: &Path) {
     go(h, &home.join("Pictures/set"));
     h.send(Msg::ToggleView);
     h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
