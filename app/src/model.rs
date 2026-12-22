@@ -62,6 +62,9 @@ pub struct FileManager {
     pub drag_op: crate::drop_op::DropOp,
     /// The window position of the top-left corner of the row a file drag started on (`Msg::RowDown::origin`).
     pub drag_origin: (f32, f32),
+    /// The pointer in window coordinates at the last drag step; later steps add their deltas, since a spring-opened
+    /// folder replaces the row the drag started on and positions relative to it stop meaning anything.
+    pub drag_pointer: Option<(f32, f32)>,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
     pub drag_out: crate::drag_out::OutDrag,
@@ -123,6 +126,8 @@ pub struct FileManager {
     pub show_details: bool,
     pub details_media: crate::details_pane::DetailsMedia,
     pub behavior: crate::behavior::Behavior,
+    /// The tabs last written to the settings (empty while restoring is off).
+    pub saved_session: crate::session::Session,
     /// The last press on a row was a single click without Ctrl or Shift, so its release may open the row.
     pub plain_press: bool,
     pub keymap: crate::keymap::Keymap,
@@ -436,6 +441,8 @@ impl FileManager {
             | Msg::SetExpandable(_)
             | Msg::SetGridCaption(_)
             | Msg::SetDateFormat(_)
+            | Msg::SetRestoreTabs(_)
+            | Msg::RestoreSession
             | Msg::RowClick(_) => {
                 return self.apply_behavior(&msg);
             }

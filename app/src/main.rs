@@ -88,6 +88,7 @@ mod search;
 mod search_walk;
 mod selection;
 mod servers;
+mod session;
 mod settings;
 mod settings_ui;
 mod shortcuts_ui;
@@ -200,6 +201,8 @@ mod tests_scripts;
 mod tests_search;
 #[cfg(test)]
 mod tests_select;
+#[cfg(test)]
+mod tests_session;
 #[cfg(test)]
 mod tests_spring;
 #[cfg(test)]

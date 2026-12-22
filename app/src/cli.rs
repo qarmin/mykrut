@@ -126,6 +126,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     mock_chaos::configure(latency, fail_rate);
+    let named_folder = dir.is_some();
     let dir = start_directory(dir);
     match common.mode()? {
         Mode::Window { control, debug_overlay } => {
@@ -151,7 +152,11 @@ pub fn run() -> Result<()> {
                 harness = harness.size(window.0, window.1).assets(icons::assets(shared));
                 harness.runtime_mut().listen(&inbox);
                 harness.runtime_mut().send(Msg::ApplyTheme);
-                harness.runtime_mut().send(Msg::Refresh);
+                harness.runtime_mut().send(if named_folder {
+                    Msg::Refresh
+                } else {
+                    Msg::RestoreSession
+                });
                 harness.runtime_mut().send(Msg::DevicesTick);
                 harness.runtime_mut().send(Msg::WindowSizeTick);
                 Server::new(harness)

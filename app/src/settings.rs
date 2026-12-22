@@ -129,6 +129,16 @@ pub struct PersistedSettings {
     /// Commands typed in the "Open with" dialog, most recent first.
     #[serde(default)]
     pub custom_commands: Vec<String>,
+    /// Reopen the tabs of the last session when started without a folder.
+    #[serde(default)]
+    pub restore_tabs: bool,
+    /// The folders of the open tabs while `restore_tabs` is on, see `session::Session`.
+    #[serde(default)]
+    pub session_tabs: Vec<String>,
+    #[serde(default)]
+    pub session_active: usize,
+    #[serde(default)]
+    pub session_split: Option<[usize; 2]>,
 }
 
 pub fn default_col_widths() -> Vec<f32> {
@@ -223,6 +233,10 @@ impl Default for PersistedSettings {
             col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
             custom_commands: Vec::new(),
+            restore_tabs: false,
+            session_tabs: Vec::new(),
+            session_active: 0,
+            session_split: None,
         }
     }
 }

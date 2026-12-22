@@ -27,6 +27,7 @@ impl FileManager {
                     self.drag_folders = self.tab().selected.folder_count() > 0;
                     self.drag_from = self.tab().current.clone();
                     self.drag_origin = origin;
+                    self.drag_pointer = None;
                 }
                 self.drag_ghost = None;
                 let plain = !modifiers.ctrl && !modifiers.shift;
@@ -48,7 +49,12 @@ impl FileManager {
                 }
                 if self.drag_files {
                     self.drag_op = crate::drop_op::DropOp::from_held(held);
-                    let window = (self.drag_origin.0 + local.0, self.drag_origin.1 + local.1);
+                    let window = self
+                        .drag_pointer
+                        .map_or((self.drag_origin.0 + local.0, self.drag_origin.1 + local.1), |p| {
+                            (p.0 + delta.0, p.1 + delta.1)
+                        });
+                    self.drag_pointer = Some(window);
                     if let Some(task) = self.drag_out_step(window) {
                         return task;
                     }
@@ -95,7 +101,10 @@ impl FileManager {
                     self.band = None;
                     return Task::none();
                 }
-                let window = (self.drag_origin.0 + local.0, self.drag_origin.1 + local.1);
+                let window = self
+                    .drag_pointer
+                    .take()
+                    .unwrap_or((self.drag_origin.0 + local.0, self.drag_origin.1 + local.1));
                 return self.drag_end(at, layout, pane_w, held, window);
             }
             Msg::DragOutEnded(outcome) => return self.drag_out_ended(outcome),

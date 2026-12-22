@@ -18,6 +18,7 @@ pub struct Behavior {
     pub expandable: bool,
     pub grid_caption: crate::grid_caption::GridCaption,
     pub date_format: crate::date_format::DateFormat,
+    pub restore_tabs: bool,
 }
 
 /// What a letter typed in a folder does: jump to a matching name (Nemo, cosmic-files) or start a search (Nautilus).
@@ -57,6 +58,7 @@ impl Behavior {
             expandable: settings.expandable_folders,
             grid_caption: crate::grid_caption::GridCaption::from_index(settings.grid_caption),
             date_format: crate::date_format::DateFormat::from_index(settings.date_format),
+            restore_tabs: settings.restore_tabs,
         }
     }
 }
@@ -99,6 +101,8 @@ impl FileManager {
                 }
                 self.persist();
             }
+            Msg::SetRestoreTabs(on) => self.set_restore_tabs(on),
+            Msg::RestoreSession => return self.restore_session(),
             Msg::SetSingleClick(on) => {
                 self.behavior.single_click = on;
                 self.persist();

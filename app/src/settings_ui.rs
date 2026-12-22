@@ -330,6 +330,13 @@ impl FileManager {
                 self.behavior.single_click,
             )
             .on_toggle(Msg::SetSingleClick),
+            checkbox(
+                cx,
+                "set-restore-tabs",
+                tr("Reopen the tabs of the last session at start"),
+                self.behavior.restore_tabs,
+            )
+            .on_toggle(Msg::SetRestoreTabs),
             label("set-scripts-title", tr("Executable text files")),
             scripts,
             label("set-typing-title", tr("Typing in a folder")),

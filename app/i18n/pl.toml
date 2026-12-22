@@ -165,6 +165,7 @@
 "Thumbnails are cached in ~/.cache/thumbnails" = "Miniatury są zapisywane w ~/.cache/thumbnails"
 "Opening" = "Otwieranie"
 "Open items with a single click" = "Otwieraj elementy pojedynczym kliknięciem"
+"Reopen the tabs of the last session at start" = "Przy starcie otwieraj karty z ostatniej sesji"
 "Executable text files" = "Wykonywalne pliki tekstowe"
 "Typing in a folder" = "Pisanie w katalogu"
 "Selects a matching name" = "Zaznacza pasującą nazwę"

@@ -314,6 +314,9 @@ pub enum Msg {
     SetAutoRefresh(bool),
     SetMenuBar(bool),
     SetSingleClick(bool),
+    SetRestoreTabs(bool),
+    /// Sent at start instead of `Refresh` when no folder was named: reopens the last session's tabs if wanted.
+    RestoreSession,
     SetFoldersFirst(bool),
     /// A press on a row ended without a drag.
     RowClick(usize),

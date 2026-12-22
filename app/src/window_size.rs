@@ -28,8 +28,10 @@ impl FileManager {
         let size = seen
             .filter(|s| s.0 >= MIN.0 && s.1 >= MIN.1 && !maximized)
             .filter(|size| *size != self.saved_window);
-        if size.is_some() || maximized != self.saved_maximized {
+        let session_changed = self.wanted_session() != self.saved_session;
+        if size.is_some() || maximized != self.saved_maximized || session_changed {
             let mut settings = crate::settings::load();
+            self.save_session(&mut settings);
             if let Some(size) = size {
                 self.saved_window = size;
                 settings.window_size = size;
