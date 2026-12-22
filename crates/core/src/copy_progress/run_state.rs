@@ -380,7 +380,7 @@ thread_local! {
 
 /// Without `replace` the destination was free when the conflict was resolved, so anything there now appeared
 /// meanwhile and is kept.
-fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<()> {
+pub(super) fn rename(src: &Path, dest: &Path, replace: bool) -> std::io::Result<()> {
     #[cfg(test)]
     if FORCE_EXDEV.get() {
         return Err(std::io::Error::from_raw_os_error(libc::EXDEV));

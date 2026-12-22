@@ -123,6 +123,9 @@ Both measured as two builds run alternately in the same minute (12 core machine,
 | 20k small files, best of 3 | 681 ms (34 us per file) | 521 ms (26 us per file) |
 | `cp -a` in the same rounds | 504 ms | 482 ms |
 | progress events | 20 002 | 16 |
+| move of that folder within the file system | 128 ms | 0.04 ms |
+
+A move first renames every source whose name is free in the destination (`copy_progress/quick_move.rs`) and only then prescans what is left (another file system, a conflict): before, the prescan and a walk after the rename visited every file of a moved folder, seconds for a big tree on a cold cache. A renamed folder counts as one item in the progress.
 
 ## Memory and start of the real window
 

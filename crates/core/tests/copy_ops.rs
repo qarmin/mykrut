@@ -390,3 +390,43 @@ fn many_small_files_copy_whole_with_few_progress_events() {
     assert_eq!(events.last().unwrap().files_done, FILES as u64 + 1);
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_move_within_one_file_system_renames_at_once_and_keeps_the_order_of_the_sources() {
+    let root = scratch("quick_move");
+    let src = root.join("src");
+    let locked = src.join("tree/locked");
+    fs::create_dir_all(&locked).unwrap();
+    fs::write(locked.join("inner.txt"), b"x").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    fs::write(src.join("taken.txt"), b"new").unwrap();
+    fs::write(src.join("free.txt"), b"free").unwrap();
+    let dest = root.join("dest");
+    fs::create_dir(&dest).unwrap();
+    fs::write(dest.join("taken.txt"), b"old").unwrap();
+    let srcs = [src.join("taken.txt"), src.join("tree"), src.join("free.txt")];
+    let last = RefCell::new(None::<Progress>);
+    let out = run_copy_with(
+        &srcs,
+        &dest,
+        Op::Move,
+        &CancelFlag::new(),
+        &PauseFlag::new(),
+        |_| Conflict::KeepBoth,
+        |p| *last.borrow_mut() = Some(p),
+    );
+    fs::set_permissions(dest.join("tree/locked"), fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!((out.succeeded, out.errors.len()), (3, 0), "{out:?}");
+    let order: Vec<&Path> = out.dests.iter().map(|(s, _)| s.as_path()).collect();
+    assert_eq!(order, srcs.iter().map(PathBuf::as_path).collect::<Vec<_>>());
+    assert_eq!(fs::read(dest.join("tree/locked/inner.txt")).unwrap(), b"x");
+    assert_eq!(fs::read(dest.join("taken.txt")).unwrap(), b"old");
+    assert_eq!(fs::read(&out.dests[0].1).unwrap(), b"new");
+    let last = last.into_inner().unwrap();
+    assert_eq!(
+        (last.files_done, last.files_total),
+        (3, 3),
+        "a renamed folder is one item: {last:?}"
+    );
+    let _ = fs::remove_dir_all(&root);
+}

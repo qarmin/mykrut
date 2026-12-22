@@ -8,6 +8,7 @@
 //! can display a real percentage. The pre-scan itself respects the cancel flag.
 
 use std::{
+    borrow::Cow,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -19,6 +20,7 @@ use std::{
 use tracing::{debug, info, warn};
 
 mod data;
+mod quick_move;
 mod run_state;
 mod space;
 mod sparse;
@@ -322,7 +324,21 @@ where
     F: FnMut(Progress),
     R: FnMut(&Path) -> Conflict,
 {
-    let (files_total, bytes_total) = prescan(srcs, cancel);
+    let quick = match op {
+        Op::Move => quick_move::rename_free(srcs, dest_dir, &dest_of, cancel),
+        Op::Copy => vec![None; srcs.len()],
+    };
+    let renamed = quick.iter().filter(|q| q.is_some()).count() as u64;
+    let rest: Cow<'_, [PathBuf]> = if renamed == 0 {
+        Cow::Borrowed(srcs)
+    } else {
+        srcs.iter()
+            .zip(&quick)
+            .filter(|(_, q)| q.is_none())
+            .map(|(s, _)| s.clone())
+            .collect()
+    };
+    let (files_total, bytes_total) = prescan(&rest, cancel);
     info!(
         files_total,
         bytes_total,
@@ -331,7 +347,7 @@ where
         "copy/move begin"
     );
 
-    if let Some((needed, free)) = space::shortfall(srcs, dest_dir, op, bytes_total, cancel) {
+    if let Some((needed, free)) = space::shortfall(&rest, dest_dir, op, bytes_total, cancel) {
         warn!(needed, free, dest = %dest_dir.display(), "not enough space");
         return CopyOutcome {
             succeeded: 0,
@@ -355,9 +371,10 @@ where
         cancel: cancel.clone(),
         pause: pause.clone(),
         resolver,
-        files_total,
+        // a renamed folder counts as one item: walking it to count its files is what the rename spared
+        files_total: files_total + renamed,
         bytes_total,
-        files_done: 0,
+        files_done: renamed,
         bytes_done: 0,
         errors: Vec::new(),
         skipped: 0,
@@ -367,7 +384,12 @@ where
     let mut count = 0u64;
     let mut cancelled = false;
     let mut dests: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for src in srcs {
+    for (src, quick) in srcs.iter().zip(quick) {
+        if let Some(dest) = quick {
+            count += 1;
+            dests.push((src.clone(), dest));
+            continue;
+        }
         if cancel.is_cancelled() {
             warn!("cancelled");
             cancelled = true;

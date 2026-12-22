@@ -123,5 +123,14 @@ fn copy_many_small_files() {
             ms * 1000.0 / FILES as f64
         );
     }
+    let moved = dir.join("moved");
+    std::fs::create_dir(&moved).unwrap();
+    let t = Instant::now();
+    let outcome = run_copy(std::slice::from_ref(&src), &moved, Op::Move, &CancelFlag::new(), |_| {});
+    assert_eq!(outcome.succeeded, 1, "{:?}", outcome.errors);
+    println!(
+        "move of the {FILES} file folder within the file system: {:.2} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
