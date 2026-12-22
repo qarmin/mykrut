@@ -134,3 +134,27 @@ fn copy_many_small_files() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+#[ignore = "benchmark, trashes 5000 files into a trash below tmp/test_out (run it alone: it sets XDG_DATA_HOME)"]
+fn trash_many_files() {
+    const FILES: usize = 5000;
+    let dir = workspace().join("tmp/test_out/core_perf_trash");
+    let _ = std::fs::remove_dir_all(&dir);
+    let work = dir.join("work");
+    std::fs::create_dir_all(&work).unwrap();
+    // SAFETY: run alone (the filter selects this test only); nothing else reads the environment meanwhile.
+    unsafe { std::env::set_var("XDG_DATA_HOME", dir.join("data")) };
+    let paths: Vec<PathBuf> = (0..FILES).map(|i| work.join(format!("f{i}.txt"))).collect();
+    for p in &paths {
+        std::fs::write(p, b"x").unwrap();
+    }
+    let t = Instant::now();
+    mykrut_core::move_to_trash(&paths).unwrap();
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "trash {FILES} files: {ms:.0} ms ({:.0} us per file)",
+        ms * 1000.0 / FILES as f64
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
