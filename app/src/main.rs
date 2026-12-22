@@ -60,6 +60,7 @@ mod places;
 mod pointer;
 mod preview;
 mod props;
+mod props_header;
 mod props_tabs;
 mod props_view;
 mod recent_edit;

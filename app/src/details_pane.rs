@@ -167,7 +167,7 @@ impl FileManager {
     }
 
     fn single_details(&self, cx: &ViewCx, tab: &Tab, entry: &FileEntry, items: &mut Vec<Element<Msg>>) {
-        items.push(picture_frame(self.details_picture(entry)));
+        items.push(picture_frame(self.entry_picture("details", entry, ICON, PICTURE)));
         items.push(title(crate::format_util::display_name(entry.name()).into_owned()));
         items.push(fact(
             cx,
@@ -244,17 +244,19 @@ impl FileManager {
         Task::batch([thumb, probe])
     }
 
-    fn details_picture(&self, entry: &FileEntry) -> Element<Msg> {
+    /// The thumbnail of `entry` when one is ready, fitted into a `picture` square, else its icon at `icon` px; keys
+    /// `{prefix}-thumb` / `{prefix}-icon`.
+    pub(crate) fn entry_picture(&self, prefix: &str, entry: &FileEntry, icon: u32, picture: u32) -> Element<Msg> {
         let starred = self.starred.contains(&entry.path);
         let Some(ready) = self.thumbs.ready(&entry.path) else {
-            return icons::for_entry("details-icon", entry, ICON, starred);
+            return icons::for_entry(format!("{prefix}-icon"), entry, icon, starred);
         };
-        let scale = (PICTURE as f32 / ready.width as f32).min(PICTURE as f32 / ready.height as f32);
+        let scale = (picture as f32 / ready.width as f32).min(picture as f32 / ready.height as f32);
         let (w, h) = (
             (ready.width as f32 * scale).round().max(1.0),
             (ready.height as f32 * scale).round().max(1.0),
         );
-        Element::image("details-thumb", ready.source.clone()).layout(LayoutStyle {
+        Element::image(format!("{prefix}-thumb"), ready.source.clone()).layout(LayoutStyle {
             size: Size {
                 width: Dimension::Px(w),
                 height: Dimension::Px(h),

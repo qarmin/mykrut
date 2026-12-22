@@ -231,3 +231,27 @@ fn the_open_button_of_the_location_line_shows_a_search_hit_in_its_folder() {
     assert_eq!(tab.entry(tab.cursor.unwrap()).unwrap().name(), "Needle.txt");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_general_tab_heads_with_the_item_and_a_folder_shows_its_free_space() {
+    let dir = fixture("props-header");
+    let mut h = harness(&dir);
+    h.click("t0-row-0").unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    assert_eq!(h.text("props-header-name").unwrap(), "sub");
+    assert_eq!(h.text("props-header-kind").unwrap(), "Folder");
+    h.rect("props-header-icon").unwrap();
+    let free = h.text("prop-free-value").unwrap();
+    assert!(free.contains(" free of "), "{free}");
+    h.rect("prop-free-usage").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::CloseProperties);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let kind = h.text("props-header-kind").unwrap();
+    assert!(kind.ends_with(", 5 B"), "{kind}");
+    assert!(h.text("prop-free-value").is_none(), "a file shows no free space");
+    fs::remove_dir_all(&dir).unwrap();
+}

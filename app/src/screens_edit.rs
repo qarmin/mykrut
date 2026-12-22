@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags, a folder's properties.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -14,6 +14,7 @@ pub mod id {
     pub const GRID_CAPTIONS: &str = "grid-captions";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
+    pub const PROPERTIES_FOLDER: &str = "properties-folder";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -112,6 +113,17 @@ pub const EDIT_SCREENS: &[Screen] = &[
             let _ = h.drag_to(to.x + 40.0, to.y + 5.0);
             let _ = h.release(onto);
             h.set_modifiers(Modifiers::default());
+        },
+    },
+    Screen {
+        id: id::PROPERTIES_FOLDER,
+        about: "the General tab of a folder: its icon, name and kind on top, the counted total and the free space",
+        build: |h, home| {
+            with_selection(h, home, &["projects"]);
+            h.send(Msg::ShowProperties);
+            h.wait_until(crate::screens::WAIT, |a| {
+                a.properties.as_ref().is_some_and(|p| !p.counting)
+            });
         },
     },
 ];

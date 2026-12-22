@@ -25,7 +25,7 @@ const NAME_WIDTH: f32 = 100.0;
 const APP_ROW_HEIGHT: f32 = 28.0;
 const APP_LIST_HEIGHT: f32 = 196.0;
 
-fn line(cx: &ViewCx, key: &str, name: &str, value: &str) -> Element<Msg> {
+pub(crate) fn line(cx: &ViewCx, key: &str, name: &str, value: &str) -> Element<Msg> {
     let name_cell = Element::container(format!("{key}-namebox"))
         .layout(LayoutStyle {
             size: Size {
@@ -132,10 +132,13 @@ impl FileManager {
         column(cx, "perm-grid", Space::Xs, rows)
     }
 
-    fn general_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
+    fn general_page(&self, cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
         let mut body = lines(cx, "prop", &props.rows);
         if let Some(folder) = props.location.as_deref().and_then(std::path::Path::parent) {
             body.insert(body.len().min(1), location_line(cx, folder));
+        }
+        if let Some(entry) = &props.entry {
+            body.insert(0, self.props_header(cx, entry));
         }
         if let Some(c) = props.counts {
             let files = crate::i18n::trn(c.files, "{n} file", "{n} files", &[]);
@@ -152,6 +155,9 @@ impl FileManager {
             body.push(line(cx, "prop-total", tr("Total size"), &total));
         } else if props.counting {
             body.push(line(cx, "prop-total", tr("Total size"), tr("counting...")));
+        }
+        if let Some(disk) = props.disk {
+            body.push(crate::props_header::free_space(cx, disk));
         }
         body
     }
@@ -333,7 +339,7 @@ impl FileManager {
         body
     }
 
-    pub(crate) fn properties_dialog(cx: &ViewCx, props: &Properties) -> Element<Msg> {
+    pub(crate) fn properties_dialog(&self, cx: &ViewCx, props: &Properties) -> Element<Msg> {
         let pages = props.pages();
         let page = if pages.contains(&props.page) {
             props.page
@@ -352,7 +358,7 @@ impl FileManager {
                 .as_ref()
                 .map_or_else(Vec::new, |apps| Self::open_with_page(cx, file, apps)),
             (PropsPage::Checksum, Some(file)) => Self::checksum_page(cx, file, &props.checksum),
-            _ => Self::general_page(cx, props),
+            _ => self.general_page(cx, props),
         };
         let mut body = Vec::new();
         if pages.len() > 1 {

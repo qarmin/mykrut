@@ -171,7 +171,7 @@ impl FileManager {
             root = root.child(self.settings_dialog(cx));
         }
         if let Some(props) = &self.properties {
-            root = root.child(Self::properties_dialog(cx, props));
+            root = root.child(self.properties_dialog(cx, props));
         }
         if let Some(preview) = &self.preview {
             root = root.child(Self::preview_dialog(cx, preview));

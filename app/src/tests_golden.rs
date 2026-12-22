@@ -28,7 +28,9 @@ fn is_volatile(key: &str, text: &str) -> bool {
                 .enumerate()
                 .all(|(i, c)| if i == 4 || i == 7 { c == '-' } else { c.is_ascii_digit() })
         });
-    date || key == "status-free" || key.ends_with("-usage")
+    date || key == "status-free"
+        || key.ends_with("-usage")
+        || key.strip_suffix("-value") == Some(crate::props_header::FREE_LINE)
 }
 
 /// The Owner and Group cells of the list name whoever runs the tests.

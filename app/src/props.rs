@@ -4,6 +4,7 @@ use mykrut_core::{
     FileEntry,
     copy_progress::CancelFlag,
     deep_count,
+    disk_space::{self, DiskSpace},
     media_meta::probe,
     uid_map::{format_group, format_user},
 };
@@ -43,6 +44,10 @@ pub struct Properties {
     pub checksum: Checksum,
     /// The one item shown: its folder is the Location line, after the Type line, with a button that opens it.
     pub location: Option<PathBuf>,
+    /// The one item shown, for the picture, name and kind at the top of the General tab.
+    pub entry: Option<FileEntry>,
+    /// The file system of a single folder, shown as its free space.
+    pub disk: Option<DiskSpace>,
     cancel: CancelFlag,
 }
 
@@ -195,6 +200,14 @@ impl Properties {
             checksum: Checksum::default(),
             location: match entries {
                 [entry] => Some(entry.path.clone()),
+                _ => None,
+            },
+            entry: match entries {
+                [entry] => Some((*entry).clone()),
+                _ => None,
+            },
+            disk: match entries {
+                [entry] if entry.is_dir() => disk_space::query(&entry.path),
                 _ => None,
             },
             cancel,
