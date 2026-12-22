@@ -1,6 +1,6 @@
 diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/Cargo.toml b/Cargo.toml
---- a/Cargo.toml	2026-12-22 06:54:50.428469013 +0100
-+++ b/Cargo.toml	2026-12-22 06:54:50.444492605 +0100
+--- a/Cargo.toml	2026-12-22 07:14:54.240246976 +0100
++++ b/Cargo.toml	2026-12-22 07:14:54.264164438 +0100
 @@ -33,26 +33,21 @@
      "images",
  ]
@@ -57,8 +57,8 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x
  [dev-dependencies.aes]
  version = "0.8.4"
 diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/filter/dct.rs b/src/filter/dct.rs
---- a/src/filter/dct.rs	2026-12-22 06:54:50.438298410 +0100
-+++ b/src/filter/dct.rs	2026-12-22 06:54:50.445803978 +0100
+--- a/src/filter/dct.rs	2026-12-22 07:14:54.246360012 +0100
++++ b/src/filter/dct.rs	2026-12-22 07:14:54.266922555 +0100
 @@ -2,12 +2,13 @@
  use crate::object::dict::keys::COLOR_TRANSFORM;
  use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
@@ -174,9 +174,9 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x
      })
  }
 diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok -x target a/src/filter/jpx.rs b/src/filter/jpx.rs
---- a/src/filter/jpx.rs	2026-12-22 06:54:50.438487995 +0100
-+++ b/src/filter/jpx.rs	2026-12-22 06:54:50.445859872 +0100
-@@ -4,130 +4,84 @@
+--- a/src/filter/jpx.rs	2026-12-22 07:14:54.246525323 +0100
++++ b/src/filter/jpx.rs	2026-12-22 07:14:54.266988833 +0100
+@@ -4,130 +4,87 @@
  use alloc::borrow::Cow;
  use alloc::vec;
  use alloc::vec::Vec;
@@ -318,9 +318,12 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x
 +fn pack(planes: &[Vec<u16>], width: usize, bits: u8, sample: impl Fn(u16) -> u32) -> Option<Vec<u8>> {
 +    let pixels = planes.first()?.len();
 +    if bits == OUTPUT_BITS {
-+        let mut out = Vec::with_capacity(pixels * planes.len());
-+        for i in 0..pixels {
-+            out.extend(planes.iter().map(|p| sample(p[i]) as u8));
++        let mut out = vec![0; pixels * planes.len()];
++        for (c, plane) in planes.iter().enumerate() {
++            let column = out.iter_mut().skip(c).step_by(planes.len());
++            for (target, &v) in column.zip(plane) {
++                *target = sample(v) as u8;
++            }
 +        }
 +        return Some(out);
      }

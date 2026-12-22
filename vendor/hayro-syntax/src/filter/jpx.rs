@@ -63,9 +63,12 @@ pub(crate) fn decode(data: &[u8], params: &ImageDecodeParams) -> Option<FilterRe
 fn pack(planes: &[Vec<u16>], width: usize, bits: u8, sample: impl Fn(u16) -> u32) -> Option<Vec<u8>> {
     let pixels = planes.first()?.len();
     if bits == OUTPUT_BITS {
-        let mut out = Vec::with_capacity(pixels * planes.len());
-        for i in 0..pixels {
-            out.extend(planes.iter().map(|p| sample(p[i]) as u8));
+        let mut out = vec![0; pixels * planes.len()];
+        for (c, plane) in planes.iter().enumerate() {
+            let column = out.iter_mut().skip(c).step_by(planes.len());
+            for (target, &v) in column.zip(plane) {
+                *target = sample(v) as u8;
+            }
         }
         return Some(out);
     }
