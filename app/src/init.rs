@@ -104,6 +104,7 @@ impl FileManager {
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.auto_refresh,
             show_menu_bar: persisted.show_menu_bar,
+            show_sidebar: persisted.show_sidebar,
             show_details: persisted.details_pane,
             behavior: crate::behavior::Behavior::from_settings(&persisted),
             plain_press: false,

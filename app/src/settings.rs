@@ -55,6 +55,8 @@ pub struct PersistedSettings {
     pub show_menu_bar: bool,
     #[serde(default)]
     pub details_pane: bool,
+    #[serde(default = "default_true")]
+    pub show_sidebar: bool,
     #[serde(default)]
     pub single_click: bool,
     #[serde(default = "default_true")]
@@ -179,6 +181,7 @@ impl Default for PersistedSettings {
             folder_views: std::collections::BTreeMap::new(),
             auto_refresh: false,
             show_menu_bar: true,
+            show_sidebar: true,
             details_pane: false,
             single_click: false,
             folders_first: true,

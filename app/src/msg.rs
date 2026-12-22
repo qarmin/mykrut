@@ -229,6 +229,8 @@ pub enum Msg {
     },
     StartCompress,
     MakeLink,
+    ToggleSidebar,
+    Quit,
     /// A middle click on a row: a folder opens in a background tab.
     MiddleClickRow(usize),
     OpenInBackgroundTab(PathBuf),

@@ -105,6 +105,7 @@ pub struct FileManager {
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,
+    pub show_sidebar: bool,
     pub show_details: bool,
     pub behavior: crate::behavior::Behavior,
     /// The last press on a row was a single click without Ctrl or Shift, so its release may open the row.
@@ -417,6 +418,11 @@ impl FileManager {
                 self.show_details = !self.show_details;
                 self.persist();
             }
+            Msg::ToggleSidebar => {
+                self.show_sidebar = !self.show_sidebar;
+                self.persist();
+            }
+            Msg::Quit => return Task::quit(),
             Msg::OpenSelected => return self.open_selected(),
             Msg::DirCounted(_) | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
             Msg::ThumbReady { path, ready } => {

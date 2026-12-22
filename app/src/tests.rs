@@ -70,6 +70,7 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     app.col_widths = crate::columns::widths_in(&defaults);
     adjust(&mut app);
     app.show_hidden = false;
+    app.show_sidebar = true;
     app.tab_mut().mode = crate::tab::ViewMode::List;
     app.default_view = crate::tab::ViewMode::List;
     app.folder_views.clear();

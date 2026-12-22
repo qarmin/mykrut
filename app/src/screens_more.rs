@@ -413,6 +413,14 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::CrumbMenu(420.0, 70.0, home.to_path_buf()));
         },
     },
+    Screen {
+        id: id::NO_SIDEBAR,
+        about: "the window with the sidebar hidden (F9)",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::Preview(Preview::Sidebar(false)));
+        },
+    },
 ];
 
 /// A scripts folder in the sandbox: two scripts at the top and two in an "Images" subfolder.

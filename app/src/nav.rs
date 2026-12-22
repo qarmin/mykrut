@@ -60,6 +60,7 @@ impl FileManager {
                 Key::Up => self.apply(Msg::Up),
                 Key::Home => self.apply(Msg::Home),
                 Key::Enter => self.apply(Msg::ShowProperties),
+                Key::Char(c @ '1'..='9') => self.apply(Msg::SelectTab(c as usize - '1' as usize)),
                 _ => Task::none(),
             };
         }
@@ -71,6 +72,20 @@ impl FileManager {
             (Key::F(6), _) if modifiers.shift => self.apply(Msg::ToOtherPane(true)),
             (Key::F(6), _) => self.apply(Msg::StartBulkRename),
             (Key::F(5), _) => self.tab_mut().load(),
+            (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
+            (Key::Char('r'), true) => self.tab_mut().load(),
+            (Key::Char('m'), true) => self.apply(Msg::MakeLink),
+            (Key::Char('q'), true) => self.apply(Msg::Quit),
+            (Key::PageUp, true) if modifiers.shift => self.apply(Msg::MoveTab {
+                from: self.active,
+                to: self.active.saturating_sub(1),
+            }),
+            (Key::PageDown, true) if modifiers.shift => self.apply(Msg::MoveTab {
+                from: self.active,
+                to: self.active + 1,
+            }),
+            (Key::PageUp, true) => self.apply(Msg::CycleTab(false)),
+            (Key::PageDown, true) => self.apply(Msg::CycleTab(true)),
             (Key::Enter, false) => self.open_selected(),
             (Key::Backspace, false) => self.apply(Msg::Up),
             (Key::Up, false) => self.step(Step::Up, extend, cols),

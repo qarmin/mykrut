@@ -97,15 +97,19 @@ impl FileManager {
         let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
         let in_tree = cx.focused().is_some_and(|f| f.key == crate::side_tree::TREE_KEY);
         let nav = self.nav_geometry(cx);
-        let body = split_view(
-            BODY_KEY,
-            Split::Horizontal,
-            self.sidebar_px,
-            self.sidebar(cx),
-            fill(self.files_and_details(cx)),
-        )
-        .limits(120.0, 500.0)
-        .on_resize(Msg::SidebarResize);
+        let body = if self.show_sidebar {
+            split_view(
+                BODY_KEY,
+                Split::Horizontal,
+                self.sidebar_px,
+                self.sidebar(cx),
+                fill(self.files_and_details(cx)),
+            )
+            .limits(120.0, 500.0)
+            .on_resize(Msg::SidebarResize)
+        } else {
+            self.files_and_details(cx)
+        };
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,

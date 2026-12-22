@@ -103,6 +103,7 @@ impl FileManager {
         settings.list_row_px = self.row_px;
         settings.auto_refresh = self.auto_refresh;
         settings.show_menu_bar = self.show_menu_bar;
+        settings.show_sidebar = self.show_sidebar;
         settings.details_pane = self.show_details;
         settings.single_click = self.behavior.single_click;
         settings.folders_first = self.behavior.folders_first;

@@ -47,6 +47,8 @@ pub enum Command {
     CompactView,
     ToggleSplit,
     DetailsPane,
+    Sidebar,
+    Quit,
     FolderTree,
     Preview,
     ZoomIn,
@@ -99,6 +101,8 @@ const IDS: &[(Command, &str)] = &[
     (Command::CompactView, "compact-view"),
     (Command::ToggleSplit, "split-view"),
     (Command::DetailsPane, "details-pane"),
+    (Command::Sidebar, "sidebar"),
+    (Command::Quit, "quit"),
     (Command::FolderTree, "folder-tree"),
     (Command::Preview, "preview"),
     (Command::ZoomIn, "zoom-in"),
@@ -129,6 +133,7 @@ const FILE: &[Command] = &[
     Command::Properties,
     Command::CloseTab,
     Command::ReopenTab,
+    Command::Quit,
 ];
 const EDIT: &[Command] = &[
     Command::Undo,
@@ -155,6 +160,7 @@ const VIEW: &[Command] = &[
     Command::CompactView,
     Command::ToggleSplit,
     Command::DetailsPane,
+    Command::Sidebar,
     Command::FolderTree,
     Command::Preview,
     Command::ZoomIn,
@@ -216,6 +222,7 @@ impl Command {
             Self::Properties => (tr("Properties"), "Ctrl+I"),
             Self::CloseTab => (tr("Close tab"), "Ctrl+W"),
             Self::ReopenTab => (tr("Reopen closed tab"), "Ctrl+Shift+T"),
+            Self::Quit => (tr("Quit"), "Ctrl+Q"),
             Self::Undo => (undo_label.as_str(), "Ctrl+Z"),
             Self::Redo => (redo_label.as_str(), "Ctrl+Y"),
             Self::Cut => (tr("Cut"), "Ctrl+X"),
@@ -223,7 +230,7 @@ impl Command {
             Self::Paste => (tr("Paste"), "Ctrl+V"),
             Self::CopyTo => (tr("Copy to..."), ""),
             Self::MoveTo => (tr("Move to..."), ""),
-            Self::MakeLink => (tr("Make link"), ""),
+            Self::MakeLink => (tr("Make link"), "Ctrl+M"),
             Self::Duplicate => (tr("Duplicate"), ""),
             Self::SelectAll => (tr("Select all"), "Ctrl+A"),
             Self::SelectMatching => (tr("Select items matching..."), "Ctrl+S"),
@@ -251,6 +258,14 @@ impl Command {
                     tr("Show details pane")
                 },
                 "F11",
+            ),
+            Self::Sidebar => (
+                if app.show_sidebar {
+                    tr("Hide sidebar")
+                } else {
+                    tr("Show sidebar")
+                },
+                "F9",
             ),
             Self::FolderTree => (
                 if app.side_tree.mode == SidebarMode::Tree {
@@ -288,7 +303,13 @@ impl Command {
         };
         let first_of_group = matches!(
             self,
-            Self::Properties | Self::Cut | Self::SelectAll | Self::Rename | Self::Settings | Self::ListView
+            Self::Properties
+                | Self::Cut
+                | Self::SelectAll
+                | Self::Rename
+                | Self::Settings
+                | Self::ListView
+                | Self::Quit
         ) || matches!(self, Self::ZoomIn | Self::Location | Self::Recent | Self::Bookmark(0));
         let item = if first_of_group { item.divided() } else { item };
         item.disabled(match self {
@@ -339,6 +360,8 @@ impl Command {
             Self::CompactView => Msg::SetViewMode(ViewMode::Compact),
             Self::ToggleSplit => Msg::ToggleSplit,
             Self::DetailsPane => Msg::ToggleDetails,
+            Self::Sidebar => Msg::ToggleSidebar,
+            Self::Quit => Msg::Quit,
             Self::FolderTree => Msg::Tree(TreeMsg::Mode(match app.side_tree.mode {
                 SidebarMode::Tree => SidebarMode::Places,
                 SidebarMode::Places => SidebarMode::Tree,

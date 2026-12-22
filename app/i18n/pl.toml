@@ -395,6 +395,10 @@
 
 "Show thumbnails" = "Pokazuj miniatury"
 
+"Hide sidebar" = "Ukryj panel boczny"
+"Show sidebar" = "Pokaż panel boczny"
+"Quit" = "Zakończ"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]

@@ -76,3 +76,41 @@ fn a_middle_click_on_a_folder_opens_it_in_a_background_tab() {
     assert_eq!(h.app().active, 0);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn tab_keys_of_other_file_managers_switch_and_move_tabs_and_f9_hides_the_sidebar() {
+    let dir = fixture("tab-keys");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    h.press_key(Key::PageDown, Modifiers::CTRL).unwrap();
+    assert_eq!(h.app().active, 0, "Ctrl+PageDown wraps to the first tab");
+    h.press_key(Key::PageUp, Modifiers::CTRL).unwrap();
+    assert_eq!(h.app().active, 2);
+    let id = h.app().tab().id;
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Modifiers::NONE
+    };
+    h.press_key(Key::PageUp, ctrl_shift).unwrap();
+    assert_eq!(h.app().active, 1, "Ctrl+Shift+PageUp moves the tab left");
+    assert_eq!(h.app().tab().id, id);
+    h.press_key(Key::Char('1'), Modifiers::ALT).unwrap();
+    assert_eq!(h.app().active, 0);
+
+    h.rect("place-0").unwrap();
+    h.press_key(Key::F(9), Modifiers::NONE).unwrap();
+    h.settle();
+    h.rect("place-0").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::F(9), Modifiers::NONE).unwrap();
+    h.settle();
+    h.rect("place-0").unwrap();
+
+    h.press_key(Key::Char('q'), Modifiers::CTRL).unwrap();
+    assert!(h.take_quit());
+    fs::remove_dir_all(&dir).unwrap();
+}
