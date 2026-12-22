@@ -12,7 +12,7 @@ use std::{
 use imagia::{ColorType, Image};
 use tracing::warn;
 
-use crate::devices::{Device, DeviceKind};
+use crate::devices::{Device, DeviceIcon, DeviceKind};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
@@ -124,7 +124,10 @@ pub fn devices() -> Vec<Device> {
     };
     vec![
         mounted("USB_STICK", "USB_STICK (mock)", 16_000_000_000, 40),
-        mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 71),
+        Device {
+            icon: DeviceIcon::Phone,
+            ..mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 71)
+        },
         Device {
             device: "mock:Backup".to_owned(),
             name: "Backup disk (mock, not mounted)".to_owned(),

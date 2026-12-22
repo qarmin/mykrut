@@ -296,10 +296,12 @@ const BASE: &[Screen] = &[
     },
     Screen {
         id: id::DEVICES,
-        about: "the sidebar with mounted and unmounted devices",
+        about: "the sidebar with mounted and unmounted devices, an unmounted phone among them",
         build: |h, home| {
             documents(h, home);
-            h.send(Msg::DevicesListed(crate::mock::devices()));
+            let mut devices = crate::mock::devices();
+            devices.push(crate::phones::volume_device("Pixel 7", "mtp://Google_Pixel_7_1A2B3C/"));
+            h.send(Msg::DevicesListed(devices));
             h.settle();
             // the devices are below the places and bookmarks, past the bottom of the screen
             let _ = h.scroll(crate::places::SIDEBAR_KEY, 0.0, 1000.0);

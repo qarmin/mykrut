@@ -136,15 +136,7 @@ impl FileManager {
 
     fn device_item(&self, cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
         let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
-        let main = Self::place_button(
-            cx,
-            2000 + i,
-            &d.name,
-            "disk-removable",
-            active,
-            Msg::OpenDevice(i),
-            None,
-        );
+        let main = Self::place_button(cx, 2000 + i, &d.name, d.icon.name(), active, Msg::OpenDevice(i), None);
         let main = match &d.mount {
             Some(mount) => place_tip(cx, 2000 + i, self.drop_spot(main, mount), mount),
             None => with_tooltip(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),

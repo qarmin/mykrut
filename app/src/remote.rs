@@ -67,7 +67,7 @@ fn parse_uri(uri: &str) -> Option<ParsedUri> {
 }
 
 /// The FUSE folder of an already mounted `uri` below `root`, including the sub-path of the URI.
-fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
+pub(crate) fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
     let parsed = parse_uri(uri)?;
     let host_key = match parsed.scheme.as_str() {
         "smb" => format!("server={}", parsed.host.to_lowercase()),
@@ -91,14 +91,14 @@ fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
     None
 }
 
-fn resolve_mounted(uri: &str) -> Option<PathBuf> {
+pub(crate) fn resolve_mounted(uri: &str) -> Option<PathBuf> {
     // SAFETY: getuid has no preconditions and cannot fail.
     let uid = unsafe { libc::getuid() };
     resolve_mounted_in(&PathBuf::from(format!("/run/user/{uid}/gvfs")), uri)
 }
 
 /// Anonymous (`gio mount -a`) without a password, otherwise the password goes to the prompt on stdin.
-fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
+pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
     if crate::mock::is_mock() {
         return Err(tr("MOCK mode: remote locations are disabled").to_owned());
     }

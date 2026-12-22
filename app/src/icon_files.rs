@@ -53,6 +53,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-open", include_bytes!("../assets/icons/open.svg")),
     ("m-paste", include_bytes!("../assets/icons/paste.svg")),
     ("m-pdf", include_bytes!("../assets/icons/pdf.svg")),
+    ("m-phone", include_bytes!("../assets/icons/phone.svg")),
     ("m-properties", include_bytes!("../assets/icons/properties.svg")),
     ("m-refresh", include_bytes!("../assets/icons/refresh.svg")),
     ("m-rename", include_bytes!("../assets/icons/rename.svg")),
@@ -134,6 +135,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("c-mykrut", APP_ICON),
     ("c-image", include_bytes!("../assets/icons/color/image.svg")),
     ("c-pdf", include_bytes!("../assets/icons/color/pdf.svg")),
+    ("c-phone", include_bytes!("../assets/icons/color/phone.svg")),
     (
         "c-symlink-emblem",
         include_bytes!("../assets/icons/color/symlink-emblem.svg"),

@@ -331,3 +331,23 @@ fn names_in_the_hidden_file_and_backups_hide_until_hidden_files_are_shown() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn an_unmounted_phone_is_drawn_with_the_phone_icon_and_without_unmount_or_eject() {
+    use crate::devices::{DeviceIcon, DeviceKind};
+    let dir = fixture("phone-volume");
+    let mut h = harness(&dir);
+    let phone = crate::phones::volume_device("Pixel 7", "mtp://Google_Pixel_7_1A2B3C/");
+    assert_eq!(
+        (phone.icon, phone.kind, phone.mount.as_deref()),
+        (DeviceIcon::Phone, DeviceKind::Removable, None)
+    );
+    assert_eq!(crate::phones::volume_uri(&phone), Some("mtp://Google_Pixel_7_1A2B3C/"));
+    h.send(Msg::DevicesListed(vec![phone]));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert_eq!(h.text("place-2000").as_deref(), Some("Pixel 7 (MTP)"));
+    assert!(h.rect("unmount-0").is_err(), "nothing to unmount yet");
+    assert!(h.rect("eject-0").is_err(), "gvfs ejects nothing here");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

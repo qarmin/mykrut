@@ -14,6 +14,8 @@ use crate::{
 };
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
+const USB_BUS_DIR: &str = "/dev/bus/usb";
+const USB_SETTLE: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DeviceKind {
@@ -22,6 +24,27 @@ pub enum DeviceKind {
     Internal,
     Network,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DeviceIcon {
+    #[default]
+    Disk,
+    Phone,
+    Server,
+}
+
+impl DeviceIcon {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Disk => "disk-removable",
+            Self::Phone => "phone",
+            Self::Server => "server",
+        }
+    }
+}
+
+/// gvfs URI schemes of phones and cameras.
+pub const PHONE_SCHEMES: [&str; 2] = ["mtp", "gphoto2"];
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Device {
@@ -35,6 +58,7 @@ pub struct Device {
     pub size: u64,
     pub used_fraction: Option<u32>,
     pub kind: DeviceKind,
+    pub icon: DeviceIcon,
     pub can_eject: bool,
     /// An encrypted volume that needs its passphrase before it can be mounted.
     pub locked: bool,
@@ -55,7 +79,7 @@ fn gvfs_name(dir_name: &str) -> String {
             param("share").unwrap_or_default(),
             param("server").unwrap_or_default()
         ),
-        "mtp" | "gphoto2" => format!(
+        phone if PHONE_SCHEMES.contains(&phone) => format!(
             "{} ({})",
             param("host").unwrap_or_else(|| dir_name.to_owned()),
             scheme.to_uppercase()
@@ -77,12 +101,18 @@ fn gvfs_mounts(root: &Path) -> Vec<Device> {
         .flatten()
         .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         .map(|entry| {
-            let name = gvfs_name(&entry.file_name().to_string_lossy());
+            let dir_name = entry.file_name().to_string_lossy().into_owned();
+            let scheme = dir_name.split_once(':').map_or(dir_name.as_str(), |(s, _)| s);
             Device {
                 device: format!("gvfs:{}", entry.path().display()),
-                name,
+                name: gvfs_name(&dir_name),
                 mount: Some(entry.path()),
                 kind: DeviceKind::Network,
+                icon: if PHONE_SCHEMES.contains(&scheme) {
+                    DeviceIcon::Phone
+                } else {
+                    DeviceIcon::Server
+                },
                 ..Device::default()
             }
         })
@@ -104,7 +134,7 @@ fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
     devices
 }
 
-fn gvfs_dir() -> PathBuf {
+pub fn gvfs_dir() -> PathBuf {
     // SAFETY: getuid has no preconditions and cannot fail.
     PathBuf::from(format!("/run/user/{}/gvfs", unsafe { libc::getuid() }))
 }
@@ -122,6 +152,7 @@ fn list_devices() -> Vec<Device> {
         }
     };
     devices.extend(gvfs_mounts(&gvfs_dir()));
+    devices.extend(crate::phones::unmounted());
     devices
 }
 
@@ -141,6 +172,23 @@ fn start_watching(inbox: Inbox<Msg>) {
                         .ok()
                         .map(|()| w)
                 });
+            let usb_inbox = inbox.clone();
+            let _usb_watch = notify::recommended_watcher(move |_| {
+                notify(&usb_inbox);
+                let later = usb_inbox.clone();
+                // gvfs adds the phone's volume a moment after the USB device node appears
+                std::thread::spawn(move || {
+                    std::thread::sleep(USB_SETTLE);
+                    notify(&later);
+                });
+            })
+            .ok()
+            .and_then(|mut w| {
+                use notify::Watcher;
+                w.watch(Path::new(USB_BUS_DIR), notify::RecursiveMode::Recursive)
+                    .ok()
+                    .map(|()| w)
+            });
             loop {
                 let watched = udisks::block_on(async {
                     let connection = udisks::system_connection().await?;
@@ -177,6 +225,9 @@ fn mock_refused<T>() -> Result<T, String> {
 fn mount_device(device: &Device) -> Result<PathBuf, String> {
     if crate::mock::is_mock() {
         return mock_refused();
+    }
+    if let Some(uri) = crate::phones::volume_uri(device) {
+        return crate::phones::mount(uri);
     }
     let block = device.object.as_deref().ok_or("not a block device")?;
     udisks::block_on(async { udisks::mount(&udisks::system_connection().await?, block).await })?

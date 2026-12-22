@@ -7,7 +7,7 @@ use futures_lite::StreamExt;
 use tracing::{debug, warn};
 use zbus::{Connection, MatchRule, MessageStream, OwnedObjectPath, OwnedVariant, Variant, message::Type};
 
-use crate::devices::{Device, DeviceKind};
+use crate::devices::{Device, DeviceIcon, DeviceKind};
 
 const SERVICE: &str = "org.freedesktop.UDisks2";
 const ROOT: &str = "/org/freedesktop/UDisks2";
@@ -122,6 +122,7 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
                 && (prop::<bool>(d, "Ejectable").unwrap_or(false) || prop::<bool>(d, "CanPowerOff").unwrap_or(false))
         }),
         locked,
+        icon: DeviceIcon::Disk,
     })
 }
 

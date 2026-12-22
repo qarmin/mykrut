@@ -72,6 +72,7 @@ mod pane_bar;
 mod password_dialog;
 mod paste_text;
 mod path_suggest;
+mod phones;
 mod place_drop;
 mod placeholder;
 mod places;
