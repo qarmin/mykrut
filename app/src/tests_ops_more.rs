@@ -328,6 +328,11 @@ fn the_conflict_dialog_compares_both_files_and_names_the_newer_one() {
     assert_eq!(h.text("conflict-incoming-size").as_deref(), Some("5 B"));
     assert!(h.text("conflict-existing-modified").unwrap().ends_with(", older"));
     assert!(h.text("conflict-incoming-modified").unwrap().ends_with(", newer"));
+    assert_eq!(h.text("transfer-title").as_deref(), Some("Replace file \"a.txt\"?"));
+    for side in ["existing", "incoming"] {
+        let icon = h.rect(format!("conflict-{side}-icon").as_str()).unwrap();
+        assert!(icon.width > 0.0, "{side} has the file's icon");
+    }
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.click("conflict-skip").unwrap();
     wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);

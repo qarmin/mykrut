@@ -171,7 +171,7 @@ pub enum Msg {
     ClipboardProbed(crate::paste_text::ClipboardKind, bool),
     AskDelete,
     TransferProgress(u64, ProgressView),
-    TransferConflict(u64, PathBuf, crate::conflict_sides::Sides),
+    TransferConflict(u64, PathBuf, Box<crate::conflict_sides::Sides>),
     TransferDone(u64, Summary),
     ConflictAnswer(Conflict, bool),
     ConflictRenameEdited(String),

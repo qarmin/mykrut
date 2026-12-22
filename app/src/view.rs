@@ -188,7 +188,7 @@ impl FileManager {
             root = root.child(self.folder_pick_dialog(cx, pick));
         }
         if let Some(transfer) = self.conflicting() {
-            root = root.child(Self::conflict_dialog(cx, transfer));
+            root = root.child(self.conflict_dialog(cx, transfer));
         }
         root
     }

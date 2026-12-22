@@ -37,7 +37,7 @@ impl FileManager {
             }
             Msg::TransferConflict(id, path, sides) => {
                 if let Some(t) = self.transfer_mut(id) {
-                    t.ask(path, sides);
+                    t.ask(path, *sides);
                 }
             }
             Msg::ConflictRenameEdited(text) => {
@@ -185,7 +185,7 @@ impl FileManager {
     }
 
     /// The finished transfers, newest first, each with what went where and how it ended.
-    pub(crate) fn conflict_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
+    pub(crate) fn conflict_dialog(&self, cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
         let name = transfer
             .conflict
             .as_ref()
@@ -243,11 +243,11 @@ impl FileManager {
             dialog(
                 cx,
                 "transfer",
-                tr("File exists"),
+                &crate::conflict_sides::title(&transfer.sides, &name),
                 [
                     Some(muted("conflict-what", transfer.label.clone()).ellipsis()),
                     Some(muted("conflict-text", text)),
-                    crate::conflict_sides::view(cx, transfer.sides),
+                    crate::conflict_sides::view(self, cx, &transfer.sides),
                     Some(buttons),
                     Some(rename),
                     Some(all),

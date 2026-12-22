@@ -245,7 +245,7 @@ fn work(
         }
         let incoming = crate::conflict_sides::incoming_of(&sources, dest, existing);
         let sides = crate::conflict_sides::Sides::read(existing, incoming.as_deref());
-        inbox.send(Msg::TransferConflict(id, existing.to_path_buf(), sides));
+        inbox.send(Msg::TransferConflict(id, existing.to_path_buf(), Box::new(sides)));
         match replies.recv() {
             Ok((choice, remember)) => {
                 if remember {

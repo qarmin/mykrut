@@ -6,19 +6,31 @@ use std::{
     time::SystemTime,
 };
 
+use mykrut_core::FileEntry;
 use zelazo::{
     app::{Element, Space, ViewCx},
     widgets::{column, label, muted, row},
 };
 
-use crate::{date_format::DateFormat, format_util::human_size, i18n::tr, model::Msg, view::fill};
+use crate::{
+    date_format::DateFormat,
+    format_util::human_size,
+    i18n::tr,
+    model::{FileManager, Msg},
+    view::fill,
+};
+
+/// Side of the icon or thumbnail above each item's facts.
+const PICTURE: u32 = 48;
 
 /// One item of a conflict, read on the worker thread.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Side {
     pub size: u64,
     pub modified: Option<SystemTime>,
     pub is_dir: bool,
+    /// For its icon; None when the link itself could not be read.
+    pub entry: Option<FileEntry>,
 }
 
 impl Side {
@@ -28,11 +40,12 @@ impl Side {
             size: meta.len(),
             modified: meta.modified().ok(),
             is_dir: meta.is_dir(),
+            entry: mykrut_core::LocalFs::entry_for(path).ok(),
         })
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sides {
     pub existing: Option<Side>,
     pub incoming: Option<Side>,
@@ -73,8 +86,20 @@ fn age(this: Option<SystemTime>, other: Option<SystemTime>) -> Option<Age> {
     }
 }
 
-fn card(cx: &ViewCx, key: &str, title: &str, side: Option<Side>, other: Option<Side>) -> Element<Msg> {
-    let mut lines = vec![label(&format!("{key}-title"), title.to_owned())];
+fn card(
+    manager: &FileManager,
+    cx: &ViewCx,
+    key: &str,
+    title: &str,
+    side: Option<&Side>,
+    other: Option<&Side>,
+) -> Element<Msg> {
+    let mut lines: Vec<Element<Msg>> = side
+        .and_then(|s| s.entry.as_ref())
+        .map(|entry| manager.entry_picture(key, entry, PICTURE, PICTURE))
+        .into_iter()
+        .collect();
+    lines.push(label(&format!("{key}-title"), title.to_owned()));
     if let Some(side) = side {
         let size = if side.is_dir {
             tr("Folder").to_owned()
@@ -98,25 +123,31 @@ fn card(cx: &ViewCx, key: &str, title: &str, side: Option<Side>, other: Option<S
 }
 
 /// Both items side by side, or `None` when neither could be read.
-pub fn view(cx: &ViewCx, sides: Sides) -> Option<Element<Msg>> {
+pub fn view(manager: &FileManager, cx: &ViewCx, sides: &Sides) -> Option<Element<Msg>> {
     if sides.existing.is_none() && sides.incoming.is_none() {
         return None;
     }
+    let (existing, incoming) = (sides.existing.as_ref(), sides.incoming.as_ref());
     Some(row(
         cx,
         "conflict-sides",
         Space::Md,
         [
-            card(cx, "conflict-existing", tr("Original"), sides.existing, sides.incoming),
-            card(
-                cx,
-                "conflict-incoming",
-                tr("Replace with"),
-                sides.incoming,
-                sides.existing,
-            ),
+            card(manager, cx, "conflict-existing", tr("Original"), existing, incoming),
+            card(manager, cx, "conflict-incoming", tr("Replace with"), incoming, existing),
         ],
     ))
+}
+
+/// The dialog's title, as Nautilus asks it: replace a file or a folder, or merge two folders.
+pub fn title(sides: &Sides, name: &str) -> String {
+    let dir = |side: &Option<Side>| side.as_ref().is_some_and(|s| s.is_dir);
+    let question = match (dir(&sides.existing), dir(&sides.incoming)) {
+        (true, true) => "Merge folder \"{name}\"?",
+        (true, false) => "Replace folder \"{name}\"?",
+        (false, _) => "Replace file \"{name}\"?",
+    };
+    crate::i18n::trf(question, &[("name", name)])
 }
 
 #[cfg(test)]
