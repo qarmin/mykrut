@@ -312,16 +312,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         let dest_buf;
         let dest: &Path = if dest_meta.is_some() {
             if src_is_dir && dest_is_dir && !same_entry {
-                // Directory merge: rename can't merge into an existing dir, so
-                // copy (resolving each child) then drop the source on success.
-                refuse_mount_point_inside(src)?;
-                let errors_before = self.errors.len();
-                self.copy_entry(src, dest, emitter)?;
-                if !self.cancel.is_cancelled() && self.errors.len() == errors_before {
-                    remove_tree_forcing_own_folders(src)?;
-                    return Ok(Some(dest.to_path_buf()));
-                }
-                return Ok(None);
+                return self.merge_moved_folder(src, dest, emitter);
             }
             match self.resolve_dest(dest, same_entry, src_is_dir)? {
                 Some(t) => {
@@ -384,6 +375,45 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 }
             }
             Err(e) => Err(e.into()),
+        }
+    }
+
+    /// rename cannot merge into an existing folder, so each child is moved on its own (conflicts resolved one by
+    /// one) and the source folder goes away only when nothing stayed in it: a skipped, failed or cancelled child
+    /// keeps its folder.
+    fn merge_moved_folder<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        dest: &Path,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Option<PathBuf>, FileOpError> {
+        for entry in std::fs::read_dir(src)? {
+            if self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(err) => {
+                    self.errors.push(CopyError {
+                        path: src.to_path_buf(),
+                        message: err.to_string(),
+                    });
+                    continue;
+                }
+            };
+            let child_src = entry.path();
+            if let Err(err) = self.move_entry(&child_src, &dest.join(entry.file_name()), emitter) {
+                warn!(path = %child_src.display(), ?err, "skip");
+                self.errors.push(CopyError {
+                    path: child_src,
+                    message: err.to_string(),
+                });
+            }
+        }
+        match std::fs::remove_dir(src) {
+            Ok(()) => Ok(Some(dest.to_path_buf())),
+            Err(err) if err.raw_os_error() == Some(libc::ENOTEMPTY) => Ok(None),
+            Err(err) => Err(err.into()),
         }
     }
 

@@ -258,3 +258,40 @@ fn overwriting_a_hard_link_of_the_source_keeps_the_bytes_and_a_move_skips_it_as_
     assert_eq!(fs::read(src.join("a.txt")).unwrap(), b"alpha");
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"alpha");
 }
+
+/// A merge that skipped a file must not delete that file with the source folder.
+fn skipped_file_of_a_merged_move_stays_in_the_source(root: &Path, far: &Path) {
+    let d = root.join("d");
+    fs::create_dir_all(d.join("sub")).unwrap();
+    fs::write(d.join("a.txt"), b"mine").unwrap();
+    fs::write(d.join("sub/b.txt"), b"beta").unwrap();
+    fs::create_dir_all(far.join("d")).unwrap();
+    fs::write(far.join("d/a.txt"), b"theirs").unwrap();
+    let out = with(std::slice::from_ref(&d), far, Op::Move, &Conflict::Skip);
+    assert!(out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::read(far.join("d/a.txt")).unwrap(), b"theirs");
+    assert_eq!(fs::read(far.join("d/sub/b.txt")).unwrap(), b"beta");
+    assert_eq!(
+        fs::read(d.join("a.txt")).unwrap(),
+        b"mine",
+        "the skipped file is gone: {out:?}"
+    );
+}
+
+#[test]
+fn a_merged_move_keeps_skipped_files_on_one_file_system_and_across_two() {
+    let root = scratch("merge-skip");
+    let near = root.join("near");
+    fs::create_dir_all(&near).unwrap();
+    let src = root.join("src");
+    fs::create_dir_all(&src).unwrap();
+    skipped_file_of_a_merged_move_stays_in_the_source(&src, &near);
+    let Some(far) = other_file_system(&root) else {
+        eprintln!("skipped: /dev/shm is not another file system");
+        return;
+    };
+    let src2 = root.join("src2");
+    fs::create_dir_all(&src2).unwrap();
+    skipped_file_of_a_merged_move_stays_in_the_source(&src2, &far);
+    let _ = fs::remove_dir_all(&far);
+}
