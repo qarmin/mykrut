@@ -101,3 +101,21 @@ fn a_folder_dropped_on_the_new_bookmark_row_is_bookmarked() {
     h.rect(crate::place_drop::NEW_BOOKMARK_KEY).unwrap_err();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn files_dropped_on_a_crumb_of_the_path_bar_move_into_its_folder() {
+    let dir = fixture("drop-crumb");
+    fs::write(dir.join("sub/b.txt"), b"b").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::Go(dir.join("sub")));
+    wait_for(&mut h, "sub listed", |app| {
+        !app.tab().loading && app.tab().current == dir.join("sub")
+    });
+    let parent = dir.components().count() - 1;
+    drag_onto(&mut h, "b.txt", &format!("crumb-{parent}"));
+    wait_for(&mut h, "move", |app| {
+        app.transfers.is_empty() && dir.join("b.txt").exists()
+    });
+    assert!(!dir.join("sub/b.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

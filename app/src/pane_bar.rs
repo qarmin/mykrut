@@ -141,7 +141,7 @@ impl FileManager {
                 continue;
             }
             let Crumb { index, label, path } = crumb;
-            let (menu, middle) = (path.clone(), path.clone());
+            let (menu, middle, target) = (path.clone(), path.clone(), path.clone());
             let button = button(cx, format!("{pre}crumb-{index}"), label);
             let ahead = index + 1 > here;
             let button = if index + 1 == here {
@@ -159,6 +159,12 @@ impl FileManager {
                     }
                     n
                 });
+            // Dragged files go into a crumb's folder like Nautilus' path bar takes them; the current one holds them.
+            let button = if index + 1 == here {
+                button
+            } else {
+                self.drop_spot(button, &target)
+            };
             crumbs.push(button);
         }
         let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {

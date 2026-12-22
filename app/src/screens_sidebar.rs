@@ -11,6 +11,7 @@ pub mod id {
     pub const DROP_NEW_BOOKMARK: &str = "drop-new-bookmark";
     pub const CRUMB_TRAIL: &str = "crumb-trail";
     pub const BOOKMARK_DRAG: &str = "bookmark-drag";
+    pub const DROP_CRUMB: &str = "drop-crumb";
 }
 
 pub const SIDEBAR_SCREENS: &[Screen] = &[
@@ -45,6 +46,23 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
             let _ = h.press_down(Selector::Point(first.x + 30.0, first.y + 5.0));
             let _ = h.drag_to(first.x + 30.0, first.y + 15.0);
             let _ = h.drag_to(third.x + 30.0, third.y + third.height / 2.0);
+        },
+    },
+    Screen {
+        id: id::DROP_CRUMB,
+        about: "notes.txt dragged onto the Home crumb of the path bar, which is outlined as the drop target",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            let Some(row) = h.app().tab().entries().position(|e| e.name() == "notes.txt") else {
+                return;
+            };
+            let crumb = format!("crumb-{}", home.components().count() - 1);
+            let (Ok(from), Ok(to)) = (h.rect(format!("t0-row-{row}").as_str()), h.rect(crumb.as_str())) else {
+                return;
+            };
+            let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
+            let _ = h.drag_to(from.x + 40.0, from.y + 30.0);
+            let _ = h.drag_to(to.x + to.width / 2.0, to.y + to.height / 2.0);
         },
     },
     Screen {
