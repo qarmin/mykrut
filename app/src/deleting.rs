@@ -92,7 +92,13 @@ impl FileManager {
             }
             Msg::DeleteDone(end) => {
                 self.deleting = None;
-                self.status_note = Some(end_note(&end));
+                let note = end_note(&end);
+                self.status_note = Some(note.clone());
+                let notified = self.notify_ended(
+                    crate::notice::Ended::Delete,
+                    !end.cancelled && end.errors.is_empty(),
+                    note,
+                );
                 if let Some(first) = end.errors.first() {
                     self.error = Some(match end.errors.len() {
                         1 => first.clone(),
@@ -104,7 +110,7 @@ impl FileManager {
                         ),
                     });
                 }
-                self.reload_all()
+                Task::batch([notified, self.reload_all()])
             }
             _ => Task::none(),
         }

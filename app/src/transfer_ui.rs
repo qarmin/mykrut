@@ -91,7 +91,18 @@ impl FileManager {
         if let Some(first) = summary.errors.first() {
             self.error = Some(first.clone());
         }
-        self.status_note = Some(summary_text(op, summary));
+        let result = summary_text(op, summary);
+        self.status_note = Some(result.clone());
+        let complete = !summary.cancelled && summary.errors.is_empty();
+        let label = self
+            .transfer_history
+            .front()
+            .map_or_else(String::new, |f| f.label.clone());
+        let notified = self.notify_ended(
+            crate::notice::Ended::Transfer(op),
+            complete,
+            format!("{label}\n{result}"),
+        );
         if !summary.dests.is_empty() {
             self.record(if op == Op::Move {
                 UndoOp::Move {
@@ -103,7 +114,7 @@ impl FileManager {
                 }
             });
         }
-        self.reload_all()
+        Task::batch([notified, self.reload_all()])
     }
 
     /// One entry per running transfer, newest last; nothing when none runs.

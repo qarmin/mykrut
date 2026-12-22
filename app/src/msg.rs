@@ -249,6 +249,8 @@ pub enum Msg {
     DeleteProgress(u64),
     CancelDelete,
     DeleteDone(crate::deleting::DeleteEnd),
+    /// The window gained (true) or lost the keyboard focus.
+    WindowFocused(bool),
     /// Hands the picked paths to the program that started the chooser.
     ChooserAccept,
     ChooserCancel,

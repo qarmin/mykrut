@@ -41,6 +41,9 @@ pub struct FileManager {
     pub status_note: Option<String>,
     /// A permanent delete running on a worker thread.
     pub deleting: Option<crate::deleting::Deleting>,
+    /// The window has the keyboard focus; a long operation that ends without it notifies the desktop.
+    pub window_focused: bool,
+    pub last_notice: Option<crate::notice::Notice>,
     /// Set when started with `--choose`: the window picks files for another program.
     pub chooser: Option<crate::chooser::Chooser>,
     pub band: Option<crate::band::Band>,

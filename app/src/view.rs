@@ -85,6 +85,10 @@ impl App for FileManager {
         Task::batch([task, Task::set_title(title)])
     }
 
+    fn window_focused(&self, focused: bool) -> Option<Msg> {
+        Some(Msg::WindowFocused(focused))
+    }
+
     fn view(&self, cx: &ViewCx) -> Element<Msg> {
         zelazo::widgets::window_frame(cx, &self.window_title, self.root(cx), Msg::Frame)
     }

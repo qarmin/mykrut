@@ -74,6 +74,8 @@ impl FileManager {
             drop_bookmark: false,
             bookmark_drag: None,
             deleting: None,
+            window_focused: true,
+            last_notice: None,
             chooser: None,
             drag_folders: false,
             error: None,

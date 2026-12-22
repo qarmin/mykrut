@@ -63,6 +63,7 @@ mod msg;
 mod natural;
 mod nav;
 mod network;
+mod notice;
 mod openwith;
 mod pane_bar;
 mod password_dialog;
@@ -146,6 +147,8 @@ mod tests_keys;
 mod tests_link;
 #[cfg(test)]
 mod tests_menus;
+#[cfg(test)]
+mod tests_notice;
 #[cfg(test)]
 mod tests_open_with;
 #[cfg(test)]
