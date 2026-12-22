@@ -32,10 +32,10 @@ impl FileManager {
             .copied()
             .unwrap_or(self.default_view);
         if target.partial {
-            target.append(entries, shown);
+            target.append(entries, &shown);
         } else {
             target.all = entries.to_vec();
-            target.rebuild(shown);
+            target.rebuild(&shown);
         }
         target.partial = true;
         self.pump_thumbnails()
@@ -69,7 +69,7 @@ impl FileManager {
                         .get(&target.current)
                         .copied()
                         .unwrap_or(self.default_view);
-                    target.rebuild(shown);
+                    target.rebuild(&shown);
                     target.select_located();
                 }
             }

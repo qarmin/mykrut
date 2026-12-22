@@ -1,4 +1,4 @@
-use std::cmp::Ordering;
+use std::{cmp::Ordering, collections::HashSet, path::PathBuf, sync::Arc};
 
 use mykrut_core::FileEntry;
 use rayon::{
@@ -17,6 +17,7 @@ pub enum SortKey {
     Permissions,
     Owner,
     Group,
+    Starred,
 }
 
 /// rwx for owner, group and others plus setuid, setgid and sticky; the file type bits above are left out.
@@ -64,7 +65,7 @@ impl Sort {
 }
 
 impl SortKey {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Name,
         Self::Size,
         Self::Modified,
@@ -72,6 +73,7 @@ impl SortKey {
         Self::Permissions,
         Self::Owner,
         Self::Group,
+        Self::Starred,
     ];
     /// The keys offered in the empty-space menu; the others are picked from the header of their optional column.
     pub const MENU: [Self; 4] = [Self::Name, Self::Size, Self::Modified, Self::Kind];
@@ -89,6 +91,7 @@ impl SortKey {
             Self::Permissions => 4,
             Self::Owner => 5,
             Self::Group => 6,
+            Self::Starred => 7,
         }
     }
 
@@ -101,28 +104,34 @@ impl SortKey {
             Self::Permissions => crate::i18n::tr("Permissions"),
             Self::Owner => crate::i18n::tr("Owner"),
             Self::Group => crate::i18n::tr("Group"),
+            Self::Starred => crate::i18n::tr("Starred"),
         }
     }
 }
 
 /// Which entries a listing shows and whether folders are grouped before files.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shown {
     pub hidden: bool,
     pub folders_first: bool,
+    /// The starred paths, read only when sorting by [`SortKey::Starred`].
+    pub starred: Option<Arc<HashSet<PathBuf>>>,
 }
 
 /// An entry with the folded form of its name, see [`natural`].
 struct Keyed<'a> {
     entry: &'a FileEntry,
     folded: Box<str>,
+    starred: bool,
 }
 
-fn keyed(all: &[FileEntry]) -> Vec<Keyed<'_>> {
+fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
+    let starred = shown.starred.as_deref().filter(|_| key == SortKey::Starred);
     all.par_iter()
         .map(|entry| Keyed {
             entry,
             folded: natural::fold(entry.name()),
+            starred: starred.is_some_and(|set| set.contains(&entry.path)),
         })
         .collect()
 }
@@ -144,6 +153,8 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         // by id, not name: a name lookup per comparison is too slow for big folders and ids rarely differ in one
         SortKey::Owner => a.permissions.uid.cmp(&b.permissions.uid),
         SortKey::Group => a.permissions.gid.cmp(&b.permissions.gid),
+        // ascending puts the starred items first, as Nautilus does on the first click
+        SortKey::Starred => y.starred.cmp(&x.starred),
     };
     let primary = if descending { primary.reverse() } else { primary };
     primary.then_with(|| {
@@ -158,12 +169,12 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
 
 /// Indices into `all` of the entries to show: directories first (unless mixed), then by the key, ties by natural name
 /// order.
-pub fn arrange(all: &[FileEntry], shown: Shown, key: SortKey, descending: bool) -> Vec<u32> {
-    arrange_keyed(&keyed(all), 0, shown, key, descending)
+pub fn arrange(all: &[FileEntry], shown: &Shown, key: SortKey, descending: bool) -> Vec<u32> {
+    arrange_keyed(&keyed(all, shown, key), 0, shown, key, descending)
 }
 
 /// [`arrange`] of `keys[from..]`, giving indices into the whole `keys`.
-fn arrange_keyed(keys: &[Keyed], from: usize, shown: Shown, key: SortKey, descending: bool) -> Vec<u32> {
+fn arrange_keyed(keys: &[Keyed], from: usize, shown: &Shown, key: SortKey, descending: bool) -> Vec<u32> {
     let mut order: Vec<u32> = (from as u32..keys.len() as u32)
         .filter(|&i| shown.hidden || keys.get(i as usize).is_some_and(|k| !k.entry.is_hidden))
         .collect();
@@ -180,11 +191,11 @@ pub fn merge_tail(
     all: &[FileEntry],
     order: &[u32],
     from: usize,
-    shown: Shown,
+    shown: &Shown,
     key: SortKey,
     descending: bool,
 ) -> Vec<u32> {
-    let keys = keyed(all);
+    let keys = keyed(all, shown, key);
     let added = arrange_keyed(&keys, from, shown, key, descending);
     if order.is_empty() {
         return added;
@@ -237,47 +248,53 @@ mod tests {
     const ALL: Shown = Shown {
         hidden: true,
         folders_first: true,
+        starred: None,
     };
     const VISIBLE: Shown = Shown {
         hidden: false,
         folders_first: true,
+        starred: None,
     };
     const MIXED: Shown = Shown {
         hidden: true,
         folders_first: false,
+        starred: None,
     };
 
     #[test]
     fn folders_mix_with_files_when_not_grouped() {
         let v = vec![entry("b", false, 1), entry("c", true, 1), entry("a", true, 1)];
-        assert_eq!(names_of(&v, &arrange(&v, MIXED, SortKey::Name, false)), ["a", "b", "c"]);
+        assert_eq!(
+            names_of(&v, &arrange(&v, &MIXED, SortKey::Name, false)),
+            ["a", "b", "c"]
+        );
     }
 
     #[test]
     fn directories_come_first_and_names_are_natural() {
         let v = vec![entry("b10", false, 1), entry("b2", false, 1), entry("z", true, 1)];
-        let names = names_of(&v, &arrange(&v, ALL, SortKey::Name, false));
+        let names = names_of(&v, &arrange(&v, &ALL, SortKey::Name, false));
         assert_eq!(names, ["z", "b2", "b10"]);
     }
 
     #[test]
     fn size_sort_descending_keeps_directories_first() {
         let v = vec![entry("a", false, 1), entry("b", false, 9), entry("d", true, 0)];
-        let names = names_of(&v, &arrange(&v, ALL, SortKey::Size, true));
+        let names = names_of(&v, &arrange(&v, &ALL, SortKey::Size, true));
         assert_eq!(names, ["d", "b", "a"]);
     }
 
     #[test]
     fn hidden_files_are_filtered() {
         let v = vec![entry(".x", false, 1), entry("y", false, 1)];
-        assert_eq!(arrange(&v, VISIBLE, SortKey::Name, false).len(), 1);
-        assert_eq!(arrange(&v, ALL, SortKey::Name, false).len(), 2);
+        assert_eq!(arrange(&v, &VISIBLE, SortKey::Name, false).len(), 1);
+        assert_eq!(arrange(&v, &ALL, SortKey::Name, false).len(), 2);
     }
 
     #[test]
     fn name_descending_reverses_files_but_not_directory_priority() {
         let v = vec![entry("a", false, 1), entry("c", false, 1), entry("b", true, 1)];
-        let names = names_of(&v, &arrange(&v, ALL, SortKey::Name, true));
+        let names = names_of(&v, &arrange(&v, &ALL, SortKey::Name, true));
         assert_eq!(names, ["b", "c", "a"]);
     }
 
@@ -288,8 +305,30 @@ mod tests {
         let mut new = entry("a", false, 1);
         new.mtime = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(10);
         let v = vec![new, old];
-        assert_eq!(names_of(&v, &arrange(&v, ALL, SortKey::Modified, false)), ["z", "a"]);
-        assert_eq!(names_of(&v, &arrange(&v, ALL, SortKey::Modified, true)), ["a", "z"]);
+        assert_eq!(names_of(&v, &arrange(&v, &ALL, SortKey::Modified, false)), ["z", "a"]);
+        assert_eq!(names_of(&v, &arrange(&v, &ALL, SortKey::Modified, true)), ["a", "z"]);
+    }
+
+    #[test]
+    fn starred_sort_puts_starred_items_first_and_descending_last() {
+        let v = vec![
+            entry("a", false, 1),
+            entry("b", false, 1),
+            entry("c", false, 1),
+            entry("d", true, 1),
+        ];
+        let shown = Shown {
+            starred: Some(Arc::new(HashSet::from([PathBuf::from("c")]))),
+            ..ALL
+        };
+        assert_eq!(
+            names_of(&v, &arrange(&v, &shown, SortKey::Starred, false)),
+            ["d", "c", "a", "b"]
+        );
+        assert_eq!(
+            names_of(&v, &arrange(&v, &shown, SortKey::Starred, true)),
+            ["d", "a", "b", "c"]
+        );
     }
 
     #[test]
@@ -306,9 +345,9 @@ mod tests {
             for (shown, descending) in [(VISIBLE, false), (ALL, true), (ALL, false), (MIXED, true)] {
                 let mut order = Vec::new();
                 for (from, end) in [(0, 40), (40, 41), (41, 170), (170, 300)] {
-                    order = merge_tail(&v[..end], &order, from, shown, key, descending);
+                    order = merge_tail(&v[..end], &order, from, &shown, key, descending);
                 }
-                let whole = arrange(&v, shown, key, descending);
+                let whole = arrange(&v, &shown, key, descending);
                 assert_eq!(
                     names_of(&v, &order),
                     names_of(&v, &whole),

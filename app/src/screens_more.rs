@@ -141,12 +141,13 @@ pub const MORE: &[Screen] = &[
     },
     Screen {
         id: id::LIST_STAR_COLUMN,
-        about: "the list with the star column of Nautilus, a file and a folder of Documents starred",
+        about: "the list with the star column of Nautilus sorted by it: a starred folder and file of Documents first",
         build: |h, home| {
             with_selection(h, home, &["notes.txt", "projects"]);
             h.send(Msg::Star(true));
             h.send(Msg::SetColumn(Column::Starred, true));
-            crate::screens::select(h, &[]);
+            h.send(Msg::SortBy(crate::listing::SortKey::Starred));
+            h.send(Msg::BackgroundDown);
         },
     },
     Screen {

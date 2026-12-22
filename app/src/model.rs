@@ -164,7 +164,7 @@ impl FileManager {
     pub(crate) fn rebuild_all(&mut self) {
         let shown = self.shown();
         for tab in &mut self.tabs {
-            tab.rebuild(shown);
+            tab.rebuild(&shown);
         }
     }
 
@@ -252,7 +252,7 @@ impl FileManager {
                 let shown = self.shown();
                 let tab = self.tab_mut();
                 tab.sort = tab.sort.clicked(key);
-                tab.rebuild(shown);
+                tab.rebuild(&shown);
                 let (folder, sort) = (tab.current.clone(), tab.sort);
                 self.folder_sorts.insert(folder, sort);
                 self.persist();

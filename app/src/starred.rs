@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use zelazo::app::Task;
 
 use crate::{
+    listing::SortKey,
     model::{FileManager, Msg},
     search::Collection,
     undo::UndoOp,
@@ -125,7 +126,9 @@ impl FileManager {
             let tab = self.tab_mut();
             tab.all.retain(|e| starred.contains(&e.path));
             tab.selected.clear();
-            tab.rebuild(shown);
+            tab.rebuild(&shown);
+        } else if self.tabs.iter().any(|t| t.sort.key == SortKey::Starred) {
+            self.rebuild_all();
         }
         let (one, other) = if star {
             ("Starred {n} item", "Starred {n} items")

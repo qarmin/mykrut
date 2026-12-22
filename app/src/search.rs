@@ -134,7 +134,7 @@ impl FileManager {
         tab.search = Some(search);
         tab.sort = kind.sort();
         tab.selected.clear();
-        tab.rebuild(shown);
+        tab.rebuild(&shown);
         let id = tab.id;
         Task::stream(move |sender| {
             let hits = match kind {
@@ -160,7 +160,7 @@ impl FileManager {
             search.generation.fetch_add(1, Ordering::AcqRel);
             tab.all = search.stash;
             tab.selected.clear();
-            tab.rebuild(shown);
+            tab.rebuild(&shown);
         }
     }
 
@@ -219,7 +219,7 @@ impl FileManager {
                     let mut hits = hits;
                     mykrut_core::trash_io::apply_deletion_times(&mut hits);
                     t.all.extend(hits);
-                    t.rebuild(shown);
+                    t.rebuild(&shown);
                 }
             }
             Msg::SearchDone { tab, generation } => {
@@ -255,7 +255,7 @@ impl FileManager {
         search.searching = !search.criteria.is_empty();
         let searching = search.searching;
         tab.all.clear();
-        tab.rebuild(shown);
+        tab.rebuild(&shown);
         if !searching {
             return Task::none();
         }

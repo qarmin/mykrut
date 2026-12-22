@@ -69,7 +69,7 @@ impl FileManager {
             None => tab.all.clear(),
         }
         tab.selected.clear();
-        tab.rebuild(shown);
+        tab.rebuild(&shown);
         self.status_note = Some(match forgotten.map(|p| p.len()) {
             Some(n) => crate::i18n::trn(
                 n as u64,

@@ -46,21 +46,21 @@ impl Column {
         }
     }
 
-    /// What a click on the header sorts by; the star column toggles stars instead and sorts by nothing.
-    pub fn sort_key(self) -> Option<SortKey> {
+    /// What a click on the header sorts by.
+    pub fn sort_key(self) -> SortKey {
         match self {
-            Self::Size => Some(SortKey::Size),
-            Self::Modified => Some(SortKey::Modified),
-            Self::Kind => Some(SortKey::Kind),
-            Self::Permissions => Some(SortKey::Permissions),
-            Self::Owner => Some(SortKey::Owner),
-            Self::Group => Some(SortKey::Group),
-            Self::Starred => None,
+            Self::Size => SortKey::Size,
+            Self::Modified => SortKey::Modified,
+            Self::Kind => SortKey::Kind,
+            Self::Permissions => SortKey::Permissions,
+            Self::Owner => SortKey::Owner,
+            Self::Group => SortKey::Group,
+            Self::Starred => SortKey::Starred,
         }
     }
 
     pub fn label(self) -> &'static str {
-        self.sort_key().map_or_else(|| tr("Starred"), SortKey::label)
+        self.sort_key().label()
     }
 
     /// Suffix of the cell keys (`t0-row-3-size`) and of the settings checkbox keys (`set-col-size`).

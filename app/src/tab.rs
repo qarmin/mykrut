@@ -246,7 +246,7 @@ impl Tab {
         }
     }
 
-    pub fn rebuild(&mut self, shown: listing::Shown) {
+    pub fn rebuild(&mut self, shown: &listing::Shown) {
         self.order = listing::arrange(&self.all, shown, self.sort.key, self.sort.descending);
         self.folders = self.entries().filter(|e| e.is_dir()).count();
         if !self.selected.is_empty() {
@@ -263,7 +263,7 @@ impl Tab {
     }
 
     /// Adds a chunk of a listing being streamed; the order is merged, the cursor and anchor stay on their entries.
-    pub fn append(&mut self, entries: &[FileEntry], shown: listing::Shown) {
+    pub fn append(&mut self, entries: &[FileEntry], shown: &listing::Shown) {
         let from = self.all.len();
         let entry_at = |row: Option<usize>, order: &[u32]| row.and_then(|r| order.get(r).copied());
         let (cursor, anchor) = (entry_at(self.cursor, &self.order), entry_at(self.anchor, &self.order));

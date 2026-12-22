@@ -59,6 +59,7 @@ impl FileManager {
         Shown {
             hidden: self.show_hidden,
             folders_first: self.behavior.folders_first,
+            starred: Some(std::sync::Arc::new(self.starred.paths().into_iter().collect())),
         }
     }
 

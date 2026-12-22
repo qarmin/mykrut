@@ -27,6 +27,8 @@ const SORT_UP_ICON: &str = "sort-up";
 const SORT_DOWN_ICON: &str = "sort-down";
 const STAR_ICON: u32 = 16;
 const STAR_ICON_NAME: &str = "starred";
+/// The star header is only 40 px wide: room for the star and the sort arrow.
+const STAR_HEADER_PAD: f32 = 2.0;
 
 /// Files dragged in from another application are copied into the current folder.
 pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
@@ -63,21 +65,6 @@ fn column_layout(width: f32) -> LayoutStyle {
 
 fn star_size(zoom: f32) -> u32 {
     (STAR_ICON as f32 * zoom).round() as u32
-}
-
-fn star_header(pre: &str, zoom: f32) -> Element<Msg> {
-    Element::new(format!("{pre}colhead-star"), Role::Group)
-        .named(tr("Starred"))
-        .layout(LayoutStyle {
-            align_items: Align::Center,
-            justify: Justify::Center,
-            ..LayoutStyle::default()
-        })
-        .child(icons::mono(
-            format!("{pre}colhead-star-icon"),
-            STAR_ICON_NAME,
-            star_size(zoom),
-        ))
 }
 
 /// Nautilus' star column: a filled star on a starred item, a faint outline on the others; a click toggles it.
@@ -128,18 +115,15 @@ impl FileManager {
             })
             .cursor(zelazo::ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / zoom));
-        let cell = match column.sort_key() {
-            Some(key) => fill(self.header_cell(
-                ti,
-                pre,
-                key,
-                &LayoutStyle {
-                    grow: 1.0,
-                    ..LayoutStyle::default()
-                },
-            )),
-            None => fill(star_header(pre, zoom)),
-        };
+        let cell = fill(self.header_cell(
+            ti,
+            pre,
+            column.sort_key(),
+            &LayoutStyle {
+                grow: 1.0,
+                ..LayoutStyle::default()
+            },
+        ));
         Element::container(format!("{pre}colhead-{index}"))
             .layout(LayoutStyle {
                 direction: FlexDirection::Row,
@@ -182,7 +166,7 @@ impl FileManager {
                 },
                 direction: FlexDirection::Row,
                 align_items: Align::Center,
-                padding: Edges::symmetric(6.0, 0.0),
+                padding: Edges::symmetric(if key == SortKey::Starred { STAR_HEADER_PAD } else { 6.0 }, 0.0),
                 overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
@@ -190,7 +174,10 @@ impl FileManager {
                 foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE)),
                 ..Style::default()
             })
-            .child(Element::text(format!("{id}-label"), label).style(list_text_style()))
+            .child(match key {
+                SortKey::Starred => icons::mono(format!("{id}-icon"), STAR_ICON_NAME, star_size(self.list_zoom())),
+                _ => Element::text(format!("{id}-label"), label).style(list_text_style()),
+            })
             .with_children(arrow.map(|name| icons::mono(format!("{id}-arrow"), name, SORT_ARROW)))
             .on_press(pane_msg(ti == self.active, ti, Msg::SortBy(key)))
     }

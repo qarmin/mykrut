@@ -118,3 +118,32 @@ fn the_star_column_toggles_the_star_of_its_row_and_leaves_the_selection_alone() 
     assert!(!h.app().starred.contains(&dir.join("a.txt")));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_star_header_sorts_the_starred_items_first_and_a_new_star_moves_its_row() {
+    let dir = fixture("columns-star-sort");
+    std::fs::write(dir.join("b.txt"), b"b").unwrap();
+    std::fs::write(dir.join("c.txt"), b"c").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SetColumn(Column::Starred, true));
+    h.send(Msg::StarPath(dir.join("c.txt"), true));
+    h.settle();
+    let names = |h: &zelazo::test::Harness<crate::model::FileManager>| -> Vec<String> {
+        h.app().tab().entries().map(|e| e.name().to_owned()).collect()
+    };
+    let header = format!("t0-sort-{}", SortKey::Starred.index());
+    h.click(header.as_str()).unwrap();
+    h.settle();
+    assert_eq!(names(&h), ["sub", "c.txt", "a.txt", "b.txt"]);
+    h.rect(format!("{header}-arrow").as_str()).unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::StarPath(dir.join("b.txt"), true));
+    h.settle();
+    assert_eq!(names(&h), ["sub", "b.txt", "c.txt", "a.txt"]);
+
+    h.click(header.as_str()).unwrap();
+    h.settle();
+    assert_eq!(names(&h), ["sub", "a.txt", "b.txt", "c.txt"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
