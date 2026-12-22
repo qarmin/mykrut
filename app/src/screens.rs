@@ -92,6 +92,7 @@ pub mod id {
     pub const PROPERTIES_FOLDER_PERMISSIONS: &str = "properties-folder-permissions";
     pub const WINDOW_FRAME: &str = "window-frame";
     pub const STARRED: &str = "starred";
+    pub const NEW_FOLDER_WITH: &str = "new-folder-with";
 }
 
 pub struct Screen {

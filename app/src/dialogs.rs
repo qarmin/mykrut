@@ -141,6 +141,7 @@ impl FileManager {
                 return self.password_dialog(cx, &name, *retry, PasswordKind::Archive);
             }
             Dialog::NewFolder => "New folder",
+            Dialog::NewFolderWith(_) => "New folder with selection",
             Dialog::NewFile => "New file",
             Dialog::NewFromTemplate(_) => "New document",
             Dialog::SelectPattern => "Select items matching",

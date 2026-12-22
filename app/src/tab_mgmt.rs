@@ -1,6 +1,25 @@
+use std::path::PathBuf;
+
 use zelazo::app::Task;
 
-use crate::{model::FileManager, msg::Msg, tab::Tab};
+use crate::{
+    model::FileManager,
+    msg::Msg,
+    tab::{Tab, ViewMode},
+};
+
+/// How many closed tabs Ctrl+Shift+T can bring back.
+const MAX_CLOSED_TABS: usize = 20;
+
+/// What a closed tab leaves behind to be reopened: its place in the strip, folder, history and view.
+#[derive(Clone, Debug)]
+pub struct ClosedTab {
+    index: usize,
+    current: PathBuf,
+    back: Vec<PathBuf>,
+    forward: Vec<PathBuf>,
+    mode: ViewMode,
+}
 
 impl FileManager {
     pub(crate) fn set_active(&mut self, index: usize) {
@@ -57,10 +76,38 @@ impl FileManager {
     pub(crate) fn close_tab(&mut self, index: usize) {
         if self.tabs.len() > 1 && index < self.tabs.len() {
             self.split = None;
-            self.tabs.remove(index);
+            let tab = self.tabs.remove(index);
+            if self.closed_tabs.len() == MAX_CLOSED_TABS {
+                self.closed_tabs.remove(0);
+            }
+            self.closed_tabs.push(ClosedTab {
+                index,
+                current: tab.current,
+                back: tab.back,
+                forward: tab.forward,
+                mode: tab.mode,
+            });
             if self.active > index || self.active >= self.tabs.len() {
                 self.active = self.active.saturating_sub(1);
             }
         }
+    }
+
+    /// Reopens the tab closed last at its old place in the strip, with its history and view.
+    pub(crate) fn reopen_tab(&mut self) -> Task<Msg> {
+        let Some(closed) = self.closed_tabs.pop() else {
+            return Task::none();
+        };
+        let id = self.next_tab_id;
+        self.next_tab_id += 1;
+        let mut tab = Tab::new(id, closed.current);
+        tab.back = closed.back;
+        tab.forward = closed.forward;
+        tab.mode = closed.mode;
+        let index = closed.index.min(self.tabs.len());
+        self.split = None;
+        self.tabs.insert(index, tab);
+        self.active = index;
+        self.tab_mut().load()
     }
 }

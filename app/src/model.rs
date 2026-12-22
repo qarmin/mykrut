@@ -27,6 +27,8 @@ pub struct FileManager {
     pub tabs: Vec<Tab>,
     pub active: usize,
     pub next_tab_id: u64,
+    /// Tabs closed in this session, the last closed at the end; Ctrl+Shift+T brings them back.
+    pub closed_tabs: Vec<crate::tab_mgmt::ClosedTab>,
     pub show_hidden: bool,
     /// The order of a folder with no choice of its own.
     pub default_sort: Sort,
@@ -321,6 +323,8 @@ impl FileManager {
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
             Msg::StartNewFile => self.start_dialog(Dialog::NewFile, "New file.txt".to_owned()),
             Msg::StartNewFolder => self.start_dialog(Dialog::NewFolder, "New folder".to_owned()),
+            Msg::StartNewFolderWith => return self.start_new_folder_with(),
+            Msg::FolderWithDone { folder, op } => return self.folder_with_done(folder, op),
             Msg::StartRename => match self.tab().selected_entries().as_slice() {
                 [entry] => {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
@@ -383,6 +387,7 @@ impl FileManager {
                 return self.tab_mut().load();
             }
             Msg::CloseTab(index) => self.close_tab(index),
+            Msg::ReopenTab => return self.reopen_tab(),
             Msg::SelectTab(index) => {
                 if index < self.tabs.len() {
                     self.set_active(index);

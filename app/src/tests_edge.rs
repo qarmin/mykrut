@@ -342,7 +342,7 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
         Action::Properties,
         Action::Rename,
         Action::Compress,
-        Action::NewFolder,
+        Action::NewFolderWith,
         Action::NewFile,
     ] {
         assert!(actions_for(true, false).contains(&action));

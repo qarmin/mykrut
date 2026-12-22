@@ -48,6 +48,15 @@ const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::NEW_FOLDER_WITH,
+        about: "the name dialog of New folder with selection, named after what three selected pictures share",
+        build: |h, home| {
+            crate::screens::go(h, &home.join("Pictures/set"));
+            crate::screens::select(h, &["img_001.png", "img_002.png", "img_003.png"]);
+            h.send(Msg::StartNewFolderWith);
+        },
+    },
+    Screen {
         id: id::STARRED,
         about: "the starred files in place of a folder, a file and a folder starred from Documents",
         build: |h, home| {

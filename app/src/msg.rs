@@ -98,6 +98,12 @@ pub enum Msg {
     PathSubmit(String),
     Shortcut(Key, Modifiers, Nav),
     StartNewFolder,
+    /// "New folder with selection".
+    StartNewFolderWith,
+    FolderWithDone {
+        folder: PathBuf,
+        op: crate::undo::UndoOp,
+    },
     StartNewFile,
     StartRename,
     DialogInput(String),
@@ -129,6 +135,8 @@ pub enum Msg {
     EmptyTrash,
     NewTab,
     CloseTab(usize),
+    /// Brings back the tab closed last.
+    ReopenTab,
     SelectTab(usize),
     CycleTab(bool),
     /// A drag step that needs no reaction; a node only gets its drop when the drag has a handler.
@@ -286,6 +294,8 @@ pub enum Msg {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dialog {
     NewFolder,
+    /// A new folder that takes these items.
+    NewFolderWith(Vec<PathBuf>),
     NewFile,
     /// A new document as a copy of this template.
     NewFromTemplate(PathBuf),

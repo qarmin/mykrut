@@ -17,6 +17,7 @@ mod dir_counts;
 mod file_actions;
 mod folder_pick;
 mod folder_pick_view;
+mod folder_with;
 mod format_util;
 mod fs_atomic;
 mod grid_view;
@@ -86,6 +87,8 @@ mod tests;
 #[cfg(test)]
 mod tests_clipboard;
 #[cfg(test)]
+mod tests_folder_with;
+#[cfg(test)]
 mod tests_frame;
 #[cfg(test)]
 mod tests_keys;
@@ -103,6 +106,8 @@ mod tests_pick;
 mod tests_place_drop;
 #[cfg(test)]
 mod tests_props;
+#[cfg(test)]
+mod tests_tabs;
 #[cfg(test)]
 mod tests_tree;
 #[cfg(test)]

@@ -33,6 +33,7 @@ impl FileManager {
             tabs: vec![first],
             active: 0,
             next_tab_id: 1,
+            closed_tabs: Vec::new(),
             show_hidden: persisted.show_hidden,
             default_sort: Sort::from_indexes(persisted.sort_key, persisted.sort_order),
             folder_sorts: persisted

@@ -156,6 +156,9 @@ impl FileManager {
                 }
             });
         }
+        if let Dialog::NewFolderWith(paths) = dialog {
+            return self.confirm_new_folder_with(paths);
+        }
         if let Dialog::BulkRename(paths) = dialog {
             let rule = self.bulk.rule(&self.dialog_text);
             return Task::run(move || match crate::bulk::apply(&paths, &rule) {
@@ -201,6 +204,7 @@ impl FileManager {
                     .map(|to| ("Renamed".to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_)
                 | Dialog::BulkRename(_)
+                | Dialog::NewFolderWith(_)
                 | Dialog::Compress(_)
                 | Dialog::RemotePassword { .. }
                 | Dialog::ExtractPassword { .. }

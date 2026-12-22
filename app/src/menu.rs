@@ -15,9 +15,10 @@ use crate::{
 /// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
 const MAX_TEMPLATES: usize = 10;
 const MAX_SCRIPTS: usize = 10;
-const NOT_IN_COLLECTION: [Action; 7] = [
+const NOT_IN_COLLECTION: [Action; 8] = [
     Action::Paste,
     Action::NewFolder,
+    Action::NewFolderWith,
     Action::NewFile,
     Action::Refresh,
     Action::OpenTerminal,
@@ -51,6 +52,7 @@ pub enum Action {
     MoveTo,
     Paste,
     NewFolder,
+    NewFolderWith,
     NewFile,
     Refresh,
     Properties,
@@ -115,6 +117,7 @@ impl Action {
             Self::MoveTo => MenuItem::new("Move to..."),
             Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
             Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
+            Self::NewFolderWith => MenuItem::new("New folder with selection...").divided(),
             Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
             Self::Refresh => MenuItem::new("Refresh"),
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
@@ -196,9 +199,9 @@ impl Action {
 pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
-        ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot,
-        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Star,
-        Trash,
+        ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow, Open,
+        OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching,
+        SortBy, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -224,7 +227,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             Paste,
             AddBookmark,
             Star,
-            NewFolder,
+            NewFolderWith,
             NewFile,
             Refresh,
             OpenTerminal,
@@ -371,6 +374,7 @@ impl FileManager {
             actions.splice(at..at, entries);
         }
         if row.is_some() && self.tab().search.is_some() {
+            actions.retain(|a| *a != Action::NewFolderWith);
             actions.insert(1, Action::OpenLocation);
         }
         if row.is_some() && image {
@@ -446,6 +450,7 @@ impl FileManager {
             Action::MakeLink => self.apply(Msg::MakeLink),
             Action::Paste => self.apply(Msg::Paste),
             Action::NewFolder => self.apply(Msg::StartNewFolder),
+            Action::NewFolderWith => self.apply(Msg::StartNewFolderWith),
             Action::NewFile => self.apply(Msg::StartNewFile),
             Action::Refresh => self.tab_mut().load(),
             Action::SelectAll => self.apply(Msg::SelectAll),

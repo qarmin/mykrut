@@ -23,6 +23,7 @@ pub enum Command {
     ConnectServer,
     Properties,
     CloseTab,
+    ReopenTab,
     Undo,
     Redo,
     Cut,
@@ -72,6 +73,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::ConnectServer, "connect-server"),
     (Command::Properties, "properties"),
     (Command::CloseTab, "close-tab"),
+    (Command::ReopenTab, "reopen-tab"),
     (Command::Undo, "undo"),
     (Command::Redo, "redo"),
     (Command::Cut, "cut"),
@@ -121,6 +123,7 @@ const FILE: &[Command] = &[
     Command::ConnectServer,
     Command::Properties,
     Command::CloseTab,
+    Command::ReopenTab,
 ];
 const EDIT: &[Command] = &[
     Command::Undo,
@@ -205,6 +208,7 @@ impl Command {
             Self::ConnectServer => ("Connect to server...", ""),
             Self::Properties => ("Properties", "Ctrl+I"),
             Self::CloseTab => ("Close tab", "Ctrl+W"),
+            Self::ReopenTab => ("Reopen closed tab", "Ctrl+Shift+T"),
             Self::Undo => (undo_label.as_str(), "Ctrl+Z"),
             Self::Redo => (redo_label.as_str(), "Ctrl+Y"),
             Self::Cut => ("Cut", "Ctrl+X"),
@@ -278,6 +282,7 @@ impl Command {
             }
             Self::Paste => app.clipboard.is_none(),
             Self::CloseTab => app.tabs.len() < 2,
+            Self::ReopenTab => app.closed_tabs.is_empty(),
             Self::Transfers => app.transfer_history.is_empty(),
             Self::Undo => app.undo_stack.is_empty(),
             Self::Redo => app.redo_stack.is_empty(),
@@ -294,6 +299,7 @@ impl Command {
             Self::ConnectServer => Msg::StartConnect,
             Self::Properties => Msg::ShowProperties,
             Self::CloseTab => Msg::CloseTab(app.active),
+            Self::ReopenTab => Msg::ReopenTab,
             Self::Undo => Msg::Undo,
             Self::Redo => Msg::Redo,
             Self::Cut => Msg::Cut,

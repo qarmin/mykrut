@@ -44,11 +44,12 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| Tabs | yes, Ctrl+T / W, reorder by drag | yes, Ctrl+T / W, reorder by drag | yes, new tab, close tab, open in new tab | yes, same keys, reorder by drag, Ctrl+1..9, Ctrl+Tab, wheel scrolls the strip |
+| Tabs | yes, Ctrl+T / W, reorder by drag | yes, Ctrl+T / W, reorder by drag, Ctrl+Shift+T restores a closed tab | yes, new tab, close tab, open in new tab | yes, same keys, reorder by drag, Ctrl+1..9, Ctrl+Tab, wheel scrolls the strip; Ctrl+Shift+T or File > "Reopen closed tab" brings back the last 20 closed tabs at their place with history and view |
 | Two-pane split | yes, F3, each pane has its own location | no | no | yes, F3, each pane has its own history and path bar |
 | Move or copy to the other pane | yes, menu and drag | no, copy to / move to through a folder chooser | no, copy to / move to dialogs | yes, Shift+F5 copy, Shift+F6 move, drag |
 | Copy to / move to a chosen folder | partial, Copy to / Move to submenus with Home, Desktop and the other pane only (to confirm) | yes, folder chooser dialog | yes, folder chooser dialogs | yes, item menu and Edit menu open a folder chooser: places column (places, bookmarks, mounted devices), folder list, a New folder button (the new folder is chosen) (click chooses, double click or Enter goes in, Backspace up), refuses a folder into itself and a move into the same folder, starts in the other pane or the last destination |
 | Make link | yes, "Make Link" in the item menu | partial, "Create Link" only with a hidden setting or Ctrl+M (to confirm) | to confirm | yes, "Make link" in the item menu and the Edit menu: "Link to NAME" beside the selection (relative target, `(1)` on a clash), undoable |
+| New folder with selection | no | yes, "New Folder with Selection" in the item menu, named after what the names share | no | yes, "New folder with selection..." in the item menu: the name dialog suggests what the selected names share (digits and separators trimmed, else "New folder"), the items move in, the new folder is selected, undoable as one step; not offered in search results, Recent or Starred |
 | Several windows | yes | yes | yes, new window | partial, "Open in new window" in the item and background menus starts another mykrut process; files move between windows through the system clipboard, not by dragging |
 
 ## Selection and clicking
