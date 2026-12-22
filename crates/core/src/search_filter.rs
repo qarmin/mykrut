@@ -84,6 +84,11 @@ const ARCHIVE_MIMES: &[&str] = &[
     "application/vnd.rar",
     "application/x-rar-compressed",
     "application/zstd",
+    // shared-mime-info's names of compressed tars
+    "application/x-compressed-tar",
+    "application/x-bzip2-compressed-tar",
+    "application/x-xz-compressed-tar",
+    "application/x-zstd-compressed-tar",
 ];
 
 const DOCUMENT_MIMES: &[&str] = &[

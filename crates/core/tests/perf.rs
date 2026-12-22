@@ -246,3 +246,45 @@ fn thumbnail_steps() {
         );
     }
 }
+
+/// The type of a file by its name, as the listing asks for every entry: the shared-mime-info lookup against
+/// `mime_guess`, alternating in one run so the machine's load hits both alike.
+#[test]
+#[ignore = "benchmark"]
+fn mime_by_name() {
+    const NAMES: usize = 100_000;
+    let exts = [
+        "txt",
+        "jpg",
+        "tar.gz",
+        "rs",
+        "PNG",
+        "pdf",
+        "unknownext",
+        "sh",
+        "mp4",
+        "json",
+    ];
+    let names: Vec<String> = (0..NAMES)
+        .map(|i| format!("file_{i}.{}", exts[i % exts.len()]))
+        .collect();
+    mykrut_core::mime_db::mime_by_name("warm.txt");
+    let (mut db_ms, mut guess_ms) = (f64::MAX, f64::MAX);
+    for _ in 0..5 {
+        let t = Instant::now();
+        let found = names
+            .iter()
+            .filter(|n| mykrut_core::mime_db::mime_by_name(n).is_some())
+            .count();
+        db_ms = db_ms.min(t.elapsed().as_secs_f64() * 1000.0);
+        std::hint::black_box(found);
+        let t = Instant::now();
+        let found = names
+            .iter()
+            .filter(|n| mime_guess::from_path(n).first_raw().is_some())
+            .count();
+        guess_ms = guess_ms.min(t.elapsed().as_secs_f64() * 1000.0);
+        std::hint::black_box(found);
+    }
+    println!("{NAMES} names, best of 5: shared-mime-info {db_ms:.1} ms, mime_guess {guess_ms:.1} ms");
+}

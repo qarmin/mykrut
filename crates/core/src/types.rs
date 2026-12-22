@@ -55,7 +55,7 @@ pub struct FileEntry {
     pub path: PathBuf,
     pub display_name: String,
     pub file_type: FileType,
-    /// From the extension or the content; the strings are static tables of `mime_guess` and `infer`.
+    /// From the name (shared-mime-info, else `mime_guess`) or the content (`infer`); static strings.
     pub mime: Option<&'static str>,
     pub size: u64,
     pub mtime: SystemTime,

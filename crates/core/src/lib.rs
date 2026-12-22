@@ -15,6 +15,7 @@ pub mod icon_map;
 pub mod icon_theme;
 pub mod local_fs;
 pub mod media_meta;
+pub mod mime_db;
 pub mod no_replace;
 pub mod pattern;
 pub mod rate;

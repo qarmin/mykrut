@@ -253,7 +253,11 @@ fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static s
     if ft == FileType::Directory {
         return Some(DIRECTORY_MIME);
     }
-    if let Some(m) = mime_guess::from_path(path).first_raw() {
+    let by_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(crate::mime_db::mime_by_name);
+    if let Some(m) = by_name.or_else(|| mime_guess::from_path(path).first_raw()) {
         return Some(m);
     }
     if sniff_content && ft == FileType::Regular {
