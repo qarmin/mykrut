@@ -72,6 +72,11 @@ fn this_owner() -> String {
     )
 }
 
+/// The process id at a fixed length: how many crumbs fit depends on the length of the folder names in the path.
+fn process_tag() -> String {
+    format!("{:07}", std::process::id())
+}
+
 fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
     let owner = this_owner();
     let mut out = String::new();
@@ -89,7 +94,7 @@ fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
         let line = format!("{key} {:?} {name:?} {text:?}", node.role)
             .replace(root, "<root>")
             .replace(&owner, "<owner>");
-        let _ = writeln!(out, "{}", line.replace(&std::process::id().to_string(), "<pid>"));
+        let _ = writeln!(out, "{}", line.replace(&process_tag(), "<pid>"));
     }
     out
 }
@@ -98,7 +103,7 @@ fn summary(h: &mut Harness<FileManager>, root: &str, screen: &str) -> String {
 fn every_screen_matches_its_golden_tree() {
     isolate_cache();
     // the crumb keys in the trees count path components, so the root stays at the short, fixed depth of the temp dir
-    let root = std::env::temp_dir().join(format!("mykrut-golden-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("mykrut-golden-{}", process_tag()));
     let _ = std::fs::remove_dir_all(&root);
     let home = root.join("home").join("user");
     std::fs::create_dir_all(&home).unwrap();
