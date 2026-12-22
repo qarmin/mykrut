@@ -96,6 +96,13 @@ fn a_save_chooser_names_a_new_file_and_asks_twice_for_one_already_there() {
     h.send(Msg::ChooserName("a/b".to_owned()));
     h.settle();
     assert!(!h.is_enabled(CHOOSER_ACCEPT).unwrap(), "a slash is refused");
+    h.click("t0-row-2").unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().chooser.as_ref().unwrap().name,
+        "b.txt",
+        "a click on a file lends its name"
+    );
     h.click_times("t0-row-1", 2).unwrap();
     h.settle();
     assert_eq!(

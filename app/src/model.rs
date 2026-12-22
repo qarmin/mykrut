@@ -133,8 +133,12 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
-            Msg::RowDown { .. }
-            | Msg::Band { .. }
+            Msg::RowDown { .. } => {
+                let task = self.apply_pointer(&msg);
+                self.save_follow_selection();
+                return task;
+            }
+            Msg::Band { .. }
             | Msg::BandEdgeTick
             | Msg::BandEnd
             | Msg::TabHover { .. }

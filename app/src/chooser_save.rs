@@ -83,6 +83,22 @@ impl FileManager {
         }
     }
 
+    /// A click on one file in a save chooser takes its name into the field, like the GTK save dialog.
+    pub(crate) fn save_follow_selection(&mut self) {
+        if self
+            .chooser
+            .as_ref()
+            .is_none_or(|c| c.mode != crate::chooser::ChooseMode::Save)
+        {
+            return;
+        }
+        let file = match self.tab().selected_entries().as_slice() {
+            [only] if !only.is_dir() => only.path.clone(),
+            _ => return,
+        };
+        self.save_take_name(&file);
+    }
+
     /// The name field and, when there is something to say about the name, a note after it.
     pub(crate) fn save_fields(&self, cx: &ViewCx) -> (Element<Msg>, Option<Element<Msg>>) {
         let name = self.chooser.as_ref().map_or_else(String::new, |c| c.name.clone());
