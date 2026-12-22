@@ -423,6 +423,14 @@ fn the_name_dialog_hints_at_a_hidden_or_unusable_name() {
     h.send(Msg::DialogInput("a/b".to_owned()));
     h.settle();
     h.rect("dialog-name-hint").unwrap();
+    h.send(Msg::DialogOk);
+    h.settle();
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::NewFolder),
+        "an unusable name keeps the dialog"
+    );
+    assert_eq!(h.app().dialog_text, "a/b");
     h.send(Msg::DialogInput("fine".to_owned()));
     h.settle();
     h.rect("dialog-name-hint").unwrap_err();

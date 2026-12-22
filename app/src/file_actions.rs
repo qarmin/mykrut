@@ -185,6 +185,8 @@ impl FileManager {
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
             self.error = Some(e.to_string());
+            // the dialog stays open with the typed name, so it can be corrected
+            self.dialog = Some(dialog);
             return Task::none();
         }
         let parent = self.tab().current.clone();

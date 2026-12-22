@@ -76,8 +76,9 @@ impl FileManager {
         };
         let name = self.dialog_text.trim();
         let unchanged = path.file_name().is_some_and(|old| old == name);
-        if !unchanged && mykrut_core::validate_name(name).is_err() {
-            return self.apply(Msg::DialogOk);
+        if !unchanged && let Err(e) = mykrut_core::validate_name(name) {
+            self.error = Some(e.to_string());
+            return Task::none();
         }
         let next = if forward {
             row.checked_add(1)

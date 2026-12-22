@@ -103,6 +103,11 @@ fn tab_in_the_rename_popover_renames_and_goes_on_with_the_next_item() {
         "Shift+Tab with the name unchanged goes back: {back:?}"
     );
     assert!(dir.join("b.txt").exists(), "an unchanged name is not renamed");
+    h.send(Msg::DialogInput("bad/name".to_owned()));
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, back, "an invalid name keeps the popover");
+    assert!(h.app().error.is_some());
     h.press_key(Key::Escape, Modifiers::NONE).unwrap();
     h.settle();
     assert!(h.app().dialog.is_none());
