@@ -10,7 +10,10 @@ fn files_from_the_system_clipboard_are_pasted_into_the_current_folder() {
     let dir = fixture("system-paste");
     let dest = dir.join("sub");
     let mut h = harness(&dest);
-    h.send(Msg::PasteFiles(vec![dir.join("a.txt"), dir.join("missing.txt")]));
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt"), dir.join("missing.txt")],
+    ));
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
     assert!(!dest.join("missing.txt").exists());
@@ -41,7 +44,10 @@ fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
     fs::create_dir(&second_dest).unwrap();
     fs::write(first_dest.join("a.txt"), b"old").unwrap();
     let mut h = harness(&first_dest);
-    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt")],
+    ));
     wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     assert!(
         h.rect("transfer-1-bar").is_ok(),
@@ -49,7 +55,10 @@ fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
     );
     h.send(Msg::Go(second_dest.clone()));
     wait_for(&mut h, "second folder", |app| !app.tab().loading);
-    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt")],
+    ));
     wait_for(&mut h, "second copy", |app| {
         app.transfers.len() == 1 && second_dest.join("a.txt").exists()
     });
@@ -77,7 +86,10 @@ fn a_transfer_in_the_panel_pauses_and_cancels_by_its_own_buttons() {
     let dest = dir.join("sub");
     fs::write(dest.join("a.txt"), b"old").unwrap();
     let mut h = harness(&dest);
-    h.send(Msg::PasteFiles(vec![dir.join("a.txt")]));
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt")],
+    ));
     wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     h.send(Msg::TransferPause(1));
     h.settle();
@@ -98,7 +110,10 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
         h.rect("status-history").is_ok_and(|r| r.width == 0.0),
         "empty slot before any copy"
     );
-    h.send(Msg::PasteFiles(vec![dir.join("a.txt"), dir.join("missing.txt")]));
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt"), dir.join("missing.txt")],
+    ));
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     let done = h.app().transfer_history.front().cloned().unwrap();
     assert!(
@@ -113,5 +128,33 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
     h.click("history-clear").unwrap();
     h.settle();
     assert!(h.app().transfer_history.is_empty() && h.app().dialog.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn paste_into_folder_from_the_menu_of_a_folder_row_lands_inside_it() {
+    let dir = fixture("paste-into");
+    let mut h = harness(&dir);
+    let row_of = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+        h.app().tab().entries().position(|e| e.name() == name).unwrap()
+    };
+    h.click(format!("t0-row-{}", row_of(&h, "a.txt")).as_str()).unwrap();
+    h.send(Msg::Copy);
+    let sub = row_of(&h, "sub");
+    h.click(format!("t0-row-{sub}").as_str()).unwrap();
+    h.send(Msg::OpenMenu(100.0, 100.0, Some(sub)));
+    h.settle();
+    h.click(zelazo::test::Find::text("Paste into folder")).unwrap();
+    wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    assert_eq!(fs::read(dir.join("sub/a.txt")).unwrap(), b"hello");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(format!("t0-row-{}", row_of(&h, "a.txt")).as_str()).unwrap();
+    h.send(Msg::OpenMenu(100.0, 100.0, Some(row_of(&h, "a.txt"))));
+    h.settle();
+    let menu = h.app().menu.as_ref().unwrap();
+    assert!(
+        !menu.actions.contains(&crate::menu::Action::PasteInto),
+        "only on a folder"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

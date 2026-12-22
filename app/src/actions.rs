@@ -47,14 +47,20 @@ impl FileManager {
     }
 
     fn paste(&mut self) -> Task<Msg> {
+        let dest = self.tab().current.clone();
+        self.paste_into(dest)
+    }
+
+    fn paste_into(&mut self, dest: std::path::PathBuf) -> Task<Msg> {
+        self.menu = None;
         if let Some(job) = self.clipboard.clone() {
-            self.begin_transfer(job);
+            self.begin_transfer_to(job, dest);
             return Task::none();
         }
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::read_clipboard_files(Msg::PasteFiles)
+        Task::read_clipboard_files(move |paths| Msg::PasteFilesInto(dest, paths))
     }
 
     pub(crate) fn apply_transfer(&mut self, msg: Msg) -> Task<Msg> {
@@ -75,10 +81,11 @@ impl FileManager {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
-            Msg::PasteFiles(paths) => {
+            Msg::PasteInto(dest) => return self.paste_into(dest),
+            Msg::PasteFilesInto(dest, paths) => {
                 let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
                 if !paths.is_empty() {
-                    self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
+                    self.begin_transfer_to(ClipboardJob { paths, op: Op::Copy }, dest);
                 }
             }
             Msg::AskDelete => {

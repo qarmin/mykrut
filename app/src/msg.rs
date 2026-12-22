@@ -119,7 +119,9 @@ pub enum Msg {
     Copy,
     Cut,
     Paste,
-    PasteFiles(Vec<PathBuf>),
+    /// Pastes into this folder instead of the one shown (Nemo's "Paste into folder").
+    PasteInto(PathBuf),
+    PasteFilesInto(PathBuf, Vec<PathBuf>),
     AskDelete,
     TransferProgress(u64, ProgressView),
     TransferConflict(u64, PathBuf),

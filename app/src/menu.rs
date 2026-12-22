@@ -15,8 +15,9 @@ use crate::{
 /// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
 const MAX_TEMPLATES: usize = 10;
 const MAX_SCRIPTS: usize = 10;
-const NOT_IN_COLLECTION: [Action; 8] = [
+const NOT_IN_COLLECTION: [Action; 9] = [
     Action::Paste,
+    Action::PasteInto,
     Action::NewFolder,
     Action::NewFolderWith,
     Action::NewFile,
@@ -51,6 +52,7 @@ pub enum Action {
     CopyTo,
     MoveTo,
     Paste,
+    PasteInto,
     NewFolder,
     NewFolderWith,
     NewFile,
@@ -116,6 +118,7 @@ impl Action {
             Self::CopyTo => MenuItem::new("Copy to..."),
             Self::MoveTo => MenuItem::new("Move to..."),
             Self::Paste => MenuItem::new("Paste").disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::PasteInto => MenuItem::new("Paste into folder").disabled(!can_paste),
             Self::NewFolder => MenuItem::new("New folder").divided().shortcut("Ctrl+Shift+N"),
             Self::NewFolderWith => MenuItem::new("New folder with selection...").divided(),
             Self::NewFile => MenuItem::new("New file").shortcut("Ctrl+N"),
@@ -200,8 +203,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
         ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow, Open,
-        OpenAsRoot, OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching,
-        SortBy, Star, Trash,
+        OpenAsRoot, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename, Restore, SelectAll,
+        SelectMatching, SortBy, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -225,6 +228,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             CopyPath,
             MakeLink,
             Paste,
+            PasteInto,
             AddBookmark,
             Star,
             NewFolderWith,
@@ -345,6 +349,7 @@ impl FileManager {
         actions.retain(|action| match action {
             Action::Extract | Action::ExtractTo => all_archives,
             Action::BulkRename => selected.len() > 1,
+            Action::PasteInto => self.clipboard.is_some() && matches!(selected.as_slice(), [only] if only.is_dir()),
             _ => true,
         });
         let templates = match (&self.templates_dir, row, self.tab().in_trash()) {
@@ -449,6 +454,10 @@ impl FileManager {
             Action::CopyPath => self.copy_paths_as_text(),
             Action::MakeLink => self.apply(Msg::MakeLink),
             Action::Paste => self.apply(Msg::Paste),
+            Action::PasteInto => match self.tab().selected_paths().as_slice() {
+                [folder] => self.apply(Msg::PasteInto(folder.clone())),
+                _ => Task::none(),
+            },
             Action::NewFolder => self.apply(Msg::StartNewFolder),
             Action::NewFolderWith => self.apply(Msg::StartNewFolderWith),
             Action::NewFile => self.apply(Msg::StartNewFile),
