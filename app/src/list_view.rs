@@ -301,11 +301,8 @@ impl FileManager {
             Space::Sm,
             expander.into_iter().chain([
                 self.row_art(&pre, index, entry, zoom),
-                fill(cell(
-                    "name",
-                    display_name(entry.name()).into_owned(),
-                    LayoutStyle::default(),
-                )),
+                // the middle goes, so a long name keeps its number and extension in sight, like Nautilus' list
+                fill(cell("name", display_name(entry.name()).into_owned(), LayoutStyle::default()).ellipsis_middle()),
             ]),
         )
         .map_node(|mut n| {

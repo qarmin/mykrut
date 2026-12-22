@@ -300,6 +300,8 @@ impl FileManager {
     }
 
     fn tab_strip(&self, cx: &ViewCx) -> Element<Msg> {
+        /// A long folder name loses its middle past this width instead of pushing the other tabs away.
+        const TAB_LABEL_MAX: f32 = 200.0;
         let many = self.tabs.len() > 1;
         let mut items: Vec<Element<Msg>> = Vec::new();
         for (i, tab) in self.tabs.iter().enumerate() {
@@ -324,7 +326,14 @@ impl FileManager {
                 })
                 .style(style)
                 .child(icons::themed(format!("{key}-icon"), self.place_icon(&tab.current), 16))
-                .child(Element::text(format!("{key}-label"), tab.title()))
+                .child(
+                    Element::text(format!("{key}-label"), tab.title())
+                        .ellipsis_middle()
+                        .map_node(|mut n| {
+                            n.layout.max_size.width = Dimension::Px(TAB_LABEL_MAX);
+                            n
+                        }),
+                )
                 .on_press(Msg::SelectTab(i))
                 .on_hover(move |over| Msg::TabHover { tab: i, over });
             if many {
