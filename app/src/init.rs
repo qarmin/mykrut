@@ -65,6 +65,7 @@ impl FileManager {
             drag_origin: (0.0, 0.0),
             drag_from: std::path::PathBuf::new(),
             drag_ghost: None,
+            drag_out: crate::drag_out::OutDrag::Inside,
             drop_target: None,
             drop_tab: None,
             drop_place: None,

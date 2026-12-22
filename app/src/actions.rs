@@ -103,7 +103,10 @@ impl FileManager {
                 }
             }
             Msg::DropFiles(paths) => {
-                if !paths.is_empty() && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) {
+                // Our own drag out of the window dropped back on it arrives as a file drop too: into the folder
+                // the files are already in, it does nothing (as in Nautilus) instead of making copies.
+                let here = paths.iter().all(|p| p.parent() == Some(self.tab().current.as_path()));
+                if !paths.is_empty() && !here && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }

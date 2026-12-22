@@ -65,6 +65,8 @@ pub enum Msg {
         layout: crate::band::BandLayout,
         edge: crate::band_edge::Edge,
         held: zelazo::app::Modifiers,
+        /// The pointer relative to the pressed node's top-left corner.
+        local: (f32, f32),
     },
     /// The pane scrolls a step under a rubber band held near its edge.
     BandEdgeTick,
@@ -85,6 +87,8 @@ pub enum Msg {
         /// The pointer relative to the pressed node's top-left corner.
         local: (f32, f32),
     },
+    /// A drag of files out of the window to another application ended.
+    DragOutEnded(zelazo::app::DragOutcome),
     /// The pointer came onto (`over`) or left a folder row of tab `tab` while files are dragged.
     DropOver {
         tab: usize,

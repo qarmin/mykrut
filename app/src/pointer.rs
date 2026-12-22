@@ -21,6 +21,7 @@ impl FileManager {
                 self.tab_mut().select_row(row, modifiers);
                 self.begin_press(modifiers.ctrl);
                 self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
+                self.drag_out = crate::drag_out::OutDrag::Inside;
                 if self.drag_files {
                     self.drag_paths = self.tab().selected_paths();
                     self.drag_folders = self.tab().selected.folder_count() > 0;
@@ -40,10 +41,18 @@ impl FileManager {
                 layout,
                 edge,
                 held,
+                local,
             } => {
+                if self.drag_out_running() {
+                    return Task::none();
+                }
                 if self.drag_files {
-                    self.drag_ghost = Some(at);
                     self.drag_op = crate::drop_op::DropOp::from_held(held);
+                    let window = (self.drag_origin.0 + local.0, self.drag_origin.1 + local.1);
+                    if let Some(task) = self.drag_out_step(window) {
+                        return task;
+                    }
+                    self.drag_ghost = Some(at);
                     self.status_note = Some(self.drag_op.note(self.drag_paths.len()));
                 } else {
                     self.band_step(at, delta, layout);
@@ -82,12 +91,18 @@ impl FileManager {
                 held,
                 local,
             } => {
+                if self.drag_out_running() {
+                    self.band = None;
+                    return Task::none();
+                }
                 let window = (self.drag_origin.0 + local.0, self.drag_origin.1 + local.1);
                 return self.drag_end(at, layout, pane_w, held, window);
             }
+            Msg::DragOutEnded(outcome) => return self.drag_out_ended(outcome),
             Msg::BackgroundDown => {
                 self.menu = None;
                 self.drag_files = false;
+                self.drag_out = crate::drag_out::OutDrag::Inside;
                 self.drop_target = None;
                 self.begin_press(false);
                 self.tab_mut().selected.clear();

@@ -104,6 +104,7 @@ pub fn drag_handler(
                 layout,
                 edge: viewport.edge_at(origin.1 + d.y),
                 held: d.held,
+                local: (d.x, d.y),
             },
         )
     }

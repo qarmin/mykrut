@@ -54,7 +54,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Make link | yes, "Make Link" in the item menu | partial, "Create Link" only with a hidden setting or Ctrl+M (to confirm) | to confirm | yes, "Make link" in the item menu and the Edit menu: "Link to NAME" beside the selection (relative target, `(1)` on a clash), undoable |
 | Duplicate | no (to confirm) | no, copy and paste in the same folder | yes, Duplicate in the item menu (to confirm) | yes, Duplicate in the item menu and the Edit menu copies the selection beside it as "name (1)", undoable like any copy; not in the trash, search results or collections |
 | New folder with selection | no | yes, "New Folder with Selection" in the item menu, named after what the names share | no | yes, "New folder with selection..." in the item menu: the name dialog suggests what the selected names share (digits and separators trimmed, else "New folder"), the items move in, the new folder is selected, undoable as one step; not offered in search results, Recent or Starred |
-| Several windows | yes | yes | yes, new window | partial, "Open in new window" in the item and background menus starts another mykrut process; files move between windows through the system clipboard, not by dragging |
+| Several windows | yes | yes | yes, new window | partial, "Open in new window" in the item and background menus starts another mykrut process; files move between windows through the system clipboard, or by dragging under X11 / XWayland |
 
 ## Selection and clicking
 
@@ -116,7 +116,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Paste text or an image as a file | no | yes, pasted text or a picture becomes a new file | yes, pasted text, image or video becomes a new file | yes, with Ctrl+V or Paste a picture on the clipboard (when it holds no files) becomes "Pasted image.png" (or .jpg, .webp, .gif, .bmp after its type), else text becomes "Pasted text.txt" (`(1)` on a clash), undoable; a picture or text copied elsewhere enables Paste in the menus; no video |
 | Drop from other applications | yes | yes | yes | yes, files dropped in are copied into the folder |
 | Keys at the drop choose the action | yes, Ctrl copies, Shift moves, Alt asks | yes, Ctrl copies, Shift moves, Ctrl+Shift links (GTK), Alt asks | to confirm | yes, Ctrl copies, Shift moves, Ctrl+Shift makes "Link to NAME" links, Alt opens a menu at the pointer (Copy here, Move here, Link here, Cancel); the ghost and the status line name the action while dragging; no key moves on the same device and copies across devices |
-| Drag out to other applications | yes | yes | yes | no, the toolkit has no drag source |
+| Drag out to other applications | yes | yes | yes | partial, selected files dragged past the window edge go on as a system drag (copy offered first, Shift offers move, Ctrl+Shift link; a move done by the receiver reloads the folder); X11 and XWayland only, on a native Wayland window the drag stays inside |
 | Drag ghost, spring-loaded folders | yes | yes, folders open while hovering | partial, drag icon; spring loading to confirm | yes, a label with the item count follows the pointer anywhere in the window; a folder or tab label the files rest on for 0.7 s opens, and the opened folder takes the files on its background too |
 
 ## Thumbnails and preview

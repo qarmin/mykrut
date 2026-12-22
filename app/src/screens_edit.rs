@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags, a folder's properties, location suggestions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags (also out of the window), a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -14,6 +14,7 @@ pub mod id {
     pub const GRID_CAPTIONS: &str = "grid-captions";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
+    pub const DRAG_OUT: &str = "drag-out";
     pub const PROPERTIES_FOLDER: &str = "properties-folder";
     pub const PATH_SUGGEST: &str = "path-suggest";
 }
@@ -114,6 +115,22 @@ pub const EDIT_SCREENS: &[Screen] = &[
             let _ = h.drag_to(to.x + 40.0, to.y + 5.0);
             let _ = h.release(onto);
             h.set_modifiers(Modifiers::default());
+        },
+    },
+    Screen {
+        id: id::DRAG_OUT,
+        about: "notes.txt dragged past the left edge of the window: the platform drag to other applications took over, the status line says so",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            let Some(file) = h.app().tab().entries().position(|e| e.name() == "notes.txt") else {
+                return;
+            };
+            let Ok(from) = h.rect(format!("t0-row-{file}").as_str()) else {
+                return;
+            };
+            let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
+            let _ = h.drag_to(from.x + 20.0, from.y + 5.0);
+            let _ = h.drag_to(-30.0, from.y + 5.0);
         },
     },
     Screen {

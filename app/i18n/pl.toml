@@ -502,6 +502,7 @@
 "Link {n} item" = ["Dowiąż {n} element", "Dowiąż {n} elementy", "Dowiąż {n} elementów"]
 "Choose for {n} item" = ["Wybierz dla {n} elementu", "Wybierz dla {n} elementów", "Wybierz dla {n} elementów"]
 "Dragging {n} item: release to choose copy, move or link" = ["Przeciąganie {n} elementu: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie", "Przeciąganie {n} elementów: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie", "Przeciąganie {n} elementów: upuść, aby wybrać kopiowanie, przeniesienie lub dowiązanie"]
+"Dragging {n} item to another application" = ["Przeciąganie {n} elementu do innej aplikacji", "Przeciąganie {n} elementów do innej aplikacji", "Przeciąganie {n} elementów do innej aplikacji"]
 "Removed {n} file from the recent files" = ["Usunięto {n} plik z ostatnich plików", "Usunięto {n} pliki z ostatnich plików", "Usunięto {n} plików z ostatnich plików"]
 "Copy {n} item to" = ["Kopiuj {n} element do", "Kopiuj {n} elementy do", "Kopiuj {n} elementów do"]
 "Move {n} item to" = ["Przenieś {n} element do", "Przenieś {n} elementy do", "Przenieś {n} elementów do"]

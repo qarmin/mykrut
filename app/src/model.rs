@@ -62,6 +62,7 @@ pub struct FileManager {
     pub drag_origin: (f32, f32),
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
+    pub drag_out: crate::drag_out::OutDrag,
     /// The folder row (tab, row) the dragged files would land in.
     pub drop_target: Option<(usize, usize)>,
     /// The tab label under the dragged files.
@@ -274,6 +275,7 @@ impl FileManager {
             | Msg::SpringOpen { .. }
             | Msg::SpringTab(_)
             | Msg::DragEnd { .. }
+            | Msg::DragOutEnded(_)
             | Msg::BackgroundDown => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => {
                 self.open_menu(x, y, row);
