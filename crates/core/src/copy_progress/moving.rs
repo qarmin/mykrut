@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use tracing::{debug, warn};
 
 use super::{
-    Conflict, CopyError, Progress, ProgressEmitter,
+    Conflict, CopyError, Progress, ProgressEmitter, counted_len,
     run_state::{RunState, Target, is_same_entry, rename, settle_aside},
     tree::{first_mount_point, removable, remove_tree_forcing_own_folders},
 };
@@ -55,21 +55,21 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 let meta = std::fs::symlink_metadata(dest)?;
                 if meta.is_dir() {
                     // Count files inside the moved dir for accurate totals.
-                    if let Ok(walked) = walkdir::WalkDir::new(dest)
+                    for len in walkdir::WalkDir::new(dest)
                         .into_iter()
                         .filter_map(Result::ok)
-                        .filter(|e| e.metadata().is_ok_and(|m| m.is_file()))
-                        .try_fold((0u64, 0u64), |(f, b), e| {
-                            let m = e.metadata()?;
-                            Ok::<_, walkdir::Error>((f + 1, b + m.len()))
+                        .filter_map(|e| {
+                            e.metadata()
+                                .ok()
+                                .and_then(|m| counted_len(m.is_file(), m.is_symlink(), m.len()))
                         })
                     {
-                        self.files_done += walked.0;
-                        self.bytes_done += walked.1;
+                        self.files_done += 1;
+                        self.bytes_done += len;
                     }
-                } else {
+                } else if let Some(len) = counted_len(meta.is_file(), meta.is_symlink(), meta.len()) {
                     self.files_done += 1;
-                    self.bytes_done += meta.len();
+                    self.bytes_done += len;
                 }
                 self.emit(emitter, src, false);
                 Ok(Some(dest.to_path_buf()))

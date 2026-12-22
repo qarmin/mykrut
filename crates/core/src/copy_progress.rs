@@ -178,6 +178,18 @@ fn long_ago() -> Instant {
         .unwrap_or_else(Instant::now)
 }
 
+/// What an entry (from its `lstat`) adds to the totals as one item, the bytes it copies: the copy counts every regular
+/// file and symlink as done (a link with no bytes) and refuses special files, so the totals count the same.
+fn counted_len(is_file: bool, is_symlink: bool, len: u64) -> Option<u64> {
+    if is_file {
+        Some(len)
+    } else if is_symlink {
+        Some(0)
+    } else {
+        None
+    }
+}
+
 /// Pre-scan: walk every source path recursively to compute totals.
 /// Returns (`files_total`, `bytes_total`). Respects `cancel`.
 ///
@@ -219,18 +231,19 @@ fn prescan_counting(srcs: &[PathBuf], cancel: &CancelFlag, mut counted: impl FnM
                     }
                 };
                 match entry.metadata() {
-                    Ok(m) if m.is_file() => {
-                        files += 1;
-                        bytes += m.len();
-                        counted(entry.path(), files, bytes);
+                    Ok(m) => {
+                        if let Some(len) = counted_len(m.is_file(), m.is_symlink(), m.len()) {
+                            files += 1;
+                            bytes += len;
+                            counted(entry.path(), files, bytes);
+                        }
                     }
-                    Ok(_) => {}
                     Err(err) => debug!(?err, "prescan: metadata read failed"),
                 }
             }
-        } else {
+        } else if let Some(len) = counted_len(meta.is_file(), meta.is_symlink(), meta.len()) {
             files += 1;
-            bytes += meta.len();
+            bytes += len;
             counted(src, files, bytes);
         }
     }
