@@ -7,6 +7,13 @@ use zelazo::app::{Key, Modifiers};
 
 use crate::{listing::SortKey, model::Msg, tests::harness};
 
+/// Measured as a window runs: the view kept after `Task::keep_view` is not built again to check it.
+fn perf_harness(dir: &std::path::Path) -> zelazo::test::Harness<crate::model::FileManager> {
+    let mut h = harness(dir);
+    h.runtime_mut().check_kept_views(false);
+    h
+}
+
 fn rss_mb() -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
     status
@@ -32,7 +39,7 @@ fn large_directory() {
 
     let rss0 = rss_mb();
     let t = Instant::now();
-    let mut h = harness(&dir);
+    let mut h = perf_harness(&dir);
     println!("open + list + settle {:>6.1} ms", ms(t));
     let t = Instant::now();
     h.frame().unwrap();
@@ -228,7 +235,7 @@ fn thumbnail_throughput() {
 #[ignore = "profiling target, needs PERF_DIR with many files"]
 fn frame_profile() {
     let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
-    let mut h = harness(&dir.canonicalize().unwrap());
+    let mut h = perf_harness(&dir.canonicalize().unwrap());
     h.frame().unwrap();
     h.set_raster(zelazo::test::Raster::Incremental);
     profiled_frames(&mut h, 30);
@@ -249,7 +256,7 @@ fn profiled_frames(h: &mut zelazo::test::Harness<crate::model::FileManager>, ste
 #[ignore = "profiling target, needs PERF_DIR with many files"]
 fn grid_frame_profile() {
     let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
-    let mut h = harness(&dir.canonicalize().unwrap());
+    let mut h = perf_harness(&dir.canonicalize().unwrap());
     h.send(Msg::ToggleView);
     h.settle();
     h.frame().unwrap();
@@ -307,7 +314,7 @@ fn startup_split() {
 #[ignore = "profiling target, needs PERF_DIR with many files"]
 fn listing_profile() {
     let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
-    let mut h = harness(&dir.canonicalize().unwrap());
+    let mut h = perf_harness(&dir.canonicalize().unwrap());
     profiled_listing(&mut h);
 }
 
