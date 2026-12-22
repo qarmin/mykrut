@@ -69,3 +69,37 @@ fn the_back_menu_of_the_other_pane_acts_on_that_pane() {
     assert_eq!(h.app().tabs[1].current, h.app().tabs[0].current);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_mouse_side_buttons_go_back_and_forward_in_the_pane_under_the_pointer() {
+    use zelazo::app::PointerButton;
+    let dir = crate::tests::fixture("side-buttons");
+    let mut h = crate::tests::harness(&dir);
+    h.send(Msg::Go(dir.join("sub")));
+    crate::tests::wait_for(&mut h, "sub", |app| {
+        !app.tab().loading && app.tab().current == dir.join("sub")
+    });
+    h.nav_click("t0-files-pane", PointerButton::Back).unwrap();
+    crate::tests::wait_for(&mut h, "back", |app| app.tab().current == dir);
+    h.nav_click("toolbar", PointerButton::Forward).unwrap();
+    crate::tests::wait_for(&mut h, "forward", |app| app.tab().current == dir.join("sub"));
+
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let [left, right] = h.app().split.unwrap();
+    h.send(Msg::Activate(right, Box::new(Msg::Go(dir.clone()))));
+    h.send(Msg::Activate(left, Box::new(Msg::Refresh)));
+    crate::tests::wait_for(&mut h, "both panes listed", |app| app.tabs.iter().all(|t| !t.loading));
+    assert_eq!(h.app().active, left);
+    h.nav_click(format!("t{right}-files-pane").as_str(), PointerButton::Back)
+        .unwrap();
+    crate::tests::wait_for(&mut h, "the right pane back", |app| app.tabs[right].current != dir);
+    assert_eq!(
+        h.app().active,
+        right,
+        "the pane under the pointer became the active one"
+    );
+    assert_eq!(h.app().tabs[left].current, dir.join("sub"), "the other pane stayed");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

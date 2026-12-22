@@ -133,6 +133,7 @@ impl FileManager {
             }))
             .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
             .child(fill(body))
+            .on_nav_press(|press| history_step(press.button))
             .with_children(self.transfer_panel(cx))
             .with_children(self.chooser_bar(cx))
             .child(self.status_bar(cx))
@@ -250,6 +251,7 @@ impl FileManager {
                 .with_children(self.type_ahead_chip(ti));
             return crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         };
+        let active = self.active;
         let panes = pair.map(|ti| {
             let header = self.pane_bar(cx, ti);
             let body = Element::container(format!("pane-{ti}"))
@@ -260,7 +262,8 @@ impl FileManager {
                 })
                 .child(header)
                 .child(fill(self.files(cx, ti)))
-                .with_children(self.type_ahead_chip(ti));
+                .with_children(self.type_ahead_chip(ti))
+                .on_nav_press(move |press| crate::list_view::pane_msg(ti == active, ti, history_step(press.button)));
             fill(body)
         });
         let total = cx.size("split-panes").map_or(700.0, |s| s.width);
@@ -483,5 +486,14 @@ fn tab_drop_handler(
             .position(|&(start, width)| x < start + width)
             .unwrap_or_else(|| spans.len().saturating_sub(1));
         Msg::MoveTab { from, to }
+    }
+}
+
+/// The mouse side buttons go back and forward, like in Nautilus, Nemo and cosmic-files (in the pane under the pointer).
+fn history_step(button: zelazo::app::PointerButton) -> Msg {
+    if button == zelazo::app::PointerButton::Forward {
+        Msg::Forward
+    } else {
+        Msg::Back
     }
 }
