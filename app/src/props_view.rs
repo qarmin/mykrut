@@ -325,10 +325,16 @@ impl FileManager {
                     .build()
                     .on_input(|text| Msg::Props(PropsMsg::Compare(text))),
             );
-            match same_digest(digest, &checksum.compare) {
-                Some(true) => body.push(label("props-compare-result", tr("The checksums match"))),
-                Some(false) => body.push(muted("props-compare-result", tr("The checksums differ"))),
-                None => {}
+            if let Some(same) = same_digest(digest, &checksum.compare) {
+                let (text, tone) = if same {
+                    (tr("The checksums match"), color::SUCCESS)
+                } else {
+                    (tr("The checksums differ"), color::DANGER)
+                };
+                body.push(label("props-compare-result", text).style(Style {
+                    foreground: Some(Token::new(tone)),
+                    ..Style::default()
+                }));
             }
         } else if let Some(error) = &checksum.error {
             body.push(muted("props-sum-error", error.clone()));
