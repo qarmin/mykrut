@@ -84,6 +84,8 @@ pub enum Action {
     OtherApplication,
     /// Shows the scripts folder, at the end of the Scripts submenu (Nautilus "Open Scripts Folder").
     OpenScriptsFolder,
+    /// A command of the menu of the tab at this index.
+    Tab(crate::tab_menu::TabCommand, u16),
     /// Opens a submenu instead of acting.
     Group(Group),
 }
@@ -263,6 +265,7 @@ impl Action {
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
+            Self::Tab(command, _) => command.item(),
             Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
         }
     }

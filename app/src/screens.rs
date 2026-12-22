@@ -134,6 +134,7 @@ pub fn all() -> impl Iterator<Item = &'static Screen> {
     BASE.iter()
         .chain(crate::screens_more::MORE)
         .chain(crate::screens_i18n::LOCALIZED)
+        .chain(crate::screens_tabs::TABS_SCREENS)
 }
 
 pub fn find(id: &str) -> Option<&'static Screen> {

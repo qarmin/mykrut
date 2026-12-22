@@ -313,14 +313,16 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .style(style)
-                .child(icons::themed(format!("{key}-icon"), "folder", 16))
+                .child(icons::themed(format!("{key}-icon"), self.place_icon(&tab.current), 16))
                 .child(Element::text(format!("{key}-label"), tab.title()))
                 .on_press(Msg::SelectTab(i))
                 .on_hover(move |over| Msg::TabHover { tab: i, over });
             if many {
                 label = label
                     .on_drag(|_| Msg::Nop)
-                    .on_drop(tab_drop_handler(i, self.tab_spans(cx)));
+                    .on_drop(tab_drop_handler(i, self.tab_spans(cx)))
+                    .on_middle_press(move |_| Msg::CloseTab(i))
+                    .on_context_menu(move |p| Msg::TabMenu(p.window_x, p.window_y, i));
                 let close = Element::new(format!("{key}-close"), Role::Button)
                     .named(tr("Close tab"))
                     .layout(LayoutStyle {

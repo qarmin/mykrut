@@ -340,7 +340,7 @@ impl FileManager {
     }
 
     /// A place's own icon (home, documents, ...) for its folder, the plain folder for the others.
-    fn tree_icon(&self, path: &Path) -> &'static str {
+    pub(crate) fn place_icon(&self, path: &Path) -> &'static str {
         self.places
             .iter()
             .find(|place| place.path == path)
@@ -365,7 +365,7 @@ impl FileManager {
             .reveal_selected(tree.reveal)
             .build_icons(
                 |index, _| {
-                    let name = tree.path_of(index).map_or(FOLDER_ICON, |path| self.tree_icon(path));
+                    let name = tree.path_of(index).map_or(FOLDER_ICON, |path| self.place_icon(path));
                     let icon = crate::icons::themed(format!("{TREE_KEY}-icon-{index}"), name, TREE_ICON);
                     // the tree puts no gap between the icon and the label
                     Some(

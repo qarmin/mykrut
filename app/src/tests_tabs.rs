@@ -114,3 +114,37 @@ fn tab_keys_of_other_file_managers_switch_and_move_tabs_and_f9_hides_the_sidebar
     assert!(h.take_quit());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_tab_label_closes_on_a_middle_click_and_its_menu_closes_the_others() {
+    let dir = fixture("tab-menu");
+    let mut h = harness(&dir);
+    for _ in 0..3 {
+        h.send(Msg::NewTab);
+    }
+    h.send(Msg::Go(dir.join("sub")));
+    wait_for(&mut h, "four tabs", |app| app.tabs.len() == 4 && !app.tab().loading);
+    h.middle_click("tab-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+
+    h.context_click("tab-1").unwrap();
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let others = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::Tab(crate::tab_menu::TabCommand::CloseOthers, 1))
+        .unwrap();
+    assert_eq!(h.text("context-menu-item-0-label").as_deref(), Some("New tab"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::MenuPick(others));
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1);
+    assert_eq!(h.app().active, 0);
+    h.rect("tab-strip").unwrap_err();
+
+    h.send(Msg::ReopenTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2, "closed tabs can be reopened");
+    fs::remove_dir_all(&dir).unwrap();
+}

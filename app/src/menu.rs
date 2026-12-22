@@ -364,6 +364,7 @@ impl FileManager {
             | Action::RunUserAction(_)
             | Action::OpenWithApp(_)
             | Action::Group(_) => Task::none(),
+            Action::Tab(command, index) => self.tab_command(command, usize::from(index)),
         }
     }
 }

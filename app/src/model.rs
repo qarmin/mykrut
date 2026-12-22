@@ -328,6 +328,7 @@ impl FileManager {
                 return self.tab_mut().load();
             }
             Msg::CloseTab(index) => self.close_tab(index),
+            Msg::TabMenu(x, y, index) => self.open_tab_menu(x, y, index),
             Msg::ReopenTab => return self.reopen_tab(),
             Msg::OpenInBackgroundTab(path) => return self.open_in_background_tab(path),
             Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
