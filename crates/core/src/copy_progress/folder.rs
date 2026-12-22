@@ -37,19 +37,17 @@ pub(super) struct Folder {
     pub(super) errors_before: usize,
 }
 
-impl Folder {
-    /// The source or destination of this folder when it is no longer a folder.
-    fn gone(&self) -> Option<PathBuf> {
-        [&self.dest, &self.src]
-            .into_iter()
-            .find(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
-            .cloned()
+/// After `err` from a child of `src` copied or moved into `dest`: the one of them another program removed or replaced
+/// meanwhile.
+pub(super) fn vanished_folder(err: &FileOpError, src: &Path, dest: &Path) -> Option<PathBuf> {
+    let missing = matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR)));
+    if !missing {
+        return None;
     }
-}
-
-/// An error that a removed or replaced parent folder gives.
-fn missing_folder(err: &FileOpError) -> bool {
-    matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR)))
+    [dest, src]
+        .into_iter()
+        .find(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
+        .map(Path::to_path_buf)
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -73,6 +71,13 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         self.errors.push(CopyError {
             path,
             message: err.to_string(),
+        });
+    }
+
+    pub(super) fn record_gone(&mut self, folder: PathBuf) {
+        self.errors.push(CopyError {
+            message: FileOpError::FolderGone(folder.clone()).to_string(),
+            path: folder,
         });
     }
 
@@ -125,15 +130,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 Ok(Step::Done(_)) => {}
                 Err(err) => match stack
                     .last()
-                    .filter(|_| missing_folder(&err))
-                    .and_then(|folder| folder.gone())
+                    .and_then(|folder| vanished_folder(&err, &folder.src, &folder.dest))
                 {
                     // One error for a folder another program removed, not one per child left in it.
                     Some(gone) => {
-                        self.errors.push(CopyError {
-                            message: FileOpError::FolderGone(gone.clone()).to_string(),
-                            path: gone,
-                        });
+                        self.record_gone(gone);
                         if let Some(folder) = stack.last_mut() {
                             folder.children = Vec::new().into_iter();
                         }

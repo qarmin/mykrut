@@ -136,3 +136,27 @@ fn a_destination_folder_replaced_by_a_file_during_a_copy_is_not_written_through(
     assert_eq!(whole_files(&src), every_name());
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn a_merge_target_deleted_during_a_move_keeps_the_rest_of_the_source() {
+    let root = scratch("vanish-merge");
+    let src = folder(&root);
+    let dest = root.join("dest");
+    let target = dest.join("d");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("there-before.txt"), b"old").unwrap();
+    let outcome = run_with_event(&src, &dest, Op::Move, || fs::remove_dir_all(&target).unwrap());
+    eprintln!("{outcome:?}");
+    let kept = whole_files(&src);
+    assert!(
+        !kept.is_empty(),
+        "the event came after the first file, so files were left"
+    );
+    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+    assert_eq!(outcome.errors[0].path, target);
+    assert!(
+        outcome.dests.is_empty(),
+        "the source folder stays, so it is not claimed as moved"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
