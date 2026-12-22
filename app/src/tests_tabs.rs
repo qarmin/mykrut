@@ -188,3 +188,23 @@ fn ctrl_enter_opens_the_folder_in_a_tab_alt_down_enters_it_and_ctrl_shift_c_copi
     assert_eq!(h.app().tabs.len(), 2);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_plus_at_the_end_of_the_tab_strip_opens_a_new_tab() {
+    let dir = fixture("tab-plus");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2);
+    h.click(crate::view::NEW_TAB_BUTTON).unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 3);
+    assert_eq!(h.app().active, 2, "the new tab is the active one");
+    let strip = h.rect("tab-strip").unwrap();
+    let plus = h.rect(crate::view::NEW_TAB_BUTTON).unwrap();
+    let last = h.rect("tab-2").unwrap();
+    assert!(plus.x >= last.x + last.width, "after the last tab");
+    assert!(plus.x + plus.width <= strip.x + strip.width + 0.5);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

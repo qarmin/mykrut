@@ -29,6 +29,8 @@ pub fn files_key(ti: usize) -> String {
 pub const BODY_KEY: &str = "body";
 const TOOL_ICON: u32 = 18;
 const MIN_PANE: f32 = 220.0;
+/// The + at the end of the tab strip.
+pub const NEW_TAB_BUTTON: &str = "new-tab-button";
 
 fn tab_style(selected: bool) -> Style {
     let (fill, border) = if selected {
@@ -355,6 +357,17 @@ impl FileManager {
             }
             items.push(label);
         }
+        // not a toolbar-sized button: the strip keeps the height of its tabs
+        let plus = Element::new(NEW_TAB_BUTTON, Role::Button)
+            .named(tr("New tab"))
+            .layout(LayoutStyle {
+                padding: Edges::all(6.0),
+                ..LayoutStyle::default()
+            })
+            .style(tab_style(false))
+            .child(icons::mono::<Msg>(format!("{NEW_TAB_BUTTON}-icon"), "add", 16))
+            .on_press(Msg::NewTab);
+        items.push(with_tooltip(cx, NEW_TAB_BUTTON, plus, tr("New tab").to_owned()));
         row(cx, "tab-strip", Space::Xs, items)
             .map_node(|mut node| {
                 node.role = Role::TabList;
