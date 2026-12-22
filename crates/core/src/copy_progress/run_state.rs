@@ -283,7 +283,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         meta: &Metadata,
         emitter: &mut ProgressEmitter<F>,
     ) -> Result<bool, FileOpError> {
-        let input = std::fs::File::open(src)?;
+        let input = super::data::open_source(src)?;
         // O_EXCL: the destination was resolved before (a free name or a temporary one), so a symlink that raced into
         // place is refused instead of written through.
         let mut output = std::fs::OpenOptions::new()

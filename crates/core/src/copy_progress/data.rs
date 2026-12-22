@@ -4,6 +4,7 @@
 use std::{
     fs::File,
     io::{Seek, SeekFrom},
+    os::unix::fs::OpenOptionsExt,
     path::Path,
 };
 
@@ -12,9 +13,32 @@ use super::{
     run_state::RunState,
     sparse::{self, Segment},
 };
+use crate::file_ops::FileOpError;
 
 /// Bytes per copy call: small enough for cancel and progress to answer within a moment on a slow disk.
 pub(super) const COPY_CHUNK: u64 = 4 << 20;
+
+/// Opens a source file that was a regular file when it was looked at. Another program may have put a link, a pipe or
+/// a folder under its name since: a link is not followed and a pipe is not waited on (`O_NOFOLLOW | O_NONBLOCK`,
+/// which a regular file ignores), and anything but a regular file is refused.
+pub(super) fn open_source(src: &Path) -> Result<File, FileOpError> {
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(src)
+        .map_err(|e| {
+            if e.raw_os_error() == Some(libc::ELOOP) {
+                FileOpError::ChangedDuringCopy(src.to_path_buf())
+            } else {
+                e.into()
+            }
+        })?;
+    if file.metadata()?.is_file() {
+        Ok(file)
+    } else {
+        Err(FileOpError::ChangedDuringCopy(src.to_path_buf()))
+    }
+}
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     /// Copies the data ranges of `input`; `false` when cancelled.
@@ -122,5 +146,37 @@ fn copy_file_range(input: &File, output: &File, want: u64) -> std::io::Result<u6
         if err.kind() != std::io::ErrorKind::Interrupted {
             return Err(err);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{ffi::CString, fs, os::unix::ffi::OsStrExt};
+
+    use super::open_source;
+    use crate::file_ops::FileOpError;
+
+    fn changed(path: &std::path::Path) -> bool {
+        matches!(open_source(path), Err(FileOpError::ChangedDuringCopy(p)) if p == path)
+    }
+
+    #[test]
+    fn only_a_regular_file_opens_as_a_source() {
+        let dir = crate::test_support::scratch_dir("open-source");
+        let file = dir.join("file");
+        fs::write(&file, b"data").unwrap();
+        open_source(&file).unwrap();
+        let link = dir.join("link");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        assert!(changed(&link), "a link is not followed");
+        let folder = dir.join("folder");
+        fs::create_dir(&folder).unwrap();
+        assert!(changed(&folder));
+        let fifo = dir.join("fifo");
+        let c = CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        // SAFETY: a valid NUL-terminated path.
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        assert!(changed(&fifo), "a pipe without a writer is not waited on");
+        fs::remove_dir_all(&dir).unwrap();
     }
 }
