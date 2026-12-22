@@ -139,8 +139,8 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             };
             let child_src = entry.path();
             if let Err(err) = self.move_entry(&child_src, &dest.join(entry.file_name()), emitter) {
-                if let Some(gone) = super::folder::vanished_folder(&err, src, dest) {
-                    self.record_gone(gone);
+                if let Some(lost) = super::folder::lost_folder(&err, src, dest) {
+                    self.record_lost(&lost);
                     return Ok(None);
                 }
                 self.record(child_src, &err);

@@ -6,6 +6,7 @@
 use std::{
     ffi::OsString,
     fs::Metadata,
+    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
 };
 
@@ -37,17 +38,31 @@ pub(super) struct Folder {
     pub(super) errors_before: usize,
 }
 
-/// After `err` from a child of `src` copied or moved into `dest`: the one of them another program removed or replaced
-/// meanwhile.
-pub(super) fn vanished_folder(err: &FileOpError, src: &Path, dest: &Path) -> Option<PathBuf> {
-    let missing = matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOENT | libc::ENOTDIR)));
-    if !missing {
+/// After `err` from a child of `src` copied or moved into `dest`: the folder that cannot take any more children, so
+/// the rest of `src` is skipped with this one error. Another program removed or replaced one of them, or made `dest`
+/// read-only (or its file system was remounted read-only).
+pub(super) fn lost_folder(err: &FileOpError, src: &Path, dest: &Path) -> Option<FileOpError> {
+    let FileOpError::Io(io) = err else {
         return None;
+    };
+    match io.raw_os_error()? {
+        libc::ENOENT | libc::ENOTDIR => [dest, src]
+            .into_iter()
+            .find(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
+            .map(|dir| FileOpError::FolderGone(dir.to_path_buf())),
+        libc::EACCES | libc::EPERM | libc::EROFS => {
+            (!writable(dest)).then(|| FileOpError::FolderNotWritable(dest.to_path_buf()))
+        }
+        _ => None,
     }
-    [dest, src]
-        .into_iter()
-        .find(|dir| !std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
-        .map(Path::to_path_buf)
+}
+
+fn writable(dir: &Path) -> bool {
+    let Ok(c) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else {
+        return true;
+    };
+    // SAFETY: a valid NUL-terminated path.
+    unsafe { libc::access(c.as_ptr(), libc::W_OK | libc::X_OK) == 0 }
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -74,10 +89,15 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         });
     }
 
-    pub(super) fn record_gone(&mut self, folder: PathBuf) {
+    /// The one error of a folder `lost_folder` found.
+    pub(super) fn record_lost(&mut self, err: &FileOpError) {
+        let (FileOpError::FolderGone(path) | FileOpError::FolderNotWritable(path)) = err else {
+            return;
+        };
+        warn!(path = %path.display(), ?err, "rest of the folder skipped");
         self.errors.push(CopyError {
-            message: FileOpError::FolderGone(folder.clone()).to_string(),
-            path: folder,
+            path: path.clone(),
+            message: err.to_string(),
         });
     }
 
@@ -130,11 +150,11 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 Ok(Step::Done(_)) => {}
                 Err(err) => match stack
                     .last()
-                    .and_then(|folder| vanished_folder(&err, &folder.src, &folder.dest))
+                    .and_then(|folder| lost_folder(&err, &folder.src, &folder.dest))
                 {
-                    // One error for a folder another program removed, not one per child left in it.
-                    Some(gone) => {
-                        self.record_gone(gone);
+                    // One error for a folder another program removed or locked, not one per child left in it.
+                    Some(lost) => {
+                        self.record_lost(&lost);
                         if let Some(folder) = stack.last_mut() {
                             folder.children = Vec::new().into_iter();
                         }

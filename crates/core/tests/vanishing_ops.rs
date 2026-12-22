@@ -1,12 +1,13 @@
-//! Folders that disappear or move while a copy or move runs (another program deletes the destination, renames the
-//! source): the run ends with errors instead of hanging or panicking, nothing is lost, and the outcome does not claim
-//! what did not arrive.
+//! Folders that disappear, move or lock while a copy or move runs (another program deletes the destination, renames
+//! the source, makes the destination read-only): the run ends with errors instead of hanging or panicking, nothing is
+//! lost, and the outcome does not claim what did not arrive.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::print_stderr)]
 
 use std::{
     cell::Cell,
     collections::BTreeSet,
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
 };
 
@@ -158,5 +159,23 @@ fn a_merge_target_deleted_during_a_move_keeps_the_rest_of_the_source() {
         outcome.dests.is_empty(),
         "the source folder stays, so it is not claimed as moved"
     );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_destination_folder_made_read_only_during_a_copy_gives_one_error() {
+    let root = scratch("vanish-readonly");
+    let src = folder(&root);
+    let dest = root.join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let copied = dest.join("d");
+    let outcome = run_with_event(&src, &dest, Op::Copy, || {
+        fs::set_permissions(&copied, fs::Permissions::from_mode(0o555)).unwrap();
+    });
+    eprintln!("{outcome:?}");
+    fs::set_permissions(&copied, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+    assert_eq!(outcome.errors[0].path, copied, "the locked folder, not each file");
+    assert_eq!(whole_files(&src), every_name());
     fs::remove_dir_all(&root).unwrap();
 }

@@ -38,6 +38,8 @@ pub enum FileOpError {
     DestinationFull(PathBuf),
     #[error("the folder was removed or moved away during the copy, so the rest of it was not copied: {0}")]
     FolderGone(PathBuf),
+    #[error("the folder became read-only during the copy, so the rest of it was not copied: {0}")]
+    FolderNotWritable(PathBuf),
     #[error("the file became a link, a pipe or a folder during the copy, so it was not copied: {0}")]
     ChangedDuringCopy(PathBuf),
     #[error("io: {0}")]
