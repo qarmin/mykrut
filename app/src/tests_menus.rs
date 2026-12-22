@@ -247,5 +247,14 @@ fn shift_f10_opens_the_menu_of_the_selected_item_under_it_with_the_first_entry_f
     );
     let text = format!("{:?}", h.tree().unwrap());
     assert!(text.contains("New folder"), "the background menu");
+    h.key(Key::Escape).unwrap();
+    h.settle();
+    h.click(row_key.as_str()).unwrap();
+    h.key(Key::ContextMenu).unwrap();
+    h.settle();
+    assert!(
+        h.app().menu.as_ref().is_some_and(|m| m.key.is_some()),
+        "the Menu key opens the keyboard menu too"
+    );
     let _ = fs::remove_dir_all(&dir);
 }

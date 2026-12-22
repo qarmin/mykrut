@@ -75,6 +75,7 @@ impl FileManager {
             (Key::F(5), _) | (Key::Char('r'), true) => self.tab_mut().load(),
             (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
             (Key::F(10), _) if modifiers.shift => self.open_key_menu(),
+            (Key::ContextMenu, _) => self.open_key_menu(),
             (Key::Char('m'), true) => self.apply(Msg::MakeLink),
             (Key::Char('q'), true) => self.apply(Msg::Quit),
             (Key::PageUp, true) if modifiers.shift => self.apply(Msg::MoveTab {
