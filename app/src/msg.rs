@@ -286,6 +286,8 @@ pub enum Msg {
     ShowStarred,
     /// Stars (`true`) or unstars the selected items.
     Star(bool),
+    /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
+    StarPath(std::path::PathBuf, bool),
     SearchEdited(String),
     SearchKind(DropdownInput),
     SearchDate(DropdownInput),

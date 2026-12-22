@@ -105,6 +105,8 @@ pub struct PersistedSettings {
     pub col_owner_visible: bool,
     #[serde(default)]
     pub col_group_visible: bool,
+    #[serde(default)]
+    pub col_starred_visible: bool,
     /// Widths in pixels of the columns in `columns::Column` order; older files have only the first three.
     #[serde(default = "default_col_widths")]
     pub col_widths: Vec<f32>,
@@ -202,6 +204,7 @@ impl Default for PersistedSettings {
             col_permissions_visible: false,
             col_owner_visible: false,
             col_group_visible: false,
+            col_starred_visible: false,
             col_widths: default_col_widths(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
             custom_commands: Vec::new(),

@@ -2,7 +2,8 @@ use mykrut_core::FileEntry;
 use zelazo::{
     app::{Element, FileDrop, Space, ViewCx},
     ir::{
-        Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, TextOverflow, Token,
+        Align, CheckState, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style,
+        TextOverflow, Token,
     },
     widgets::{button, row, virtual_list},
 };
@@ -24,6 +25,8 @@ const ICON: u32 = 20;
 const SORT_ARROW: u32 = 14;
 const SORT_UP_ICON: &str = "sort-up";
 const SORT_DOWN_ICON: &str = "sort-down";
+const STAR_ICON: u32 = 16;
+const STAR_ICON_NAME: &str = "starred";
 
 /// Files dragged in from another application are copied into the current folder.
 pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
@@ -58,6 +61,50 @@ fn column_layout(width: f32) -> LayoutStyle {
     }
 }
 
+fn star_size(zoom: f32) -> u32 {
+    (STAR_ICON as f32 * zoom).round() as u32
+}
+
+fn star_header(pre: &str, zoom: f32) -> Element<Msg> {
+    Element::new(format!("{pre}colhead-star"), Role::Group)
+        .named(tr("Starred"))
+        .layout(LayoutStyle {
+            align_items: Align::Center,
+            justify: Justify::Center,
+            ..LayoutStyle::default()
+        })
+        .child(icons::mono(
+            format!("{pre}colhead-star-icon"),
+            STAR_ICON_NAME,
+            star_size(zoom),
+        ))
+}
+
+/// Nautilus' star column: a filled star on a starred item, a faint outline on the others; a click toggles it.
+fn star_cell(key: String, entry: &FileEntry, starred: bool, zoom: f32, layout: LayoutStyle) -> Element<Msg> {
+    let icon = if starred {
+        icons::themed(format!("{key}-icon"), STAR_ICON_NAME, star_size(zoom))
+    } else {
+        icons::mono(format!("{key}-icon"), STAR_ICON_NAME, star_size(zoom)).style(Style {
+            foreground: Some(Token::new(zelazo::ir::tokens::color::ON_SURFACE_MUTED)),
+            ..Style::default()
+        })
+    };
+    Element::new(key, Role::Button)
+        .named(if starred { tr("Unstar") } else { tr("Star") })
+        .state(State {
+            checked: Some(if starred { CheckState::On } else { CheckState::Off }),
+            ..State::default()
+        })
+        .layout(LayoutStyle {
+            align_items: Align::Center,
+            justify: Justify::Center,
+            ..layout
+        })
+        .child(icon)
+        .on_press(Msg::StarPath(entry.path.clone(), !starred))
+}
+
 impl FileManager {
     /// How much larger than the default the list is drawn: row height, columns, icons and text grow together.
     pub(crate) fn list_zoom(&self) -> f32 {
@@ -81,15 +128,18 @@ impl FileManager {
             })
             .cursor(zelazo::ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / zoom));
-        let cell = fill(self.header_cell(
-            ti,
-            pre,
-            column.sort_key(),
-            &LayoutStyle {
-                grow: 1.0,
-                ..LayoutStyle::default()
-            },
-        ));
+        let cell = match column.sort_key() {
+            Some(key) => fill(self.header_cell(
+                ti,
+                pre,
+                key,
+                &LayoutStyle {
+                    grow: 1.0,
+                    ..LayoutStyle::default()
+                },
+            )),
+            None => fill(star_header(pre, zoom)),
+        };
         Element::container(format!("{pre}colhead-{index}"))
             .layout(LayoutStyle {
                 direction: FlexDirection::Row,
@@ -337,16 +387,23 @@ impl FileManager {
             ))
             .child(name)
             .with_children(self.visible_columns().into_iter().map(|column| {
-                cell(
-                    column.key(),
-                    self.cell_text(column, entry),
-                    column_layout(self.column_width(column) * zoom),
-                )
+                let layout = column_layout(self.column_width(column) * zoom);
+                match column {
+                    Column::Starred => star_cell(
+                        format!("{pre}row-{index}-{}", column.key()),
+                        entry,
+                        self.starred.contains(&entry.path),
+                        zoom,
+                        layout,
+                    ),
+                    _ => cell(column.key(), self.cell_text(column, entry), layout),
+                }
             }))
     }
 
     fn cell_text(&self, column: Column, entry: &FileEntry) -> String {
         match column {
+            Column::Starred => String::new(),
             Column::Size if entry.is_dir() => self.folder_size_text(entry),
             Column::Size => human_size(entry.size),
             Column::Modified => human_mtime(entry.mtime),

@@ -18,9 +18,10 @@ pub enum Column {
     Permissions,
     Owner,
     Group,
+    Starred,
 }
 
-pub const COUNT: usize = 6;
+pub const COUNT: usize = 7;
 
 impl Column {
     pub const ALL: [Self; COUNT] = [
@@ -30,6 +31,7 @@ impl Column {
         Self::Permissions,
         Self::Owner,
         Self::Group,
+        Self::Starred,
     ];
 
     pub fn index(self) -> usize {
@@ -40,22 +42,25 @@ impl Column {
             Self::Permissions => 3,
             Self::Owner => 4,
             Self::Group => 5,
+            Self::Starred => 6,
         }
     }
 
-    pub fn sort_key(self) -> SortKey {
+    /// What a click on the header sorts by; the star column toggles stars instead and sorts by nothing.
+    pub fn sort_key(self) -> Option<SortKey> {
         match self {
-            Self::Size => SortKey::Size,
-            Self::Modified => SortKey::Modified,
-            Self::Kind => SortKey::Kind,
-            Self::Permissions => SortKey::Permissions,
-            Self::Owner => SortKey::Owner,
-            Self::Group => SortKey::Group,
+            Self::Size => Some(SortKey::Size),
+            Self::Modified => Some(SortKey::Modified),
+            Self::Kind => Some(SortKey::Kind),
+            Self::Permissions => Some(SortKey::Permissions),
+            Self::Owner => Some(SortKey::Owner),
+            Self::Group => Some(SortKey::Group),
+            Self::Starred => None,
         }
     }
 
     pub fn label(self) -> &'static str {
-        self.sort_key().label()
+        self.sort_key().map_or_else(|| tr("Starred"), SortKey::label)
     }
 
     /// Suffix of the cell keys (`t0-row-3-size`) and of the settings checkbox keys (`set-col-size`).
@@ -67,6 +72,7 @@ impl Column {
             Self::Permissions => "permissions",
             Self::Owner => "owner",
             Self::Group => "group",
+            Self::Starred => "starred",
         }
     }
 
@@ -76,6 +82,7 @@ impl Column {
             Self::Modified => 150.0,
             Self::Kind => 140.0,
             Self::Permissions => 110.0,
+            Self::Starred => 40.0,
         }
     }
 
@@ -134,6 +141,7 @@ pub fn shown_in(settings: &crate::settings::PersistedSettings) -> [bool; COUNT] 
         settings.col_permissions_visible,
         settings.col_owner_visible,
         settings.col_group_visible,
+        settings.col_starred_visible,
     ]
 }
 

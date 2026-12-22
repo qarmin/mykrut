@@ -1,5 +1,7 @@
 use std::os::unix::fs::PermissionsExt;
 
+use zelazo::ir::CheckState;
+
 use crate::{
     columns::Column,
     listing::SortKey,
@@ -83,5 +85,36 @@ fn a_split_pane_draws_only_the_size_and_date_columns() {
     h.rect("t0-row-0-group").unwrap_err();
     h.rect("t0-row-0-modified").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_star_column_toggles_the_star_of_its_row_and_leaves_the_selection_alone() {
+    let dir = fixture("columns-star");
+    let mut h = harness(&dir);
+    h.send(Msg::SetColumn(Column::Starred, true));
+    h.settle();
+    let row = row_of(&h, "a.txt");
+    let other = row_of(&h, "sub");
+    h.click(format!("t0-row-{other}").as_str()).unwrap();
+    h.settle();
+    let cell = format!("t0-row-{row}-starred");
+    assert_eq!(h.state(cell.as_str()).unwrap().checked, Some(CheckState::Off));
+
+    h.click(cell.as_str()).unwrap();
+    h.settle();
+    assert!(h.app().starred.contains(&dir.join("a.txt")));
+    assert_eq!(
+        h.app().tab().selected_paths(),
+        [dir.join("sub")],
+        "the click on the star selects nothing"
+    );
+    assert_eq!(h.state(cell.as_str()).unwrap().checked, Some(CheckState::On));
+    h.rect(format!("t0-row-{row}-icon-star").as_str()).unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.click(cell.as_str()).unwrap();
+    h.settle();
+    assert!(!h.app().starred.contains(&dir.join("a.txt")));
     std::fs::remove_dir_all(&dir).unwrap();
 }

@@ -138,6 +138,16 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::LIST_STAR_COLUMN,
+        about: "the list with the star column of Nautilus, a file and a folder of Documents starred",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "projects"]);
+            h.send(Msg::Star(true));
+            h.send(Msg::SetColumn(Column::Starred, true));
+            crate::screens::select(h, &[]);
+        },
+    },
+    Screen {
         id: id::HEADER_MENU,
         about: "right click on the list header: show or hide each column",
         build: |h, home| {

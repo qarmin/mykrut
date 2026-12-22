@@ -502,6 +502,7 @@ impl FileManager {
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::Star(star) => return self.apply_star(star),
+            Msg::StarPath(path, star) => return self.star_paths(&[path], star),
             Msg::Keys(msg) => return self.apply_keys(msg),
             Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
             Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return Task::quit(),

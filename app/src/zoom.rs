@@ -123,6 +123,7 @@ impl FileManager {
             settings.col_permissions_visible,
             settings.col_owner_visible,
             settings.col_group_visible,
+            settings.col_starred_visible,
         ] = self.columns;
         settings.view_mode = self.default_view.index();
         settings.folder_views = self

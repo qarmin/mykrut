@@ -102,6 +102,7 @@ pub mod id {
     pub const SETTINGS_SHORTCUTS: &str = "settings-shortcuts";
     pub const EXTRACT_TO: &str = "extract-to";
     pub const LIST_COLUMNS: &str = "list-columns";
+    pub const LIST_STAR_COLUMN: &str = "list-star-column";
     pub const HEADER_MENU: &str = "header-menu";
     pub const PROPERTIES_FOLDER_PERMISSIONS: &str = "properties-folder-permissions";
     pub const WINDOW_FRAME: &str = "window-frame";
