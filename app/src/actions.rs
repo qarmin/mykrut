@@ -60,7 +60,7 @@ impl FileManager {
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::read_clipboard_files(move |paths| Msg::PasteFilesInto(dest, paths))
+        Task::read_clipboard_files(move |clipboard| Msg::PasteFilesInto(dest, clipboard.files))
     }
 
     pub(crate) fn apply_transfer(&mut self, msg: Msg) -> Task<Msg> {
