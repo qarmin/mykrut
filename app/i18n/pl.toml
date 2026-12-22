@@ -536,3 +536,4 @@
 "Deleting cancelled after {count} item" = ["Usuwanie przerwane po {count} elemencie", "Usuwanie przerwane po {count} elementach", "Usuwanie przerwane po {count} elementach"]
 "{n} item deleted" = ["Usunięto {n} element", "Usunięto {n} elementy", "Usunięto {n} elementów"]
 "{first} (and {n} more error)" = ["{first} (i {n} błąd więcej)", "{first} (i {n} błędy więcej)", "{first} (i {n} błędów więcej)"]
+"{n} item moved to trash" = ["Przeniesiono {n} element do kosza", "Przeniesiono {n} elementy do kosza", "Przeniesiono {n} elementów do kosza"]

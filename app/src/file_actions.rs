@@ -60,14 +60,19 @@ impl FileManager {
         if paths.is_empty() {
             return Task::none();
         }
+        let note = crate::i18n::trn(
+            paths.len() as u64,
+            "{n} item moved to trash",
+            "{n} items moved to trash",
+            &[],
+        );
         Task::run(move || {
             if let Err(e) = crate::mock_chaos::gate("trash") {
                 return Msg::Finished(Err(e));
             }
-            let count = paths.len();
             match mykrut_core::move_to_trash(&paths) {
                 Ok(_) => Msg::Done {
-                    note: format!("{count} moved to trash"),
+                    note,
                     op: Some(UndoOp::Trash { paths }),
                 },
                 Err(e) => Msg::Finished(Err(e.to_string())),
