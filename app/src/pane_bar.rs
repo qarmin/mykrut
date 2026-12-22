@@ -52,6 +52,7 @@ fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
 }
 
 /// One button of the path bar: the index of the path component it ends at (its key), its label and its folder.
+#[derive(Clone)]
 struct Crumb {
     index: usize,
     label: String,
@@ -95,14 +96,45 @@ fn crumbs_of(path: &Path) -> Vec<Crumb> {
     crumbs
 }
 
+/// What `fitting` was asked: the path, the strip width (bits, `None` before the first layout), the fallback count and
+/// the language of the labels.
+type FitKey = (PathBuf, Option<u32>, usize, crate::i18n::Language);
+/// Remembered `fitting` results, enough for the window toolbar and two panes with their trails.
+const FIT_CACHE_LEN: usize = 8;
+
+thread_local! {
+    // the trash folders come from the mount table, too dear to read on every view build
+    static FIT_CACHE: std::cell::RefCell<Vec<(FitKey, Vec<Crumb>, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// The crumbs of `path` and how many of them the strip hides at the start.
 fn fitting(path: &Path, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb>, usize) {
+    let key: FitKey = (
+        path.to_path_buf(),
+        strip_width.map(f32::to_bits),
+        fallback,
+        crate::i18n::current(),
+    );
+    if let Some(hit) = FIT_CACHE.with_borrow(|cache| {
+        cache
+            .iter()
+            .find(|(k, ..)| *k == key)
+            .map(|(_, crumbs, hidden)| (crumbs.clone(), *hidden))
+    }) {
+        return hit;
+    }
     let crumbs = crumbs_of(path);
     let max = strip_width.map_or(fallback, |width| {
         let chars: Vec<usize> = crumbs.iter().map(|c| c.label.chars().count()).collect();
         crumbs_that_fit(&chars, width)
     });
     let hidden = crumbs.len().saturating_sub(max);
+    FIT_CACHE.with_borrow_mut(|cache| {
+        if cache.len() >= FIT_CACHE_LEN {
+            cache.remove(0);
+        }
+        cache.push((key, crumbs.clone(), hidden));
+    });
     (crumbs, hidden)
 }
 
