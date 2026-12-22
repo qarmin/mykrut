@@ -198,3 +198,56 @@ fn a_cancel_between_sources_lists_only_the_moved_ones_for_undo() {
     assert!(!moved.is_empty() && moved.len() < srcs.len(), "{out:?}");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// A folder moved into a folder of the same name (a merge), cancelled after two files: on the same file system and on
+/// another one, every file is whole in exactly one of the two places and the source folder stays while files are left
+/// (renames on the same file system are throttled into few progress events, so that merge may finish first).
+#[test]
+fn a_merged_move_cancelled_midway_keeps_every_file_in_exactly_one_place() {
+    let root = scratch("cancel-merge-midway");
+    let near = root.join("near");
+    fs::create_dir_all(&near).unwrap();
+    let far = other_file_system(&root);
+    for (dest, crossing) in std::iter::once((near, false)).chain(far.clone().map(|far| (far, true))) {
+        let src = scratch_in(&root, "src");
+        let d = big_folder(&src, 4);
+        let before = files(&d);
+        fs::create_dir_all(dest.join("d")).unwrap();
+        fs::write(dest.join("d/theirs.txt"), b"theirs").unwrap();
+
+        let out = cancelled_after(std::slice::from_ref(&d), &dest, Op::Move, 2);
+
+        let left = if d.exists() { files(&d) } else { BTreeMap::new() };
+        let moved = files(&dest.join("d"));
+        let _ = fs::remove_dir_all(dest.join("d"));
+        assert_eq!(out.cancelled, !left.is_empty(), "{}: {out:?}", dest.display());
+        assert_eq!(
+            moved.get(Path::new("theirs.txt")).map(Vec::as_slice),
+            Some(&b"theirs"[..])
+        );
+        for (rel, data) in &before {
+            let in_source = left.get(rel) == Some(data);
+            let in_dest = moved.get(rel) == Some(data);
+            assert!(
+                in_source != in_dest,
+                "{}: {}: source {in_source}, dest {in_dest}",
+                dest.display(),
+                rel.display()
+            );
+        }
+        assert_eq!(
+            left.len() + moved.len(),
+            before.len() + 1,
+            "{}: no partial files",
+            dest.display()
+        );
+        assert_eq!(d.is_dir(), !left.is_empty(), "{}", dest.display());
+        if crossing {
+            assert!(out.cancelled && out.dests.is_empty(), "{out:?}");
+        }
+    }
+    if let Some(far) = far {
+        let _ = fs::remove_dir_all(far);
+    }
+    let _ = fs::remove_dir_all(&root);
+}
