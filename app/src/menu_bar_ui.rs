@@ -34,6 +34,7 @@ pub enum Command {
     MoveTo,
     MakeLink,
     Duplicate,
+    CopyPath,
     SelectAll,
     SelectMatching,
     InvertSelection,
@@ -88,6 +89,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::MoveTo, "move-to"),
     (Command::MakeLink, "make-link"),
     (Command::Duplicate, "duplicate"),
+    (Command::CopyPath, "copy-path"),
     (Command::SelectAll, "select-all"),
     (Command::SelectMatching, "select-matching"),
     (Command::InvertSelection, "invert-selection"),
@@ -135,7 +137,7 @@ const FILE: &[Command] = &[
     Command::ReopenTab,
     Command::Quit,
 ];
-const EDIT: &[Command] = &[
+pub(crate) const EDIT: &[Command] = &[
     Command::Undo,
     Command::Redo,
     Command::Cut,
@@ -145,6 +147,7 @@ const EDIT: &[Command] = &[
     Command::MoveTo,
     Command::MakeLink,
     Command::Duplicate,
+    Command::CopyPath,
     Command::SelectAll,
     Command::SelectMatching,
     Command::InvertSelection,
@@ -232,6 +235,7 @@ impl Command {
             Self::MoveTo => (tr("Move to..."), ""),
             Self::MakeLink => (tr("Make link"), "Ctrl+M"),
             Self::Duplicate => (tr("Duplicate"), ""),
+            Self::CopyPath => (tr("Copy path"), "Ctrl+Shift+C"),
             Self::SelectAll => (tr("Select all"), "Ctrl+A"),
             Self::SelectMatching => (tr("Select items matching..."), "Ctrl+S"),
             Self::InvertSelection => (tr("Invert selection"), "Ctrl+Shift+I"),
@@ -347,6 +351,7 @@ impl Command {
             Self::MoveTo => Msg::Pick(crate::folder_pick::PickMsg::Start(mykrut_core::copy_progress::Op::Move)),
             Self::MakeLink => Msg::MakeLink,
             Self::Duplicate => Msg::Duplicate,
+            Self::CopyPath => Msg::CopyPath,
             Self::SelectAll => Msg::SelectAll,
             Self::SelectMatching => Msg::StartSelectPattern,
             Self::InvertSelection => Msg::InvertSelection,

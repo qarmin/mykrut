@@ -284,6 +284,8 @@ pub enum Msg {
     AddBookmark,
     RemoveBookmark(PathBuf),
     OpenInNewTab,
+    /// The paths of the selection, or of the current folder when nothing is selected, as text on the clipboard.
+    CopyPath,
     ShowTransferHistory,
     ClearTransferHistory,
     /// The selected folders, or the current one when none is selected, each in a window of its own.

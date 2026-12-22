@@ -284,14 +284,13 @@ impl FileManager {
         }
     }
 
-    fn copy_paths_as_text(&mut self) -> Task<Msg> {
+    pub(crate) fn copy_paths_as_text(&mut self) -> Task<Msg> {
         self.menu = None;
-        let text: Vec<String> = self
-            .tab()
-            .selected_paths()
-            .iter()
-            .map(|p| p.display().to_string())
-            .collect();
+        let mut paths = self.tab().selected_paths();
+        if paths.is_empty() {
+            paths.push(self.tab().current.clone());
+        }
+        let text: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
         Task::copy_to_clipboard(text.join("\n"))
     }
 

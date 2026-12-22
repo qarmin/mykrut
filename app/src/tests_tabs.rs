@@ -148,3 +148,43 @@ fn a_tab_label_closes_on_a_middle_click_and_its_menu_closes_the_others() {
     assert_eq!(h.app().tabs.len(), 2, "closed tabs can be reopened");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn ctrl_enter_opens_the_folder_in_a_tab_alt_down_enters_it_and_ctrl_shift_c_copies_the_path() {
+    let dir = fixture("open-keys");
+    let mut h = harness(&dir);
+    let ctrl_shift = Modifiers {
+        ctrl: true,
+        shift: true,
+        ..Modifiers::NONE
+    };
+    h.press_key(Key::Char('c'), ctrl_shift).unwrap();
+    h.settle();
+    assert_eq!(
+        h.clipboard().as_deref(),
+        Some(dir.to_str().unwrap()),
+        "nothing selected: the folder"
+    );
+    let row = h.app().tab().entries().position(|e| e.name() == "sub").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.press_key(Key::Char('c'), ctrl_shift).unwrap();
+    h.settle();
+    assert_eq!(h.clipboard().as_deref(), Some(dir.join("sub").to_str().unwrap()));
+    assert_eq!(
+        Command::CopyPath.item(h.app()).shortcut.as_deref(),
+        Some("Ctrl+Shift+C")
+    );
+
+    h.press_key(Key::Enter, Modifiers::CTRL).unwrap();
+    wait_for(&mut h, "new tab listed", |app| {
+        app.tabs.len() == 2 && !app.tab().loading
+    });
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    h.press_key(Key::Down, Modifiers::ALT).unwrap();
+    wait_for(&mut h, "entered", |app| !app.tab().loading);
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    assert_eq!(h.app().tabs.len(), 2);
+    fs::remove_dir_all(&dir).unwrap();
+}

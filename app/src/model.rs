@@ -343,6 +343,7 @@ impl FileManager {
             | Msg::ToggleSplit => return self.apply_tabs(msg),
             Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
             Msg::Nop => {}
+            Msg::CopyPath => return self.copy_paths_as_text(),
             Msg::SidebarResize(px) => {
                 self.sidebar_px = px.clamp(120.0, 500.0);
                 self.persist();

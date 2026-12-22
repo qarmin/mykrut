@@ -58,6 +58,7 @@ impl FileManager {
                 Key::Left => self.apply(Msg::Back),
                 Key::Right => self.apply(Msg::Forward),
                 Key::Up => self.apply(Msg::Up),
+                Key::Down => self.open_selected(),
                 Key::Home => self.apply(Msg::Home),
                 Key::Enter => self.apply(Msg::ShowProperties),
                 Key::Char(c @ '1'..='9') => self.apply(Msg::SelectTab(c as usize - '1' as usize)),
@@ -85,7 +86,11 @@ impl FileManager {
             }),
             (Key::PageUp, true) => self.apply(Msg::CycleTab(false)),
             (Key::PageDown, true) => self.apply(Msg::CycleTab(true)),
+            (Key::Enter, false) if modifiers.shift && !self.selected_folders().is_empty() => {
+                self.apply(Msg::OpenInNewWindow)
+            }
             (Key::Enter, false) => self.open_selected(),
+            (Key::Enter, true) => self.apply(Msg::OpenInNewTab),
             (Key::Backspace, false) => self.apply(Msg::Up),
             (Key::Up, false) => self.step(Step::Up, extend, cols),
             (Key::Down, false) => self.step(Step::Down, extend, cols),
@@ -128,6 +133,7 @@ impl FileManager {
             (Key::Char('z'), true) => self.apply(Msg::Undo),
             (Key::Char('y'), true) => self.apply(Msg::Redo),
             (Key::Char('a'), true) => self.apply(Msg::SelectAll),
+            (Key::Char('c'), true) if modifiers.shift => self.apply(Msg::CopyPath),
             (Key::Char('c'), true) => self.apply(Msg::Copy),
             (Key::Char('x'), true) => self.apply(Msg::Cut),
             (Key::Char('v'), true) => self.apply(Msg::Paste),
