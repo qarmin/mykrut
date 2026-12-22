@@ -195,7 +195,7 @@ fn going_up_keeps_the_crumb_of_the_folder_left_and_selects_that_folder() {
     assert_eq!(h.app().tab().current, dir);
     assert_eq!(
         h.app().tab().selected_paths(),
-        [dest.clone()],
+        std::slice::from_ref(&dest),
         "the folder on the way back is selected"
     );
     let ahead = format!("crumb-{}", depth + 1);
