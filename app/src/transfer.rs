@@ -12,7 +12,7 @@ use zelazo::app::Inbox;
 
 use crate::{
     format_util::{human_duration, human_size},
-    i18n::tr,
+    i18n::{tr, trf},
     model::Msg,
 };
 
@@ -172,7 +172,7 @@ impl Transfer {
         let mut text = format!("{}/s", human_size(speed as u64));
         let remaining = self.progress.bytes_total.saturating_sub(self.progress.bytes_done);
         if let Some(left) = self.meter.time_left(remaining) {
-            let _ = write!(text, ", {} left", human_duration(left));
+            let _ = write!(text, ", {}", trf("{time} left", &[("time", &human_duration(left))]));
         }
         Some(text)
     }

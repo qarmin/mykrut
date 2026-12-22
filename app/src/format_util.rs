@@ -1,6 +1,6 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::i18n::{self, trn};
+use crate::i18n::{self, trf, trn};
 
 pub fn human_size(bytes: u64) -> String {
     const UNITS: &[&str] = &["B", "KB", "MB", "GB", "TB", "PB"];
@@ -58,10 +58,10 @@ pub fn human_duration(d: std::time::Duration) -> String {
     let secs = d.as_secs();
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
     match (h, m) {
-        (0, 0) => format!("{s} s"),
-        (0, m) if m < 10 => format!("{m} min {s} s"),
-        (0, m) => format!("{m} min"),
-        (h, m) => format!("{h} h {m} min"),
+        (0, 0) => trf("{s} s", &[("s", &s.to_string())]),
+        (0, m) if m < 10 => trf("{m} min {s} s", &[("m", &m.to_string()), ("s", &s.to_string())]),
+        (0, m) => trf("{m} min", &[("m", &m.to_string())]),
+        (h, m) => trf("{h} h {m} min", &[("h", &h.to_string()), ("m", &m.to_string())]),
     }
 }
 
