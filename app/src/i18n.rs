@@ -34,6 +34,20 @@ impl Language {
         }
     }
 
+    pub const fn decimal_separator(self) -> &'static str {
+        match self {
+            Self::English => ".",
+            Self::Polish => ",",
+        }
+    }
+
+    pub const fn group_separator(self) -> &'static str {
+        match self {
+            Self::English => ",",
+            Self::Polish => " ",
+        }
+    }
+
     fn from_index(index: u8) -> Self {
         Self::ALL.get(usize::from(index)).copied().unwrap_or_default()
     }

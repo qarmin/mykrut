@@ -12,7 +12,7 @@ use zelazo::app::{Inbox, Task};
 
 use crate::{
     chmod_edit::ChmodEdit,
-    format_util::{human_mtime, human_size, kind_detail},
+    format_util::{human_mtime, kind_detail, size_with_bytes},
     i18n::tr,
     model::{FileManager, Msg},
     props_tabs::{Apps, Checksum, FileFacts, PropsPage},
@@ -105,10 +105,7 @@ impl Properties {
             title = entry.name().to_owned();
             rows.push((tr("Type").to_owned(), kind_detail(entry.mime, entry.is_dir())));
             if !entry.is_dir() {
-                rows.push((
-                    tr("Size").to_owned(),
-                    format!("{} ({} bytes)", human_size(entry.size), entry.size),
-                ));
+                rows.push((tr("Size").to_owned(), size_with_bytes(entry.size)));
             }
             rows.push((tr("Modified").to_owned(), human_mtime(entry.mtime)));
             rows.extend(time_rows(&entry.path));

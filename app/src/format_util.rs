@@ -1,5 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::i18n::{self, trn};
+
 pub fn human_size(bytes: u64) -> String {
     const UNITS: &[&str] = &["B", "KB", "MB", "GB", "TB", "PB"];
     if bytes < 1024 {
@@ -12,13 +14,43 @@ pub fn human_size(bytes: u64) -> String {
         i += 1;
     }
     let unit = UNITS.get(i).copied().unwrap_or("B");
-    if v >= 100.0 {
-        format!("{v:.0} {unit}")
+    let number = if v >= 100.0 {
+        format!("{v:.0}")
     } else if v >= 10.0 {
-        format!("{v:.1} {unit}")
+        format!("{v:.1}")
     } else {
-        format!("{v:.2} {unit}")
+        format!("{v:.2}")
+    };
+    let separator = i18n::current().decimal_separator();
+    format!("{} {unit}", number.replace('.', separator))
+}
+
+/// An exact byte count with thousands grouped the way the UI language writes them ("1,234,567" / "1 234 567").
+pub fn grouped_number(n: u64) -> String {
+    let digits = n.to_string();
+    let separator = i18n::current().group_separator();
+    let mut out = String::with_capacity(digits.len() * 2);
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push_str(separator);
+        }
+        out.push(digit);
     }
+    out
+}
+
+/// "1.18 MB (1,234,567 bytes)" like the Size line of Nautilus' properties.
+pub fn size_with_bytes(bytes: u64) -> String {
+    let exact = trn(
+        bytes,
+        "{count} byte",
+        "{count} bytes",
+        &[("count", &grouped_number(bytes))],
+    );
+    if bytes < 1024 {
+        return exact;
+    }
+    format!("{} ({exact})", human_size(bytes))
 }
 
 /// A rough time left: the two largest units, seconds only under ten minutes.
@@ -138,6 +170,20 @@ mod tests {
         assert_eq!(human_size(1023), "1023 B");
         assert_eq!(human_size(1024), "1.00 KB");
         assert_eq!(human_size(1024 * 1024), "1.00 MB");
+    }
+
+    #[test]
+    fn polish_sizes_use_a_decimal_comma_and_spaced_thousands() {
+        i18n::set_language(i18n::Language::Polish);
+        assert_eq!(human_size(1536), "1,50 KB");
+        assert_eq!(grouped_number(1_234_567), "1 234 567");
+        assert_eq!(size_with_bytes(1_234_567), "1,18 MB (1 234 567 bajtów)");
+        assert_eq!(size_with_bytes(3), "3 bajty");
+        i18n::set_language(i18n::Language::English);
+        assert_eq!(grouped_number(1_234_567), "1,234,567");
+        assert_eq!(grouped_number(999), "999");
+        assert_eq!(size_with_bytes(1_234_567), "1.18 MB (1,234,567 bytes)");
+        assert_eq!(size_with_bytes(1), "1 byte");
     }
 
     #[test]

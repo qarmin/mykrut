@@ -162,7 +162,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Large folders | partial | partial | to confirm | yes, first 2000 entries shown at once, the rest streams in chunks; 100k files measured |
 | Keyboard shortcuts configurable | partial, GTK accelerators | no | no | yes, `~/.config/mykrut/data/shortcuts.toml` binds key chords (`"Ctrl+Alt+N" = "new-window"`) to any menu bar command before the built-in keys, and the menu bar shows them; the Shortcuts page of the settings lists every command with its keys, Change takes the next chord (plain letters and arrows refused, a chord taken from another command is named), Reset goes back to the built-in keys |
 | Menu bar | yes | no, a hamburger menu | yes, File, Edit, View, Sort | yes, File, Edit, View, Go, Bookmarks with the shortcuts shown; can be hidden in the settings |
-| Localization | yes | yes | yes, Fluent | partial, English and Polish (Settings > Appearance > Language: System follows `LC_ALL` / `LC_MESSAGES` / `LANG`, switches at once without a restart); menus, the sidebar, dialogs, properties, the status bar and counts with Polish plural forms are translated; some operation messages, sizes and dates stay English |
+| Localization | yes | yes | yes, Fluent | partial, English and Polish (Settings > Appearance > Language: System follows `LC_ALL` / `LC_MESSAGES` / `LANG`, switches at once without a restart); menus, the sidebar, dialogs, properties, the status bar and counts with Polish plural forms are translated, sizes use the language's decimal comma and digit grouping ("1,18 MB (1 234 567 bajtów)"); errors passed through from system tools stay English |
 
 ## Platform and development
 

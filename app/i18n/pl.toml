@@ -450,6 +450,7 @@
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
 "{n} folder" = ["{n} katalog", "{n} katalogi", "{n} katalogów"]
+"{count} byte" = ["{count} bajt", "{count} bajty", "{count} bajtów"]
 "{n} file" = ["{n} plik", "{n} pliki", "{n} plików"]
 "containing {n} item" = ["zawiera {n} element", "zawiera {n} elementy", "zawiera {n} elementów"]
 "Loading {folder} ({n} item so far)..." = ["Wczytywanie {folder} (na razie {n} element)...", "Wczytywanie {folder} (na razie {n} elementy)...", "Wczytywanie {folder} (na razie {n} elementów)..."]

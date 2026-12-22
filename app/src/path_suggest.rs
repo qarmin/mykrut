@@ -17,6 +17,7 @@ const POPUP_WIDTH: f32 = 360.0;
 const POPUP_GAP: f32 = 2.0;
 const SEPARATOR: char = '/';
 /// The suggestions of the window toolbar's location field; a split pane's field `t{n}-path` has `t{n}-path-suggest`.
+#[cfg(test)]
 pub const POPUP_KEY: &str = "path-suggest";
 
 /// The suggestions for the location text they were read for.
