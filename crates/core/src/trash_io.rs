@@ -34,12 +34,6 @@ pub enum TrashError {
     List(#[source] trash::Error),
     #[error("not found in trash: {}", .0.display())]
     NotInTrash(PathBuf),
-    #[error("restore {}: {source}", path.display())]
-    Restore {
-        path: PathBuf,
-        #[source]
-        source: trash::Error,
-    },
     #[error("original parent gone: {}", .0.display())]
     ParentGone(PathBuf),
     #[error("destination exists: {}", .0.display())]
@@ -50,6 +44,12 @@ pub enum TrashError {
         to: PathBuf,
         #[source]
         source: std::io::Error,
+    },
+    #[error("move {} back to {} (another file system): {message}", from.display(), to.display())]
+    MoveBack {
+        from: PathBuf,
+        to: PathBuf,
+        message: String,
     },
 }
 
@@ -243,12 +243,26 @@ pub fn restore_by_original(orig: &Path) -> Result<()> {
     }
     matches.sort_by_key(|it| it.time_deleted);
     let newest = matches.pop().expect("non-empty checked above");
-    trash::os_limited::restore_all([newest]).map_err(|source| TrashError::Restore {
-        path: orig.to_path_buf(),
-        source,
-    })?;
+    // Own restore rather than trash::os_limited::restore_all: that one renames only, so an item the trash crate
+    // copied into the home trash from another file system could not come back.
+    let trashed = trashed_of_info(Path::new(&newest.id)).ok_or_else(|| TrashError::NotInTrash(orig.to_path_buf()))?;
+    if let Some(parent) = orig.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| TrashError::Rename {
+            from: trashed.clone(),
+            to: orig.to_path_buf(),
+            source,
+        })?;
+    }
+    restore(&trashed)?;
     info!(orig = %orig.display(), "restored from trash (undo)");
     Ok(())
+}
+
+/// `<can>/info/<name>.trashinfo` -> `<can>/files/<name>`.
+fn trashed_of_info(info: &Path) -> Option<PathBuf> {
+    let name = info.file_name()?.as_bytes().strip_suffix(b".trashinfo")?;
+    let can = info.parent()?.parent()?;
+    Some(can.join("files").join(std::ffi::OsStr::from_bytes(name)))
 }
 
 /// Restore one file from the trash. Reads its `.trashinfo` to discover the
@@ -270,6 +284,7 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
     match crate::rename_no_replace(trashed, &orig) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(TrashError::DestinationExists(orig)),
+        Err(e) if e.raw_os_error() == Some(libc::EXDEV) => move_back_across_file_systems(trashed, &orig)?,
         Err(source) => {
             return Err(TrashError::Rename {
                 from: trashed.to_path_buf(),
@@ -288,6 +303,31 @@ pub fn restore(trashed: &Path) -> Result<PathBuf> {
 
     info!(trashed = %trashed.display(), restored = %orig.display(), "restore");
     Ok(orig)
+}
+
+/// A home trash holds items from other file systems when their volume had no usable trash can.
+fn move_back_across_file_systems(trashed: &Path, orig: &Path) -> Result<()> {
+    use crate::copy_progress::{CancelFlag, Conflict, Op, PauseFlag, run_to};
+    let outcome = run_to(
+        trashed,
+        orig,
+        Op::Move,
+        &CancelFlag::new(),
+        &PauseFlag::new(),
+        |_| Conflict::Skip,
+        |_| {},
+    );
+    if outcome.skipped > 0 {
+        return Err(TrashError::DestinationExists(orig.to_path_buf()));
+    }
+    if let Some(error) = outcome.errors.into_iter().next() {
+        return Err(TrashError::MoveBack {
+            from: trashed.to_path_buf(),
+            to: orig.to_path_buf(),
+            message: format!("{}: {}", error.path.display(), error.message),
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

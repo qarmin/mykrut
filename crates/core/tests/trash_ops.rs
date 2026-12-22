@@ -41,6 +41,7 @@ async fn trash_restore_and_delete() {
     restore_refuses_an_occupied_place(&work);
     odd_names_come_back_byte_for_byte(&work);
     undo_finds_the_item_by_its_original_path(&work);
+    items_from_another_file_system_come_back(&root);
     delete_removes_a_link_not_its_target(&work).await;
     empty_trash_removes_everything(&work);
     a_volume_trash_resolves_relative_paths_and_restores(&root);
@@ -151,6 +152,56 @@ fn undo_finds_the_item_by_its_original_path(work: &Path) {
         trash_io::restore_by_original(&work.join("never-trashed")),
         Err(TrashError::NotInTrash(_))
     ));
+}
+
+/// The trash crate copies an item into the home trash when its volume has no usable trash can; a plain rename
+/// cannot bring it back.
+fn items_from_another_file_system_come_back(root: &Path) {
+    use std::os::unix::fs::MetadataExt;
+    let away = PathBuf::from(format!("/dev/shm/mykrut-core-trash-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&away);
+    if fs::create_dir_all(away.join("docs")).is_err()
+        || fs::metadata(&away).unwrap().dev() == fs::metadata(root).unwrap().dev()
+    {
+        // No second file system at /dev/shm: nothing to check here.
+        return;
+    }
+    let files = trash_io::trash_files_dir().unwrap();
+    let info = trash_io::trash_info_dir().unwrap();
+    let put = |name: &str, original: &Path| {
+        fs::write(
+            info.join(format!("{name}.trashinfo")),
+            format!(
+                "[Trash Info]\nPath={}\nDeletionDate=2024-03-05T10:00:00\n",
+                original.display()
+            ),
+        )
+        .unwrap();
+        files.join(name)
+    };
+
+    let file = put("away.2.txt", &away.join("docs/away.txt"));
+    fs::write(&file, b"far").unwrap();
+    assert_eq!(trash_io::restore(&file).unwrap(), away.join("docs/away.txt"));
+    assert_eq!(fs::read(away.join("docs/away.txt")).unwrap(), b"far");
+    assert!(fs::symlink_metadata(&file).is_err(), "the trashed copy is gone");
+    assert!(!info.join("away.2.txt.trashinfo").exists());
+
+    let folder = put("tree", &away.join("tree"));
+    fs::create_dir_all(folder.join("a")).unwrap();
+    fs::write(folder.join("a/leaf.txt"), b"leaf").unwrap();
+    trash_io::restore_by_original(&away.join("tree")).unwrap();
+    assert_eq!(fs::read(away.join("tree/a/leaf.txt")).unwrap(), b"leaf");
+    assert!(!folder.exists());
+
+    let taken = put("taken-away.txt", &away.join("docs/away.txt"));
+    fs::write(&taken, b"second").unwrap();
+    assert!(matches!(
+        trash_io::restore(&taken),
+        Err(TrashError::DestinationExists(_))
+    ));
+    assert_eq!(fs::read(away.join("docs/away.txt")).unwrap(), b"far");
+    fs::remove_dir_all(&away).unwrap();
 }
 
 async fn delete_removes_a_link_not_its_target(work: &Path) {

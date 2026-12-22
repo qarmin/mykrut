@@ -265,6 +265,61 @@ where
     F: FnMut(Progress),
     R: FnMut(&Path) -> Conflict,
 {
+    run_items(
+        srcs,
+        dest_dir,
+        |src| src.file_name().map(|name| dest_dir.join(name)),
+        op,
+        cancel,
+        pause,
+        resolver,
+        on_progress,
+    )
+}
+
+/// Like [`run_with`] for one source going to exactly `dest`, under a name of its own (a trashed item going back
+/// under its original name).
+pub fn run_to<F, R>(
+    src: &Path,
+    dest: &Path,
+    op: Op,
+    cancel: &CancelFlag,
+    pause: &PauseFlag,
+    resolver: R,
+    on_progress: F,
+) -> CopyOutcome
+where
+    F: FnMut(Progress),
+    R: FnMut(&Path) -> Conflict,
+{
+    let dest_dir = dest.parent().unwrap_or(dest);
+    run_items(
+        &[src.to_path_buf()],
+        dest_dir,
+        |_| Some(dest.to_path_buf()),
+        op,
+        cancel,
+        pause,
+        resolver,
+        on_progress,
+    )
+}
+
+#[expect(clippy::too_many_arguments, reason = "the shared body of run_with and run_to")]
+fn run_items<F, R>(
+    srcs: &[PathBuf],
+    dest_dir: &Path,
+    dest_of: impl Fn(&Path) -> Option<PathBuf>,
+    op: Op,
+    cancel: &CancelFlag,
+    pause: &PauseFlag,
+    resolver: R,
+    on_progress: F,
+) -> CopyOutcome
+where
+    F: FnMut(Progress),
+    R: FnMut(&Path) -> Conflict,
+{
     let (files_total, bytes_total) = prescan(srcs, cancel);
     info!(
         files_total,
@@ -316,12 +371,10 @@ where
             cancelled = true;
             break;
         }
-        let Some(name) = src.file_name() else {
+        // copy_entry/move_entry resolve any collision via the resolver (default = keep-both → unique name).
+        let Some(dest) = dest_of(src) else {
             continue;
         };
-        // Pass the natural destination; copy_entry/move_entry resolve any
-        // collision via the resolver (default = keep-both → unique name).
-        let dest = dest_dir.join(name);
 
         let res = match refuse_into_itself(src, dest_dir) {
             Err(err) => Err(err),
