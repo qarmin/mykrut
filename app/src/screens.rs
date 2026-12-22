@@ -91,6 +91,7 @@ pub mod id {
     pub const HEADER_MENU: &str = "header-menu";
     pub const PROPERTIES_FOLDER_PERMISSIONS: &str = "properties-folder-permissions";
     pub const WINDOW_FRAME: &str = "window-frame";
+    pub const STARRED: &str = "starred";
 }
 
 pub struct Screen {

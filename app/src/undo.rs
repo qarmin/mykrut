@@ -136,6 +136,7 @@ impl UndoOp {
 
 impl FileManager {
     pub(crate) fn record(&mut self, op: UndoOp) {
+        self.follow_stars(&op, false);
         self.undo_stack.push(op);
         self.redo_stack.clear();
     }
@@ -187,10 +188,12 @@ impl FileManager {
                         }
                     }
                     None if undone => {
+                        self.follow_stars(&op, true);
                         self.status_note = Some("Undone".to_owned());
                         self.redo_stack.push(op);
                     }
                     None => {
+                        self.follow_stars(&op, false);
                         self.status_note = Some("Redone".to_owned());
                         self.undo_stack.push(op);
                     }

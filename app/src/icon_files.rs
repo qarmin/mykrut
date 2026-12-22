@@ -41,6 +41,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-image", include_bytes!("../assets/icons/image.svg")),
     ("m-network", include_bytes!("../assets/icons/network.svg")),
     ("m-recent", include_bytes!("../assets/icons/recent.svg")),
+    ("m-starred", include_bytes!("../assets/icons/starred.svg")),
     ("m-open", include_bytes!("../assets/icons/open.svg")),
     ("m-paste", include_bytes!("../assets/icons/paste.svg")),
     ("m-pdf", include_bytes!("../assets/icons/pdf.svg")),
@@ -78,6 +79,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ),
     ("c-network", include_bytes!("../assets/icons/color/network.svg")),
     ("c-recent", include_bytes!("../assets/icons/color/recent.svg")),
+    ("c-starred", include_bytes!("../assets/icons/color/starred.svg")),
     ("c-server", include_bytes!("../assets/icons/color/server.svg")),
     ("c-executable", include_bytes!("../assets/icons/color/executable.svg")),
     (

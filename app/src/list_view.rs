@@ -251,6 +251,7 @@ impl FileManager {
                     format!("{pre}row-{index}-icon"),
                     entry,
                     (ICON as f32 * zoom).round() as u32,
+                    self.starred.contains(&entry.path),
                 ),
                 fill(cell(
                     "name",

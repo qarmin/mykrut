@@ -181,7 +181,7 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
             dir.join("older.txt").display().to_string()
         ]
     );
-    h.rect("recent-title").unwrap();
+    h.rect("collection-title").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
 
     h.context_click("t0-row-0").unwrap();

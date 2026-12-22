@@ -90,6 +90,7 @@ impl FileManager {
             settings_open: false,
             settings_page: crate::settings_ui::SettingsPage::default(),
             bookmarks: crate::bookmarks::load(),
+            starred: crate::starred::load(),
             servers: crate::servers::load(),
             properties: None,
             preview: None,

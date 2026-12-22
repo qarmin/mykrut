@@ -192,6 +192,7 @@ impl FileManager {
             return Element::container(format!("{pre}cell-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
+        let starred = self.starred.contains(&entry.path);
         let cols = self.grid_columns(cx, ti);
         let slot = Self::slot_for(cx, ti, cols, cells);
         let gap = slot - cells.width();
@@ -225,8 +226,13 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
             }
-            None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size),
-            None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 6 / 10).max(16)),
+            None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, starred),
+            None => icons::for_entry(
+                format!("{pre}cell-{index}-icon"),
+                entry,
+                (size * 6 / 10).max(16),
+                starred,
+            ),
         };
         let frame = Element::container(format!("{pre}cell-{index}-art")).layout(LayoutStyle {
             size: Size {

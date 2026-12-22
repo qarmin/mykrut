@@ -10,6 +10,7 @@ use crate::{
     devices::{Device, DeviceKind},
     icons,
     model::{FileManager, Msg},
+    search::Collection,
     view::{fill, fixed},
 };
 
@@ -17,6 +18,8 @@ const TRASH_ICON: &str = "trash";
 const RECENT_ICON: &str = "recent";
 /// Sidebar key index of the Recent entry (places count from 0, bookmarks from 1000, servers and network near 1500).
 const RECENT_PLACE: usize = 1497;
+const STARRED_ICON: &str = "starred";
+const STARRED_PLACE: usize = 1496;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -152,7 +155,7 @@ impl FileManager {
 
     pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
         let current = &self.tab().current;
-        let in_recent = self.tab().search.as_ref().is_some_and(|s| s.recent.is_some());
+        let collection = self.collection();
         if self.side_tree.mode == crate::side_tree::SidebarMode::Tree {
             let items = vec![self.sidebar_modes(cx), self.tree_sidebar(cx)];
             return column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
@@ -170,21 +173,32 @@ impl FileManager {
                 i,
                 &p.name,
                 p.icon,
-                &p.path == current && !in_recent,
+                &p.path == current && collection.is_none(),
                 Msg::Go(p.path.clone()),
                 (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
             );
             items.push(self.drop_spot(place, &p.path));
             if i == 0 {
-                items.push(Self::place_button(
-                    cx,
-                    RECENT_PLACE,
-                    "Recent",
-                    RECENT_ICON,
-                    in_recent,
-                    Msg::ShowRecent,
-                    None,
-                ));
+                for (key, name, icon, kind, msg) in [
+                    (RECENT_PLACE, "Recent", RECENT_ICON, Collection::Recent, Msg::ShowRecent),
+                    (
+                        STARRED_PLACE,
+                        "Starred",
+                        STARRED_ICON,
+                        Collection::Starred,
+                        Msg::ShowStarred,
+                    ),
+                ] {
+                    items.push(Self::place_button(
+                        cx,
+                        key,
+                        name,
+                        icon,
+                        collection == Some(kind),
+                        msg,
+                        None,
+                    ));
+                }
             }
             if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
                 items.push(progress_bar("root-usage", "Used space", fraction));

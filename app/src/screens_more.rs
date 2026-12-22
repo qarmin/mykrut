@@ -48,6 +48,16 @@ const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::STARRED,
+        about: "the starred files in place of a folder, a file and a folder starred from Documents",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "projects"]);
+            h.send(Msg::Star(true));
+            h.send(Msg::ShowStarred);
+            h.wait_until(WAIT, |a| a.tab().search.as_ref().is_some_and(|s| !s.searching));
+        },
+    },
+    Screen {
         id: id::WINDOW_FRAME,
         about: "the title bar and borders mykrut draws itself where the desktop draws none (Wayland without server decorations)",
         build: |h, home| {

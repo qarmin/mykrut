@@ -200,6 +200,9 @@ fn fixed_square(size: u32) -> LayoutStyle {
     }
 }
 
+/// The emblem of a starred item, also the icon of the Starred place.
+const STARRED_EMBLEM: &str = "starred";
+
 /// A monochrome toolbar icon, tinted with the text color.
 pub fn mono<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
     let source = SvgSource::new(format!("m-{name}"), size, size).to_string();
@@ -212,7 +215,8 @@ pub fn colored<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Ms
     Element::image(key.into(), source).layout(fixed_square(size))
 }
 
-pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> Element<Msg> {
+/// The icon of `entry` with emblems: an arrow for a symbolic link (bottom right), a star for a starred item (top right).
+pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, starred: bool) -> Element<Msg> {
     let key = key.into();
     let icon = match style() {
         IconStyle::System => match system().entry(entry) {
@@ -221,25 +225,34 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32) -> E
         },
         _ => themed(key.clone(), icon_for_entry(entry), size),
     };
-    if !entry.is_symlink {
+    if !entry.is_symlink && !starred {
         return icon;
     }
     let badge = (size / 2).max(8);
-    let emblem = themed(format!("{key}-link"), "symlink-emblem", badge).layout(LayoutStyle {
-        size: Size {
-            width: Dimension::Px(badge as f32),
-            height: Dimension::Px(badge as f32),
-        },
-        position: Position::Absolute,
-        inset: Edges {
-            top: None,
-            right: Some(0.0),
-            bottom: Some(0.0),
-            left: None,
-        },
-        ..LayoutStyle::default()
-    });
+    let emblem = |suffix: &str, name: &str, top: bool| {
+        themed(format!("{key}-{suffix}"), name, badge).layout(LayoutStyle {
+            size: Size {
+                width: Dimension::Px(badge as f32),
+                height: Dimension::Px(badge as f32),
+            },
+            position: Position::Absolute,
+            inset: Edges {
+                top: top.then_some(0.0),
+                right: Some(0.0),
+                bottom: (!top).then_some(0.0),
+                left: None,
+            },
+            ..LayoutStyle::default()
+        })
+    };
+    let mut children = vec![icon];
+    if entry.is_symlink {
+        children.push(emblem("link", "symlink-emblem", false));
+    }
+    if starred {
+        children.push(emblem("star", STARRED_EMBLEM, true));
+    }
     Element::container(format!("{key}-linkbox"))
         .layout(fixed_square(size))
-        .with_children([icon, emblem])
+        .with_children(children)
 }

@@ -9,12 +9,13 @@ use crate::{
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, MenuState, Msg},
     recent_edit::RecentMsg,
+    search::Collection,
 };
 
 /// Template entries in the empty-space menu; the menu has no submenus, so a long templates folder is cut here.
 const MAX_TEMPLATES: usize = 10;
 const MAX_SCRIPTS: usize = 10;
-const NOT_IN_RECENT: [Action; 7] = [
+const NOT_IN_COLLECTION: [Action; 7] = [
     Action::Paste,
     Action::NewFolder,
     Action::NewFile,
@@ -34,6 +35,8 @@ struct ItemContext {
     folders: usize,
     sort: Sort,
     columns: [bool; crate::columns::COUNT],
+    /// Every selected item is starred.
+    starred: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +55,7 @@ pub enum Action {
     Refresh,
     Properties,
     AddBookmark,
+    Star,
     NewTab,
     NewWindow,
     BulkRename,
@@ -96,6 +100,7 @@ impl Action {
             folders,
             sort,
             columns,
+            starred,
         } = *ctx;
         match self {
             Self::Open => {
@@ -114,6 +119,7 @@ impl Action {
             Self::Refresh => MenuItem::new("Refresh"),
             Self::Properties => MenuItem::new("Properties").shortcut("Ctrl+I").divided(),
             Self::AddBookmark => MenuItem::new("Add to bookmarks").disabled(!single),
+            Self::Star => MenuItem::new(if starred { "Unstar" } else { "Star" }),
             Self::NewTab => MenuItem::new(if folders > 1 {
                 "Open in new tabs"
             } else {
@@ -191,7 +197,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
         ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewTab, NewWindow, Open, OpenAsRoot,
-        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Trash,
+        OpenTerminal, OpenWith, Paste, Properties, Refresh, Rename, Restore, SelectAll, SelectMatching, SortBy, Star,
+        Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -216,6 +223,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             MakeLink,
             Paste,
             AddBookmark,
+            Star,
             NewFolder,
             NewFile,
             Refresh,
@@ -257,6 +265,7 @@ impl FileManager {
                 folders: 1,
                 sort: self.tab().sort,
                 columns: self.columns,
+                starred: false,
             },
             None => ItemContext {
                 can_paste,
@@ -265,6 +274,7 @@ impl FileManager {
                 folders: if folders == selection.len() { folders } else { 0 },
                 sort: self.tab().sort,
                 columns: self.columns,
+                starred: self.selection_starred(),
             },
         };
         let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
@@ -366,12 +376,14 @@ impl FileManager {
         if row.is_some() && image {
             actions.insert(1, Action::MountImage);
         }
-        if self.in_recent() {
-            // The recent files belong to no folder, so what acts on the current folder is left out.
-            actions.retain(|a| !NOT_IN_RECENT.contains(a));
-            match row {
-                Some(_) => actions.insert(2, Action::ForgetRecent),
-                None => actions = vec![Action::ClearRecent],
+        if let Some(collection) = self.collection() {
+            // The files of a collection belong to no folder, so what acts on the current folder is left out.
+            actions.retain(|a| !NOT_IN_COLLECTION.contains(a));
+            match (collection, row) {
+                (Collection::Recent, Some(_)) => actions.insert(2, Action::ForgetRecent),
+                (Collection::Recent, None) => actions = vec![Action::ClearRecent],
+                (Collection::Starred, Some(_)) => {}
+                (Collection::Starred, None) => actions = vec![Action::SelectAll, Action::InvertSelection],
             }
         }
         self.menu = Some(MenuState {
@@ -441,6 +453,7 @@ impl FileManager {
             Action::InvertSelection => self.apply(Msg::InvertSelection),
             Action::Properties => self.apply(Msg::ShowProperties),
             Action::AddBookmark => self.apply(Msg::AddBookmark),
+            Action::Star => self.apply(Msg::Star(!self.selection_starred())),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
             Action::NewWindow => self.apply(Msg::OpenInNewWindow),
             Action::Extract => self.apply(Msg::Extract),
@@ -485,6 +498,7 @@ mod tests {
             folders: 0,
             sort: Sort::default(),
             columns: [false; crate::columns::COUNT],
+            starred: false,
         };
         let menu = MenuState {
             at: (0.0, 0.0),

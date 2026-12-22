@@ -64,6 +64,7 @@ mod side_tree;
 mod side_tree_menu;
 mod spawn;
 mod spring;
+mod starred;
 mod streaming;
 mod tab;
 mod tab_mgmt;
@@ -143,6 +144,8 @@ mod tests_search;
 mod tests_select;
 #[cfg(test)]
 mod tests_spring;
+#[cfg(test)]
+mod tests_starred;
 #[cfg(test)]
 mod tests_udisks;
 

@@ -31,8 +31,8 @@ const DATE_WIDTH: f32 = 140.0;
 const SIZE_WIDTH: f32 = 140.0;
 
 pub struct Search {
-    /// The recently used files instead of a query: no search field, ordered by when they were used.
-    pub recent: Option<RecentView>,
+    /// A list of files from all over instead of a query (recent or starred files): no search field.
+    pub collection: Option<CollectionView>,
     pub criteria: Criteria,
     pub kind_menu: DropdownState,
     pub date_menu: DropdownState,
@@ -43,15 +43,44 @@ pub struct Search {
     pub stash: Vec<FileEntry>,
 }
 
-/// What the recent files view replaced, to put back when it closes.
-pub struct RecentView {
+/// The lists of files from several folders a tab can show instead of a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Collection {
+    /// The recently used files, ordered by when they were used.
+    Recent,
+    /// The starred files (`starred.rs`).
+    Starred,
+}
+
+impl Collection {
+    pub const fn title(self) -> &'static str {
+        match self {
+            Self::Recent => "Recently used files",
+            Self::Starred => "Starred files",
+        }
+    }
+
+    fn sort(self) -> Sort {
+        match self {
+            Self::Recent => Sort {
+                key: SortKey::Modified,
+                descending: true,
+            },
+            Self::Starred => Sort::default(),
+        }
+    }
+}
+
+/// A collection shown in a tab, with what it replaced to put back when it closes.
+pub struct CollectionView {
+    pub kind: Collection,
     pub folder_sort: Sort,
 }
 
 impl Search {
     pub fn new(stash: Vec<FileEntry>) -> Self {
         Self {
-            recent: None,
+            collection: None,
             criteria: Criteria::default(),
             kind_menu: DropdownState {
                 selected: Some(0),
@@ -85,35 +114,36 @@ impl FileManager {
         Task::focus("search")
     }
 
-    fn open_recent(&mut self) -> Task<Msg> {
+    pub(crate) fn collection(&self) -> Option<Collection> {
+        self.tab().search.as_ref()?.collection.as_ref().map(|c| c.kind)
+    }
+
+    fn open_collection(&mut self, kind: Collection) -> Task<Msg> {
         self.close_search();
+        let starred = self.starred.paths();
         let shown = self.shown();
         let tab = self.tab_mut();
         let mut search = Search::new(std::mem::take(&mut tab.all));
-        search.recent = Some(RecentView { folder_sort: tab.sort });
+        search.collection = Some(CollectionView {
+            kind,
+            folder_sort: tab.sort,
+        });
         search.searching = true;
         let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
         tab.search = Some(search);
-        tab.sort = Sort {
-            key: SortKey::Modified,
-            descending: true,
-        };
+        tab.sort = kind.sort();
         tab.selected.clear();
         tab.rebuild(shown);
         let id = tab.id;
         Task::stream(move |sender| {
-            let files = mykrut_core::recent::list_path()
-                .map(|list| mykrut_core::recent::read(&list, MAX_RECENT))
-                .transpose()
-                .unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, "recent files");
-                    None
-                })
-                .unwrap_or_default();
+            let hits = match kind {
+                Collection::Recent => recent_entries(read_recent()),
+                Collection::Starred => starred.iter().filter_map(|path| collected_entry(path)).collect(),
+            };
             sender.send(Msg::SearchBatch {
                 tab: id,
                 generation,
-                hits: recent_entries(files),
+                hits,
             });
             Msg::SearchDone { tab: id, generation }
         })
@@ -123,7 +153,7 @@ impl FileManager {
         let shown = self.shown();
         let tab = self.tab_mut();
         if let Some(search) = tab.search.take() {
-            if let Some(view) = &search.recent {
+            if let Some(view) = &search.collection {
                 tab.sort = view.folder_sort;
             }
             search.generation.fetch_add(1, Ordering::AcqRel);
@@ -136,7 +166,8 @@ impl FileManager {
     pub(crate) fn apply_search(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::SearchOpen => return self.open_search(),
-            Msg::ShowRecent => return self.open_recent(),
+            Msg::ShowRecent => return self.open_collection(Collection::Recent),
+            Msg::ShowStarred => return self.open_collection(Collection::Starred),
             Msg::SearchClose => self.close_search(),
             Msg::SearchEdited(text) => return self.restart_search(|search| search.criteria.query = text),
             Msg::SearchKind(input) => {
@@ -246,21 +277,21 @@ impl FileManager {
         } else {
             format!("{} found", self.tab().len())
         };
-        if search.recent.is_some() {
-            return row(
-                cx,
-                "search-bar",
-                Space::Sm,
-                [
-                    fill(muted("recent-title", "Recently used files")),
-                    muted("search-status", format!("{} files", self.tab().len())),
+        if let Some(view) = &search.collection {
+            let mut items = vec![
+                fill(muted("collection-title", view.kind.title())),
+                muted("search-status", format!("{} files", self.tab().len())),
+            ];
+            if view.kind == Collection::Recent {
+                items.push(
                     button(cx, "recent-clear", "Clear list")
                         .ghost()
                         .disabled(self.tab().len() == 0)
                         .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear)),
-                    button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose),
-                ],
-            );
+                );
+            }
+            items.push(button(cx, "search-close", "Close").ghost().on_press(Msg::SearchClose));
+            return row(cx, "search-bar", Space::Sm, items);
         }
         row(
             cx,
@@ -312,17 +343,33 @@ impl FileManager {
     }
 }
 
-/// Entries of the recent files, shown by their path with the home folder as `~` and dated by their last use.
+fn read_recent() -> Vec<mykrut_core::recent::RecentFile> {
+    mykrut_core::recent::list_path()
+        .map(|list| mykrut_core::recent::read(&list, MAX_RECENT))
+        .transpose()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "recent files");
+            None
+        })
+        .unwrap_or_default()
+}
+
+/// The entry of a file of a collection, shown by its path with the home folder as `~`.
+fn collected_entry(path: &std::path::Path) -> Option<FileEntry> {
+    let mut entry = LocalFs::entry_for(path).ok()?;
+    entry.display_name = match dirs::home_dir().as_deref().and_then(|h| path.strip_prefix(h).ok()) {
+        Some(inside) => format!("~/{}", inside.display()),
+        None => path.display().to_string(),
+    };
+    Some(entry)
+}
+
+/// Entries of the recent files, dated by their last use.
 fn recent_entries(files: Vec<mykrut_core::recent::RecentFile>) -> Vec<FileEntry> {
-    let home = dirs::home_dir();
     files
         .into_iter()
         .filter_map(|file| {
-            let mut entry = LocalFs::entry_for(&file.path).ok()?;
-            entry.display_name = match home.as_deref().and_then(|h| file.path.strip_prefix(h).ok()) {
-                Some(inside) => format!("~/{}", inside.display()),
-                None => file.path.display().to_string(),
-            };
+            let mut entry = collected_entry(&file.path)?;
             entry.mtime = file.used;
             Some(entry)
         })

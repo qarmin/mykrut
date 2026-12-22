@@ -17,7 +17,7 @@ pub enum RecentMsg {
 
 impl FileManager {
     pub(crate) fn in_recent(&self) -> bool {
-        self.tab().search.as_ref().is_some_and(|s| s.recent.is_some())
+        self.collection() == Some(crate::search::Collection::Recent)
     }
 
     pub(crate) fn apply_recent(&mut self, msg: RecentMsg) -> Task<Msg> {

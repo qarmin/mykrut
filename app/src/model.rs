@@ -90,6 +90,7 @@ pub struct FileManager {
     pub settings_open: bool,
     pub settings_page: crate::settings_ui::SettingsPage,
     pub bookmarks: crate::bookmarks::BookmarkStore,
+    pub starred: crate::starred::StarredStore,
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
     pub preview: Option<crate::preview::Preview>,
@@ -463,6 +464,7 @@ impl FileManager {
             Msg::SearchOpen
             | Msg::SearchClose
             | Msg::ShowRecent
+            | Msg::ShowStarred
             | Msg::SearchEdited(_)
             | Msg::SearchKind(_)
             | Msg::SearchDate(_)
@@ -501,6 +503,7 @@ impl FileManager {
             Msg::Pick(pick) => return self.apply_pick(pick),
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
+            Msg::Star(star) => return self.apply_star(star),
             Msg::Keys(msg) => return self.apply_keys(msg),
             Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
             Msg::Frame(zelazo::widgets::FrameInput::Close) => return Task::quit(),

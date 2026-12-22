@@ -257,6 +257,9 @@ pub enum Msg {
     SearchClose,
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
     ShowRecent,
+    ShowStarred,
+    /// Stars (`true`) or unstars the selected items.
+    Star(bool),
     SearchEdited(String),
     SearchKind(DropdownInput),
     SearchDate(DropdownInput),
