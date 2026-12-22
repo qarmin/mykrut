@@ -29,7 +29,8 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// Copies a large file `a` and a small file `b`; `change` runs on `a` at the first progress event.
+/// Copies a large file `a` and a small file `b`; `change` runs on `a` at the first progress event of the copy (the
+/// prescan's events count files and have copied nothing).
 fn copy_changing(name: &str, change: impl Fn(&Path)) -> (Vec<Progress>, PathBuf) {
     let dir = scratch(name);
     let a = dir.join("src/a.bin");
@@ -37,12 +38,18 @@ fn copy_changing(name: &str, change: impl Fn(&Path)) -> (Vec<Progress>, PathBuf)
     fs::write(&a, vec![1u8; START_LEN]).unwrap();
     fs::write(&b, vec![2u8; SMALL_LEN]).unwrap();
     let events = RefCell::new(Vec::new());
-    let outcome = run_copy(&[a.clone(), b], &dir.join("dest"), Op::Copy, &CancelFlag::new(), |p| {
-        if events.borrow().is_empty() {
-            change(&a);
-        }
-        events.borrow_mut().push(p);
-    });
+    let outcome = run_copy(
+        &[a.clone(), b],
+        &dir.join("dest"),
+        Op::Copy,
+        &CancelFlag::new(),
+        |p: Progress| {
+            if p.bytes_done > 0 && events.borrow().iter().all(|seen: &Progress| seen.bytes_done == 0) {
+                change(&a);
+            }
+            events.borrow_mut().push(p);
+        },
+    );
     assert_eq!(outcome.succeeded, 2, "{:?}", outcome.errors);
     (events.into_inner(), dir)
 }

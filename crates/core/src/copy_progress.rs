@@ -145,11 +145,14 @@ impl<F> ProgressEmitter<F> {
     pub(crate) fn new(inner: F) -> Self {
         Self {
             inner,
-            last_emit: Instant::now()
-                .checked_sub(Duration::from_secs(1))
-                .unwrap_or_else(Instant::now),
+            last_emit: long_ago(),
             min_gap: Duration::from_millis(33),
         }
+    }
+
+    /// The next event goes out at once, whenever the last one went.
+    fn open_gap(&mut self) {
+        self.last_emit = long_ago();
     }
 
     pub(crate) fn maybe_emit<T>(&mut self, force: bool, progress: impl FnOnce() -> T)
@@ -164,6 +167,12 @@ impl<F> ProgressEmitter<F> {
     }
 }
 
+fn long_ago() -> Instant {
+    Instant::now()
+        .checked_sub(Duration::from_secs(1))
+        .unwrap_or_else(Instant::now)
+}
+
 /// Pre-scan: walk every source path recursively to compute totals.
 /// Returns (`files_total`, `bytes_total`). Respects `cancel`.
 ///
@@ -172,6 +181,12 @@ impl<F> ProgressEmitter<F> {
 /// progress bar, and the copy phase reports per-item failures itself. A single
 /// unreadable sub-directory must not turn the whole copy into a no-op.
 pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
+    prescan_counting(srcs, cancel, |_, _, _| {})
+}
+
+/// [`prescan`] that tells `counted(path, files, bytes)` the totals so far after every file it counts, so a walk of a
+/// huge tree on a cold cache shows that it is working.
+fn prescan_counting(srcs: &[PathBuf], cancel: &CancelFlag, mut counted: impl FnMut(&Path, u64, u64)) -> (u64, u64) {
     let mut files = 0u64;
     let mut bytes = 0u64;
     for src in srcs {
@@ -202,6 +217,7 @@ pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
                     Ok(m) if m.is_file() => {
                         files += 1;
                         bytes += m.len();
+                        counted(entry.path(), files, bytes);
                     }
                     Ok(_) => {}
                     Err(err) => debug!(?err, "prescan: metadata read failed"),
@@ -210,6 +226,7 @@ pub fn prescan(srcs: &[PathBuf], cancel: &CancelFlag) -> (u64, u64) {
         } else {
             files += 1;
             bytes += meta.len();
+            counted(src, files, bytes);
         }
     }
     (files, bytes)
@@ -341,7 +358,18 @@ where
             .map(|(s, _)| s.clone())
             .collect()
     };
-    let (files_total, bytes_total) = prescan(&rest, cancel);
+    let mut emitter = ProgressEmitter::new(on_progress);
+    // while counting, nothing is done yet and the totals grow: the UI shows the walk instead of a frozen 0 of 0
+    let (files_total, bytes_total) = prescan_counting(&rest, cancel, |path, files, bytes| {
+        emitter.maybe_emit(false, || Progress {
+            op,
+            current: path.to_path_buf(),
+            files_done: renamed,
+            files_total: files + renamed,
+            bytes_done: 0,
+            bytes_total: bytes,
+        });
+    });
     info!(
         files_total,
         bytes_total,
@@ -368,7 +396,8 @@ where
         };
     }
 
-    let mut emitter = ProgressEmitter::new(on_progress);
+    // the first event with the final totals is not held back by the last one of the count
+    emitter.open_gap();
     let mut state = RunState {
         op,
         cancel: cancel.clone(),

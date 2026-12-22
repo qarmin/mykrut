@@ -430,3 +430,39 @@ fn a_move_within_one_file_system_renames_at_once_and_keeps_the_order_of_the_sour
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn the_count_before_a_copy_reports_itself_and_a_cancel_there_copies_nothing() {
+    const FILES: usize = 50;
+    let root = scratch("counting");
+    let src = root.join("src");
+    fs::create_dir(&src).unwrap();
+    for i in 0..FILES {
+        fs::write(src.join(format!("f{i}")), b"data").unwrap();
+    }
+    fs::create_dir(root.join("out")).unwrap();
+    let events = RefCell::new(Vec::<Progress>::new());
+    let out = run_copy(
+        std::slice::from_ref(&src),
+        &root.join("out"),
+        Op::Copy,
+        &CancelFlag::new(),
+        |p| events.borrow_mut().push(p),
+    );
+    assert_eq!(out.succeeded, 1, "{out:?}");
+    let events = events.into_inner();
+    let first = &events[0];
+    assert_eq!((first.files_done, first.bytes_done), (0, 0), "{first:?}");
+    assert!(first.files_total >= 1 && first.files_total <= FILES as u64, "{first:?}");
+    assert!(events.iter().any(|p| p.files_done > 0 && p.files_total == FILES as u64));
+
+    let cancel = CancelFlag::new();
+    let out_dir = root.join("cancelled");
+    fs::create_dir(&out_dir).unwrap();
+    let out = run_copy(std::slice::from_ref(&src), &out_dir, Op::Copy, &cancel, |_| {
+        cancel.cancel()
+    });
+    assert!(out.cancelled, "{out:?}");
+    assert_eq!(fs::read_dir(&out_dir).unwrap().count(), 0);
+    let _ = fs::remove_dir_all(&root);
+}
