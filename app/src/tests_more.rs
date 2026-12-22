@@ -310,3 +310,24 @@ fn set_as_wallpaper_is_offered_for_one_picture_and_hands_it_to_the_desktop() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn names_in_the_hidden_file_and_backups_hide_until_hidden_files_are_shown() {
+    let dir = fixture("dot-hidden");
+    fs::write(dir.join(".hidden"), "a.txt\n").unwrap();
+    fs::write(dir.join("draft.md~"), "").unwrap();
+    fs::write(dir.join("kept.md"), "").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::ShowHidden(false));
+    wait_for(&mut h, "listing", |app| !app.tab().loading);
+    let names = |h: &zelazo::test::Harness<crate::model::FileManager>| {
+        h.app().tab().entries().map(|e| e.name().to_owned()).collect::<Vec<_>>()
+    };
+    assert_eq!(names(&h), ["sub", "kept.md"]);
+    h.send(Msg::ShowHidden(true));
+    h.settle();
+    for name in ["a.txt", "draft.md~", ".hidden"] {
+        assert!(names(&h).iter().any(|n| n == name), "{name} in {:?}", names(&h));
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -41,6 +41,7 @@ mod format_util;
 mod fs_atomic;
 mod grid_caption;
 mod grid_view;
+mod hidden_list;
 mod history_menu;
 mod i18n;
 mod icon_files;

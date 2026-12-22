@@ -190,13 +190,19 @@ impl Tab {
             token,
             result: crate::mock_chaos::gate("listing")
                 .and_then(|()| {
+                    let hidden = crate::hidden_list::HiddenNames::read(&path);
                     LocalFs::list_streaming(&path, HEAD, |mut chunk| {
+                        hidden.mark(&mut chunk);
                         mykrut_core::trash_io::apply_deletion_times(&mut chunk);
                         sender.send(Msg::ListedChunk {
                             tab,
                             token,
                             entries: Arc::new(chunk),
                         });
+                    })
+                    .map(|mut listed| {
+                        hidden.mark(&mut listed.entries);
+                        listed
                     })
                     .map_err(|e| format!("{e:#}"))
                 })
