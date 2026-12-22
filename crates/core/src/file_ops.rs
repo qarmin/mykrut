@@ -1,8 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::{
+    os::unix::ffi::{OsStrExt, OsStringExt},
+    path::{Path, PathBuf},
+};
 
 use thiserror::Error;
 use tokio::fs;
 use tracing::{info, warn};
+
+/// The longest file name, in bytes, of Linux file systems (ext4, btrfs, xfs, tmpfs).
+const NAME_MAX: usize = 255;
 
 #[derive(Debug, Error)]
 pub enum FileOpError {
@@ -161,16 +167,8 @@ pub fn unique_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>
         return direct;
     }
 
-    let (stem, ext) = split_name(src_name.as_encoded_bytes());
     for n in 1..1_000_000 {
-        let mut candidate = stem.to_vec();
-        candidate.extend_from_slice(format!(" ({n})").as_bytes());
-        if !ext.is_empty() {
-            candidate.push(b'.');
-            candidate.extend_from_slice(ext);
-        }
-        // SAFETY: pieces of an OsStr split at an ASCII '.', joined with ASCII text, stay valid encoded bytes.
-        let p = dest_dir.join(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(candidate) });
+        let p = dest_dir.join(std::ffi::OsString::from_vec(numbered_name(src_name.as_bytes(), n)));
         if !path_occupied(&p) {
             return p;
         }
@@ -185,6 +183,28 @@ pub fn unique_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>
 /// link to wherever it points (possibly outside `dest_dir`).
 fn path_occupied(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
+}
+
+/// `stem (n).ext`, the stem shortened so the name stays within `NAME_MAX` bytes (a long name would otherwise fail
+/// with ENAMETOOLONG); a cut never splits a UTF-8 sequence. An extension too long to keep counts as part of the stem.
+fn numbered_name(name: &[u8], n: u32) -> Vec<u8> {
+    let suffix = format!(" ({n})");
+    let (stem, ext) = match split_name(name) {
+        (stem, ext) if !ext.is_empty() && suffix.len() + ext.len() + 1 < NAME_MAX => (stem, Some(ext)),
+        _ => (name, None),
+    };
+    let room = NAME_MAX - suffix.len() - ext.map_or(0, |ext| ext.len() + 1);
+    let mut cut = stem.len().min(room);
+    while cut > 0 && stem.get(cut).is_some_and(|&b| b & 0b1100_0000 == 0b1000_0000) {
+        cut -= 1;
+    }
+    let mut numbered = stem.get(..cut).unwrap_or_default().to_vec();
+    numbered.extend_from_slice(suffix.as_bytes());
+    if let Some(ext) = ext {
+        numbered.push(b'.');
+        numbered.extend_from_slice(ext);
+    }
+    numbered
 }
 
 fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
@@ -252,6 +272,21 @@ mod tests {
         assert_eq!(d.file_name().unwrap().as_bytes(), b"caf\xe9 (1).txt");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_numbered_name_stays_within_the_limit_and_whole_utf8() {
+        let long = format!("{}.txt", "\u{17c}".repeat(200));
+        let numbered = String::from_utf8(numbered_name(long.as_bytes(), 12)).unwrap();
+        assert!(numbered.len() <= NAME_MAX, "{}", numbered.len());
+        assert!(numbered.ends_with("\u{17c} (12).txt"), "{numbered}");
+
+        let odd_ext = format!("a.{}", "e".repeat(250));
+        let numbered = numbered_name(odd_ext.as_bytes(), 3);
+        assert_eq!(numbered.len(), NAME_MAX);
+        assert!(numbered.ends_with(b"e (3)"));
+
+        assert_eq!(numbered_name(b"short.tar", 2), b"short (2).tar");
     }
 
     #[tokio::test]

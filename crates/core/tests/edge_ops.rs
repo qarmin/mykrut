@@ -1,0 +1,240 @@
+//! Copy and move against unusual destinations on real folders below the workspace `tmp/test_out/`: a destination
+//! name that is a symlink (to a file, dangling, to a folder), a file over a folder of the same name and back, names
+//! at the length limit, a read-only destination, and a move to another file system (`/dev/shm`) of a tree with an
+//! unreadable folder.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::print_stderr)]
+
+use std::{
+    fs,
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+use mykrut_core::{CancelFlag, Conflict, CopyOutcome, Op, PauseFlag, run_copy_with};
+
+static NEXT: AtomicU64 = AtomicU64::new(0);
+const NAME_MAX: usize = 255;
+
+fn scratch_in(base: &Path, name: &str) -> PathBuf {
+    let n = NEXT.fetch_add(1, Ordering::Relaxed);
+    let dir = base.join(format!("{name}-{}-{n}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/test_out/core_it");
+    fs::create_dir_all(&root).unwrap();
+    scratch_in(&root.canonicalize().unwrap(), name)
+}
+
+fn with(srcs: &[PathBuf], dest: &Path, op: Op, answer: &Conflict) -> CopyOutcome {
+    run_copy_with(
+        srcs,
+        dest,
+        op,
+        &CancelFlag::new(),
+        &PauseFlag::new(),
+        |_| answer.clone(),
+        |_| {},
+    )
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+fn is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
+}
+
+#[test]
+fn overwriting_a_symlink_to_another_file_replaces_the_link_and_leaves_its_target() {
+    let root = scratch("over-link");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(src.join("a.txt"), b"new").unwrap();
+    fs::write(root.join("precious.txt"), b"keep me").unwrap();
+    symlink(root.join("precious.txt"), dest.join("a.txt")).unwrap();
+    for op in [Op::Copy, Op::Move] {
+        let out = with(&[src.join("a.txt")], &dest, op, &Conflict::Overwrite);
+        assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{op:?}: {out:?}");
+        assert_eq!(fs::read(root.join("precious.txt")).unwrap(), b"keep me", "{op:?}");
+        assert!(!is_symlink(&dest.join("a.txt")), "{op:?}");
+        assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"new", "{op:?}");
+        fs::remove_file(dest.join("a.txt")).unwrap();
+        symlink(root.join("precious.txt"), dest.join("a.txt")).unwrap();
+        if op == Op::Move {
+            break;
+        }
+    }
+}
+
+#[test]
+fn overwriting_a_dangling_symlink_creates_nothing_where_it_points() {
+    let root = scratch("over-dangling");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(src.join("a.txt"), b"new").unwrap();
+    symlink(root.join("nowhere.txt"), dest.join("a.txt")).unwrap();
+    let out = with(&[src.join("a.txt")], &dest, Op::Copy, &Conflict::Overwrite);
+    assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+    assert!(!root.join("nowhere.txt").exists());
+    assert!(!is_symlink(&dest.join("a.txt")));
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"new");
+}
+
+#[test]
+fn a_folder_over_a_symlink_to_a_folder_does_not_merge_into_the_link_target() {
+    let root = scratch("over-dir-link");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    let elsewhere = root.join("elsewhere");
+    fs::create_dir_all(src.join("d")).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(src.join("d/new.txt"), b"new").unwrap();
+    symlink(&elsewhere, dest.join("d")).unwrap();
+    let out = with(&[src.join("d")], &dest, Op::Copy, &Conflict::Overwrite);
+    assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+    assert!(
+        names(&elsewhere).is_empty(),
+        "the link's target got {:?}",
+        names(&elsewhere)
+    );
+    assert!(!is_symlink(&dest.join("d")));
+    assert_eq!(fs::read(dest.join("d/new.txt")).unwrap(), b"new");
+}
+
+#[test]
+fn a_file_over_a_folder_of_the_same_name_and_a_folder_over_a_file() {
+    let root = scratch("kind-swap");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(src.join("folder")).unwrap();
+    fs::write(src.join("folder/inner.txt"), b"inner").unwrap();
+    fs::write(src.join("file"), b"file").unwrap();
+    fs::create_dir_all(dest.join("file")).unwrap();
+    fs::write(dest.join("file/old.txt"), b"old").unwrap();
+    fs::write(dest.join("folder"), b"plain").unwrap();
+
+    let out = with(
+        &[src.join("file"), src.join("folder")],
+        &dest,
+        Op::Copy,
+        &Conflict::KeepBoth,
+    );
+    assert_eq!((out.succeeded, out.errors.len()), (2, 0), "{out:?}");
+    assert_eq!(names(&dest), ["file", "file (1)", "folder", "folder (1)"]);
+    assert_eq!(fs::read(dest.join("file/old.txt")).unwrap(), b"old");
+    assert_eq!(fs::read(dest.join("folder")).unwrap(), b"plain");
+
+    let out = with(
+        &[src.join("file"), src.join("folder")],
+        &dest,
+        Op::Copy,
+        &Conflict::Overwrite,
+    );
+    assert_eq!((out.succeeded, out.errors.len()), (2, 0), "{out:?}");
+    assert_eq!(fs::read(dest.join("file")).unwrap(), b"file");
+    assert_eq!(fs::read(dest.join("folder/inner.txt")).unwrap(), b"inner");
+}
+
+#[test]
+fn keep_both_of_a_name_at_the_length_limit_shortens_it_instead_of_failing() {
+    let root = scratch("long-name");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let long = format!("{}.txt", "x".repeat(NAME_MAX - 4));
+    fs::write(src.join(&long), b"one").unwrap();
+    fs::write(dest.join(&long), b"old").unwrap();
+    let out = with(&[src.join(&long)], &dest, Op::Copy, &Conflict::KeepBoth);
+    assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+    assert_eq!(fs::read(dest.join(&long)).unwrap(), b"old");
+    let made = &out.dests[0].1;
+    assert_ne!(made, &dest.join(&long));
+    assert!(made.file_name().unwrap().len() <= NAME_MAX);
+    assert!(made.to_string_lossy().ends_with(".txt"), "{made:?}");
+    assert_eq!(fs::read(made).unwrap(), b"one");
+}
+
+#[test]
+fn a_copy_into_a_read_only_folder_fails_and_leaves_no_partial_file() {
+    let root = scratch("read-only-dest");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(src.join("d")).unwrap();
+    fs::write(src.join("d/a.txt"), b"alpha").unwrap();
+    fs::write(src.join("b.txt"), b"beta").unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::set_permissions(&dest, fs::Permissions::from_mode(0o555)).unwrap();
+    let writable_anyway = fs::write(dest.join("probe"), b"").is_ok();
+    let out = with(
+        &[src.join("d"), src.join("b.txt")],
+        &dest,
+        Op::Move,
+        &Conflict::KeepBoth,
+    );
+    let left = names(&dest);
+    fs::set_permissions(&dest, fs::Permissions::from_mode(0o755)).unwrap();
+    if writable_anyway {
+        return;
+    }
+    assert_eq!((out.succeeded, out.errors.len()), (0, 2), "{out:?}");
+    assert!(left.is_empty(), "{left:?}");
+    assert_eq!(fs::read(src.join("d/a.txt")).unwrap(), b"alpha");
+    assert_eq!(fs::read(src.join("b.txt")).unwrap(), b"beta");
+}
+
+/// `/dev/shm` when it is another file system than the workspace, else `None` (the test has nothing to check).
+fn other_file_system(near: &Path) -> Option<PathBuf> {
+    let shm = Path::new("/dev/shm");
+    let other = fs::metadata(shm).is_ok_and(|m| m.dev() != fs::metadata(near).unwrap().dev());
+    other.then(|| scratch_in(shm, "mykrut-edge"))
+}
+
+#[test]
+fn a_move_to_another_file_system_keeps_what_could_not_be_read_and_removes_the_rest() {
+    let root = scratch("cross-fs-unreadable");
+    let Some(far) = other_file_system(&root) else {
+        eprintln!("skipped: /dev/shm is not another file system");
+        return;
+    };
+    let d = root.join("d");
+    fs::create_dir_all(d.join("open")).unwrap();
+    fs::create_dir_all(d.join("locked")).unwrap();
+    fs::write(d.join("open/a.txt"), b"alpha").unwrap();
+    fs::write(d.join("locked/secret.txt"), b"secret").unwrap();
+    fs::write(d.join("top.txt"), b"top").unwrap();
+    symlink("top.txt", d.join("link")).unwrap();
+    fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+    let readable_anyway = fs::read_dir(d.join("locked")).is_ok();
+    let out = with(std::slice::from_ref(&d), &far, Op::Move, &Conflict::KeepBoth);
+    fs::set_permissions(d.join("locked"), fs::Permissions::from_mode(0o755)).unwrap();
+    let copied_open = fs::read(far.join("d/open/a.txt"));
+    let link_target = fs::read_link(far.join("d/link"));
+    let _ = fs::remove_dir_all(&far);
+    assert_eq!(copied_open.unwrap(), b"alpha");
+    assert_eq!(link_target.unwrap(), Path::new("top.txt"));
+    if readable_anyway {
+        assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{out:?}");
+        assert!(!d.exists());
+        return;
+    }
+    assert_eq!(out.succeeded, 0, "{out:?}");
+    assert!(!out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::read(d.join("locked/secret.txt")).unwrap(), b"secret");
+}
