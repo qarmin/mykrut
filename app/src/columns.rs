@@ -206,6 +206,8 @@ mod tests {
             mime: None,
             size: 0,
             mtime: SystemTime::UNIX_EPOCH,
+            created: None,
+            accessed: SystemTime::UNIX_EPOCH,
             permissions: Permissions {
                 mode: 0o40750,
                 ..Permissions::default()

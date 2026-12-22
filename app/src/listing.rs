@@ -280,6 +280,8 @@ mod tests {
             mime: None,
             size,
             mtime: SystemTime::UNIX_EPOCH,
+            created: None,
+            accessed: SystemTime::UNIX_EPOCH,
             permissions: Permissions::default(),
             is_hidden: name.starts_with('.'),
             is_symlink: false,

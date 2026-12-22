@@ -204,6 +204,8 @@ mod tests {
             mime: None,
             size: 0,
             mtime: SystemTime::UNIX_EPOCH,
+            created: None,
+            accessed: SystemTime::UNIX_EPOCH,
             permissions: Permissions::default(),
             is_hidden: false,
             is_symlink: false,

@@ -59,6 +59,9 @@ pub struct FileEntry {
     pub mime: Option<&'static str>,
     pub size: u64,
     pub mtime: SystemTime,
+    /// Birth time (statx btime); None where the file system does not record it.
+    pub created: Option<SystemTime>,
+    pub accessed: SystemTime,
     pub permissions: Permissions,
     pub is_hidden: bool,
     pub is_symlink: bool,
