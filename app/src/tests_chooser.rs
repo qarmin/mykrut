@@ -41,6 +41,11 @@ fn a_file_chooser_hands_over_the_double_clicked_file_and_quits() {
 fn a_files_chooser_takes_the_selection_with_open() {
     let dir = chooser_fixture("choose-files");
     let mut h = harness_with(&dir, |app| app.chooser = Some(Chooser::new(ChooseMode::Files)));
+    h.click("t0-row-0").unwrap();
+    h.click_with("t0-row-1", Modifiers::CTRL).unwrap();
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(!h.take_quit(), "Enter on a folder and a file chooses nothing");
     h.click("t0-row-1").unwrap();
     h.click_with("t0-row-2", Modifiers::CTRL).unwrap();
     h.settle();

@@ -45,7 +45,7 @@ impl FileManager {
                     .filter(|e| !e.is_dir())
                     .map(|e| e.path.clone())
                     .collect();
-                if let Some(task) = self.chooser_opened(&files) {
+                if let Some(task) = self.chooser_opened_many(&files) {
                     return task;
                 }
                 if files.len() >= BULK_OPEN_CONFIRM_AT {

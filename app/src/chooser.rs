@@ -126,6 +126,20 @@ impl FileManager {
         })
     }
 
+    /// Enter on several selected items while choosing: what Open would take, so a selection with folders in it
+    /// waits; a save chooser takes the first file's name. `None` when the window is no chooser.
+    pub(crate) fn chooser_opened_many(&mut self, files: &[PathBuf]) -> Option<Task<Msg>> {
+        let mode = self.chooser.as_ref()?.mode;
+        Some(match mode {
+            ChooseMode::Save => self.chooser_opened(files).unwrap_or_else(Task::none),
+            ChooseMode::Folder => Task::none(),
+            ChooseMode::File | ChooseMode::Files => match self.chooser_pick().as_slice() {
+                [] => Task::none(),
+                picked => self.choose(picked.to_vec()),
+            },
+        })
+    }
+
     pub(crate) fn choose(&self, paths: Vec<PathBuf>) -> Task<Msg> {
         if let Some(chooser) = &self.chooser
             && let Ok(mut chosen) = chooser.chosen.lock()
