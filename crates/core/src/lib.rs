@@ -8,6 +8,7 @@ pub mod checksum;
 pub mod completion;
 pub mod copy_progress;
 pub mod deep_count;
+pub mod delete_progress;
 pub mod disk_space;
 pub mod file_ops;
 pub mod icon_map;
@@ -37,6 +38,7 @@ pub use copy_progress::{
     run_with as run_copy_with,
 };
 pub use deep_count::{DeepCountStats, deep_count};
+pub use delete_progress::{DeleteOutcome, DeleteProgress, delete_with_progress};
 pub use file_ops::{
     FileOpError, create_directory, delete_permanently, move_to_trash, rename_in_place, set_permissions,
     unique_destination, validate_name,

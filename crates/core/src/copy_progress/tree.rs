@@ -47,7 +47,7 @@ pub(crate) fn remove_tree_forcing_own_folders(p: &Path) -> std::io::Result<()> {
     }
 }
 
-fn make_folders_writable(root: &Path) {
+pub(crate) fn make_folders_writable(root: &Path) {
     // walkdir yields a folder before it reads it, so a folder fixed here can be entered right after
     for entry in walkdir::WalkDir::new(root).follow_links(false).into_iter().flatten() {
         if entry.file_type().is_dir()

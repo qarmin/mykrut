@@ -129,6 +129,8 @@ A move first renames every source whose name is free in the destination (`copy_p
 
 Trash (`trash_many_files`: `move_to_trash` of 5000 one-byte files into a trash below `tmp/test_out`): 380-740 ms, 77-150 us per file (the trash crate writes the `.trashinfo` unbuffered, 8 `write` calls per file, and canonicalizes every path, 9 failing `readlink` calls per file); fast enough to leave as it is. One run right after the 20k file copies took 37 s, not reproduced in five later runs (probably writeback of the copies on the 95% full disk).
 
+Permanent delete with progress (`delete_many_small_files`: `delete_with_progress` of a tree of 20 000 one-line files in 20 folders against `std::fs::remove_dir_all` and `rm -rf` of identical trees in the same round, load average 3-6): 168-176 ms with 6 progress events, `remove_dir_all` 144-151 ms, `rm -rf` 147-175 ms. The walk unlinks by full path (walkdir) where the other two use `unlinkat` on an open folder, about 15% slower, the price of progress and cancel between entries.
+
 ## Memory and start of the real window
 
 The release binary (`rdebug` profile, same optimisation) under Xvfb with `ZELAZO_RENDERER=cpu`, the 100k folder of the tables above. `tmp/scripts/startup_bench.py` (not in the repo) starts the program, polls its control socket until `presented_frames` is 1 and reads `/proc/<pid>/status` 3 s later; the refresh rows press F5 through the control socket every 1.5 s. RSS does not depend on the machine's load; the start times were taken under a load average of 7 to 9, so only the best of 7 runs means anything.

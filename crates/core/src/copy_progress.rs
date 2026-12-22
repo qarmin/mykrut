@@ -135,14 +135,14 @@ pub struct CopyOutcome {
 
 /// Throttle wrapper - only emits at most ~30 events per second so the channel
 /// + UI thread don't drown in updates when copying tons of small files.
-struct ProgressEmitter<F> {
+pub(crate) struct ProgressEmitter<F> {
     inner: F,
     last_emit: Instant,
     min_gap: Duration,
 }
 
-impl<F: FnMut(Progress)> ProgressEmitter<F> {
-    fn new(inner: F) -> Self {
+impl<F> ProgressEmitter<F> {
+    pub(crate) fn new(inner: F) -> Self {
         Self {
             inner,
             last_emit: Instant::now()
@@ -152,7 +152,10 @@ impl<F: FnMut(Progress)> ProgressEmitter<F> {
         }
     }
 
-    fn maybe_emit(&mut self, force: bool, progress: impl FnOnce() -> Progress) {
+    pub(crate) fn maybe_emit<T>(&mut self, force: bool, progress: impl FnOnce() -> T)
+    where
+        F: FnMut(T),
+    {
         let now = Instant::now();
         if force || now.duration_since(self.last_emit) >= self.min_gap {
             (self.inner)(progress());

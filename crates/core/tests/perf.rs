@@ -4,7 +4,7 @@
 
 use std::{io::Write, path::PathBuf, time::Instant};
 
-use mykrut_core::{CancelFlag, LocalFs, Op, run_copy};
+use mykrut_core::{CancelFlag, LocalFs, Op, delete_with_progress, run_copy};
 
 fn rss_mb() -> f64 {
     let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
@@ -132,6 +132,55 @@ fn copy_many_small_files() {
         "move of the {FILES} file folder within the file system: {:.2} ms",
         t.elapsed().as_secs_f64() * 1000.0
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn small_files_tree(src: &std::path::Path, files: usize, per_folder: usize) {
+    for i in 0..files {
+        let folder = src.join(format!("d{}", i / per_folder));
+        if i % per_folder == 0 {
+            std::fs::create_dir_all(&folder).unwrap();
+        }
+        std::fs::write(folder.join(format!("f{i}.txt")), format!("file {i}\n")).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "benchmark, writes 3 x 3 x 20k small files below tmp/test_out"]
+fn delete_many_small_files() {
+    const FILES: usize = 20_000;
+    const PER_FOLDER: usize = 1000;
+    let dir = workspace().join("tmp/test_out/core_perf_delete");
+    let _ = std::fs::remove_dir_all(&dir);
+    for round in 0..3 {
+        let ours = dir.join(format!("ours{round}"));
+        let std_tree = dir.join(format!("std{round}"));
+        let rm_tree = dir.join(format!("rm{round}"));
+        for tree in [&ours, &std_tree, &rm_tree] {
+            small_files_tree(tree, FILES, PER_FOLDER);
+        }
+        let mut events = 0u64;
+        let t = Instant::now();
+        let outcome = delete_with_progress(std::slice::from_ref(&ours), &CancelFlag::new(), |_| events += 1);
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+        let t = Instant::now();
+        std::fs::remove_dir_all(&std_tree).unwrap();
+        let std_ms = t.elapsed().as_secs_f64() * 1000.0;
+        let t = Instant::now();
+        assert!(
+            std::process::Command::new("rm")
+                .arg("-rf")
+                .arg(&rm_tree)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let rm_ms = t.elapsed().as_secs_f64() * 1000.0;
+        println!(
+            "delete {FILES} small files round {round}: {ms:.0} ms ({events} progress events), std remove_dir_all {std_ms:.0} ms, rm -rf {rm_ms:.0} ms"
+        );
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
