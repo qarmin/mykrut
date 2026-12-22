@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, expanded folders, grid captions, drags (also out of the window), a folder's properties, location suggestions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, grid captions, drags (also out of the window), a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -17,6 +17,7 @@ pub mod id {
     pub const DRAG_OUT: &str = "drag-out";
     pub const PROPERTIES_FOLDER: &str = "properties-folder";
     pub const PATH_SUGGEST: &str = "path-suggest";
+    pub const KEY_MENU: &str = "key-menu";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -60,6 +61,18 @@ pub const EDIT_SCREENS: &[Screen] = &[
             if let Some(inner) = inner {
                 select(h, &[inner.as_str()]);
             }
+        },
+    },
+    Screen {
+        id: id::KEY_MENU,
+        about: "Shift+F10 on a picture selected in the grid: its menu opens at its cell with the first entry focused",
+        build: |h, home| {
+            photos(h, home);
+            let first = h.app().tab().entry(0).map(|e| e.name().to_owned());
+            if let Some(first) = first {
+                select(h, &[first.as_str()]);
+            }
+            let _ = h.press_key(zelazo::app::Key::F(10), Modifiers::SHIFT);
         },
     },
     Screen {

@@ -436,4 +436,6 @@ pub struct MenuState {
     pub open: Vec<usize>,
     /// The items of an Alt drop the menu asks about.
     pub dropped: Option<crate::drop_op::Dropped>,
+    /// Opened from the keyboard: drawn under that item of the active pane instead of at `at`.
+    pub key: Option<crate::key_menu::KeyMenu>,
 }

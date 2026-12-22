@@ -39,6 +39,7 @@ mod i18n;
 mod icon_files;
 mod icons;
 mod init;
+mod key_menu;
 mod keymap;
 mod list_view;
 mod listing;

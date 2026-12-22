@@ -196,3 +196,56 @@ fn the_open_with_submenu_lists_the_applications_of_the_type_and_starts_one() {
     fs::remove_file(apps.join(&id)).unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn shift_f10_opens_the_menu_of_the_selected_item_under_it_with_the_first_entry_focused() {
+    use zelazo::app::{Key, Modifiers};
+    let dir = scratch("key-menu");
+    fs::write(dir.join("b.txt"), b"b").unwrap();
+    let mut h = harness_with(&dir, |_| {});
+    h.settle();
+    let row = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "b.txt"))
+        .unwrap();
+    let row_key = format!("t0-row-{row}");
+    h.click(row_key.as_str()).unwrap();
+    h.press_key(Key::F(10), Modifiers::SHIFT).unwrap();
+    h.settle();
+    let menu = h.rect("context-menu").unwrap();
+    let item = h.rect(row_key.as_str()).unwrap();
+    // The item menu is taller than the room under the row, so the window keeps it in by moving it up.
+    assert!(
+        menu.y <= item.y + item.height + 1.0,
+        "menu {menu:?} from the row {item:?} up"
+    );
+    assert!(
+        (menu.x - item.x - 32.0).abs() < 3.0,
+        "menu {menu:?} at the start of the row {item:?}"
+    );
+    let tree = h.tree().unwrap();
+    let focused: Vec<_> = tree
+        .nodes
+        .iter()
+        .filter(|n| n.focused)
+        .map(|n| n.key.to_string())
+        .collect();
+    assert_eq!(focused, ["context-menu-item-0"]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.key(Key::Escape).unwrap();
+    h.settle();
+    assert!(h.app().menu.is_none());
+
+    h.click("t0-files-pane").unwrap();
+    assert!(h.app().tab().selected.is_empty());
+    h.press_key(Key::F(10), Modifiers::SHIFT).unwrap();
+    h.settle();
+    let menu = h.rect("context-menu").unwrap();
+    let pane = h.rect(crate::view::files_key(0).as_str()).unwrap();
+    assert!(
+        menu.y >= pane.y && menu.y < pane.y + 40.0,
+        "background menu {menu:?} at the top of {pane:?}"
+    );
+    let text = format!("{:?}", h.tree().unwrap());
+    assert!(text.contains("New folder"), "the background menu");
+    let _ = fs::remove_dir_all(&dir);
+}

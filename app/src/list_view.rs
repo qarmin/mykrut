@@ -230,6 +230,9 @@ impl FileManager {
         if let Some(band) = self.band.filter(|_| active) {
             rows = rows.child(crate::band::outline(&band, Self::pane_width(cx, ti)));
         }
+        if let Some(menu) = self.key_menu_in(cx, ti) {
+            rows = rows.child(menu);
+        }
         let pane_key = format!("{pre}files-pane");
         let pane = Element::container(pane_key)
             .layout(LayoutStyle {

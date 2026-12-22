@@ -161,7 +161,7 @@ impl FileManager {
                 }
                 Some(Msg::Shortcut(key, modifiers, nav))
             });
-        if self.menu.is_some() {
+        if self.menu.as_ref().is_some_and(|m| m.key.is_none()) {
             root = root.child(self.context_menu(cx));
         }
         if let Some(dialog) = self.dialog.as_ref().filter(|_| self.rename_anchor().is_none()) {

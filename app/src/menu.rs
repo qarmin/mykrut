@@ -35,6 +35,12 @@ const NOT_IN_COLLECTION: [Action; 10] = [
 
 impl FileManager {
     pub(crate) fn context_menu(&self, cx: &ViewCx) -> Element<Msg> {
+        let at = self.menu.as_ref().map_or((0.0, 0.0), |m| m.at);
+        self.context_menu_at(cx, at)
+    }
+
+    /// The menu at `at` in the coordinates of the node it is a child of.
+    pub(crate) fn context_menu_at(&self, cx: &ViewCx, at: (f32, f32)) -> Element<Msg> {
         let Some(menu) = &self.menu else {
             return Element::container("no-menu");
         };
@@ -62,7 +68,7 @@ impl FileManager {
             },
         };
         let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
-        nested_menu(cx, "context-menu", menu.at, &items, &menu.open, Msg::Menu)
+        nested_menu(cx, "context-menu", at, &items, &menu.open, Msg::Menu)
     }
 
     pub(crate) fn menu_input(&mut self, input: MenuInput) -> Task<Msg> {
@@ -238,6 +244,7 @@ impl FileManager {
             apps,
             open: Vec::new(),
             dropped: None,
+            key: None,
         });
     }
 
@@ -404,6 +411,7 @@ mod tests {
             apps: Vec::new(),
             open: Vec::new(),
             dropped: None,
+            key: None,
         };
         action.item(&ctx, &menu).label
     }
