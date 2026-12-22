@@ -350,6 +350,7 @@ impl FileManager {
             Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
             Msg::CompressPassword(text) => self.compress_password = text,
             Msg::DialogOk => return self.confirm_dialog(),
+            Msg::RenameStep(forward) => return self.rename_step(forward),
             Msg::ShowPassword(shown) => self.password_shown = shown,
             Msg::ConnectRecent(uri) => return self.connect_recent_picked(uri),
             Msg::DialogCancel => self.dialog = None,

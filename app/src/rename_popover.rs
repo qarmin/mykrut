@@ -2,7 +2,7 @@
 //! window. The modal dialog stays for an item that is not on screen (the list scrolls to it first).
 
 use zelazo::{
-    app::{Element, Key, Space, ViewCx},
+    app::{Element, Key, Space, Task, ViewCx},
     ir::{Anchor, AnchorSide, Dimension, Layer, Token, tokens::elevation},
     widgets::{ElementExt, button, card, muted, row, text_input},
 };
@@ -34,7 +34,9 @@ impl FileManager {
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
-            .on_submit(|_| Msg::DialogOk);
+            .on_submit(|_| Msg::DialogOk)
+            // Tab stays with the focused field (it does not bubble), so the field itself takes it.
+            .on_key(|key, modifiers| (key == Key::Tab && !modifiers.ctrl).then_some(Msg::RenameStep(!modifiers.shift)));
         let line = row(
             cx,
             "rename-popover-line",
@@ -60,5 +62,39 @@ impl FileManager {
             })
             .on_key(|key, _| (key == Key::Escape).then_some(Msg::DialogCancel))
             .on_press_outside(Msg::DialogCancel)
+    }
+
+    /// Renames the item (when its name changed) and opens the rename of the next or previous one in the folder, as
+    /// Dolphin does on Tab; a name that cannot be used stays in the field with its error.
+    pub(crate) fn rename_step(&mut self, forward: bool) -> Task<Msg> {
+        let Some(Dialog::Rename(path)) = self.dialog.clone() else {
+            return Task::none();
+        };
+        let tab = self.tab();
+        let Some(row) = tab.entries().position(|e| e.path == path) else {
+            return Task::none();
+        };
+        let name = self.dialog_text.trim();
+        let unchanged = path.file_name().is_some_and(|old| old == name);
+        if !unchanged && mykrut_core::validate_name(name).is_err() {
+            return self.apply(Msg::DialogOk);
+        }
+        let next = if forward {
+            row.checked_add(1)
+        } else {
+            row.checked_sub(1)
+        }
+        .filter(|&n| n < tab.len());
+        let confirm = if unchanged {
+            self.dialog = None;
+            Task::none()
+        } else {
+            self.apply(Msg::DialogOk)
+        };
+        let Some(next) = next else {
+            return confirm;
+        };
+        self.tab_mut().select_row_keyboard(next, false);
+        Task::batch([confirm, self.apply(Msg::StartRename)])
     }
 }

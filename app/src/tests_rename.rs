@@ -77,3 +77,34 @@ fn in_the_grid_the_rename_popover_hangs_under_the_cell() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn tab_in_the_rename_popover_renames_and_goes_on_with_the_next_item() {
+    let dir = fixture("rename-tab");
+    fs::write(dir.join("b.txt"), b"b").unwrap();
+    fs::write(dir.join("c.txt"), b"c").unwrap();
+    let mut h = harness(&dir);
+    start_rename(&mut h, "a.txt", "row");
+    h.click(NAME_FIELD).unwrap();
+    h.send(Msg::DialogInput("a2.txt".to_owned()));
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::Rename(dir.join("b.txt"))));
+    assert_eq!(h.app().dialog_text, "b.txt");
+    wait_for(&mut h, "a renamed", |_| dir.join("a2.txt").exists());
+    h.rect(POPOVER).unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.press_key(Key::Tab, Modifiers::SHIFT).unwrap();
+    h.settle();
+    let back = h.app().dialog.clone();
+    assert!(
+        matches!(&back, Some(crate::model::Dialog::Rename(p)) if p != &dir.join("b.txt")),
+        "Shift+Tab with the name unchanged goes back: {back:?}"
+    );
+    assert!(dir.join("b.txt").exists(), "an unchanged name is not renamed");
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().dialog.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}

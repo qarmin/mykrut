@@ -146,6 +146,8 @@ pub enum Msg {
     CompressFormat(crate::archive::ArchiveFormat),
     CompressPassword(String),
     DialogOk,
+    /// Tab (`true`) or Shift+Tab in the rename popover: rename this item and go on with the next or previous one.
+    RenameStep(bool),
     DialogCancel,
     Finished(Result<String, String>),
     SelectAll,
