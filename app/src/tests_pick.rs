@@ -154,7 +154,7 @@ fn a_new_folder_made_in_the_dialog_is_chosen_and_takes_the_copy() {
 }
 
 #[test]
-fn extract_to_puts_the_archive_into_a_folder_of_its_own_inside_the_chosen_one() {
+fn extract_to_puts_what_the_archive_holds_inside_the_chosen_folder() {
     let dir = fixture("extract-to");
     crate::archive::compress(&dir, "pack.tar.gz", &[dir.join("a.txt")], None).unwrap();
     let mut h = harness(&dir);
@@ -182,9 +182,13 @@ fn extract_to_puts_the_archive_into_a_folder_of_its_own_inside_the_chosen_one() 
     h.click(format!("pick-row-{sub}").as_str()).unwrap();
     h.settle();
     h.click("pick-ok").unwrap();
-    wait_for(&mut h, "extracted", |_| dir.join("sub/pack/a.txt").exists());
+    wait_for(&mut h, "extracted", |_| dir.join("sub/a.txt").exists());
     assert!(h.app().folder_pick.is_none());
-    assert_eq!(fs::read(dir.join("sub/pack/a.txt")).unwrap(), b"hello");
-    assert!(!dir.join("pack").exists(), "nothing extracted next to the archive");
+    assert_eq!(
+        fs::read(dir.join("sub/a.txt")).unwrap(),
+        b"hello",
+        "its single file, without a folder around it"
+    );
+    assert!(!dir.join("sub/pack").exists() && !dir.join("pack").exists());
     fs::remove_dir_all(&dir).unwrap();
 }

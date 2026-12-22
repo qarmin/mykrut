@@ -95,11 +95,15 @@ fn undo_reverts_rename_move_and_create() {
 fn compress_and_extract_round_trip() {
     let dir = fixture("archive");
     fs::write(dir.join("one.txt"), b"one").unwrap();
+    fs::write(dir.join("two.txt"), b"two").unwrap();
+    let both = [dir.join("one.txt"), dir.join("two.txt")];
     for name in ["pack.zip", "pack.tar.gz"] {
-        let archive = crate::archive::compress(&dir, name, &[dir.join("one.txt")], None).unwrap();
+        let archive = crate::archive::compress(&dir, name, &both, None).unwrap();
         assert!(crate::archive::is_archive_path(&archive));
         let out = crate::archive::extract(&archive, None).ok().unwrap();
         assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");
+        assert_eq!(fs::read(out.join("two.txt")).unwrap(), b"two");
+        fs::remove_dir_all(out).unwrap();
     }
     let folders = |app: &FileManager| app.tab().entries().filter(|e| e.is_dir()).count();
     let mut h = harness(&dir);
@@ -111,6 +115,39 @@ fn compress_and_extract_round_trip() {
     });
     h.send(Msg::Undo);
     wait_for(&mut h, "undo", |app| !app.tab().loading && folders(app) == before);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_archive_of_one_item_gives_that_item_without_a_folder_around_it() {
+    let dir = fixture("archive-one");
+    fs::create_dir(dir.join("proj")).unwrap();
+    fs::write(dir.join("proj").join("main.rs"), b"fn main() {}").unwrap();
+    for name in ["proj.zip", "proj.tar.gz"] {
+        let archive = crate::archive::compress(&dir, name, &[dir.join("proj")], None).unwrap();
+        let out = crate::archive::extract(&archive, None).ok().unwrap();
+        assert_eq!(out, dir.join("proj (1)"), "beside the original, which keeps its name");
+        assert_eq!(fs::read(out.join("main.rs")).unwrap(), b"fn main() {}");
+        fs::remove_dir_all(out).unwrap();
+    }
+    fs::remove_dir_all(dir.join("proj")).unwrap();
+    let out = crate::archive::extract(&dir.join("proj.zip"), None).ok().unwrap();
+    assert_eq!(
+        out,
+        dir.join("proj"),
+        "the folder the archive is named after steps aside for it"
+    );
+    let leftovers: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|e| e.file_name().to_string_lossy().ends_with(".extracting"))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    let single = crate::archive::compress(&dir, "note.tar.gz", &[dir.join("a.txt")], None).unwrap();
+    assert_eq!(
+        crate::archive::extract(&single, None).ok().unwrap(),
+        dir.join("a (1).txt")
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -137,7 +174,7 @@ fn encrypted_archive_asks_for_password() {
         Err(ExtractError::NeedsPassword)
     ));
     let out = crate::archive::extract(&archive, Some("secret")).ok().unwrap();
-    assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hi");
+    assert_eq!(fs::read(out).unwrap(), b"hi", "its single file, beside the archive");
 
     let mut h = harness(&dir);
     select_by_name(&mut h, "e.7z");
@@ -151,7 +188,7 @@ fn encrypted_archive_asks_for_password() {
     h.send(Msg::DialogInput("secret".to_owned()));
     h.send(Msg::DialogOk);
     wait_for(&mut h, "extracted", |app| {
-        app.dialog.is_none() && app.error.is_none() && app.tab().entries().filter(|e| e.is_dir()).count() == 3
+        app.dialog.is_none() && app.error.is_none() && app.tab().entries().any(|e| e.name() == "a (2).txt")
     });
     fs::remove_dir_all(&dir).unwrap();
 }

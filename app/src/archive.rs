@@ -8,6 +8,8 @@ use mykrut_core::{FileEntry, unique_destination};
 const SINGLE: &[&str] = &[
     ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",
 ];
+/// The hidden folder an extracted archive's single item waits in while it moves out (`hoist_single`).
+const EXTRACTING_SUFFIX: &str = ".extracting";
 /// The name of an archive of several items that share no name start.
 const DEFAULT_ARCHIVE: &str = "Archive";
 const DOUBLE: &[&str] = &[".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
@@ -104,7 +106,8 @@ pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, Extrac
     extract_into(archive, parent, password)
 }
 
-/// Extracts `archive` into a new folder named after it inside `parent`; returns that folder.
+/// Extracts `archive` into a new folder named after it inside `parent` (just its item when it holds only one);
+/// returns what was made.
 pub fn extract_into(archive: &Path, parent: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
     let target = unique_destination(parent, stem_of(archive));
     std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(e.to_string()))?;
@@ -123,7 +126,31 @@ pub fn extract_into(archive: &Path, parent: &Path, password: Option<&str>) -> Re
         let _ = std::fs::remove_dir_all(&target);
         return Err(e);
     }
-    Ok(target)
+    Ok(hoist_single(&target, parent))
+}
+
+/// Like Nautilus (gnome-autoar): an archive holding a single item at its top gives that item beside the archive, not
+/// a folder around it. Returns where the result is; on any failure the folder stays as it was.
+fn hoist_single(target: &Path, parent: &Path) -> PathBuf {
+    let Ok(mut entries) = std::fs::read_dir(target) else {
+        return target.to_path_buf();
+    };
+    let (Some(Ok(only)), None) = (entries.next(), entries.next()) else {
+        return target.to_path_buf();
+    };
+    let name = only.file_name();
+    // The folder steps aside first, so the item can take its name (`pack.zip` holding `pack/`).
+    let aside = unique_destination(parent, format!(".{}{EXTRACTING_SUFFIX}", name.to_string_lossy()));
+    if mykrut_core::rename_no_replace(target, &aside).is_err() {
+        return target.to_path_buf();
+    }
+    let dest = unique_destination(parent, &name);
+    if mykrut_core::rename_no_replace(&aside.join(&name), &dest).is_err() {
+        let _ = mykrut_core::rename_no_replace(&aside, target);
+        return target.to_path_buf();
+    }
+    let _ = std::fs::remove_dir(&aside);
+    dest
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

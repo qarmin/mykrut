@@ -96,7 +96,7 @@ fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
         Err(ExtractError::NeedsPassword)
     ));
     let out = crate::archive::extract(&archive, Some("pw")).ok().unwrap();
-    assert_eq!(fs::read(out.join("a.txt")).unwrap(), b"hello");
+    assert_eq!(fs::read(out).unwrap(), b"hello");
     let tarball = crate::archive::compress(&dir, "plain.tar.gz", &items, Some("ignored")).unwrap();
     assert!(crate::archive::extract(&tarball, None).is_ok());
 
