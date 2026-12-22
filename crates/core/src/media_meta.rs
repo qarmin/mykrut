@@ -70,9 +70,21 @@ fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
         }
     }
     if let Some(g) = mime_guess::from_path(path).first() {
-        return from(g.essence_str());
+        let k = from(g.essence_str());
+        if k != MediaKind::None {
+            return k;
+        }
     }
-    MediaKind::None
+    let decoded_by_imagia = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .and_then(imagia::Format::from_extension)
+        .is_some_and(imagia::Format::is_enabled);
+    if decoded_by_imagia {
+        MediaKind::Image
+    } else {
+        MediaKind::None
+    }
 }
 
 fn image_dimensions(path: &Path) -> Option<(u32, u32)> {
@@ -189,6 +201,7 @@ mod tests {
         assert_eq!(classify(Path::new("song.mp3"), None), MediaKind::Audio);
         assert_eq!(classify(Path::new("clip.mp4"), None), MediaKind::Video);
         assert_eq!(classify(Path::new("notes.txt"), None), MediaKind::None);
+        assert_eq!(classify(Path::new("scan.j2k"), None), MediaKind::Image);
     }
 
     #[test]
