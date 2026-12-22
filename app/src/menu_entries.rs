@@ -39,6 +39,8 @@ pub enum Action {
     NewFile,
     Refresh,
     Properties,
+    /// Properties of the folder shown, from the empty-space menu.
+    FolderProperties,
     AddBookmark,
     Star,
     NewTab,
@@ -181,6 +183,7 @@ impl Action {
             Self::NewFile => MenuItem::new(tr("New file")).shortcut("Ctrl+N"),
             Self::Refresh => MenuItem::new(tr("Refresh")),
             Self::Properties => MenuItem::new(tr("Properties")).shortcut("Ctrl+I").divided(),
+            Self::FolderProperties => MenuItem::new(tr("Properties")).divided(),
             Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
             Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
             Self::NewTab => MenuItem::new(if folders > 1 {
@@ -315,7 +318,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             InvertSelection,
         ];
         actions.push(Action::Group(Group::SortBy));
-        actions.extend([NewWindow, OpenTerminal, OpenAsRoot]);
+        actions.extend([NewWindow, OpenTerminal, OpenAsRoot, Action::FolderProperties]);
         actions
     }
 }

@@ -328,6 +328,11 @@ impl FileManager {
             Action::SelectMatching => self.apply(Msg::StartSelectPattern),
             Action::InvertSelection => self.apply(Msg::InvertSelection),
             Action::Properties => self.apply(Msg::ShowProperties),
+            Action::FolderProperties => {
+                let current = self.tab().current.clone();
+                self.show_properties_of(&current);
+                Task::none()
+            }
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::Star => self.apply(Msg::Star(!self.selection_starred())),
             Action::NewTab => self.apply(Msg::OpenInNewTab),

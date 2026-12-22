@@ -172,3 +172,33 @@ fn several_files_get_the_toggled_bits_and_keep_their_own_others() {
     wait_for(&mut h, "both changed", |_| mode(&doc) == 0o664 && mode(&run) == 0o775);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_empty_space_menu_and_ctrl_i_without_a_selection_show_the_properties_of_the_folder() {
+    let dir = fixture("props-folder");
+    let mut h = harness(&dir);
+    h.send(Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    let actions = h.app().menu.as_ref().unwrap().actions.clone();
+    let at = actions
+        .iter()
+        .position(|a| *a == crate::menu::Action::FolderProperties)
+        .unwrap();
+    assert_eq!(at, actions.len() - 1, "the last entry, as in Nautilus");
+    h.send(Msg::MenuPick(at));
+    h.settle();
+    let name = dir.file_name().unwrap().to_string_lossy().into_owned();
+    let title =
+        |h: &zelazo::test::Harness<crate::model::FileManager>| h.app().properties.as_ref().map(|p| p.title.clone());
+    assert!(title(&h).is_some_and(|t| t.contains(&name)), "{:?}", title(&h));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::CloseProperties);
+    h.send(Msg::ShowProperties);
+    h.settle();
+    assert!(
+        title(&h).is_some_and(|t| t.contains(&name)),
+        "Ctrl+I with nothing selected"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

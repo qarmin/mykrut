@@ -230,6 +230,10 @@ impl FileManager {
         let tab = self.tab();
         let entries = tab.selected_entries();
         if entries.is_empty() {
+            if tab.search.is_none() && !tab.in_trash() {
+                let current = tab.current.clone();
+                self.show_properties_of(&current);
+            }
             return;
         }
         let props = Properties::for_entries(&entries, &self.inbox);
