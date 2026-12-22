@@ -7,6 +7,9 @@ use crate::{
     model::{FileManager, Msg},
 };
 
+/// Typed in a folder, these open the location field with the path started, like GTK file choosers and Nautilus.
+const PATH_STARTS: [char; 2] = ['/', '~'];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Behavior {
     /// A plain click opens an item (Nemo and cosmic-files option); Ctrl and Shift clicks still only select.
@@ -124,6 +127,11 @@ impl FileManager {
 
     /// A printable key pressed over the files.
     pub(crate) fn typed(&mut self, c: char) -> Task<Msg> {
+        let tab = self.tab();
+        if PATH_STARTS.contains(&c) && tab.search.is_none() && !tab.typing_ahead() {
+            let edit = self.apply(Msg::EditPath);
+            return Task::batch([edit, self.apply(Msg::PathEdited(c.to_string()))]);
+        }
         let in_collection = self.collection().is_some();
         if self.behavior.typing == Typing::FindName || in_collection {
             self.tab_mut().type_ahead(c);

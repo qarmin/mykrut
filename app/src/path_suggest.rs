@@ -88,6 +88,17 @@ fn read(text: &str, show_hidden: bool) -> Suggestions {
     }
 }
 
+/// `~` and `~/...` typed in the location field stand for the home folder, as in a shell.
+fn expand_home(typed: &str, home: Option<&std::path::Path>) -> String {
+    let trimmed = typed.trim();
+    match (trimmed.strip_prefix('~'), home) {
+        (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(SEPARATOR) => {
+            format!("{}{rest}", home.display())
+        }
+        _ => typed.to_owned(),
+    }
+}
+
 impl FileManager {
     /// The location text changed: suggestions for it are read in the background.
     pub(crate) fn path_edited(&mut self, text: String) -> Task<Msg> {
@@ -128,7 +139,10 @@ impl FileManager {
             .pick
             .filter(|_| suggest.text == self.tab().path_text)
             .and_then(|i| suggest.path(i))
-            .map_or_else(|| typed.to_owned(), |p| p.display().to_string())
+            .map_or_else(
+                || expand_home(typed, dirs::home_dir().as_deref()),
+                |p| p.display().to_string(),
+            )
     }
 
     /// The location field, with the suggestions under it while there are any.
@@ -210,7 +224,16 @@ fn suggestion_row(popup_key: &str, index: usize, name: &str, icon: &str, picked:
 
 #[cfg(test)]
 mod tests {
-    use super::{Suggestions, read};
+    use super::{Suggestions, expand_home, read};
+
+    #[test]
+    fn a_leading_tilde_is_the_home_folder() {
+        let home = std::path::Path::new("/home/u");
+        assert_eq!(expand_home("~", Some(home)), "/home/u");
+        assert_eq!(expand_home("~/Music ", Some(home)), "/home/u/Music");
+        assert_eq!(expand_home("~other", Some(home)), "~other");
+        assert_eq!(expand_home("/tmp/~", Some(home)), "/tmp/~");
+    }
 
     #[test]
     fn suggestions_are_the_matching_subfolders_with_their_parent() {

@@ -96,6 +96,13 @@ impl Tab {
         }
     }
 
+    /// A type-ahead name is being typed: the next key goes on with it.
+    pub fn typing_ahead(&self) -> bool {
+        self.type_ahead
+            .as_ref()
+            .is_some_and(|t| t.at.elapsed() < TYPEAHEAD_RESET)
+    }
+
     pub fn type_ahead(&mut self, c: char) {
         let now = Instant::now();
         let mut state = self

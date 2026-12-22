@@ -60,3 +60,19 @@ fn a_click_on_a_suggestion_opens_it_and_enter_without_a_choice_opens_the_typed_t
     assert!(h.app().error.is_some(), "the typed text names no folder");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_slash_typed_in_the_folder_opens_the_location_field_with_it() {
+    let dir = fixture("slash-location");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('/'), Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(h.app().tab().editing_path);
+    assert_eq!(h.app().tab().path_text, "/");
+    let rest = dir.join("sub").display().to_string().replacen('/', "", 1);
+    h.type_text(crate::pane_bar::PATH_FIELD, &rest).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().path_text, dir.join("sub").display().to_string());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
