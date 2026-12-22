@@ -411,6 +411,7 @@
 "Permissions set on {items}, {failed} could not be changed ({path}: {why})" = "Ustawiono uprawnienia: {items}, nie udało się zmienić: {failed} ({path}: {why})"
 "Permissions set to {mode}" = "Ustawiono uprawnienia {mode}"
 "Unmounted {device}" = "Odmontowano {device}"
+"Mounting {device}..." = "Montowanie {device}..."
 "Started {app}" = "Uruchomiono {app}"
 "Could not start {app}" = "Nie udało się uruchomić {app}"
 "Not a folder: {path}" = "To nie jest katalog: {path}"

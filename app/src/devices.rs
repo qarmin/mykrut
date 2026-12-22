@@ -320,6 +320,8 @@ impl FileManager {
                     self.start_dialog(Dialog::UnlockDevice { index, retry: false }, String::new());
                     return Task::none();
                 }
+                // a phone can take seconds to mount over MTP
+                self.status_note = Some(crate::i18n::trf("Mounting {device}...", &[("device", &device.name)]));
                 return Task::run(move || match mount_device(&device) {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
                     Err(e) => Msg::Finished(Err(e)),
@@ -339,6 +341,7 @@ impl FileManager {
                 self.start_dialog(Dialog::UnlockDevice { index, retry }, String::new());
             }
             Msg::DeviceMounted(path) => {
+                self.status_note = None;
                 return match path {
                     Some(p) => self.tab_mut().navigate(p, true),
                     None => Task::none(),

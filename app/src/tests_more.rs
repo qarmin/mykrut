@@ -351,3 +351,20 @@ fn an_unmounted_phone_is_drawn_with_the_phone_icon_and_without_unmount_or_eject(
     assert!(h.rect("eject-0").is_err(), "gvfs ejects nothing here");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn opening_an_unmounted_device_says_it_is_mounting_until_the_outcome() {
+    let dir = fixture("mounting-note");
+    let mut h = harness(&dir);
+    let phone = crate::phones::volume_device("Pixel 7", "mtp://Google_Pixel_7_1A2B3C/");
+    let disk = crate::devices::Device {
+        name: "Spare".into(),
+        ..crate::devices::Device::default()
+    };
+    h.send(Msg::DevicesListed(vec![disk, phone]));
+    h.send(Msg::OpenDevice(0));
+    assert!(h.app().status().contains("Mounting Spare..."), "{}", h.app().status());
+    wait_for(&mut h, "the outcome", |app| app.error.is_some());
+    assert_eq!(h.app().status_note, None, "no note left to come back after the error");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

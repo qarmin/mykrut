@@ -230,7 +230,11 @@ impl FileManager {
             Msg::Finished(result) => {
                 match result {
                     Ok(note) => self.status_note = Some(note),
-                    Err(e) => self.error = Some(e),
+                    Err(e) => {
+                        // a note like "Mounting ..." is over once its task failed
+                        self.status_note = None;
+                        self.error = Some(e);
+                    }
                 }
                 return self.reload_all();
             }
