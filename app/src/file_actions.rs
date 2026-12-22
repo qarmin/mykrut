@@ -165,7 +165,7 @@ impl FileManager {
             let rule = self.bulk.rule(&self.dialog_text);
             return Task::run(move || match crate::bulk::apply(&paths, &rule) {
                 Ok(ops) => Msg::Done {
-                    note: format!("Renamed {}", ops.len()),
+                    note: crate::i18n::trn(ops.len() as u64, "Renamed {n} item", "Renamed {n} items", &[]),
                     op: Some(UndoOp::Batch(ops)),
                 },
                 Err(e) => Msg::Finished(Err(e)),
@@ -273,7 +273,7 @@ impl FileManager {
                 }
             }
             Msg::Done {
-                note: format!("Extracted {}", ops.len()),
+                note: crate::i18n::trn(ops.len() as u64, "Extracted {n} item", "Extracted {n} items", &[]),
                 op: Some(UndoOp::Batch(ops)),
             }
         })

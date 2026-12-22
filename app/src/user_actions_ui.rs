@@ -66,9 +66,9 @@ impl FileManager {
             .command(&offered.paths, &self.tab().current)
             .is_some_and(|command| crate::spawn::run_command(command, &offered.label));
         self.status_note = Some(if started {
-            format!("Started {}", offered.label)
+            crate::i18n::trf("Started {app}", &[("app", &offered.label)])
         } else {
-            format!("Could not start {}", offered.label)
+            crate::i18n::trf("Could not start {app}", &[("app", &offered.label)])
         });
     }
 }

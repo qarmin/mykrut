@@ -126,15 +126,23 @@ impl Properties {
             } else {
                 Some(probe(&entry.path, entry.mime))
             };
-            (media_title, media_rows) =
-                media.map_or_else(|| (String::new(), Vec::new()), |m| (m.kind.label().to_owned(), m.rows));
+            (media_title, media_rows) = media.map_or_else(
+                || (String::new(), Vec::new()),
+                |m| {
+                    let rows = m
+                        .rows
+                        .into_iter()
+                        .map(|(key, value)| (crate::i18n::tr_owned(&key), value))
+                        .collect();
+                    (tr(m.kind.label()).to_owned(), rows)
+                },
+            );
         } else {
-            title = format!("{} items", entries.len());
+            title = crate::i18n::trn(entries.len() as u64, "{n} item", "{n} items", &[]);
             let files = entries.iter().filter(|e| !e.is_dir()).count();
-            rows.push((
-                tr("Contents").to_owned(),
-                format!("{} folders, {files} files", entries.len() - files),
-            ));
+            let folders = crate::i18n::trn((entries.len() - files) as u64, "{n} folder", "{n} folders", &[]);
+            let files = crate::i18n::trn(files as u64, "{n} file", "{n} files", &[]);
+            rows.push((tr("Contents").to_owned(), format!("{folders}, {files}")));
             media_title = String::new();
             media_rows = Vec::new();
         }
@@ -265,7 +273,10 @@ impl FileManager {
                     ([(path, mode)], _) => {
                         let (path, mode) = (path.clone(), *mode);
                         Task::run(move || match mykrut_core::set_permissions(&path, mode) {
-                            Ok(()) => Msg::Finished(Ok(format!("Permissions set to {:03o}", mode & 0o777))),
+                            Ok(()) => Msg::Finished(Ok(crate::i18n::trf(
+                                "Permissions set to {mode}",
+                                &[("mode", &format!("{:03o}", mode & 0o777))],
+                            ))),
                             Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
                         })
                     }

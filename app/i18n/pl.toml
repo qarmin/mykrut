@@ -318,7 +318,6 @@
 "Press keys..." = "Naciśnij klawisze..."
 "Press the new keys; Escape cancels" = "Naciśnij nowe klawisze; Escape anuluje"
 "Redone" = "Ponowiono"
-"Removed 1 file from the recent files" = "Usunięto 1 plik z ostatnich plików"
 "Renamed" = "Zmieniono nazwę"
 "Reset" = "Przywróć domyślne"
 "Resize column" = "Zmień szerokość kolumny"
@@ -340,6 +339,52 @@
 "{what} to {folder}" = "{what} do {folder}"
 "{done} of {total} files, {bytes_done} of {bytes_total}" = "{done} z {total} plików, {bytes_done} z {bytes_total}"
 
+"Permissions set on {items}" = "Ustawiono uprawnienia: {items}"
+"Permissions set on {items}, {failed} could not be changed ({path}: {why})" = "Ustawiono uprawnienia: {items}, nie udało się zmienić: {failed} ({path}: {why})"
+"Permissions set to {mode}" = "Ustawiono uprawnienia {mode}"
+"Unmounted {device}" = "Odmontowano {device}"
+"Started {app}" = "Uruchomiono {app}"
+"Could not start {app}" = "Nie udało się uruchomić {app}"
+"Not a folder: {path}" = "To nie jest katalog: {path}"
+"Could not start the application: {error}" = "Nie udało się uruchomić aplikacji: {error}"
+"Could not save the default application: {error}" = "Nie udało się zapisać domyślnej aplikacji: {error}"
+"{app} opens {mime} files now" = "{app} otwiera teraz pliki {mime}"
+"{app} opens {mime} files" = "{app} otwiera pliki {mime}"
+"No default application for {mime}" = "Brak domyślnej aplikacji dla {mime}"
+"Bookmarked {name}" = "Dodano zakładkę {name}"
+"Could not change the recent files: {error}" = "Nie udało się zmienić ostatnich plików: {error}"
+"Connecting to {server}..." = "Łączenie z {server}..."
+"Mounted, but no folder found for {uri}" = "Zamontowano, ale nie znaleziono katalogu dla {uri}"
+"Could not save the starred files: {error}" = "Nie udało się zapisać plików z gwiazdką: {error}"
+
+"Image" = "Obraz"
+"Audio" = "Dźwięk"
+"Video" = "Wideo"
+"Dimensions" = "Wymiary"
+"Camera make" = "Producent aparatu"
+"Camera model" = "Model aparatu"
+"Lens" = "Obiektyw"
+"Taken" = "Data wykonania"
+"Exposure" = "Czas naświetlania"
+"Aperture" = "Przysłona"
+"ISO" = "ISO"
+"Focal length" = "Ogniskowa"
+"Orientation" = "Orientacja"
+"Software" = "Oprogramowanie"
+"Length" = "Długość"
+"Bitrate" = "Przepływność"
+"Sample rate" = "Częstotliwość próbkowania"
+"Channels" = "Kanały"
+"Title" = "Tytuł"
+"Artist" = "Wykonawca"
+"Album" = "Album"
+"Genre" = "Gatunek"
+
+"{size} in {files}, {folders} (counting...)" = "{size} w: {files}, {folders} (liczenie...)"
+"{size} in {files}, {folders}" = "{size} w: {files}, {folders}"
+"counting..." = "liczenie..."
+"{free} free of {total}" = "Wolne: {free} z {total}"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
@@ -354,3 +399,14 @@
 "Starred {n} item" = ["Oznaczono gwiazdką {n} element", "Oznaczono gwiazdką {n} elementy", "Oznaczono gwiazdką {n} elementów"]
 "Unstarred {n} item" = ["Usunięto gwiazdkę z {n} elementu", "Usunięto gwiazdkę z {n} elementów", "Usunięto gwiazdkę z {n} elementów"]
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
+"Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
+"Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]
+"Cut {n} item" = ["Wycięto {n} element", "Wycięto {n} elementy", "Wycięto {n} elementów"]
+"Renamed {n} item" = ["Zmieniono nazwę {n} elementu", "Zmieniono nazwy {n} elementów", "Zmieniono nazwy {n} elementów"]
+"Extracted {n} item" = ["Rozpakowano {n} element", "Rozpakowano {n} elementy", "Rozpakowano {n} elementów"]
+"Moved {n} item into a new folder" = ["Przeniesiono {n} element do nowego katalogu", "Przeniesiono {n} elementy do nowego katalogu", "Przeniesiono {n} elementów do nowego katalogu"]
+"Created {n} link" = ["Utworzono {n} dowiązanie", "Utworzono {n} dowiązania", "Utworzono {n} dowiązań"]
+"Removed {n} file from the recent files" = ["Usunięto {n} plik z ostatnich plików", "Usunięto {n} pliki z ostatnich plików", "Usunięto {n} plików z ostatnich plików"]
+"Copy {n} item to" = ["Kopiuj {n} element do", "Kopiuj {n} elementy do", "Kopiuj {n} elementów do"]
+"Move {n} item to" = ["Przenieś {n} element do", "Przenieś {n} elementy do", "Przenieś {n} elementów do"]
+"Extract {n} archive to" = ["Rozpakuj {n} archiwum do", "Rozpakuj {n} archiwa do", "Rozpakuj {n} archiwów do"]

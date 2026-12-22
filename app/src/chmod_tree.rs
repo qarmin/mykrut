@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::i18n::{trf, trn};
+
 /// The execute bits of owner, group and others.
 const EXECUTE_BITS: u32 = 0o111;
 
@@ -20,20 +22,18 @@ impl Outcome {
     }
 
     pub fn message(&self) -> Result<String, String> {
-        let items = |n: usize| {
-            if n == 1 {
-                "1 item".to_owned()
-            } else {
-                format!("{n} items")
-            }
-        };
+        let items = |n: usize| trn(n as u64, "{n} item", "{n} items", &[]);
+        let changed = items(self.changed);
         match &self.first_failure {
-            None => Ok(format!("Permissions set on {}", items(self.changed))),
-            Some((path, why)) => Err(format!(
-                "Permissions set on {}, {} could not be changed ({}: {why})",
-                items(self.changed),
-                items(self.failed),
-                path.display()
+            None => Ok(trf("Permissions set on {items}", &[("items", &changed)])),
+            Some((path, why)) => Err(trf(
+                "Permissions set on {items}, {failed} could not be changed ({path}: {why})",
+                &[
+                    ("items", &changed),
+                    ("failed", &items(self.failed)),
+                    ("path", &path.display().to_string()),
+                    ("why", why),
+                ],
             )),
         }
     }

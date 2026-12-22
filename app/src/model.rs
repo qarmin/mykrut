@@ -278,7 +278,10 @@ impl FileManager {
                 if path.is_dir() {
                     return self.tab_mut().navigate(path, true);
                 }
-                self.error = Some(format!("Not a folder: {}", path.display()));
+                self.error = Some(crate::i18n::trf(
+                    "Not a folder: {path}",
+                    &[("path", &path.display().to_string())],
+                ));
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),

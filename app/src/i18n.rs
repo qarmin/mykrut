@@ -173,6 +173,13 @@ pub fn tr(english: &'static str) -> &'static str {
         .map_or(english, String::as_str)
 }
 
+/// `tr` for a key known only at run time (labels coming from the core crate).
+pub fn tr_owned(english: &str) -> String {
+    catalog(current())
+        .and_then(|catalog| catalog.text.get(english))
+        .map_or_else(|| english.to_owned(), String::clone)
+}
+
 fn fill(mut text: String, args: &[(&str, &str)]) -> String {
     for (name, value) in args {
         text = text.replace(&format!("{{{name}}}"), value);

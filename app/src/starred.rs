@@ -113,7 +113,10 @@ impl FileManager {
             return Task::none();
         }
         if let Err(e) = save(&self.starred) {
-            self.status_note = Some(format!("Could not save the starred files: {e}"));
+            self.status_note = Some(crate::i18n::trf(
+                "Could not save the starred files: {error}",
+                &[("error", &e.to_string())],
+            ));
             return Task::none();
         }
         if !star && self.collection() == Some(Collection::Starred) {

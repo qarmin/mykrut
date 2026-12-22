@@ -118,7 +118,10 @@ impl FileManager {
                 let Some(exec) = exec else { return Task::none() };
                 if let Err(e) = default_app::launch(&exec, &state.paths) {
                     warn!(error = %e, "open with failed");
-                    self.error = Some(format!("Could not start the application: {e:#}"));
+                    self.error = Some(crate::i18n::trf(
+                        "Could not start the application: {error}",
+                        &[("error", &format!("{e:#}"))],
+                    ));
                     return Task::none();
                 }
                 if !command.is_empty() {
@@ -133,7 +136,10 @@ impl FileManager {
                     _ => Ok(()),
                 };
                 if let Err(e) = saved {
-                    self.error = Some(format!("Could not save the default application: {e:#}"));
+                    self.error = Some(crate::i18n::trf(
+                        "Could not save the default application: {error}",
+                        &[("error", &format!("{e:#}"))],
+                    ));
                 }
             }
             _ => {}

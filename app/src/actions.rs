@@ -8,7 +8,12 @@ use crate::{
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
     Task::run(|| match mykrut_core::trash_io::empty_trash() {
-        Ok(n) => Msg::Finished(Ok(format!("Trash emptied ({n} items)"))),
+        Ok(n) => Msg::Finished(Ok(crate::i18n::trn(
+            n as u64,
+            "Trash emptied ({n} item)",
+            "Trash emptied ({n} items)",
+            &[],
+        ))),
         Err(e) => Msg::Finished(Err(format!("{e:#}"))),
     })
 }
@@ -19,11 +24,12 @@ impl FileManager {
         if paths.is_empty() {
             return Task::none();
         }
-        self.status_note = Some(format!(
-            "{} {} item(s)",
-            if op == Op::Copy { "Copied" } else { "Cut" },
-            paths.len()
-        ));
+        let (one, other) = if op == Op::Copy {
+            ("Copied {n} item", "Copied {n} items")
+        } else {
+            ("Cut {n} item", "Cut {n} items")
+        };
+        self.status_note = Some(crate::i18n::trn(paths.len() as u64, one, other, &[]));
         self.clipboard = Some(ClipboardJob {
             paths: paths.clone(),
             op,

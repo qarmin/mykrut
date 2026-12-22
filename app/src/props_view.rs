@@ -107,20 +107,20 @@ impl FileManager {
     fn general_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
         let mut body = lines(cx, "prop", &props.rows);
         if let Some(c) = props.counts {
-            let suffix = if props.counting { " (counting...)" } else { "" };
-            body.push(line(
-                cx,
-                "prop-total",
-                tr("Total size"),
-                &format!(
-                    "{} in {} files, {} folders{suffix}",
-                    human_size(c.bytes),
-                    c.files,
-                    c.folders
-                ),
-            ));
+            let files = crate::i18n::trn(c.files, "{n} file", "{n} files", &[]);
+            let folders = crate::i18n::trn(c.folders, "{n} folder", "{n} folders", &[]);
+            let template = if props.counting {
+                "{size} in {files}, {folders} (counting...)"
+            } else {
+                "{size} in {files}, {folders}"
+            };
+            let total = crate::i18n::trf(
+                template,
+                &[("size", &human_size(c.bytes)), ("files", &files), ("folders", &folders)],
+            );
+            body.push(line(cx, "prop-total", tr("Total size"), &total));
         } else if props.counting {
-            body.push(line(cx, "prop-total", tr("Total size"), "counting..."));
+            body.push(line(cx, "prop-total", tr("Total size"), tr("counting...")));
         }
         body
     }
@@ -201,8 +201,8 @@ impl FileManager {
                     .on_pointer_down(move |_| Msg::Props(PropsMsg::App(i)))
             });
         let current = apps.default_name().map_or_else(
-            || format!("No default application for {mime}"),
-            |name| format!("{name} opens {mime} files"),
+            || crate::i18n::trf("No default application for {mime}", &[("mime", mime)]),
+            |name| crate::i18n::trf("{app} opens {mime} files", &[("app", name), ("mime", mime)]),
         );
         let can_set = file.mime.is_some() && apps.chosen.is_some() && !apps.chosen_is_default();
         vec![

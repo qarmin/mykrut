@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use mykrut_core::copy_progress::Op;
 use zelazo::{
     app::{Element, Key, Space, ViewCx},
     ir::{
@@ -64,13 +65,12 @@ impl FileManager {
 
     pub(crate) fn folder_pick_dialog(&self, cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {
         let count = pick.paths.len();
-        let things = match (pick.goal, count) {
-            (PickGoal::Extract, 1) => "archive",
-            (PickGoal::Extract, _) => "archives",
-            (_, 1) => "item",
-            _ => "items",
+        let (one, other) = match pick.goal {
+            PickGoal::Transfer(Op::Copy) => ("Copy {n} item to", "Copy {n} items to"),
+            PickGoal::Transfer(Op::Move) => ("Move {n} item to", "Move {n} items to"),
+            PickGoal::Extract => ("Extract {n} archive to", "Extract {n} archives to"),
         };
-        let title = format!("{} {count} {things} to", goal_verb(pick.goal));
+        let title = crate::i18n::trn(count as u64, one, other, &[]);
         let has_parent = pick.dir.parent().is_some_and(|p| !crate::mock::outside_sandbox(p));
         let up = button(cx, "pick-up", tr("Up"))
             .secondary()

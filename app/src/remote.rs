@@ -167,7 +167,10 @@ impl FileManager {
                     return self.tab_mut().navigate(local, true);
                 }
                 self.tab_mut().editing_path = false;
-                self.status_note = Some(format!("Connecting to {}...", display_authority(&uri)));
+                self.status_note = Some(crate::i18n::trf(
+                    "Connecting to {server}...",
+                    &[("server", &display_authority(&uri))],
+                ));
                 return Self::mount_task(uri, None);
             }
             Msg::RemoteMountDone { uri, anonymous, result } => {
@@ -177,7 +180,12 @@ impl FileManager {
                 }
                 match (result, resolve_mounted(&uri)) {
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
-                    (Ok(()), None) => self.error = Some(format!("Mounted, but no folder found for {uri}")),
+                    (Ok(()), None) => {
+                        self.error = Some(crate::i18n::trf(
+                            "Mounted, but no folder found for {uri}",
+                            &[("uri", &uri)],
+                        ))
+                    }
                     (Err(e), _) if e == GIO_MISSING => self.error = Some(e),
                     (Err(_), _) if anonymous => {
                         self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new());

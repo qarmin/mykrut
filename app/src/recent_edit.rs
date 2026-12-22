@@ -52,7 +52,10 @@ impl FileManager {
         let forgotten = match done {
             Ok(forgotten) => forgotten,
             Err(e) => {
-                self.status_note = Some(format!("Could not change the recent files: {e}"));
+                self.status_note = Some(crate::i18n::trf(
+                    "Could not change the recent files: {error}",
+                    &[("error", &e)],
+                ));
                 return;
             }
         };
@@ -68,8 +71,12 @@ impl FileManager {
         tab.selected.clear();
         tab.rebuild(shown);
         self.status_note = Some(match forgotten.map(|p| p.len()) {
-            Some(1) => tr("Removed 1 file from the recent files").to_owned(),
-            Some(n) => format!("Removed {n} files from the recent files"),
+            Some(n) => crate::i18n::trn(
+                n as u64,
+                "Removed {n} file from the recent files",
+                "Removed {n} files from the recent files",
+                &[],
+            ),
             None => tr("Cleared the recent files").to_owned(),
         });
     }

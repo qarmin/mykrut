@@ -46,10 +46,7 @@ impl FileManager {
             }
             match make_links(&targets, &dir) {
                 Ok(made) => Msg::Done {
-                    note: match made.len() {
-                        1 => "Created 1 link".to_owned(),
-                        n => format!("Created {n} links"),
-                    },
+                    note: crate::i18n::trn(made.len() as u64, "Created {n} link", "Created {n} links", &[]),
                     op: Some(UndoOp::Batch(
                         made.into_iter().map(|path| UndoOp::Create { path }).collect(),
                     )),

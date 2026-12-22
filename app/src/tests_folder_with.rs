@@ -40,7 +40,7 @@ fn new_folder_with_selection_moves_the_items_into_a_folder_named_after_them() {
     assert!(dir.join("trip/trip-02.jpg").exists());
     let selected = h.app().tab().selected_paths();
     assert_eq!(selected, vec![dir.join("trip")], "the new folder is selected");
-    assert_eq!(h.app().status_note.as_deref(), Some("Moved 2 into a new folder"));
+    assert_eq!(h.app().status_note.as_deref(), Some("Moved 2 items into a new folder"));
     fs::remove_dir_all(&dir).unwrap();
 }
 

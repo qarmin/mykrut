@@ -421,9 +421,9 @@ impl FileManager {
         let selected = self.tab().selected_paths();
         let name = mykrut_core::scripts::label(script);
         self.status_note = Some(if crate::spawn::run_script(script, &selected, &self.tab().current) {
-            format!("Started {name}")
+            trf("Started {app}", &[("app", &name)])
         } else {
-            format!("Could not start {name}")
+            trf("Could not start {app}", &[("app", &name)])
         });
     }
 

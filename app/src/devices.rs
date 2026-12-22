@@ -296,7 +296,7 @@ impl FileManager {
                     return Task::none();
                 };
                 return Task::run(move || match unmount_device(&device) {
-                    Ok(()) => Msg::Finished(Ok(format!("Unmounted {}", device.name))),
+                    Ok(()) => Msg::Finished(Ok(crate::i18n::trf("Unmounted {device}", &[("device", &device.name)]))),
                     Err(e) => Msg::Finished(Err(e)),
                 });
             }

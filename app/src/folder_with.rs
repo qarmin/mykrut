@@ -60,7 +60,12 @@ impl FileManager {
                 .sum(),
             _ => 0,
         };
-        self.status_note = Some(format!("Moved {count} into a new folder"));
+        self.status_note = Some(crate::i18n::trn(
+            count as u64,
+            "Moved {n} item into a new folder",
+            "Moved {n} items into a new folder",
+            &[],
+        ));
         self.record(op);
         self.tab_mut().locate = Some(folder);
         self.reload_all()

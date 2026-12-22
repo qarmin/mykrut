@@ -340,7 +340,7 @@ impl FileManager {
             .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned());
         self.bookmarks.upsert(&name, target);
         self.save_bookmarks();
-        self.status_note = Some(format!("Bookmarked {name}"));
+        self.status_note = Some(crate::i18n::trf("Bookmarked {name}", &[("name", &name)]));
     }
 
     pub(crate) fn save_bookmarks(&self) {

@@ -272,10 +272,18 @@ impl FileManager {
                 };
                 match default_app::set_default(&mime, &id) {
                     Ok(()) => {
-                        self.status_note = Some(format!("{name} opens {mime} files now"));
+                        self.status_note = Some(crate::i18n::trf(
+                            "{app} opens {mime} files now",
+                            &[("app", &name), ("mime", &mime)],
+                        ));
                         apps.default_id = Some(id);
                     }
-                    Err(e) => self.error = Some(format!("Could not save the default application: {e}")),
+                    Err(e) => {
+                        self.error = Some(crate::i18n::trf(
+                            "Could not save the default application: {error}",
+                            &[("error", &e.to_string())],
+                        ))
+                    }
                 }
             }
         }

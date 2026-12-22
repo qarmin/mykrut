@@ -38,3 +38,27 @@ fn picking_polish_in_the_settings_translates_menus_and_places_at_once() {
     assert_eq!(h.text("place-0").as_deref(), Some("Home"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn status_notes_and_properties_use_the_plural_forms_of_polish() {
+    let dir = fixture("i18n-notes");
+    fs::write(dir.join("b.txt"), b"bye").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SetLanguage(LanguageChoice::Fixed(Language::Polish)));
+    h.send(Msg::SelectAll);
+    h.send(Msg::Copy);
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("Skopiowano 3 elementy"));
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let props = h.app().properties.as_ref().unwrap();
+    assert_eq!(props.title, "3 elementy");
+    assert_eq!(props.rows.first().map(|(_, v)| v.as_str()), Some("1 katalog, 2 pliki"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::SetLanguage(LanguageChoice::System));
+    h.send(Msg::Copy);
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("Copied 3 items"));
+    fs::remove_dir_all(&dir).unwrap();
+}

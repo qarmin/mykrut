@@ -408,7 +408,10 @@ impl FileManager {
 
     fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {
         let free = self.tab().free_space.map_or_else(String::new, |d| {
-            format!("{} free of {}", human_size(d.free), human_size(d.total))
+            crate::i18n::trf(
+                "{free} free of {total}",
+                &[("free", &human_size(d.free)), ("total", &human_size(d.total))],
+            )
         });
         let free = muted("status-free", free);
         row(
