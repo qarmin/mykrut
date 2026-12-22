@@ -75,12 +75,18 @@ pub enum Action {
     RunScript(u8),
     /// The action at this index of `MenuState::user_actions`.
     RunUserAction(u8),
+    /// The application at this index of `MenuState::apps`.
+    OpenWithApp(u8),
+    /// The Open with dialog, at the end of the Open with submenu.
+    OtherApplication,
     /// Opens a submenu instead of acting.
     Group(Group),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
+    /// The applications that declare the type of the selection, then "Other application...".
+    OpenWith,
     SortBy,
     /// One entry per template of the templates folder (Nautilus "New Document").
     NewDocument,
@@ -90,6 +96,10 @@ pub enum Group {
 impl Group {
     pub fn children(self, menu: &MenuState) -> Vec<Action> {
         match self {
+            Self::OpenWith => (0..menu.apps.len())
+                .map(|i| Action::OpenWithApp(i as u8))
+                .chain([Action::OtherApplication])
+                .collect(),
             Self::SortBy => SortKey::MENU.map(Action::SortBy).to_vec(),
             Self::NewDocument => (0..menu.templates.len())
                 .map(|i| Action::NewFromTemplate(i as u8))
@@ -100,6 +110,7 @@ impl Group {
 
     fn label(self) -> &'static str {
         match self {
+            Self::OpenWith => tr("Open with"),
             Self::SortBy => tr("Sort by"),
             Self::NewDocument => tr("New document"),
             Self::Scripts => tr("Scripts"),
@@ -125,6 +136,12 @@ impl Action {
                 |name| trf("Open with {app}", &[("app", name)]),
             )),
             Self::OpenWith => MenuItem::new(tr("Open with...")),
+            Self::OpenWithApp(index) => MenuItem::new(
+                menu.apps
+                    .get(usize::from(index))
+                    .map_or_else(String::new, |app| app.name.clone()),
+            ),
+            Self::OtherApplication => MenuItem::new(tr("Other application...")).divided(),
             Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
             Self::Trash => MenuItem::new(tr("Move to trash")).shortcut("Del").destructive(),
             Self::Copy => MenuItem::new(tr("Copy")).shortcut("Ctrl+C").divided(),
@@ -211,7 +228,7 @@ impl Action {
                 let item = MenuItem::new(group.label()).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),
-                    Group::NewDocument => item,
+                    Group::NewDocument | Group::OpenWith => item,
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),

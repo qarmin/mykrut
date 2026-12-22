@@ -359,4 +359,25 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![group])));
         },
     },
+    Screen {
+        id: id::OPEN_WITH_SUBMENU,
+        about: "the item menu of a text file with its Open with submenu: the applications of the type, then Other application",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            let Some(row) = h.app().tab().entries().position(|e| e.name() == "notes.txt") else {
+                return;
+            };
+            h.send(Msg::OpenMenu(320.0, 120.0, Some(row)));
+            let group = crate::menu::Action::Group(crate::menu::Group::OpenWith);
+            let Some(at) = h
+                .app()
+                .menu
+                .as_ref()
+                .and_then(|m| m.actions.iter().position(|a| *a == group))
+            else {
+                return;
+            };
+            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at])));
+        },
+    },
 ];

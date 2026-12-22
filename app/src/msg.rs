@@ -352,6 +352,8 @@ pub struct MenuState {
     pub templates: Vec<std::path::PathBuf>,
     /// Scripts offered by the `RunScript` entries, by index.
     pub scripts: Vec<std::path::PathBuf>,
+    /// Applications offered by the `OpenWithApp` entries, by index.
+    pub apps: Vec<crate::default_app::DesktopApp>,
     /// The open submenus, as `MenuInput::Open` gave them.
     pub open: Vec<usize>,
 }

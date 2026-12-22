@@ -49,6 +49,7 @@ pub mod id {
     pub const DEVICES: &str = "devices";
     pub const CONTEXT_MENU: &str = "context-menu";
     pub const SORT_SUBMENU: &str = "sort-submenu";
+    pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
     pub const NEW_FOLDER: &str = "new-folder";
     pub const SELECT_PATTERN: &str = "select-pattern";
     pub const RECENT: &str = "recent";

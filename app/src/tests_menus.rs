@@ -1,5 +1,7 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
+use zelazo::widgets::MenuInput;
+
 use crate::{
     menu::Action,
     model::Msg,
@@ -133,4 +135,62 @@ fn shortcuts_of_the_user_come_before_the_built_in_ones_and_show_in_the_menu_bar(
     let tree = h.tree().unwrap();
     assert!(format!("{tree:?}").contains("Ctrl+N"));
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_open_with_submenu_lists_the_applications_of_the_type_and_starts_one() {
+    let dir = scratch("open-with-submenu");
+    fs::write(dir.join("doc.rtf"), b"x").unwrap();
+    fs::create_dir(dir.join("folder")).unwrap();
+    let mut h = harness_with(&dir, |_| {});
+    // After the harness: it points XDG_DATA_HOME into the test folder.
+    let apps = dirs::data_local_dir().unwrap().join("applications");
+    fs::create_dir_all(&apps).unwrap();
+    let id = format!("mykrut-test-menu-rtf-{}.desktop", std::process::id());
+    let copy = dir.join("launched.rtf");
+    fs::write(
+        apps.join(&id),
+        format!(
+            "[Desktop Entry]\nType=Application\nName=Rtf Copier\nExec=cp %f {}\nMimeType=application/rtf;\n",
+            copy.display()
+        ),
+    )
+    .unwrap();
+    let row = h.app().tab().entries().position(|e| e.name() == "doc.rtf").unwrap();
+    h.send(Msg::OpenMenu(300.0, 100.0, Some(row)));
+    h.settle();
+    let menu = h.app().menu.as_ref().unwrap();
+    let group = Action::Group(crate::menu::Group::OpenWith);
+    let at = menu
+        .actions
+        .iter()
+        .position(|a| *a == group)
+        .unwrap_or_else(|| panic!("{:?}", menu.actions));
+    assert!(!menu.actions.contains(&Action::OpenWith));
+    let app = menu.apps.iter().position(|a| a.id == id).unwrap();
+    let children = crate::menu::Group::OpenWith.children(menu);
+    assert_eq!(children.last(), Some(&Action::OtherApplication));
+    h.send(Msg::Menu(MenuInput::Open(vec![at])));
+    h.settle();
+    let key = format!("context-menu-item-{at}-{app}");
+    assert_eq!(h.text(key.as_str()).as_deref(), Some("Rtf Copier"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::Menu(MenuInput::Pick(vec![at, app])));
+    h.settle();
+    assert!(h.app().menu.is_none());
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !copy.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(copy.exists(), "the application ran on the file");
+
+    let folder = h.app().tab().entries().position(|e| e.name() == "folder").unwrap();
+    h.send(Msg::OpenMenu(300.0, 100.0, Some(folder)));
+    let menu = h.app().menu.as_ref().unwrap();
+    assert!(
+        menu.actions.contains(&Action::OpenWith),
+        "a folder keeps the dialog entry"
+    );
+    fs::remove_file(apps.join(&id)).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
 }

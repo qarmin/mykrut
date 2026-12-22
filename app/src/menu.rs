@@ -17,6 +17,8 @@ use crate::{
 /// A templates or scripts folder longer than this is cut, so its submenu stays within the window.
 const MAX_TEMPLATES: usize = 20;
 const MAX_SCRIPTS: usize = 20;
+/// Applications listed in the Open with submenu; the rest are in the dialog behind "Other application...".
+const MAX_APPS: usize = 12;
 const NOT_IN_COLLECTION: [Action; 9] = [
     Action::Paste,
     Action::PasteInto,
@@ -118,6 +120,12 @@ impl FileManager {
                 }
                 Task::none()
             }
+            (Action::OpenWithApp(i), _) => {
+                if let Some(app) = menu.apps.get(usize::from(i)) {
+                    self.open_with_app(app);
+                }
+                Task::none()
+            }
             (Action::RunScript(i), _) => {
                 if let Some(script) = menu.scripts.get(usize::from(i)) {
                     self.run_script(script);
@@ -173,6 +181,15 @@ impl FileManager {
         ) {
             actions.insert(at, Action::Group(Group::Scripts));
         }
+        let apps = match row {
+            Some(_) => Self::apps_for_selection(&selected),
+            None => Vec::new(),
+        };
+        if !apps.is_empty()
+            && let Some(entry) = actions.iter_mut().find(|a| **a == Action::OpenWith)
+        {
+            *entry = Action::Group(Group::OpenWith);
+        }
         let user_actions = self.applicable_user_actions(row.is_some());
         let anchor = if row.is_some() {
             Action::Properties
@@ -210,8 +227,37 @@ impl FileManager {
             templates,
             scripts,
             user_actions,
+            apps,
             open: Vec::new(),
         });
+    }
+
+    /// The applications that declare the type every selected file shares; none for folders or mixed types.
+    fn apps_for_selection(selected: &[&mykrut_core::FileEntry]) -> Vec<crate::default_app::DesktopApp> {
+        let mut mimes = selected
+            .iter()
+            .map(|e| (!e.is_dir()).then(|| crate::default_app::mime_for(&e.path)).flatten());
+        let Some(Some(mime)) = mimes.next() else {
+            return Vec::new();
+        };
+        if !mimes.all(|other| other.as_ref() == Some(&mime)) {
+            return Vec::new();
+        }
+        crate::default_app::apps_for_mime(Some(&mime))
+            .into_iter()
+            .filter(|app| app.recommended)
+            .take(MAX_APPS)
+            .collect()
+    }
+
+    fn open_with_app(&mut self, app: &crate::default_app::DesktopApp) {
+        let paths = self.tab().selected_paths();
+        if let Err(e) = crate::default_app::launch(&app.exec, &paths) {
+            self.error = Some(trf(
+                "Could not start the application: {error}",
+                &[("error", &format!("{e:#}"))],
+            ));
+        }
     }
 
     fn run_script(&mut self, script: &std::path::Path) {
@@ -247,7 +293,7 @@ impl FileManager {
     pub(crate) fn run_action(&mut self, action: Action) -> Task<Msg> {
         match action {
             Action::Open => self.open_selected(),
-            Action::OpenWith => self.apply(Msg::ShowOpenWith),
+            Action::OpenWith | Action::OtherApplication => self.apply(Msg::ShowOpenWith),
             Action::OpenLocation => self.apply(Msg::OpenLocation),
             Action::Rename => self.apply(Msg::StartRename),
             Action::Trash => self.trash_selected(),
@@ -301,6 +347,7 @@ impl FileManager {
             | Action::NewFromTemplate(_)
             | Action::RunScript(_)
             | Action::RunUserAction(_)
+            | Action::OpenWithApp(_)
             | Action::Group(_) => Task::none(),
         }
     }
@@ -331,6 +378,7 @@ mod tests {
             templates,
             scripts: vec!["/s/Resize images.sh".into()],
             user_actions: Vec::new(),
+            apps: Vec::new(),
             open: Vec::new(),
         };
         action.item(&ctx, &menu).label
