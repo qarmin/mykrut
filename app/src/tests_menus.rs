@@ -285,5 +285,11 @@ fn the_help_menu_shows_the_shortcuts_and_the_about_dialog() {
     h.settle();
     assert!(h.app().settings_open);
     assert_eq!(h.app().settings_page, crate::settings_ui::SettingsPage::Shortcuts);
+    h.send(Msg::CloseSettings);
+    h.settle();
+    h.press_key(zelazo::app::Key::Char('?'), zelazo::app::Modifiers::CTRL)
+        .unwrap();
+    h.settle();
+    assert!(h.app().settings_open, "Ctrl+? as in Nautilus");
     std::fs::remove_dir_all(&dir).unwrap();
 }
