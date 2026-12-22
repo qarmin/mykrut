@@ -1,7 +1,7 @@
 use mykrut_core::ThumbSize;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Dimension, FlexDirection, LayoutStyle, Size},
+    ir::{Dimension, FlexDirection, LayoutStyle, Size, Style, Token, tokens::typography},
     theme::Theme,
     widgets::{
         DropdownState, button, checkbox, dialog_with_width, dropdown, label, muted, radio_group, row, slider, tabs,
@@ -21,6 +21,14 @@ use crate::{
     script_prompt::ScriptAction,
     theme_mode::ThemeMode,
 };
+
+/// The title of a group of settings, in the strong type so the options under it read as its children.
+fn section_title(key: &str, text: &str) -> Element<Msg> {
+    label(key, text.to_owned()).style(Style {
+        typography: Some(Token::new(typography::STRONG)),
+        ..Style::default()
+    })
+}
 
 const THUMB_SIZES: [ThumbSize; 4] = [
     ThumbSize::Normal,
@@ -234,14 +242,14 @@ impl FileManager {
         .horizontal()
         .on_select(move |i| Msg::SetLanguage(choices.get(i).copied().unwrap_or_default()));
         vec![
-            label("set-language-title", tr("Language")),
+            section_title("set-language-title", tr("Language")),
             language,
-            label("set-theme-title", tr("Theme")),
+            section_title("set-theme-title", tr("Theme")),
             theme,
             accent,
-            label("set-icons-title", tr("File icons")),
+            section_title("set-icons-title", tr("File icons")),
             icons,
-            label("set-window-title", tr("Window")),
+            section_title("set-window-title", tr("Window")),
             checkbox(cx, "set-menu-bar", tr("Show the menu bar"), self.show_menu_bar).on_toggle(Msg::SetMenuBar),
         ]
     }
@@ -273,7 +281,7 @@ impl FileManager {
             .map(|(key, part)| row(cx, key, Space::Md, part.iter().map(|c| column(*c))));
         let [columns, more_columns] = columns;
         vec![
-            label("set-files-title", tr("Files")),
+            section_title("set-files-title", tr("Files")),
             checkbox(cx, "set-hidden", tr("Show hidden files"), self.show_hidden).on_toggle(Msg::ShowHidden),
             checkbox(
                 cx,
@@ -289,12 +297,12 @@ impl FileManager {
                 self.behavior.expandable,
             )
             .on_toggle(Msg::SetExpandable),
-            label("set-col-title", tr("List columns")),
+            section_title("set-col-title", tr("List columns")),
             columns,
             more_columns,
-            label("set-item-title", tr("Grid item size")),
+            section_title("set-item-title", tr("Grid item size")),
             item,
-            label("set-caption-title", tr("Captions in the grid")),
+            section_title("set-caption-title", tr("Captions in the grid")),
             dropdown(
                 cx,
                 "set-grid-caption",
@@ -308,7 +316,7 @@ impl FileManager {
                 CAPTION_WIDTH,
                 Msg::GridCaptionMenu,
             ),
-            label("set-date-title", tr("Dates in the list")),
+            section_title("set-date-title", tr("Dates in the list")),
             radio_group(
                 cx,
                 "set-date-format",
@@ -318,7 +326,7 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetDateFormat(DateFormat::ALL.get(i).copied().unwrap_or_default())),
-            label("set-thumb-title", tr("Thumbnail size (px)")),
+            section_title("set-thumb-title", tr("Thumbnail size (px)")),
             thumbs,
             muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),
         ]
@@ -335,7 +343,7 @@ impl FileManager {
         .horizontal()
         .on_select(|i| Msg::SetScriptAction(ScriptAction::ALL.get(i).copied().unwrap_or_default()));
         vec![
-            label("set-behavior-title", tr("Opening")),
+            section_title("set-behavior-title", tr("Opening")),
             checkbox(
                 cx,
                 "set-single-click",
@@ -350,9 +358,9 @@ impl FileManager {
                 self.behavior.restore_tabs,
             )
             .on_toggle(Msg::SetRestoreTabs),
-            label("set-scripts-title", tr("Executable text files")),
+            section_title("set-scripts-title", tr("Executable text files")),
             scripts,
-            label("set-typing-title", tr("Typing in a folder")),
+            section_title("set-typing-title", tr("Typing in a folder")),
             radio_group(
                 cx,
                 "set-typing",
@@ -362,7 +370,7 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetTyping(Typing::ALL.get(i).copied().unwrap_or_default())),
-            label("set-refresh-title", tr("Folders")),
+            section_title("set-refresh-title", tr("Folders")),
             checkbox(
                 cx,
                 "set-auto-refresh",
@@ -370,7 +378,7 @@ impl FileManager {
                 self.auto_refresh,
             )
             .on_toggle(Msg::SetAutoRefresh),
-            label("set-count-title", tr("Count items in folders")),
+            section_title("set-count-title", tr("Count items in folders")),
             radio_group(
                 cx,
                 "set-count",
@@ -380,7 +388,7 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetCountItems(Reach::ALL.get(i).copied().unwrap_or_default())),
-            label("set-thumbnails-title", tr("Show thumbnails")),
+            section_title("set-thumbnails-title", tr("Show thumbnails")),
             radio_group(
                 cx,
                 "set-thumbnails",
