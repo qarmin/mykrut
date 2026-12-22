@@ -3669,18 +3669,13 @@ dependencies = [
 
 [[package]]
 name = "trash"
-version = "5.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29864d81a3067d5e29eafc266c59115762e23bc535dc9146179e8fa15072c07f"
+version = "5.4.2"
 dependencies = [
  "jiff",
  "libc",
  "log",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
- "once_cell",
- "percent-encoding",
- "scopeguard",
  "urlencoding",
  "windows",
 ]

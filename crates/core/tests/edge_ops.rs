@@ -238,3 +238,23 @@ fn a_move_to_another_file_system_keeps_what_could_not_be_read_and_removes_the_re
     assert!(!out.errors.is_empty(), "{out:?}");
     assert_eq!(fs::read(d.join("locked/secret.txt")).unwrap(), b"secret");
 }
+
+#[test]
+fn overwriting_a_hard_link_of_the_source_keeps_the_bytes_and_a_move_skips_it_as_the_same_file() {
+    let root = scratch("over-hard-link");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    fs::write(src.join("a.txt"), b"alpha").unwrap();
+    fs::hard_link(src.join("a.txt"), dest.join("a.txt")).unwrap();
+    let out = with(&[src.join("a.txt")], &dest, Op::Copy, &Conflict::Overwrite);
+    assert!(out.errors.is_empty(), "{out:?}");
+    assert_eq!(fs::read(src.join("a.txt")).unwrap(), b"alpha");
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"alpha");
+
+    let out = with(&[src.join("a.txt")], &dest, Op::Move, &Conflict::Overwrite);
+    assert_eq!((out.skipped, out.errors.len()), (1, 0), "{out:?}");
+    assert_eq!(fs::read(src.join("a.txt")).unwrap(), b"alpha");
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"alpha");
+}

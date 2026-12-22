@@ -40,6 +40,7 @@ async fn trash_restore_and_delete() {
     trash_and_restore_keeps_content(&work);
     restore_refuses_an_occupied_place(&work);
     odd_names_come_back_byte_for_byte(&work);
+    a_name_at_the_length_limit_goes_to_the_trash_and_back(&work);
     undo_finds_the_item_by_its_original_path(&work);
     items_from_another_file_system_come_back(&root);
     delete_removes_a_link_not_its_target(&work).await;
@@ -140,6 +141,21 @@ fn odd_names_come_back_byte_for_byte(work: &Path) {
     assert_eq!(trash_io::original_path_for(&in_trash).unwrap(), file);
     assert_eq!(trash_io::restore(&in_trash).unwrap(), file);
     assert_eq!(fs::read(&file).unwrap(), b"odd");
+}
+
+fn a_name_at_the_length_limit_goes_to_the_trash_and_back(work: &Path) {
+    let name = format!("{}.txt", "n".repeat(251));
+    let file = work.join(&name);
+    let twin = work.join("twin");
+    fs::create_dir_all(&twin).unwrap();
+    fs::write(&file, b"long").unwrap();
+    fs::write(twin.join(&name), b"twin").unwrap();
+    move_to_trash([&file, &twin.join(&name)]).unwrap();
+    assert!(!file.exists());
+    trash_io::restore_by_original(&file).unwrap();
+    trash_io::restore_by_original(&twin.join(&name)).unwrap();
+    assert_eq!(fs::read(&file).unwrap(), b"long");
+    assert_eq!(fs::read(twin.join(&name)).unwrap(), b"twin");
 }
 
 fn undo_finds_the_item_by_its_original_path(work: &Path) {
