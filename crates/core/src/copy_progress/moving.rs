@@ -1,0 +1,156 @@
+//! Moving an entry: a rename where it can, a merge child by child into an existing folder, and a copy followed by
+//! removing the source across file systems.
+
+use std::path::{Path, PathBuf};
+
+use tracing::{debug, warn};
+
+use super::{
+    Conflict, CopyError, Progress, ProgressEmitter,
+    run_state::{RunState, Target, is_same_entry, rename},
+    tree::{first_mount_point, removable, remove_tree_forcing_own_folders},
+};
+use crate::file_ops::FileOpError;
+
+impl<R: FnMut(&Path) -> Conflict> RunState<R> {
+    /// Returns the final destination on success, or `None` if skipped.
+    pub(super) fn move_entry<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        dest: &Path,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Option<PathBuf>, FileOpError> {
+        self.wait_if_paused();
+        if self.cancel.is_cancelled() {
+            return Ok(None);
+        }
+
+        // Resolve a pre-existing destination before attempting the rename.
+        let src_meta = std::fs::symlink_metadata(src)?;
+        let src_is_dir = src_meta.file_type().is_dir();
+        let dest_meta = std::fs::symlink_metadata(dest).ok();
+        let same_entry = dest_meta.as_ref().is_some_and(|d| is_same_entry(&src_meta, d));
+        let dest_is_dir = dest_meta.as_ref().is_some_and(|m| m.file_type().is_dir());
+        let mut replace = false;
+        let dest_buf;
+        let dest: &Path = if dest_meta.is_some() {
+            if src_is_dir && dest_is_dir && !same_entry {
+                return self.merge_moved_folder(src, dest, emitter);
+            }
+            match self.resolve_dest(dest, same_entry, src_is_dir)? {
+                Some(t) => {
+                    replace = t.replace;
+                    dest_buf = t.path;
+                    &dest_buf
+                }
+                None => return Ok(None),
+            }
+        } else {
+            dest
+        };
+
+        match rename(src, dest, replace) {
+            Ok(()) => {
+                // Same-FS rename is instant - bump counts approximately.
+                let meta = std::fs::symlink_metadata(dest)?;
+                if meta.is_dir() {
+                    // Count files inside the moved dir for accurate totals.
+                    if let Ok(walked) = walkdir::WalkDir::new(dest)
+                        .into_iter()
+                        .filter_map(Result::ok)
+                        .filter(|e| e.metadata().is_ok_and(|m| m.is_file()))
+                        .try_fold((0u64, 0u64), |(f, b), e| {
+                            let m = e.metadata()?;
+                            Ok::<_, walkdir::Error>((f + 1, b + m.len()))
+                        })
+                    {
+                        self.files_done += walked.0;
+                        self.bytes_done += walked.1;
+                    }
+                } else {
+                    self.files_done += 1;
+                    self.bytes_done += meta.len();
+                }
+                self.emit(emitter, src, false);
+                Ok(Some(dest.to_path_buf()))
+            }
+            Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
+                debug!("EXDEV fallback to copy+remove");
+                if !removable(src, &src_meta) {
+                    return Err(FileOpError::SourceNotRemovable(src.to_path_buf()));
+                }
+                if src_is_dir {
+                    refuse_mount_point_inside(src)?;
+                }
+                let errors_before = self.errors.len();
+                let target = Target {
+                    path: dest.to_path_buf(),
+                    replace,
+                };
+                let copied = self.copy_to(src, &src_meta, &target, emitter)?;
+                // a folder copy stops between children on a cancel and still answers Some; a file answers Some only
+                // when it is complete, so a cancel that came after its last byte still finishes its move
+                let cancelled_folder = src_is_dir && self.cancel.is_cancelled();
+                if cancelled_folder && copied.is_some() {
+                    // all or nothing: the copied part would duplicate what stays in the source
+                    if let Err(err) = remove_tree_forcing_own_folders(dest) {
+                        warn!(dest = %dest.display(), ?err, "EXDEV move cancelled: partial copy not removed");
+                    }
+                }
+                // per-child errors are collected rather than returned, so a grown count means a part of the tree
+                // was not copied and removing the source would lose it
+                if copied.is_none() || cancelled_folder || self.errors.len() != errors_before {
+                    warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
+                    Ok(None)
+                } else {
+                    remove_tree_forcing_own_folders(src)?;
+                    Ok(Some(dest.to_path_buf()))
+                }
+            }
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// rename cannot merge into an existing folder, so each child is moved on its own (conflicts resolved one by
+    /// one) and the source folder goes away only when nothing stayed in it: a skipped, failed or cancelled child
+    /// keeps its folder.
+    fn merge_moved_folder<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        dest: &Path,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Option<PathBuf>, FileOpError> {
+        for entry in std::fs::read_dir(src)? {
+            if self.cancel.is_cancelled() {
+                return Ok(None);
+            }
+            let entry = match entry {
+                Ok(entry) => entry,
+                Err(err) => {
+                    self.errors.push(CopyError {
+                        path: src.to_path_buf(),
+                        message: err.to_string(),
+                    });
+                    continue;
+                }
+            };
+            let child_src = entry.path();
+            if let Err(err) = self.move_entry(&child_src, &dest.join(entry.file_name()), emitter) {
+                warn!(path = %child_src.display(), ?err, "skip");
+                self.errors.push(CopyError {
+                    path: child_src,
+                    message: err.to_string(),
+                });
+            }
+        }
+        match std::fs::remove_dir(src) {
+            Ok(()) => Ok(Some(dest.to_path_buf())),
+            Err(err) if err.raw_os_error() == Some(libc::ENOTEMPTY) => Ok(None),
+            Err(err) => Err(err.into()),
+        }
+    }
+}
+
+fn refuse_mount_point_inside(src: &Path) -> Result<(), FileOpError> {
+    first_mount_point(src).map_or(Ok(()), |m| Err(FileOpError::MountPointInside(m)))
+}

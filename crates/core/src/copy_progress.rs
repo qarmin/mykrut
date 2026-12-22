@@ -21,6 +21,7 @@ use tracing::{debug, info, warn};
 
 mod data;
 mod folder;
+mod moving;
 mod quick_move;
 mod run_state;
 mod space;
