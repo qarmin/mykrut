@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Dimension, Overflow, TextAlign},
-    widgets::{button, column, muted, progress_bar, row},
+    widgets::{button, column, muted, progress_bar, row, with_tooltip},
 };
 
 use crate::{
@@ -17,6 +17,13 @@ use crate::{
 
 /// Keeps the eject buttons and usage bars clear of the scroll bar drawn over the right edge.
 const SCROLL_BAR_ROOM: f32 = zelazo::layout::SCROLL_BAR + 6.0;
+
+/// Sidebar entry `index` showing where it leads on hover: a long label is cut, and two bookmarks may share a name.
+fn place_tip(cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Element<Msg> {
+    let home = dirs::home_dir();
+    let text = crate::location_column::home_text(path, home.as_deref());
+    with_tooltip(cx, &format!("place-{index}"), entry, text)
+}
 
 const TRASH_ICON: &str = "trash";
 const RECENT_ICON: &str = "recent";
@@ -130,8 +137,8 @@ impl FileManager {
             None,
         );
         let main = match &d.mount {
-            Some(mount) => self.drop_spot(main, mount),
-            None => main,
+            Some(mount) => place_tip(cx, 2000 + i, self.drop_spot(main, mount), mount),
+            None => with_tooltip(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),
         };
         let mut line = vec![fill(main)];
         if d.mount.is_some() {
@@ -189,7 +196,13 @@ impl FileManager {
                 Msg::Go(p.path.clone()),
                 (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
             );
-            items.push(self.drop_spot(place, &p.path));
+            let place = self.drop_spot(place, &p.path);
+            // the trash folder's real path says nothing to the user
+            items.push(if p.icon == TRASH_ICON {
+                place
+            } else {
+                place_tip(cx, i, place, &p.path)
+            });
             if i == 0 {
                 for (key, name, icon, kind, msg) in [
                     (
@@ -239,12 +252,18 @@ impl FileManager {
                     Msg::Go(path.clone()),
                     Some(PlaceMenu::Bookmark(path.clone())),
                 );
-                items.push(self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path)));
+                let bookmark = self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path));
+                items.push(place_tip(
+                    cx,
+                    crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i,
+                    bookmark,
+                    &path,
+                ));
             }
         }
         items.push(muted("servers-title", tr("Servers")));
         for (i, server) in self.servers.entries.iter().enumerate() {
-            items.push(Self::place_button(
+            let entry = Self::place_button(
                 cx,
                 1500 + i,
                 &server.name,
@@ -252,6 +271,12 @@ impl FileManager {
                 false,
                 Msg::RemoteOpen(server.uri.clone()),
                 Some(PlaceMenu::Msg(Msg::EditServer(server.uri.clone()))),
+            );
+            items.push(with_tooltip(
+                cx,
+                &format!("place-{}", 1500 + i),
+                entry,
+                server.uri.clone(),
             ));
         }
         items.push(Self::place_button(

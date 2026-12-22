@@ -112,3 +112,18 @@ fn a_bookmark_dragged_onto_another_row_moves_there() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_bookmark_shows_its_folder_on_hover() {
+    let dir = fixture("bookmark-tip");
+    let mut h = harness(&dir);
+    bookmark(&mut h, &dir.join("sub"));
+    h.hover("place-1000").unwrap();
+    h.advance(zelazo::widgets::TOOLTIP_DELAY_MS + 50);
+    h.settle();
+    let home = dirs::home_dir();
+    let expected = crate::location_column::home_text(&dir.join("sub"), home.as_deref());
+    assert_eq!(h.text("place-1000-tooltip-text"), Some(expected));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
