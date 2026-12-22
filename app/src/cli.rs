@@ -20,6 +20,8 @@ use crate::{
 
 /// What desktop notifications name as their sender.
 const NOTIFICATION_NAME: &str = "mykrut";
+/// Matches the name of `data/mykrut.desktop`, which Wayland desktops take the window icon from.
+const APP_ID: &str = "mykrut";
 
 pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
   DIR           folder to open (default: home)
@@ -196,6 +198,8 @@ pub fn run() -> Result<()> {
                 debug_overlay,
                 own_decorations: true,
                 app_name: Some(NOTIFICATION_NAME.to_owned()),
+                app_id: Some(APP_ID.to_owned()),
+                icon: crate::about::window_icon(),
                 ..common.window_options()
             };
             run_app(app, options, |mut harness| {

@@ -1,3 +1,6 @@
+/// The application's own icon, also the window icon.
+pub const APP_ICON: &[u8] = include_bytes!("../assets/icons/color/mykrut.svg");
+
 // Generated list: mono icons as "m-<name>", colored as "c-<name>".
 pub const FILES: &[(&str, &[u8])] = &[
     ("m-archive", include_bytes!("../assets/icons/archive.svg")),
@@ -127,7 +130,7 @@ pub const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/color/folder-videos.svg"),
     ),
     ("c-folder", include_bytes!("../assets/icons/color/folder.svg")),
-    ("c-mykrut", include_bytes!("../assets/icons/color/mykrut.svg")),
+    ("c-mykrut", APP_ICON),
     ("c-image", include_bytes!("../assets/icons/color/image.svg")),
     ("c-pdf", include_bytes!("../assets/icons/color/pdf.svg")),
     (

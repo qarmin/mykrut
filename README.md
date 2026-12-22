@@ -55,6 +55,8 @@ rustup target add x86_64-unknown-linux-gnu
 just binaries   # output: binaries/linux_mykrut
 ```
 
+To get mykrut into the application menu with its icon, install the binary (`cargo install --path app`) and run `just install-desktop` (desktop entry and icon under `~/.local/share`).
+
 ## License
 
 GPL-3.0-only - see [LICENSE](LICENSE)
