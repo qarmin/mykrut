@@ -1,7 +1,10 @@
 use std::{
     borrow::Cow,
     fs::{FileTimes, Metadata},
-    os::unix::fs::{FileTypeExt, MetadataExt},
+    os::unix::{
+        ffi::{OsStrExt, OsStringExt},
+        fs::{FileTypeExt, MetadataExt},
+    },
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
@@ -378,14 +381,21 @@ fn creation_error(e: std::io::Error, dest: &Path) -> FileOpError {
     }
 }
 
+/// The longest file name Linux file systems store, in bytes.
+const NAME_MAX: usize = 255;
+
 /// A hidden name beside `dest` for the data that replaces it.
 fn part_path(dest: &Path) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
-    let mut name = std::ffi::OsString::from(".");
-    name.push(dest.file_name().unwrap_or_default());
-    name.push(format!(".mykrut-part-{}-{n}", std::process::id()));
-    dest.with_file_name(name)
+    let suffix = format!(".mykrut-part-{}-{n}", std::process::id());
+    // a destination name near the limit is cut, else the temporary name could not be created (ENAMETOOLONG)
+    let room = NAME_MAX - 1 - suffix.len();
+    let kept = dest.file_name().unwrap_or_default().as_bytes();
+    let mut name = b".".to_vec();
+    name.extend_from_slice(kept.get(..room).unwrap_or(kept));
+    name.extend_from_slice(suffix.as_bytes());
+    dest.with_file_name(std::ffi::OsString::from_vec(name))
 }
 
 fn finish_replace(part: &Path, dest: &Path) -> std::io::Result<()> {

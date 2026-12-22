@@ -160,6 +160,24 @@ fn keep_both_of_a_name_at_the_length_limit_shortens_it_instead_of_failing() {
 }
 
 #[test]
+fn overwriting_a_name_at_the_length_limit_replaces_it() {
+    let root = scratch("long-overwrite");
+    let src = root.join("src");
+    let dest = root.join("dest");
+    fs::create_dir_all(&src).unwrap();
+    fs::create_dir_all(&dest).unwrap();
+    let long = format!("{}.txt", "y".repeat(NAME_MAX - 4));
+    for op in [Op::Copy, Op::Move] {
+        fs::write(src.join(&long), b"new").unwrap();
+        fs::write(dest.join(&long), b"old").unwrap();
+        let out = with(&[src.join(&long)], &dest, op, &Conflict::Overwrite);
+        assert_eq!((out.succeeded, out.errors.len()), (1, 0), "{op:?}: {out:?}");
+        assert_eq!(fs::read(dest.join(&long)).unwrap(), b"new", "{op:?}");
+        assert_eq!(names(&dest), [long.clone()], "{op:?}: a temporary file stayed");
+    }
+}
+
+#[test]
 fn a_copy_into_a_read_only_folder_fails_and_leaves_no_partial_file() {
     let root = scratch("read-only-dest");
     let src = root.join("src");
