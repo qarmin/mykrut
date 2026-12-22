@@ -20,7 +20,11 @@ const SPLIT_WIDTH: f32 = 130.0;
 
 /// The folder of `path`, the home folder written as `~`.
 pub fn folder_text(path: &Path, home: Option<&Path>) -> String {
-    let folder = path.parent().unwrap_or(path);
+    home_text(path.parent().unwrap_or(path), home)
+}
+
+/// `path` with the home folder written as `~`.
+pub fn home_text(folder: &Path, home: Option<&Path>) -> String {
     match home.and_then(|h| folder.strip_prefix(h).ok()) {
         Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
         Some(rest) => format!("~/{}", rest.display()),

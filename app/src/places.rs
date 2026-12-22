@@ -290,6 +290,7 @@ impl FileManager {
         }
         column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;
+            node.layout.size.height = Dimension::Percent(100.0);
             node.layout.shrink = 0.0;
             node.layout.overflow_y = Overflow::Scroll;
             node

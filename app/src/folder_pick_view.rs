@@ -16,6 +16,7 @@ use crate::{
     folder_pick::{FolderPick, LIST_KEY, PickGoal, PickMsg, goal_verb},
     i18n::tr,
     icons,
+    location_column::home_text,
     model::{FileManager, Msg},
 };
 
@@ -76,7 +77,8 @@ impl FileManager {
             .secondary()
             .disabled(!has_parent)
             .on_press(Msg::Pick(PickMsg::Up));
-        let location = muted("pick-location", pick.dir.display().to_string());
+        let home = dirs::home_dir();
+        let location = muted("pick-location", home_text(&pick.dir, home.as_deref()));
         let new_folder = button(cx, "pick-new", tr("New folder"))
             .ghost()
             .disabled(pick.new_name.is_some() || pick.loading || pick.error.is_some())
@@ -101,7 +103,7 @@ impl FileManager {
             (None, Some(why)) => why.text().to_owned(),
             (None, None) => crate::i18n::trf(
                 "Into {folder}",
-                &[("folder", &pick.destination().display().to_string())],
+                &[("folder", &home_text(&pick.destination(), home.as_deref()))],
             ),
         };
         let confirm = button(cx, "pick-ok", goal_verb(pick.goal))
