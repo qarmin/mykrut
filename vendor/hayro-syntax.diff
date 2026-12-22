@@ -58,7 +58,7 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x
 -[dependencies.zune-jpeg]
 -version = "0.5"
 +[dependencies.imagia]
-+version = "0.3"
++version = "0.4"
  optional = true
  default-features = false
 +features = ["jpeg", "jpeg2000"]

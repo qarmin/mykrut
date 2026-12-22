@@ -67,7 +67,7 @@ default-features = false
 version = "0.13.0"
 
 [dependencies.imagia]
-version = "0.3"
+version = "0.4"
 default-features = false
 
 [dependencies.rustc-hash]

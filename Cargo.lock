@@ -145,7 +145,7 @@ dependencies = [
  "percent-encoding",
  "windows-sys 0.61.2",
  "wl-clipboard-rs",
- "x11rb",
+ "x11rb 0.13.2",
 ]
 
 [[package]]
@@ -782,19 +782,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "fdeflate"
-version = "0.3.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e6853b52649d4ac5c0bd02320cddc5ba956bdb407c4b75a2c6b75bf51500f8c"
-dependencies = [
- "simd-adler32",
-]
-
-[[package]]
 name = "fearless_simd"
-version = "1.3.0"
+version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
+checksum = "f01f72121f35ff82c86494a151be666e9f76c6614e4b30a98db901247630d908"
 
 [[package]]
 name = "fearless_simd_macros"
@@ -1400,22 +1391,25 @@ dependencies = [
 
 [[package]]
 name = "imagia"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "atomig",
  "bitflags 2.13.2",
  "brotli-decompressor 6.4.2",
  "cfg-if",
  "fast_image_resize",
- "fdeflate",
  "fontdb",
  "harfrust",
+ "hashbrown 0.16.1",
  "kurbo",
+ "libm",
  "miniz_oxide",
  "parking_lot 0.13.0",
  "paste",
  "roxmltree",
+ "simd-adler32",
  "skrifa",
+ "spin",
  "static_assertions",
  "strum",
  "thiserror 2.0.21",
@@ -1526,9 +1520,9 @@ dependencies = [
 
 [[package]]
 name = "jni-high"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb0e2f819ffe9c978863a4a5566d50fab0192d7872b05b773f2245a732bccc04"
+checksum = "2c5d693abf2bd071d9eb45e7adf41658b577ae634081bccf49f0f8df09e1331d"
 dependencies = [
  "android-activity",
  "jni",
@@ -1539,9 +1533,9 @@ dependencies = [
 
 [[package]]
 name = "jni-high-macros"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f0d4f447e6cb9c20a6fa94c7e51259119fc6597cc8265e518b126583544649d"
+checksum = "7ff84a28608a04533b096550dff6ce87f04a012b3cfffd6acdfcde74c644e5cb"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -3283,8 +3277,14 @@ dependencies = [
  "wayland-sys",
  "web-sys",
  "windows-sys 0.61.2",
- "x11rb",
+ "x11rb 0.13.2",
 ]
+
+[[package]]
+name = "spin"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "023a211cb3138dbc438680b32560ad89f699977624c9f8dbb95a47d5b4c07dd3"
 
 [[package]]
 name = "spirv"
@@ -4490,7 +4490,7 @@ dependencies = [
  "web-time",
  "windows-sys 0.52.0",
  "x11-dl",
- "x11rb",
+ "x11rb 0.13.2",
  "xkbcommon-dl",
 ]
 
@@ -4550,7 +4550,18 @@ dependencies = [
  "libloading",
  "once_cell",
  "rustix 1.1.6",
- "x11rb-protocol",
+ "x11rb-protocol 0.13.2",
+]
+
+[[package]]
+name = "x11rb"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
+dependencies = [
+ "gethostname",
+ "rustix 1.1.6",
+ "x11rb-protocol 0.14.0",
 ]
 
 [[package]]
@@ -4558,6 +4569,12 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "x11rb-protocol"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
 
 [[package]]
 name = "xcursor"
@@ -4864,7 +4881,7 @@ dependencies = [
  "web-time",
  "winit",
  "wl-clipboard-rs",
- "x11rb",
+ "x11rb 0.14.0",
  "zelazo-app",
  "zelazo-film",
  "zelazo-gpu",

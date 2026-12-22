@@ -24,7 +24,7 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json a/
 -    "avx",
 -]
 +[dependencies.imagia]
-+version = "0.3"
++version = "0.4"
  default-features = false
 +features = ["resize"]
  

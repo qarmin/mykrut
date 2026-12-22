@@ -24,7 +24,7 @@ diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x
 -version = "0.8.1"
 -features = ["in_place"]
 +[dependencies.imagia]
-+version = "0.3"
++version = "0.4"
 +default-features = false
  
  [dependencies.rustc-hash]

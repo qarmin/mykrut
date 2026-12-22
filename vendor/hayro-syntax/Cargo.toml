@@ -93,7 +93,7 @@ optional = true
 default-features = false
 
 [dependencies.imagia]
-version = "0.3"
+version = "0.4"
 optional = true
 default-features = false
 features = ["jpeg", "jpeg2000"]
