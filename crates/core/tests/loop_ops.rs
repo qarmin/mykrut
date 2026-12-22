@@ -92,7 +92,7 @@ fn counting_and_deleting_a_looped_folder_do_not_follow_the_loops() {
 
     let events = RefCell::new(Vec::<DeleteProgress>::new());
     let out = delete_with_progress(std::slice::from_ref(&d), &CancelFlag::new(), |p| {
-        events.borrow_mut().push(p)
+        events.borrow_mut().push(p);
     });
     assert!(out.errors.is_empty(), "{out:?}");
     assert!(!fs::exists(&d).unwrap());
