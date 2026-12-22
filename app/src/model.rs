@@ -480,6 +480,7 @@ impl FileManager {
             Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return Task::quit(),
             Msg::ShowProperties
             | Msg::CloseProperties
+            | Msg::PropsOpenLocation
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..)

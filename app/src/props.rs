@@ -41,6 +41,8 @@ pub struct Properties {
     pub file: Option<FileFacts>,
     pub apps: Option<Apps>,
     pub checksum: Checksum,
+    /// The one item shown: its folder is the Location line, after the Type line, with a button that opens it.
+    pub location: Option<PathBuf>,
     cancel: CancelFlag,
 }
 
@@ -97,11 +99,6 @@ impl Properties {
         if let [entry] = entries {
             title = entry.name().to_owned();
             rows.push((tr("Type").to_owned(), kind_detail(entry.mime, entry.is_dir())));
-            let parent = entry
-                .path
-                .parent()
-                .map_or_else(String::new, |p| p.display().to_string());
-            rows.push((tr("Location").to_owned(), parent));
             if !entry.is_dir() {
                 rows.push((
                     tr("Size").to_owned(),
@@ -196,6 +193,10 @@ impl Properties {
             file,
             apps: None,
             checksum: Checksum::default(),
+            location: match entries {
+                [entry] => Some(entry.path.clone()),
+                _ => None,
+            },
             cancel,
         }
     }
@@ -256,6 +257,17 @@ impl FileManager {
         match msg {
             Msg::ShowProperties => self.show_properties(),
             Msg::CloseProperties => self.properties = None,
+            Msg::PropsOpenLocation => {
+                let Some(path) = self.properties.take().and_then(|p| p.location.clone()) else {
+                    return Task::none();
+                };
+                let Some(folder) = path.parent().map(std::path::Path::to_path_buf) else {
+                    return Task::none();
+                };
+                let task = self.tab_mut().navigate(folder, true);
+                self.tab_mut().locate = Some(path);
+                return task;
+            }
             Msg::PropsMode(bit, on) => {
                 if let Some(edit) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
                     edit.set(*bit, *on);

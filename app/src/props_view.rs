@@ -44,6 +44,34 @@ fn line(cx: &ViewCx, key: &str, name: &str, value: &str) -> Element<Msg> {
     )
 }
 
+/// The folder of the item with a button that shows the item there (Nautilus' "Parent Folder").
+fn location_line(cx: &ViewCx, folder: &std::path::Path) -> Element<Msg> {
+    let key = "prop-location";
+    let name_cell = Element::container(format!("{key}-namebox"))
+        .layout(LayoutStyle {
+            size: Size {
+                width: Dimension::Px(NAME_WIDTH),
+                height: Dimension::Auto,
+            },
+            shrink: 0.0,
+            ..LayoutStyle::default()
+        })
+        .child(muted(&format!("{key}-name"), tr("Location")));
+    let value = label(&format!("{key}-value"), folder.display().to_string()).layout(LayoutStyle {
+        grow: 1.0,
+        basis: Dimension::Px(0.0),
+        min_size: Size {
+            width: Dimension::Px(0.0),
+            height: Dimension::Auto,
+        },
+        ..LayoutStyle::default()
+    });
+    let open = button(cx, "prop-location-open", tr("Open"))
+        .ghost()
+        .on_press(Msg::PropsOpenLocation);
+    row(cx, key, Space::Md, [name_cell, value, open])
+}
+
 fn lines(cx: &ViewCx, prefix: &str, rows: &[(String, String)]) -> Vec<Element<Msg>> {
     rows.iter()
         .enumerate()
@@ -106,6 +134,9 @@ impl FileManager {
 
     fn general_page(cx: &ViewCx, props: &Properties) -> Vec<Element<Msg>> {
         let mut body = lines(cx, "prop", &props.rows);
+        if let Some(folder) = props.location.as_deref().and_then(std::path::Path::parent) {
+            body.insert(body.len().min(1), location_line(cx, folder));
+        }
         if let Some(c) = props.counts {
             let files = crate::i18n::trn(c.files, "{n} file", "{n} files", &[]);
             let folders = crate::i18n::trn(c.folders, "{n} folder", "{n} folders", &[]);

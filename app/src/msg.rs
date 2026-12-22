@@ -164,6 +164,8 @@ pub enum Msg {
     EditPath,
     /// Leaves the search results for the folder of the selected result and selects it there.
     OpenLocation,
+    /// The Open button of the Location line in Properties: closes it and shows the item in its folder.
+    PropsOpenLocation,
     RestoreSelected,
     EmptyTrash,
     NewTab,

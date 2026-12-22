@@ -202,3 +202,32 @@ fn the_empty_space_menu_and_ctrl_i_without_a_selection_show_the_properties_of_th
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_open_button_of_the_location_line_shows_a_search_hit_in_its_folder() {
+    let dir = fixture("props-location");
+    fs::create_dir_all(dir.join("sub/deeper")).unwrap();
+    fs::write(dir.join("sub/deeper/Needle.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("needle".to_owned()));
+    wait_for(&mut h, "search", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
+    });
+    h.click("t0-row-0").unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let folder = dir.join("sub/deeper");
+    assert_eq!(h.text("prop-location-value"), Some(folder.display().to_string()));
+    assert_eq!(h.text("prop-0-name").as_deref(), Some("Type"), "Location follows Type");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("prop-location-open").unwrap();
+    wait_for(&mut h, "folder of the hit", |app| {
+        app.tab().search.is_none() && !app.tab().loading && app.tab().selected.len() == 1
+    });
+    assert!(h.app().properties.is_none());
+    let tab = h.app().tab();
+    assert_eq!(tab.current, folder);
+    assert_eq!(tab.entry(tab.cursor.unwrap()).unwrap().name(), "Needle.txt");
+    fs::remove_dir_all(&dir).unwrap();
+}
