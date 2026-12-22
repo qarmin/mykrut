@@ -20,16 +20,17 @@ const MARGIN_ITEMS: usize = 20;
 /// Above this many remembered folders the cache starts over, so browsing a huge tree does not grow it forever.
 const MAX_SLOTS: usize = 20_000;
 
-/// The setting, stored in the settings file as its index (Nautilus has the same three choices).
+/// Where a costly background job (folder item counts, thumbnails) runs, stored in the settings file as its index;
+/// Nautilus and Nemo offer the same three choices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CountItems {
+pub enum Reach {
     #[default]
     LocalOnly,
     All,
     Never,
 }
 
-impl CountItems {
+impl Reach {
     pub const ALL: [Self; 3] = [Self::LocalOnly, Self::All, Self::Never];
 
     pub fn label(self) -> &'static str {
@@ -63,7 +64,7 @@ enum Slot {
 }
 
 pub struct DirCounts {
-    pub mode: CountItems,
+    pub mode: Reach,
     slots: HashMap<PathBuf, Slot>,
     in_flight: usize,
     /// Whether hidden entries are counted; the cache starts over when it changes.
@@ -82,7 +83,7 @@ pub struct Counted {
 }
 
 impl DirCounts {
-    pub fn new(mode: CountItems) -> Self {
+    pub fn new(mode: Reach) -> Self {
         Self {
             mode,
             slots: HashMap::new(),
@@ -106,7 +107,7 @@ impl DirCounts {
     }
 
     fn wanted<'a>(&self, panes: &[&'a Tab]) -> Vec<&'a mykrut_core::FileEntry> {
-        if self.mode == CountItems::Never {
+        if self.mode == Reach::Never {
             return Vec::new();
         }
         let mut wanted = Vec::new();
@@ -194,8 +195,8 @@ impl DirCounts {
     }
 }
 
-fn count_entries(path: &Path, hidden: bool, mode: CountItems) -> Option<u32> {
-    if mode == CountItems::LocalOnly && is_network_fs(path) {
+fn count_entries(path: &Path, hidden: bool, mode: Reach) -> Option<u32> {
+    if mode == Reach::LocalOnly && is_network_fs(path) {
         return None;
     }
     let entries = std::fs::read_dir(path).ok()?;
@@ -220,7 +221,7 @@ const NETWORK_FS_MAGIC: [i64; 9] = [
     0x0BD0_0BD0, // Lustre
 ];
 
-fn is_network_fs(path: &Path) -> bool {
+pub(crate) fn is_network_fs(path: &Path) -> bool {
     use std::os::unix::ffi::OsStrExt as _;
     let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
         return false;
@@ -283,6 +284,12 @@ impl FileManager {
                 self.persist();
                 return self.pump_counts();
             }
+            Msg::SetThumbnails(reach) => {
+                self.thumbs.reach = reach;
+                self.thumbs.clear();
+                self.persist();
+                return self.pump_thumbnails();
+            }
             _ => {}
         }
         Task::none()
@@ -300,16 +307,16 @@ mod tests {
         for name in ["a", "b", ".c"] {
             std::fs::write(dir.join(name), b"").unwrap();
         }
-        assert_eq!(count_entries(&dir, false, CountItems::All), Some(2));
-        assert_eq!(count_entries(&dir, true, CountItems::LocalOnly), Some(3));
-        assert_eq!(count_entries(&dir.join("missing"), true, CountItems::All), None);
+        assert_eq!(count_entries(&dir, false, Reach::All), Some(2));
+        assert_eq!(count_entries(&dir, true, Reach::LocalOnly), Some(3));
+        assert_eq!(count_entries(&dir.join("missing"), true, Reach::All), None);
     }
 
     #[test]
     fn the_setting_round_trips_through_its_index() {
-        for mode in CountItems::ALL {
-            assert_eq!(CountItems::from_index(mode.index()), mode);
+        for mode in Reach::ALL {
+            assert_eq!(Reach::from_index(mode.index()), mode);
         }
-        assert_eq!(CountItems::from_index(9), CountItems::LocalOnly);
+        assert_eq!(Reach::from_index(9), Reach::LocalOnly);
     }
 }

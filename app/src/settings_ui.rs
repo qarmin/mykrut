@@ -9,7 +9,7 @@ use zelazo::{
 use crate::{
     columns::Column,
     dialogs::dismissable,
-    dir_counts::CountItems,
+    dir_counts::Reach,
     i18n::{LanguageChoice, tr},
     icons::IconStyle,
     model::{FileManager, Msg},
@@ -315,11 +315,21 @@ impl FileManager {
                 cx,
                 "set-count",
                 tr("Count items in folders"),
-                CountItems::ALL.map(CountItems::label),
-                CountItems::ALL.iter().position(|c| *c == self.dir_counts.mode),
+                Reach::ALL.map(Reach::label),
+                Reach::ALL.iter().position(|c| *c == self.dir_counts.mode),
             )
             .horizontal()
-            .on_select(|i| Msg::SetCountItems(CountItems::ALL.get(i).copied().unwrap_or_default())),
+            .on_select(|i| Msg::SetCountItems(Reach::ALL.get(i).copied().unwrap_or_default())),
+            label("set-thumbnails-title", tr("Show thumbnails")),
+            radio_group(
+                cx,
+                "set-thumbnails",
+                tr("Show thumbnails"),
+                Reach::ALL.map(Reach::label),
+                Reach::ALL.iter().position(|c| *c == self.thumbs.reach),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetThumbnails(Reach::ALL.get(i).copied().unwrap_or_default())),
         ]
     }
 }

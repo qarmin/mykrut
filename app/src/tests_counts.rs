@@ -1,7 +1,7 @@
 use std::fs;
 
 use crate::{
-    dir_counts::CountItems,
+    dir_counts::Reach,
     model::{FileManager, Msg},
     tests::{fixture, harness, wait_for},
 };
@@ -61,9 +61,9 @@ fn counting_can_be_turned_off_and_the_choice_persists() {
     h.settle();
     h.click("set-count-2").unwrap();
     h.settle();
-    assert_eq!(h.app().dir_counts.mode, CountItems::Never);
+    assert_eq!(h.app().dir_counts.mode, Reach::Never);
     assert_eq!(size_text(&h, "sub").as_deref(), Some(""));
-    assert_eq!(crate::settings::load().count_items, CountItems::Never.index());
+    assert_eq!(crate::settings::load().count_items, Reach::Never.index());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -7,6 +7,7 @@ use mykrut_core::{FileEntry, ThumbSize, generate_or_fail};
 use zelazo::{app::Task, raster::SharedAssets, scene::Rgba8Image};
 
 use crate::{
+    dir_counts::Reach,
     model::Msg,
     tab::{Tab, ViewMode},
 };
@@ -17,6 +18,8 @@ const APP_NAME: &str = "mykrut";
 const MAX_IN_FLIGHT: usize = 4;
 /// Rows beyond the visible ones that are loaded ahead (and protected from eviction).
 const MARGIN_ITEMS: usize = 60;
+/// Folders whose file system kind is remembered; past this the memory starts over.
+const MAX_REMEMBERED_FOLDERS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ready {
@@ -39,6 +42,10 @@ pub struct Thumbs {
     budget_bytes: usize,
     in_flight: usize,
     pub size: ThumbSize,
+    /// Which folders get thumbnails: those on local file systems, all, or none.
+    pub reach: Reach,
+    /// Folder -> on a network file system, so `statfs` runs once per folder and not on every message.
+    network: HashMap<PathBuf, bool>,
 }
 
 fn asset_name(path: &Path) -> String {
@@ -66,11 +73,36 @@ impl Thumbs {
             },
             in_flight: 0,
             size: ThumbSize::Normal,
+            reach: Reach::default(),
+            network: HashMap::new(),
+        }
+    }
+
+    fn reaches(&mut self, folder: &Path) -> bool {
+        match self.reach {
+            Reach::All => true,
+            Reach::Never => false,
+            Reach::LocalOnly => {
+                if let Some(&network) = self.network.get(folder) {
+                    return !network;
+                }
+                if self.network.len() >= MAX_REMEMBERED_FOLDERS {
+                    self.network.clear();
+                }
+                let network = crate::dir_counts::is_network_fs(folder);
+                self.network.insert(folder.to_path_buf(), network);
+                !network
+            }
         }
     }
 
     pub fn with_size(mut self, size: ThumbSize) -> Self {
         self.size = size;
+        self
+    }
+
+    pub fn with_reach(mut self, reach: Reach) -> Self {
+        self.reach = reach;
         self
     }
 
@@ -102,7 +134,7 @@ impl Thumbs {
     pub fn pump(&mut self, panes: &[(usize, &Tab)]) -> Task<Msg> {
         let mut visible_first: Vec<&FileEntry> = Vec::new();
         let mut margins: Vec<&FileEntry> = Vec::new();
-        for (_, tab) in panes {
+        for (_, tab) in panes.iter().filter(|(_, tab)| self.reaches(&tab.current)) {
             let total = tab.len();
             let visible = if tab.visible.is_empty() {
                 0..total.min(MARGIN_ITEMS)
@@ -137,6 +169,9 @@ impl Thumbs {
     /// Starts loading the thumbnail of one entry outside the grid (the details pane) when it has none yet.
     pub fn want(&mut self, entry: &FileEntry) -> Task<Msg> {
         if !wants_thumbnail(entry) || self.in_flight >= MAX_IN_FLIGHT || self.slots.contains_key(&entry.path) {
+            return Task::none();
+        }
+        if !entry.path.parent().is_some_and(|folder| self.reaches(folder)) {
             return Task::none();
         }
         self.slots.insert(entry.path.clone(), Slot::Loading);

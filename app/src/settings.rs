@@ -62,9 +62,12 @@ pub struct PersistedSettings {
     /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
     #[serde(default)]
     pub executable_scripts: u8,
-    /// Item counts of folders in the Size column, `CountItems` index: 0=local folders only, 1=all, 2=never.
+    /// Item counts of folders in the Size column, `Reach` index: 0=local folders only, 1=all, 2=never.
     #[serde(default)]
     pub count_items: u8,
+    /// Which folders get thumbnails, `Reach` index like `count_items`.
+    #[serde(default)]
+    pub thumbnails: u8,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
@@ -181,6 +184,7 @@ impl Default for PersistedSettings {
             folders_first: true,
             executable_scripts: 0,
             count_items: 0,
+            thumbnails: 0,
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),

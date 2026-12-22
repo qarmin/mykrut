@@ -409,7 +409,7 @@ impl FileManager {
                 self.persist();
             }
             Msg::OpenSelected => return self.open_selected(),
-            Msg::DirCounted(_) | Msg::SetCountItems(_) => return self.apply_counts(msg),
+            Msg::DirCounted(_) | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
             Msg::ThumbReady { path, ready } => {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();

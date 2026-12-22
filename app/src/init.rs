@@ -74,10 +74,9 @@ impl FileManager {
             transfer_history: std::collections::VecDeque::new(),
             next_transfer_id: 0,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
-                .with_size(thumb_size_from_index(persisted.thumb_size)),
-            dir_counts: crate::dir_counts::DirCounts::new(crate::dir_counts::CountItems::from_index(
-                persisted.count_items,
-            )),
+                .with_size(thumb_size_from_index(persisted.thumb_size))
+                .with_reach(crate::dir_counts::Reach::from_index(persisted.thumbnails)),
+            dir_counts: crate::dir_counts::DirCounts::new(crate::dir_counts::Reach::from_index(persisted.count_items)),
             item_size: persisted.grid_px.clamp(64, 256),
             row_px: persisted
                 .list_row_px

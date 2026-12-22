@@ -4,6 +4,7 @@ use imagia::{ColorType, Image};
 use zelazo::app::{Key, Modifiers};
 
 use crate::{
+    dir_counts::Reach,
     model::Msg,
     tab::ViewMode,
     tests::{fixture, harness, wait_for},
@@ -48,6 +49,33 @@ fn grid_mode_loads_thumbnails_and_draws_them() {
     let row = h.app().tab().entries().position(|e| e.name() == "img002.png").unwrap();
     h.rect(format!("t0-cell-{row}-thumb").as_str()).unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn thumbnails_set_to_never_leave_the_icons_and_all_brings_them_back() {
+    let dir = grid_fixture("grid-reach", 3);
+    let mut h = harness(&dir);
+    h.send(Msg::SetThumbnails(Reach::Never));
+    h.send(Msg::ToggleView);
+    h.settle();
+    assert_eq!(h.app().thumbs.in_flight(), 0);
+    assert_eq!(h.app().thumbs.used_bytes(), 0);
+    h.rect("t0-cell-0-thumb").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::OpenSettings);
+    h.click("set-pages-tab-2").unwrap();
+    h.click("set-thumbnails-1").unwrap();
+    assert_eq!(h.app().thumbs.reach, Reach::All);
+    h.send(Msg::CloseSettings);
+    wait_for(&mut h, "3 thumbnails", |app| {
+        app.tab()
+            .entries()
+            .filter(|e| app.thumbs.ready(&e.path).is_some())
+            .count()
+            == 3
+    });
+    h.send(Msg::SetThumbnails(Reach::LocalOnly));
     fs::remove_dir_all(&dir).unwrap();
 }
 

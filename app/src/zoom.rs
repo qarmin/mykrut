@@ -108,6 +108,7 @@ impl FileManager {
         settings.folders_first = self.behavior.folders_first;
         settings.executable_scripts = self.behavior.scripts.index();
         settings.count_items = self.dir_counts.mode.index();
+        settings.thumbnails = self.thumbs.reach.index();
         settings.col_widths = self.col_widths.to_vec();
         settings.sidebar_width = self.sidebar_px.round() as u32;
         settings.sidebar_tree = self.side_tree.mode == crate::side_tree::SidebarMode::Tree;

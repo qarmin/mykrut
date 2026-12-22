@@ -393,6 +393,8 @@
 
 "Use the accent color of the desktop" = "Kolor akcentu pulpitu"
 
+"Show thumbnails" = "Pokazuj miniatury"
+
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
