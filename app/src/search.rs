@@ -289,7 +289,8 @@ impl FileManager {
                     button(cx, "recent-clear", tr("Clear list"))
                         .ghost()
                         .disabled(self.tab().len() == 0)
-                        .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear)),
+                        .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear))
+                        .destructive(),
                 );
             }
             items.push(

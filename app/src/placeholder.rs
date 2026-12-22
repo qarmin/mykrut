@@ -1,6 +1,6 @@
 use zelazo::{
     app::Element,
-    ir::{Align, FlexDirection, Justify, LayoutStyle},
+    ir::{Align, FlexDirection, Justify, LayoutStyle, Overflow},
     widgets::{error_text, muted},
 };
 
@@ -28,6 +28,8 @@ impl FileManager {
                 direction: FlexDirection::Column,
                 justify: Justify::Center,
                 align_items: Align::Center,
+                // A pane squeezed narrower than one word (big text in a split) cuts the note.
+                overflow_x: Overflow::Clip,
                 ..LayoutStyle::default()
             })
             .child(text);
