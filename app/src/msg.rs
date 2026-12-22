@@ -148,6 +148,8 @@ pub enum Msg {
     DialogOk,
     /// Tab (`true`) or Shift+Tab in the rename popover: rename this item and go on with the next or previous one.
     RenameStep(bool),
+    /// Typing paused long enough: the type-ahead name starts over and its chip goes.
+    TypeAheadDone,
     DialogCancel,
     Finished(Result<String, String>),
     SelectAll,

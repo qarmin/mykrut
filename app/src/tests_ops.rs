@@ -154,6 +154,23 @@ fn type_ahead_jumps_to_a_matching_name() {
     h.press_key(Key::Char('m'), Modifiers::NONE).unwrap();
     let row = h.app().tab().cursor.unwrap();
     assert_eq!(h.app().tab().entry(row).unwrap().name(), "mango.txt");
+    h.settle();
+    assert_eq!(
+        h.text("t0-type-ahead-text").as_deref(),
+        Some("m"),
+        "the typed name shows in a chip"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::Char('q'), Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.text("t0-type-ahead-text").as_deref(), Some("mq"));
+    assert!(h.app().tab().type_ahead.as_ref().is_some_and(|t| !t.found));
+    h.advance(u64::try_from(crate::tab::TYPEAHEAD_RESET.as_millis()).unwrap() + 50);
+    h.settle();
+    assert!(
+        h.text("t0-type-ahead-text").is_none(),
+        "the chip goes when typing pauses"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 

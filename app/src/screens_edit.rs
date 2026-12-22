@@ -14,6 +14,7 @@ pub mod id {
     pub const GRID_CAPTIONS: &str = "grid-captions";
     pub const GRID_LONG_NAMES: &str = "grid-long-names";
     pub const DELETING: &str = "deleting";
+    pub const TYPE_AHEAD: &str = "type-ahead";
     pub const DRAG_COPY: &str = "drag-copy";
     pub const DROP_ASK: &str = "drop-ask";
     pub const DRAG_OUT: &str = "drag-out";
@@ -103,6 +104,16 @@ pub const EDIT_SCREENS: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &[]);
             h.send(Msg::Preview(crate::screens_preview::Preview::Deleting(12_345)));
+        },
+    },
+    Screen {
+        id: id::TYPE_AHEAD,
+        about: "\"rep\" typed over the files: report.csv is selected and the typed name shows in a chip at the bottom right",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            for c in ['r', 'e', 'p'] {
+                let _ = h.press_key(zelazo::app::Key::Char(c), zelazo::app::Modifiers::NONE);
+            }
         },
     },
     Screen {

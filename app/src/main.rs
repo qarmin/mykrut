@@ -111,6 +111,7 @@ mod transfer;
 mod transfer_history;
 mod transfer_ui;
 mod trash_view;
+mod type_ahead;
 mod udisks;
 mod undo;
 mod user_actions_ui;

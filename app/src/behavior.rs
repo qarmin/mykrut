@@ -135,7 +135,7 @@ impl FileManager {
         let in_collection = self.collection().is_some();
         if self.behavior.typing == Typing::FindName || in_collection {
             self.tab_mut().type_ahead(c);
-            return Task::none();
+            return crate::type_ahead::hide_later();
         }
         let mut query = self
             .tab()

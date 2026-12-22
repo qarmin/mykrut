@@ -78,6 +78,8 @@ pub enum Step {
 pub struct TypeAhead {
     pub buffer: String,
     pub at: Instant,
+    /// An item starts with the buffer (the chip showing it turns to the danger color when none does).
+    pub found: bool,
 }
 
 /// One browsing context: a folder, its history, listing and selection.

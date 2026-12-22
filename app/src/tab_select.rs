@@ -112,6 +112,7 @@ impl Tab {
             .unwrap_or(TypeAhead {
                 buffer: String::new(),
                 at: now,
+                found: true,
             });
         state.buffer.extend(c.to_lowercase());
         state.at = now;
@@ -123,6 +124,7 @@ impl Tab {
             self.entry(i)
                 .is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer))
         });
+        state.found = found.is_some();
         self.type_ahead = Some(state);
         if let Some(row) = found {
             self.select_row_keyboard(row, false);

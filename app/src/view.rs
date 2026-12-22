@@ -241,7 +241,8 @@ impl FileManager {
                     direction: FlexDirection::Column,
                     ..LayoutStyle::default()
                 })
-                .child(fill(self.files(cx, ti)));
+                .child(fill(self.files(cx, ti)))
+                .with_children(self.type_ahead_chip(ti));
             return crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         };
         let panes = pair.map(|ti| {
@@ -253,7 +254,8 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .child(header)
-                .child(fill(self.files(cx, ti)));
+                .child(fill(self.files(cx, ti)))
+                .with_children(self.type_ahead_chip(ti));
             fill(body)
         });
         let total = cx.size("split-panes").map_or(700.0, |s| s.width);
