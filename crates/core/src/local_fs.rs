@@ -76,12 +76,17 @@ impl LocalFs {
                     warn!(?err, "skip unreadable entry");
                     None
                 }
-            });
+            })
+            .peekable();
         let first: Vec<std::fs::DirEntry> = dents.by_ref().take(head).collect();
         let mut entries = Self::stat_all(path, &first);
-        let rest: Vec<std::fs::DirEntry> = dents.collect();
-        if !rest.is_empty() {
+        // before reading the remaining names: on a network folder the reading itself is what takes long
+        let more = dents.peek().is_some();
+        if more {
             on_chunk(entries.clone());
+        }
+        let rest: Vec<std::fs::DirEntry> = dents.collect();
+        if more {
             // growing by doubling left up to twice the listing's size allocated for good
             entries.reserve_exact(rest.len());
             let mut rest = rest.as_slice();
