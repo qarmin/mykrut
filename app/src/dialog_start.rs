@@ -11,6 +11,11 @@ impl FileManager {
                 [entry] => {
                     let (path, name) = (entry.path.clone(), entry.name().to_owned());
                     let is_dir = entry.is_dir();
+                    let tab = self.tab_mut();
+                    // the popover hangs under the row, so the row is scrolled into view first
+                    let row = tab.entries().position(|e| e.path == path);
+                    tab.cursor = row;
+                    tab.reveal += 1;
                     return self.start_name_dialog(Dialog::Rename(path), name, is_dir);
                 }
                 [_, _, ..] => {

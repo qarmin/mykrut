@@ -49,6 +49,11 @@ impl NameHint {
     }
 }
 
+/// What to tell about `name` typed for a new or renamed item, if anything.
+pub(crate) fn name_hint(name: &str) -> Option<&'static str> {
+    NameHint::of(name).map(NameHint::text)
+}
+
 #[derive(Clone, Copy)]
 enum PasswordKind {
     Archive,

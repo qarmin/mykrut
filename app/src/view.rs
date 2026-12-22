@@ -164,7 +164,7 @@ impl FileManager {
         if self.menu.is_some() {
             root = root.child(self.context_menu(cx));
         }
-        if let Some(dialog) = &self.dialog {
+        if let Some(dialog) = self.dialog.as_ref().filter(|_| self.rename_anchor().is_none()) {
             root = root.child(self.dialog(cx, dialog));
         }
         if self.settings_open {

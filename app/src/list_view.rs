@@ -373,6 +373,7 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(name)
+            .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
             .with_children(self.visible_columns().into_iter().map(|column| {
                 let layout = column_layout(self.column_width(column) * zoom);
                 match column {

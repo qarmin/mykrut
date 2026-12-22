@@ -357,7 +357,10 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(frame.child(art))
-            .child(label);
+            .child(label)
+            .with_children(
+                (self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())),
+            );
         if landing_hover {
             cell.on_hover(move |over| Msg::DropOver {
                 tab: ti,

@@ -111,6 +111,7 @@ pub fn all() -> impl Iterator<Item = &'static Screen> {
         .chain(crate::screens_i18n::LOCALIZED)
         .chain(crate::screens_tabs::TABS_SCREENS)
         .chain(crate::screens_sidebar::SIDEBAR_SCREENS)
+        .chain(crate::screens_edit::EDIT_SCREENS)
 }
 
 pub fn find(id: &str) -> Option<&'static Screen> {
@@ -337,7 +338,7 @@ const BASE: &[Screen] = &[
     },
     Screen {
         id: id::RENAME,
-        about: "the rename dialog",
+        about: "F2 on a file of the list: the rename popover under its row, the name before the extension selected",
         build: |h, home| {
             with_selection(h, home, &["notes.txt"]);
             h.send(Msg::StartRename);

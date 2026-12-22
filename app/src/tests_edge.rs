@@ -309,7 +309,12 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
         h.send(opener);
         h.settle();
         assert!(h.app().dialog.is_some(), "opener {i} opened no dialog");
-        assert!(h.rect("dialog").is_ok(), "opener {i}: dialog not in the tree");
+        let card = if matches!(h.app().dialog, Some(crate::model::Dialog::Rename(_))) {
+            "rename-popover"
+        } else {
+            "dialog"
+        };
+        assert!(h.rect(card).is_ok(), "opener {i}: {card} not in the tree");
         assert!(h.diagnostics().unwrap().is_empty(), "opener {i}: {:?}", h.diagnostics());
         h.press_key(Key::Escape, zelazo::app::Modifiers::NONE).unwrap();
         h.settle();

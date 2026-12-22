@@ -60,7 +60,9 @@ mod props_tabs;
 mod props_view;
 mod recent_edit;
 mod remote;
+mod rename_popover;
 mod screens;
+mod screens_edit;
 mod screens_i18n;
 mod screens_more;
 mod screens_preview;
@@ -125,6 +127,8 @@ mod tests_pick;
 mod tests_place_drop;
 #[cfg(test)]
 mod tests_props;
+#[cfg(test)]
+mod tests_rename;
 #[cfg(test)]
 mod tests_tabs;
 #[cfg(test)]
