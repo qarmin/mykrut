@@ -18,13 +18,14 @@ const BOX_KEY: &str = "side-tree-box";
 const DROP_KEY: &str = "side-tree-drop";
 
 /// The entries of a tree row's menu; they act on the row's folder, not on the selection in the files pane.
-const FOLDER_ACTIONS: [Action; 8] = [
+const FOLDER_ACTIONS: [Action; 9] = [
     Action::Open,
     Action::NewTab,
     Action::NewWindow,
     Action::PasteInto,
     Action::OpenInTerminal,
     Action::AddBookmark,
+    Action::Star,
     Action::CopyPath,
     Action::Properties,
 ];
@@ -160,6 +161,10 @@ impl FileManager {
             Action::PasteInto => return self.apply(Msg::PasteInto(path)),
             Action::OpenInTerminal => crate::spawn::open_terminal(&path),
             Action::AddBookmark => self.bookmark_folder(&path),
+            Action::Star => {
+                let star = !self.starred.contains(&path);
+                return self.star_paths(&[path], star);
+            }
             Action::CopyPath => return Task::copy_to_clipboard(path.display().to_string()),
             Action::Properties => self.show_properties_of(&path),
             _ => {}

@@ -264,15 +264,15 @@ impl FileManager {
         let can_paste = self.clipboard.is_some();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
-        let ctx = match menu.folder {
-            Some(_) => ItemContext {
+        let ctx = match &menu.folder {
+            Some(folder) => ItemContext {
                 can_paste,
                 single: true,
                 all_archives: false,
                 folders: 1,
                 sort: self.tab().sort,
                 columns: self.columns,
-                starred: false,
+                starred: self.starred.contains(folder),
             },
             None => ItemContext {
                 can_paste,

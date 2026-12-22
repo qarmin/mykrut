@@ -102,9 +102,13 @@ impl FileManager {
     }
 
     pub(crate) fn apply_star(&mut self, star: bool) -> Task<Msg> {
-        self.menu = None;
         let paths = self.tab().selected_paths();
-        let changed = self.starred.set(&paths, star);
+        self.star_paths(&paths, star)
+    }
+
+    pub(crate) fn star_paths(&mut self, paths: &[PathBuf], star: bool) -> Task<Msg> {
+        self.menu = None;
+        let changed = self.starred.set(paths, star);
         if changed == 0 {
             return Task::none();
         }

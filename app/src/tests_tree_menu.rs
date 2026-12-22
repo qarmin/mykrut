@@ -41,6 +41,27 @@ fn the_menu_of_a_tree_row_acts_on_its_folder() {
     pick(&mut h, 2, Action::Open);
     wait_for(&mut h, "beta opened", |app| app.tab().current == dir.join("beta"));
     assert_eq!(h.app().tabs.len(), 2);
+
+    pick(&mut h, 1, Action::Star);
+    assert!(h.app().starred.contains(&dir.join("alpha")));
+    h.context_click("side-tree-row-1").unwrap();
+    h.settle();
+    let at = h
+        .app()
+        .menu
+        .as_ref()
+        .unwrap()
+        .actions
+        .iter()
+        .position(|a| *a == Action::Star)
+        .unwrap();
+    assert_eq!(
+        h.text(format!("context-menu-item-{at}-label").as_str()).unwrap(),
+        "Unstar"
+    );
+    h.send(Msg::MenuPick(at));
+    h.settle();
+    assert!(!h.app().starred.contains(&dir.join("alpha")));
     fs::remove_dir_all(&dir).unwrap();
 }
 
