@@ -83,7 +83,7 @@ impl FileManager {
         }
     }
 
-    /// A click on one file in a save chooser takes its name into the field, like the GTK save dialog.
+    /// A click on one file (or a step onto it with the keys) in a save chooser takes its name into the field, like the GTK save dialog.
     pub(crate) fn save_follow_selection(&mut self) {
         if self
             .chooser

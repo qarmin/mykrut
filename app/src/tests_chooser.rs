@@ -103,6 +103,13 @@ fn a_save_chooser_names_a_new_file_and_asks_twice_for_one_already_there() {
         "b.txt",
         "a click on a file lends its name"
     );
+    h.press_key(Key::Up, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().chooser.as_ref().unwrap().name,
+        "a.txt",
+        "so does a step onto it"
+    );
     h.click_times("t0-row-1", 2).unwrap();
     h.settle();
     assert_eq!(
