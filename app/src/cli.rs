@@ -18,7 +18,7 @@ use crate::{
     screens,
 };
 
-pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME]]
+pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
   DIR           folder to open (default: home)
   --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
   --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
@@ -28,6 +28,7 @@ pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree 
   --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
   --choose MODE   pick a file, files, a folder or a name to save under for another program: prints the chosen paths, one per line, and exits with an error when cancelled
   --save-name NAME   the name the save chooser starts with
+  --choose-filter GLOBS   the chooser lists only files matching them, e.g. \"*.png; *.jpg\" (folders always)
   --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
   F12 in the window shows frame times; --debug-overlay starts with it shown";
 
@@ -66,6 +67,7 @@ struct Options {
     screen: Option<String>,
     choose: Option<ChooseMode>,
     save_name: Option<String>,
+    filter: Option<String>,
 }
 
 fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item = String>) -> Result<T> {
@@ -74,15 +76,25 @@ fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item
         .ok_or(AppError::InvalidValue { name })
 }
 
-fn chooser(options: &Options) -> Option<Chooser> {
-    let mut chooser = Chooser::new(options.choose?);
+fn chooser(options: &Options) -> Result<Option<Chooser>> {
+    let Some(mode) = options.choose else {
+        return Ok(None);
+    };
+    let mut chooser = Chooser::new(mode);
     chooser.name = options.save_name.clone().unwrap_or_default();
-    Some(chooser)
+    if let Some(pattern) = &options.filter
+        && !chooser.set_filter(pattern)
+    {
+        return Err(AppError::InvalidValue {
+            name: "--choose-filter",
+        });
+    }
+    Ok(Some(chooser))
 }
 
 fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
     let mut app = FileManager::new(dir.to_path_buf());
-    app.chooser = chooser(options);
+    app.chooser = chooser(options)?;
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
     let (width, height) = common.size.unwrap_or((1100, 700));
     let theme = app.theme_choice();
@@ -111,6 +123,7 @@ pub fn run() -> Result<()> {
         screen: None,
         choose: None,
         save_name: None,
+        filter: None,
     };
     let (mut latency, mut fail_rate) = (0_u64, 0.0_f64);
     let mut args = std::env::args().skip(1);
@@ -127,6 +140,10 @@ pub fn run() -> Result<()> {
             }
             "--save-name" => {
                 options.save_name = Some(value("--save-name", &mut args)?);
+                continue;
+            }
+            "--choose-filter" => {
+                options.filter = Some(value("--choose-filter", &mut args)?);
                 continue;
             }
             "--latency" => {
@@ -157,7 +174,7 @@ pub fn run() -> Result<()> {
     match common.mode()? {
         Mode::Window { control, debug_overlay } => {
             let mut app = FileManager::new(dir);
-            app.chooser = chooser(&options);
+            app.chooser = chooser(&options)?;
             let chosen = app.chooser.as_ref().map(|c| c.chosen.clone());
             let saving = options.choose == Some(ChooseMode::Save);
             let title = match (crate::mock::is_mock(), app.is_root) {

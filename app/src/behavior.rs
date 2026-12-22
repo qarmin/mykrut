@@ -73,6 +73,7 @@ impl FileManager {
             folders_first: self.behavior.folders_first,
             starred: Some(std::sync::Arc::new(self.starred.paths().into_iter().collect())),
             origins: None,
+            only: self.chooser.as_ref().and_then(|c| c.filter.clone()),
         }
     }
 

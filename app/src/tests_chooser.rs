@@ -3,7 +3,7 @@ use std::fs;
 use zelazo::app::{Key, Modifiers};
 
 use crate::{
-    chooser::{CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_PICKED, ChooseMode, Chooser},
+    chooser::{CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_FILTER, CHOOSER_PICKED, ChooseMode, Chooser},
     chooser_save::CHOOSER_NOTE,
     model::Msg,
     tests::{fixture, harness_with},
@@ -156,5 +156,21 @@ fn escape_with_nothing_selected_cancels_the_chooser() {
     h.settle();
     assert!(h.take_quit());
     assert_eq!(chosen(&h), None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_chooser_filter_lists_folders_and_the_matching_files_only() {
+    let dir = chooser_fixture("choose-filter");
+    fs::write(dir.join("c.png"), b"c").unwrap();
+    let h = harness_with(&dir, |app| {
+        let mut chooser = Chooser::new(ChooseMode::Files);
+        assert!(chooser.set_filter("*.png; *.jpg"));
+        app.chooser = Some(chooser);
+    });
+    let names: Vec<String> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    assert_eq!(names, ["sub", "c.png"]);
+    assert_eq!(h.text(CHOOSER_FILTER).as_deref(), Some("*.png; *.jpg"));
+    assert!(!Chooser::new(ChooseMode::File).set_filter(" ; "), "no glob, no filter");
     fs::remove_dir_all(&dir).unwrap();
 }

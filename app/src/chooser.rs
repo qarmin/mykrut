@@ -24,6 +24,7 @@ use crate::{
 pub const CHOOSER_ACCEPT: &str = "chooser-accept";
 pub const CHOOSER_CANCEL: &str = "chooser-cancel";
 pub const CHOOSER_PICKED: &str = "chooser-picked";
+pub const CHOOSER_FILTER: &str = "chooser-filter";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChooseMode {
@@ -59,15 +60,27 @@ pub struct Chooser {
     pub name: String,
     /// A path of a file already there that the next Save replaces, set by the first Save.
     pub replace: Option<PathBuf>,
+    /// Only files matching it are listed (`--choose-filter`), with the pattern as typed for the bar.
+    pub filter: Option<Arc<mykrut_core::NamePattern>>,
+    pub filter_text: String,
 }
 
 impl Chooser {
+    /// Lists only the files matching `pattern` (globs separated by `;`); `false` when it holds no glob.
+    pub fn set_filter(&mut self, pattern: &str) -> bool {
+        self.filter = mykrut_core::NamePattern::parse(pattern).map(Arc::new);
+        pattern.trim().clone_into(&mut self.filter_text);
+        self.filter.is_some()
+    }
+
     pub fn new(mode: ChooseMode) -> Self {
         Self {
             mode,
             chosen: Arc::default(),
             name: String::new(),
             replace: None,
+            filter: None,
+            filter_text: String::new(),
         }
     }
 }
@@ -170,7 +183,11 @@ impl FileManager {
         } else {
             accept.build()
         };
-        let mut items = vec![Element::text("chooser-title", what.to_owned()), fill(middle)];
+        let mut items = vec![Element::text("chooser-title", what.to_owned())];
+        if chooser.filter.is_some() {
+            items.push(muted(CHOOSER_FILTER, chooser.filter_text.clone()));
+        }
+        items.push(fill(middle));
         items.extend(note);
         items.push(
             button(cx, CHOOSER_CANCEL, tr("Cancel"))

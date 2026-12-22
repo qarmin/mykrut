@@ -129,6 +129,8 @@ pub struct Shown {
     /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`]; an item missing from it is
     /// placed by its own folder (search results).
     pub origins: Option<Arc<HashMap<PathBuf, PathBuf>>>,
+    /// Only the files whose names match are shown (folders always are): the filter of a file chooser.
+    pub only: Option<Arc<mykrut_core::NamePattern>>,
 }
 
 /// An entry with the folded form of its name, see [`natural`].
@@ -207,7 +209,15 @@ pub fn arrange(all: &[FileEntry], shown: &Shown, key: SortKey, descending: bool)
 /// [`arrange`] of `keys[from..]`, giving indices into the whole `keys`.
 fn arrange_keyed(keys: &[Keyed], from: usize, shown: &Shown, key: SortKey, descending: bool) -> Vec<u32> {
     let mut order: Vec<u32> = (from as u32..keys.len() as u32)
-        .filter(|&i| shown.hidden || keys.get(i as usize).is_some_and(|k| !k.entry.is_hidden))
+        .filter(|&i| {
+            keys.get(i as usize).is_some_and(|k| {
+                (shown.hidden || !k.entry.is_hidden)
+                    && shown
+                        .only
+                        .as_ref()
+                        .is_none_or(|only| k.entry.is_dir() || only.matches(k.entry.name()))
+            })
+        })
         .collect();
     order.par_sort_by(|&a, &b| match (keys.get(a as usize), keys.get(b as usize)) {
         (Some(x), Some(y)) => compare(x, y, shown.folders_first, key, descending),
@@ -281,19 +291,32 @@ mod tests {
         folders_first: true,
         starred: None,
         origins: None,
+        only: None,
     };
     const VISIBLE: Shown = Shown {
         hidden: false,
         folders_first: true,
         starred: None,
         origins: None,
+        only: None,
     };
     const MIXED: Shown = Shown {
         hidden: true,
         folders_first: false,
         starred: None,
         origins: None,
+        only: None,
     };
+
+    #[test]
+    fn a_name_filter_keeps_folders_and_the_matching_files() {
+        let v = vec![entry("b.png", false, 1), entry("c", true, 1), entry("a.txt", false, 1)];
+        let shown = Shown {
+            only: mykrut_core::NamePattern::parse("*.png").map(Arc::new),
+            ..ALL
+        };
+        assert_eq!(names_of(&v, &arrange(&v, &shown, SortKey::Name, false)), ["c", "b.png"]);
+    }
 
     #[test]
     fn folders_mix_with_files_when_not_grouped() {
