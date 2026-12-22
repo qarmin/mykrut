@@ -1,3 +1,5 @@
+use std::path::{Component, Path, PathBuf};
+
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, LayoutStyle, Overflow, Token, tokens::color},
@@ -47,22 +49,59 @@ fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
     fit.max(1)
 }
 
-/// The components of `path` and how many of them the strip hides at the start.
-fn fitting(
-    path: &std::path::Path,
-    strip_width: Option<f32>,
-    fallback: usize,
-) -> (Vec<std::path::Component<'_>>, usize) {
-    let components: Vec<_> = path.components().collect();
+/// One button of the path bar: the index of the path component it ends at (its key), its label and its folder.
+struct Crumb {
+    index: usize,
+    label: String,
+    path: PathBuf,
+}
+
+/// The crumbs of `path`: one per component, except that the trash and the home folder show as one crumb each
+/// ("Trash", "Home") instead of the folders leading to them, as in Nautilus and Nemo.
+fn crumbs_of(path: &Path) -> Vec<Crumb> {
+    let roots = mykrut_core::trash_io::trash_files_dirs()
+        .into_iter()
+        .map(|dir| (dir, tr("Trash")))
+        .chain(dirs::home_dir().map(|home| (home, tr("Home"))));
+    let mut crumbs = Vec::new();
+    let mut acc = PathBuf::new();
+    let mut skip_to = 0;
+    for (root, label) in roots {
+        if path.starts_with(&root) {
+            skip_to = root.components().count();
+            crumbs.push(Crumb {
+                index: skip_to.saturating_sub(1),
+                label: label.to_owned(),
+                path: root.clone(),
+            });
+            acc = root;
+            break;
+        }
+    }
+    for (index, component) in path.components().enumerate().skip(skip_to) {
+        acc.push(component);
+        let label = match component {
+            Component::RootDir => "/".to_owned(),
+            other => other.as_os_str().to_string_lossy().into_owned(),
+        };
+        crumbs.push(Crumb {
+            index,
+            label,
+            path: acc.clone(),
+        });
+    }
+    crumbs
+}
+
+/// The crumbs of `path` and how many of them the strip hides at the start.
+fn fitting(path: &Path, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb>, usize) {
+    let crumbs = crumbs_of(path);
     let max = strip_width.map_or(fallback, |width| {
-        let chars: Vec<usize> = components
-            .iter()
-            .map(|c| c.as_os_str().to_string_lossy().chars().count())
-            .collect();
+        let chars: Vec<usize> = crumbs.iter().map(|c| c.label.chars().count()).collect();
         crumbs_that_fit(&chars, width)
     });
-    let hidden = components.len().saturating_sub(max);
-    (components, hidden)
+    let hidden = crumbs.len().saturating_sub(max);
+    (crumbs, hidden)
 }
 
 impl FileManager {
@@ -71,42 +110,45 @@ impl FileManager {
         let active = ti == self.active;
         let tab = self.tab_at(ti);
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
-        let mut acc = std::path::PathBuf::new();
         let here = tab.current.components().count();
         let fallback = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
         let strip_width = cx.size(&format!("{pre}crumb-strip")).map(|strip| strip.width);
         // the crumbs ahead of the current folder give way first when the strip is too narrow
         let (components, hidden) = match fitting(&tab.trail, strip_width, fallback) {
-            (components, hidden) if hidden < here && tab.trail.starts_with(&tab.current) => (components, hidden),
+            (components, hidden)
+                if tab.trail.starts_with(&tab.current)
+                    && components
+                        .iter()
+                        .position(|c| c.index + 1 == here)
+                        .is_some_and(|n| n >= hidden) =>
+            {
+                (components, hidden)
+            }
             _ => fitting(&tab.current, strip_width, fallback),
         };
-        for (i, component) in components.into_iter().enumerate() {
-            acc.push(component);
-            if i + 1 < hidden {
+        for (n, crumb) in components.into_iter().enumerate() {
+            if n + 1 < hidden {
                 continue;
             }
-            if i + 1 == hidden {
+            if n + 1 == hidden {
                 crumbs.push(button(cx, format!("{pre}crumb-more"), "...").ghost().on_press(pane_msg(
                     active,
                     ti,
-                    Msg::Go(acc.clone()),
+                    Msg::Go(crumb.path),
                 )));
                 continue;
             }
-            let label = match component {
-                std::path::Component::RootDir => "/".to_owned(),
-                other => other.as_os_str().to_string_lossy().into_owned(),
-            };
-            let (menu, middle) = (acc.clone(), acc.clone());
-            let crumb = button(cx, format!("{pre}crumb-{i}"), label);
-            let ahead = i + 1 > here;
-            let crumb = if i + 1 == here {
-                crumb.secondary()
+            let Crumb { index, label, path } = crumb;
+            let (menu, middle) = (path.clone(), path.clone());
+            let button = button(cx, format!("{pre}crumb-{index}"), label);
+            let ahead = index + 1 > here;
+            let button = if index + 1 == here {
+                button.secondary()
             } else {
-                crumb.ghost()
+                button.ghost()
             };
-            let crumb = crumb
-                .on_press(pane_msg(active, ti, Msg::Go(acc.clone())))
+            let button = button
+                .on_press(pane_msg(active, ti, Msg::Go(path)))
                 .on_context_menu(move |p| Msg::CrumbMenu(p.window_x, p.window_y, menu.clone()))
                 .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()))
                 .map_node(|mut n| {
@@ -115,7 +157,7 @@ impl FileManager {
                     }
                     n
                 });
-            crumbs.push(crumb);
+            crumbs.push(button);
         }
         let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
             n.layout.overflow_x = Overflow::Clip;
@@ -229,7 +271,7 @@ impl FileManager {
 
 #[cfg(test)]
 mod path_field_tests {
-    use super::is_path_field;
+    use super::{crumbs_of, is_path_field};
 
     #[test]
     fn location_fields_are_told_apart_from_other_keys() {
@@ -237,5 +279,22 @@ mod path_field_tests {
         assert!(is_path_field("t1-path"));
         assert!(!is_path_field("xpath"));
         assert!(!is_path_field("dialog-name"));
+    }
+
+    #[test]
+    fn the_home_folder_is_one_crumb_keyed_by_its_last_component() {
+        let home = dirs::home_dir().unwrap();
+        let depth = home.components().count();
+        let crumbs = crumbs_of(&home.join("a/b"));
+        let labels: Vec<&str> = crumbs.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(labels, ["Home", "a", "b"]);
+        let indexes: Vec<usize> = crumbs.iter().map(|c| c.index).collect();
+        assert_eq!(indexes, [depth - 1, depth, depth + 1]);
+        assert_eq!(crumbs[0].path, home);
+        let outside: Vec<String> = crumbs_of(std::path::Path::new("/usr/share"))
+            .into_iter()
+            .map(|c| c.label)
+            .collect();
+        assert_eq!(outside, ["/", "usr", "share"]);
     }
 }
