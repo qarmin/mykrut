@@ -182,6 +182,7 @@ fn history_sample() -> Vec<crate::transfer::Finished> {
         label: label.to_owned(),
         result: result.to_owned(),
         incomplete,
+        first: None,
     };
     vec![
         done(Op::Move, "4 items to Backup", "Moved 2 (cancelled)", true),

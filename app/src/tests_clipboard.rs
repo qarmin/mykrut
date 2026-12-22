@@ -160,8 +160,23 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
     h.click("status-history").unwrap();
     h.settle();
     assert_eq!(h.app().dialog, Some(Dialog::TransferHistory));
-    h.rect("history-0").unwrap();
+    h.rect("history-0-icon").unwrap();
+    assert_eq!(h.text("history-0-result").unwrap(), "Copied 1");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::DialogCancel);
+    h.send(Msg::Go(dir.clone()));
+    wait_for(&mut h, "the parent", |app| !app.tab().loading);
+    h.click("status-history").unwrap();
+    h.click("history-0-show").unwrap();
+    wait_for(&mut h, "the destination", |app| {
+        app.tab().current == dest && !app.tab().loading
+    });
+    assert!(h.app().dialog.is_none());
+    assert!(
+        h.app().tab().selected.contains(&dest.join("a.txt")),
+        "the copied file is selected"
+    );
+    h.click("status-history").unwrap();
     h.click("history-clear").unwrap();
     h.settle();
     assert!(h.app().transfer_history.is_empty() && h.app().dialog.is_none());

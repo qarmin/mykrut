@@ -275,6 +275,8 @@ pub struct Finished {
     pub result: String,
     /// Cancelled or with failures.
     pub incomplete: bool,
+    /// The first item written, which "Show" selects in its folder.
+    pub first: Option<PathBuf>,
 }
 
 pub fn summary_text(op: Op, summary: &Summary) -> String {

@@ -331,6 +331,8 @@ pub enum Msg {
     CopyPath,
     ShowTransferHistory,
     ClearTransferHistory,
+    /// "Show" on a row of the finished transfers: the folder written into, its first item selected.
+    ShowTransferred(usize),
     /// The selected folders, or the current one when none is selected, each in a window of its own.
     OpenInNewWindow,
     SearchOpen,

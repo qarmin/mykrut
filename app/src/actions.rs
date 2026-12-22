@@ -176,6 +176,7 @@ impl FileManager {
             | Msg::TransferDone(..)
             | Msg::ShowTransferHistory
             | Msg::ClearTransferHistory => return self.apply_transfer_event(msg),
+            Msg::ShowTransferred(index) => return self.show_transferred(index),
             _ => {}
         }
         Task::none()

@@ -4,7 +4,7 @@
 use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{ElementExt, button, column, dialog, error_text, muted, progress_bar, row, text_input},
+    widgets::{ElementExt, button, column, dialog, muted, progress_bar, row, text_input},
 };
 
 use crate::{
@@ -82,6 +82,7 @@ impl FileManager {
             label: transfer.label,
             result: summary_text(op, summary),
             incomplete: summary.cancelled || !summary.errors.is_empty(),
+            first: summary.dests.first().map(|(_, dest)| dest.clone()),
         });
         self.transfer_history.truncate(HISTORY_LEN);
         if op == Op::Move && !summary.cancelled {
@@ -173,41 +174,6 @@ impl FileManager {
     }
 
     /// The finished transfers, newest first, each with what went where and how it ended.
-    pub(crate) fn transfer_history_view(&self, cx: &ViewCx) -> Element<Msg> {
-        let mut body: Vec<Element<Msg>> = if self.transfer_history.is_empty() {
-            vec![muted("history-empty", tr("No copies or moves finished yet."))]
-        } else {
-            self.transfer_history
-                .iter()
-                .enumerate()
-                .map(|(i, done)| {
-                    let to = if done.op == Op::Copy { tr("Copy") } else { tr("Move") };
-                    let text = format!("{to} {}: {}", done.label, done.result);
-                    if done.incomplete {
-                        error_text(&format!("history-{i}"), text)
-                    } else {
-                        muted(&format!("history-{i}"), text)
-                    }
-                })
-                .collect()
-        };
-        body.push(row(
-            cx,
-            "dialog-buttons",
-            Space::Sm,
-            [
-                button(cx, "history-clear", tr("Clear"))
-                    .ghost()
-                    .disabled(self.transfer_history.is_empty())
-                    .on_press(Msg::ClearTransferHistory),
-                button(cx, "dialog-cancel", tr("Close"))
-                    .primary()
-                    .on_press(Msg::DialogCancel),
-            ],
-        ));
-        crate::dialogs::dismissable(dialog(cx, "dialog", tr("Finished transfers"), body), Msg::DialogCancel)
-    }
-
     pub(crate) fn conflict_dialog(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
         let name = transfer
             .conflict

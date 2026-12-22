@@ -106,6 +106,7 @@ mod tab_select;
 mod theme_mode;
 mod thumbs;
 mod transfer;
+mod transfer_history;
 mod transfer_ui;
 mod trash_view;
 mod udisks;
