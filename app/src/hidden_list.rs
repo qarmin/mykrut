@@ -6,7 +6,7 @@ use std::{collections::HashSet, ffi::OsString, os::unix::ffi::OsStringExt, path:
 use mykrut_core::FileEntry;
 
 const HIDDEN_FILE: &str = ".hidden";
-const BACKUP_SUFFIX: char = '~';
+pub const BACKUP_SUFFIX: char = '~';
 /// A `.hidden` file bigger than this is not read (it is a list of names, never this long).
 const MAX_HIDDEN_FILE: u64 = 1024 * 1024;
 

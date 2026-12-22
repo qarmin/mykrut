@@ -236,6 +236,7 @@
 "A name cannot contain '/'." = "Nazwa nie może zawierać '/'."
 "'.' and '..' cannot be used as a name." = "'.' i '..' nie mogą być nazwą."
 "Names starting with a dot are hidden." = "Nazwy zaczynające się od kropki są ukryte."
+"Names ending with '~' are backup files and are hidden." = "Nazwy kończące się na '~' to kopie zapasowe i są ukryte."
 "Cancel" = "Anuluj"
 "Delete permanently" = "Usuń trwale"
 "Delete" = "Usuń"

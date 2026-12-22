@@ -32,6 +32,8 @@ pub(crate) enum NameHint {
     /// An item of that name is already in the folder (a folder when `true`), as Nautilus warns while typing.
     Exists(bool),
     Hidden,
+    /// Ends in `~`, which marks a backup file and hides it like a dot does.
+    Backup,
 }
 
 impl NameHint {
@@ -47,6 +49,8 @@ impl NameHint {
             Some(Self::Exists(is_dir))
         } else if name.starts_with('.') {
             Some(Self::Hidden)
+        } else if name.ends_with(crate::hidden_list::BACKUP_SUFFIX) {
+            Some(Self::Backup)
         } else {
             None
         }
@@ -60,12 +64,13 @@ impl NameHint {
             Self::Exists(true) => tr("A folder with that name already exists."),
             Self::Exists(false) => tr("A file with that name already exists."),
             Self::Hidden => tr("Names starting with a dot are hidden."),
+            Self::Backup => tr("Names ending with '~' are backup files and are hidden."),
         }
     }
 
     /// The name cannot be used: the OK button waits for another one.
     pub(crate) fn blocks(self) -> bool {
-        !matches!(self, Self::Hidden)
+        !matches!(self, Self::Hidden | Self::Backup)
     }
 }
 
@@ -316,10 +321,11 @@ mod hint_tests {
         assert_eq!(NameHint::of("..", none), Some(NameHint::Reserved));
         assert_eq!(NameHint::of(".git", none), Some(NameHint::Hidden));
         assert_eq!(NameHint::of("notes.txt", none), None);
+        assert_eq!(NameHint::of("notes.txt~", none), Some(NameHint::Backup));
         assert_eq!(NameHint::of("", none), None);
         assert_eq!(NameHint::of(&"x".repeat(256), none), Some(NameHint::TooLong));
         assert_eq!(NameHint::of("sub", |_| Some(true)), Some(NameHint::Exists(true)));
-        assert!(!NameHint::Hidden.blocks() && NameHint::Exists(false).blocks());
+        assert!(!NameHint::Hidden.blocks() && !NameHint::Backup.blocks() && NameHint::Exists(false).blocks());
     }
 }
 
