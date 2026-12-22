@@ -23,6 +23,8 @@ pub struct Counts {
     pub files: u64,
     pub folders: u64,
     pub bytes: u64,
+    /// Folders that could not be listed and entries whose facts could not be read, left out of the totals.
+    pub unreadable: u64,
 }
 
 pub struct Properties {
@@ -156,6 +158,7 @@ impl Properties {
                     files: loose_files,
                     folders: 0,
                     bytes: loose,
+                    unreadable: 0,
                 },
                 cancel.clone(),
                 inbox.clone(),
@@ -224,6 +227,7 @@ fn spawn_count(dirs: Vec<PathBuf>, base: Counts, cancel: CancelFlag, inbox: Inbo
                         files: before.files + s.files,
                         folders: before.folders + s.folders,
                         bytes: before.bytes + s.bytes,
+                        unreadable: before.unreadable + s.unreadable,
                     },
                     false,
                 ));
@@ -231,6 +235,7 @@ fn spawn_count(dirs: Vec<PathBuf>, base: Counts, cancel: CancelFlag, inbox: Inbo
             total.files += stats.files;
             total.folders += stats.folders + 1;
             total.bytes += stats.bytes;
+            total.unreadable += stats.unreadable;
         }
         inbox.send(Msg::PropsCount(total, true));
     });

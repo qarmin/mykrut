@@ -255,3 +255,28 @@ fn the_general_tab_heads_with_the_item_and_a_folder_shows_its_free_space() {
     assert!(h.text("prop-free-value").is_none(), "a file shows no free space");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_with_an_unreadable_folder_inside_says_so_in_its_total() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = fixture("props-unreadable");
+    let locked = dir.join("sub/locked");
+    fs::create_dir(&locked).unwrap();
+    fs::write(locked.join("secret.txt"), b"x").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    let mut h = harness(&dir);
+    let row = (0..h.app().tab().len())
+        .find(|&i| h.app().tab().entry(i).is_some_and(|e| e.name() == "sub"))
+        .unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::ShowProperties);
+    wait_for(&mut h, "the count", |app| {
+        app.properties.as_ref().is_some_and(|p| !p.counting)
+    });
+    h.settle();
+    let total = h.text("prop-total-value").unwrap_or_default();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(total.ends_with("(some contents unreadable)"), "{total}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

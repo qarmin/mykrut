@@ -481,6 +481,7 @@
 "Servers announced on this network. Click one to connect." = "Serwery ogłaszane w tej sieci. Kliknij jeden, aby się połączyć."
 
 "{time} left" = "zostało {time}"
+"(some contents unreadable)" = "(części zawartości nie można odczytać)"
 "{h} h {m} min" = "{h} godz. {m} min"
 
 # Texts with a count: one, few (2-4, 22-24, ...), many

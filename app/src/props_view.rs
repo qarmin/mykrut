@@ -148,10 +148,14 @@ impl FileManager {
             } else {
                 "{size} in {files}, {folders}"
             };
-            let total = crate::i18n::trf(
+            let mut total = crate::i18n::trf(
                 template,
                 &[("size", &human_size(c.bytes)), ("files", &files), ("folders", &folders)],
             );
+            if c.unreadable > 0 {
+                total.push(' ');
+                total.push_str(tr("(some contents unreadable)"));
+            }
             body.push(line(cx, "prop-total", tr("Total size"), &total));
         } else if props.counting {
             body.push(line(cx, "prop-total", tr("Total size"), tr("counting...")));
