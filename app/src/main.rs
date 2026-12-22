@@ -30,6 +30,7 @@ mod drag_out;
 mod drop_op;
 mod expand;
 mod file_actions;
+mod file_manager;
 mod folder_pick;
 mod folder_pick_view;
 mod folder_with;
