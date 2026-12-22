@@ -280,3 +280,25 @@ fn a_folder_with_an_unreadable_folder_inside_says_so_in_its_total() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn rename_in_properties_closes_them_and_opens_the_rename_popover_of_that_item() {
+    use crate::model::Dialog;
+    let dir = fixture("props-rename");
+    let mut h = harness(&dir);
+    h.send(Msg::ShowProperties);
+    h.settle();
+    assert!(h.app().properties.is_some(), "the folder shown, with nothing selected");
+    h.rect("props-header-rename").unwrap_err();
+    h.send(Msg::CloseProperties);
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    h.click("props-header-rename").unwrap();
+    assert!(h.app().properties.is_none());
+    assert!(matches!(&h.app().dialog, Some(Dialog::Rename(path)) if *path == dir.join("a.txt")));
+    assert_eq!(h.app().dialog_text, "a.txt");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

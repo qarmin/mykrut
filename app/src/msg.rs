@@ -183,6 +183,8 @@ pub enum Msg {
     OpenLocation,
     /// The Open button of the Location line in Properties: closes it and shows the item in its folder.
     PropsOpenLocation,
+    /// Rename of the item Properties shows (Nautilus), in the rename popover under its row.
+    PropsRename,
     RestoreSelected,
     EmptyTrash,
     NewTab,

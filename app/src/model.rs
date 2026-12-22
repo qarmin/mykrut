@@ -386,6 +386,7 @@ impl FileManager {
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsOpenLocation
+            | Msg::PropsRename
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..)

@@ -257,6 +257,16 @@ impl FileManager {
         self.properties = Some(props);
     }
 
+    /// The row of the single item Properties shows when the files pane lists it (renamable from there).
+    pub(crate) fn props_row(&self) -> Option<usize> {
+        let path = &self.properties.as_ref()?.entry.as_ref()?.path;
+        let tab = self.tab();
+        if tab.in_trash() {
+            return None;
+        }
+        tab.entries().position(|e| &e.path == path)
+    }
+
     /// The properties of a folder that is not listed in the files pane (a row of the sidebar tree).
     pub(crate) fn show_properties_of(&mut self, path: &std::path::Path) {
         match mykrut_core::LocalFs::entry_for(path) {
@@ -282,6 +292,14 @@ impl FileManager {
                 let task = self.tab_mut().navigate(folder, true);
                 self.tab_mut().locate = Some(path);
                 return task;
+            }
+            Msg::PropsRename => {
+                let Some(row) = self.props_row() else {
+                    return Task::none();
+                };
+                self.properties = None;
+                self.tab_mut().select_row(row, zelazo::app::Modifiers::NONE);
+                return self.apply(Msg::StartRename);
             }
             Msg::PropsMode(bit, on) => {
                 if let Some(edit) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
