@@ -432,6 +432,7 @@ impl FileManager {
             Space::Md,
             [
                 fill(muted("status", self.status()).ellipsis()),
+                self.cancel_delete_button(cx),
                 self.undo_offer_button(cx),
                 self.history_button(cx),
                 free,

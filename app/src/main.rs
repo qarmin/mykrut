@@ -20,6 +20,7 @@ mod connect_dialog;
 mod connect_recent;
 mod date_format;
 mod default_app;
+mod deleting;
 mod details_pane;
 mod devices;
 mod dialog_start;

@@ -238,6 +238,7 @@ t0-cell-18-name Label "" "very long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 t0-cell-18-caption Label "" "5 B"
 status-bar Group "" ""
 status Label "" "2 folders, 17 files | projects selected (containing 2 items)"
+status-delete-cancel Group "" ""
 status-undo Group "" ""
 status-history Group "" ""
 zoom-tooltip-anchor Group "" ""

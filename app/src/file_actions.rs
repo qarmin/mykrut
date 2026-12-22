@@ -180,16 +180,7 @@ impl FileManager {
             });
         }
         if let Dialog::ConfirmDelete(paths) = dialog {
-            return Task::run(move || {
-                if let Err(e) = crate::mock_chaos::gate("delete") {
-                    return Msg::Finished(Err(e));
-                }
-                let count = paths.len();
-                match block_on(mykrut_core::delete_permanently(paths)) {
-                    Ok(_) => Msg::Finished(Ok(format!("{count} deleted"))),
-                    Err(e) => Msg::Finished(Err(e)),
-                }
-            });
+            return self.start_delete(paths);
         }
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {

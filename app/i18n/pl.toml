@@ -525,3 +525,7 @@
 "{n} found" = ["znaleziono {n}", "znaleziono {n}", "znaleziono {n}"]
 "Bookmarked {n} folder" = ["Dodano {n} katalog do zakładek", "Dodano {n} katalogi do zakładek", "Dodano {n} katalogów do zakładek"]
 "It holds {n} hidden item" = ["Zawiera {n} ukryty element", "Zawiera {n} ukryte elementy", "Zawiera {n} ukrytych elementów"]
+"Deleting... {count} item removed" = ["Usuwanie... usunięto {count} element", "Usuwanie... usunięto {count} elementy", "Usuwanie... usunięto {count} elementów"]
+"Deleting cancelled after {count} item" = ["Usuwanie przerwane po {count} elemencie", "Usuwanie przerwane po {count} elementach", "Usuwanie przerwane po {count} elementach"]
+"{n} item deleted" = ["Usunięto {n} element", "Usunięto {n} elementy", "Usunięto {n} elementów"]
+"{first} (and {n} more error)" = ["{first} (i {n} błąd więcej)", "{first} (i {n} błędy więcej)", "{first} (i {n} błędów więcej)"]

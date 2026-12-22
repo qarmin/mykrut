@@ -170,6 +170,41 @@ fn permanent_delete_asks_first() {
         !app.tab().loading && app.dialog.is_none() && !app.tab().entries().any(|e| e.name() == "a.txt")
     });
     assert!(!dir.join("a.txt").exists());
+    wait_for(&mut h, "the end of the delete", |app| app.deleting.is_none());
+    assert!(h.app().status().ends_with("1 item deleted"), "{}", h.app().status());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_running_permanent_delete_shows_its_count_and_cancels() {
+    let dir = fixture("deleting");
+    let mut h = harness(&dir);
+    h.send(Msg::Preview(crate::screens_preview::Preview::Deleting(1234)));
+    h.settle();
+    assert!(
+        h.app().status().ends_with("Deleting... 1,234 items removed"),
+        "{}",
+        h.app().status()
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(crate::deleting::CANCEL_DELETE_BUTTON).unwrap();
+    h.send(Msg::DeleteDone(crate::deleting::DeleteEnd {
+        deleted: 0,
+        removed: 1300,
+        cancelled: true,
+        errors: vec![
+            "/x/y: Permission denied".to_owned(),
+            "/x/z: Permission denied".to_owned(),
+        ],
+    }));
+    h.settle();
+    assert!(h.app().deleting.is_none());
+    assert_eq!(
+        h.app().error.as_deref(),
+        Some("/x/y: Permission denied (and 1 more error)")
+    );
+    let note = h.app().status_note.clone().unwrap_or_default();
+    assert_eq!(note, "Deleting cancelled after 1,300 items");
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -241,6 +241,10 @@ pub enum Msg {
     ZoomBy(f32),
     SetZoom(f32),
     BookmarkMenu(f32, f32, std::path::PathBuf),
+    /// Entries removed so far by the running permanent delete.
+    DeleteProgress(u64),
+    CancelDelete,
+    DeleteDone(crate::deleting::DeleteEnd),
     /// Bookmark row `from` is dragged over row `to`.
     BookmarkDragged {
         from: usize,

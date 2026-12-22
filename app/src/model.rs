@@ -46,6 +46,8 @@ pub struct FileManager {
     pub compress_password: String,
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
+    /// A permanent delete running on a worker thread.
+    pub deleting: Option<crate::deleting::Deleting>,
     pub band: Option<crate::band::Band>,
     pub band_base: Option<Vec<(std::path::PathBuf, crate::selection::Picked)>>,
     pub band_edge: crate::band_edge::Edge,
@@ -194,7 +196,9 @@ impl FileManager {
         if let Some(error) = &self.error {
             return error.clone();
         }
-        if let Some(note) = &self.status_note {
+        if let Some(deleting) = self.deleting_text() {
+            let _ = write!(text, " | {deleting}");
+        } else if let Some(note) = &self.status_note {
             let _ = write!(text, " | {note}");
         }
         text
@@ -293,6 +297,7 @@ impl FileManager {
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
+            Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),
             Msg::Menu(input) => return self.menu_input(input),

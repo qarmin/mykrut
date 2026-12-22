@@ -29,6 +29,8 @@ pub enum Preview {
     ScriptsDir(std::path::PathBuf),
     /// A finished rename of this file, offered for undo in the status bar.
     UndoOffer(std::path::PathBuf),
+    /// A permanent delete that removed this many entries so far, with no worker.
+    Deleting(u64),
 }
 
 /// Bytes per second the progress screen shows, so its speed and time left are visible.
@@ -69,6 +71,7 @@ impl FileManager {
                 self.undo_offer = true;
             }
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
+            Preview::Deleting(removed) => self.deleting = Some(crate::deleting::Deleting::preview(removed)),
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);
                 transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);
