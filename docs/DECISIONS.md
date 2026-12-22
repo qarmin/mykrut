@@ -7,7 +7,7 @@
 ## Design
 
 - Linux only: the app uses udisks, MTP and inotify, and no Windows or macOS support is planned.
-- No automatic folder watching by default, to stay lean in directories with thousands of files; an opt-in inotify watcher is in the settings dialog.
+- Folders shown are watched (inotify, non-recursive) and reload by themselves like in Nautilus and Nemo, on by default with a switch in the settings: a reload the watcher asks for keeps the shown listing until the new one is complete (no streamed head, no "Loading"), waits 0.3 s (2 s above 5000 entries) after the first change of a burst, never restarts a listing still running, and ignores opening or reading files (the thumbnailer and type sniffing would reload forever).
 - Thumbnails are loaded asynchronously by imagia under a memory budget, so a folder with 100k files does not block the UI (numbers in `docs/PERFORMANCE.md`).
 - Devices are managed through `lsblk` and `udisksctl`.
 - Opening an executable text file (shebang plus the executable bit) asks before running it, like Nautilus and Nemo, because a double click on a downloaded script should not run it unseen; binaries still run directly, and a setting can make scripts always run or always open as text. Tests never start a process: `spawn` records the launches (`spawn::LAUNCHED`) under `cfg(test)`.

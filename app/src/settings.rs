@@ -45,12 +45,10 @@ pub struct PersistedSettings {
     /// The view last chosen in a folder: path to `view_mode`.
     #[serde(default)]
     pub folder_views: std::collections::BTreeMap<String, u8>,
-    /// EXPERIMENTAL: watch for filesystem changes in the current folder and
-    /// reload automatically. Off by default - enabling it may cause extra CPU
-    /// usage or missed events on some systems. Keeping it off is also what makes
-    /// the app stay efficient with large directories.
-    #[serde(default)]
-    pub auto_refresh: bool,
+    /// Watch the shown folders (inotify) and reload them when they change, like Nautilus and Nemo. A new key: the
+    /// old `auto_refresh` was off by default and saved as such in every settings file.
+    #[serde(default = "default_true")]
+    pub watch_folders: bool,
     #[serde(default = "default_true")]
     pub show_menu_bar: bool,
     #[serde(default)]
@@ -206,7 +204,7 @@ impl Default for PersistedSettings {
             sort_order: 0,
             folder_sorts: std::collections::BTreeMap::new(),
             folder_views: std::collections::BTreeMap::new(),
-            auto_refresh: false,
+            watch_folders: true,
             show_menu_bar: true,
             show_sidebar: true,
             details_pane: false,

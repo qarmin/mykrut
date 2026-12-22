@@ -208,7 +208,7 @@
 "Run" = "Uruchom"
 "Open as text" = "Otwórz jako tekst"
 "Folders" = "Katalogi"
-"Refresh automatically when files change (experimental)" = "Odświeżaj automatycznie, gdy pliki się zmieniają (eksperymentalne)"
+"Refresh automatically when files change" = "Odświeżaj automatycznie, gdy pliki się zmieniają"
 "Count items in folders" = "Liczenie elementów w katalogach"
 "Local only" = "Tylko lokalne"
 "All" = "Wszystkie"

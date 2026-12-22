@@ -101,7 +101,7 @@ impl FileManager {
         settings.thumb_size = self.thumb_size_index;
         settings.grid_px = self.item_size;
         settings.list_row_px = self.row_px;
-        settings.auto_refresh = self.auto_refresh;
+        settings.watch_folders = self.auto_refresh;
         settings.show_menu_bar = self.show_menu_bar;
         settings.show_sidebar = self.show_sidebar;
         settings.details_pane = self.show_details;

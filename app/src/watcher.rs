@@ -7,8 +7,20 @@ use zelazo::app::{Inbox, Task};
 use crate::model::{FileManager, Msg};
 
 const DEBOUNCE: Duration = Duration::from_millis(300);
+/// A folder this big reloads at most this often while it keeps changing (a listing of it takes a while).
+const BIG_FOLDER_DEBOUNCE: Duration = Duration::from_secs(2);
+const BIG_FOLDER: usize = 5000;
 
-/// Non-recursive watches on the folders shown in the tabs; off unless auto refresh is enabled.
+/// Opening or reading a file (thumbnails, type sniffing, previews) changes nothing shown, and would reload forever.
+fn changes_listing(kind: notify::EventKind) -> bool {
+    use notify::event::{EventKind, MetadataKind, ModifyKind};
+    !matches!(
+        kind,
+        EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(MetadataKind::AccessTime))
+    )
+}
+
+/// Non-recursive watches on the folders shown in the tabs while automatic refresh is on (the default).
 #[derive(Default)]
 pub struct Watch {
     handle: Option<RecommendedWatcher>,
@@ -28,6 +40,7 @@ impl Watch {
         let sender = inbox.clone();
         let created = RecommendedWatcher::new(
             move |event: notify::Result<notify::Event>| match event {
+                Ok(event) if !changes_listing(event.kind) => {}
                 Ok(event) => {
                     for path in event.paths {
                         if let Some(dir) = path.parent() {
@@ -73,9 +86,18 @@ impl FileManager {
                 self.sync_watch();
             }
             Msg::WatchChanged(dir) => {
-                if self.auto_refresh && self.tabs.iter().any(|t| t.current == dir) {
-                    self.watch_dirty.insert(dir);
-                    return Task::timer("watch-refresh", DEBOUNCE, Msg::WatchRefresh);
+                let Some(len) = self.tabs.iter().find(|t| t.current == dir).map(crate::tab::Tab::len) else {
+                    return Task::none();
+                };
+                // one reload per burst, scheduled by its first event: a file written for minutes still shows its growth
+                let scheduled = !self.watch_dirty.is_empty();
+                if self.auto_refresh && self.watch_dirty.insert(dir) && !scheduled {
+                    let delay = if len > BIG_FOLDER {
+                        BIG_FOLDER_DEBOUNCE
+                    } else {
+                        DEBOUNCE
+                    };
+                    return Task::timer("watch-refresh", delay, Msg::WatchRefresh);
                 }
             }
             Msg::WatchRefresh => {
@@ -83,12 +105,17 @@ impl FileManager {
                 if !self.auto_refresh {
                     return Task::none();
                 }
-                let tasks: Vec<_> = self
+                // a listing still running is not restarted (a big folder that keeps changing would never finish)
+                let (busy, ready): (Vec<_>, Vec<_>) = self
                     .tabs
                     .iter_mut()
                     .filter(|t| dirty.contains(&t.current) && t.search.is_none())
-                    .map(crate::tab::Tab::load)
-                    .collect();
+                    .partition(|t| t.loading);
+                let mut tasks: Vec<_> = ready.into_iter().map(crate::tab::Tab::reload_quietly).collect();
+                if !busy.is_empty() {
+                    self.watch_dirty.extend(busy.into_iter().map(|t| t.current.clone()));
+                    tasks.push(Task::timer("watch-refresh", BIG_FOLDER_DEBOUNCE, Msg::WatchRefresh));
+                }
                 return Task::batch(tasks);
             }
             _ => {}

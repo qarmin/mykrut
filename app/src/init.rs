@@ -117,7 +117,7 @@ impl FileManager {
             col_widths: crate::columns::widths_in(&persisted),
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
-            auto_refresh: persisted.auto_refresh,
+            auto_refresh: persisted.watch_folders,
             show_menu_bar: persisted.show_menu_bar,
             show_sidebar: persisted.show_sidebar,
             show_details: persisted.details_pane,

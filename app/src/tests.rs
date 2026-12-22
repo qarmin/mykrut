@@ -61,6 +61,8 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     app.keymap = crate::keymap::Keymap::default();
     app.starred = crate::starred::StarredStore::default();
     app.show_details = false;
+    // tests reload when they mean to; the watcher tests turn it on
+    app.auto_refresh = false;
     // an explorer run may have picked another language in this thread's settings
     app.language = crate::i18n::LanguageChoice::System;
     crate::i18n::set_language(crate::i18n::Language::English);

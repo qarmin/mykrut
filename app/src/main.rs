@@ -232,6 +232,8 @@ mod tests_spring;
 mod tests_starred;
 #[cfg(test)]
 mod tests_udisks;
+#[cfg(test)]
+mod tests_watch;
 
 #[cfg(test)]
 mod perf;

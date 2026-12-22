@@ -108,6 +108,8 @@ pub struct Tab {
     pub partial: bool,
     /// The folded names of `all` while it is `partial`, kept so each streamed chunk folds only its own names.
     pub folded: Vec<Box<str>>,
+    /// The chunks of a reload the watcher asked for, held back so the shown listing changes once, at the end.
+    pub quiet: Option<Vec<FileEntry>>,
     pub error: Option<String>,
     pub path_text: String,
     pub editing_path: bool,
@@ -155,6 +157,7 @@ impl Tab {
             loading: false,
             partial: false,
             folded: Vec::new(),
+            quiet: None,
             error: None,
             editing_path: false,
             suggest: crate::path_suggest::Suggestions::default(),
@@ -180,6 +183,7 @@ impl Tab {
     }
 
     pub fn load(&mut self) -> Task<Msg> {
+        self.quiet = None;
         self.listing_token += 1;
         self.loading = true;
         self.partial = false;
@@ -213,6 +217,14 @@ impl Tab {
                 }),
             free_space: mykrut_core::disk_space::query(&path),
         })
+    }
+
+    /// [`Self::load`] that keeps showing the current listing until the new one is complete (no partial head of a big
+    /// folder, no "Loading" in the status bar), for changes the folder watcher saw.
+    pub fn reload_quietly(&mut self) -> Task<Msg> {
+        let task = self.load();
+        self.quiet = Some(Vec::new());
+        task
     }
 
     pub fn navigate(&mut self, path: PathBuf, record_history: bool) -> Task<Msg> {
@@ -436,7 +448,7 @@ impl Tab {
         if let Some(error) = &self.error {
             return error.clone();
         }
-        if self.loading {
+        if self.loading && self.quiet.is_none() {
             let folder = self.current.display().to_string();
             if self.partial {
                 return trn(

@@ -32,6 +32,10 @@ impl FileManager {
             .copied()
             .unwrap_or(self.default_view);
         let entries = Arc::unwrap_or_clone(entries);
+        if let Some(held) = &mut target.quiet {
+            held.extend(entries);
+            return Task::none();
+        }
         // the final listing brings only what follows the chunks, so a search opened meanwhile keeps them
         if let Some(search) = &mut target.search {
             if target.partial {
@@ -62,6 +66,7 @@ impl FileManager {
             return Task::none();
         };
         let mut failed_folder = None;
+        let quiet = target.quiet.take();
         let was_partial = std::mem::take(&mut target.partial);
         target.loading = false;
         target.free_space = free_space;
@@ -73,16 +78,18 @@ impl FileManager {
                     after_chunks,
                 } = Arc::unwrap_or_clone(listed);
                 if let Some(search) = &mut target.search {
-                    search.stash = after_chunks_of(std::mem::take(&mut search.stash), tail, after_chunks);
+                    let head = quiet.unwrap_or_else(|| std::mem::take(&mut search.stash));
+                    search.stash = after_chunks_of(head, tail, after_chunks);
                 } else {
-                    let tail_from = if !was_partial || target.in_trash() {
+                    let tail_from = if !was_partial || target.in_trash() || quiet.is_some() {
                         None
                     } else if after_chunks {
                         Some(target.all.len())
                     } else {
                         streamed_prefix(&target.all, &tail, target.sort.key)
                     };
-                    target.all = after_chunks_of(std::mem::take(&mut target.all), tail, after_chunks);
+                    let head = quiet.unwrap_or_else(|| std::mem::take(&mut target.all));
+                    target.all = after_chunks_of(head, tail, after_chunks);
                     target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
                     target.mode = self
                         .folder_views

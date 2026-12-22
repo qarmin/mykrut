@@ -366,7 +366,7 @@ impl FileManager {
             checkbox(
                 cx,
                 "set-auto-refresh",
-                tr("Refresh automatically when files change (experimental)"),
+                tr("Refresh automatically when files change"),
                 self.auto_refresh,
             )
             .on_toggle(Msg::SetAutoRefresh),
