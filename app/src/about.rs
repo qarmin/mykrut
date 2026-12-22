@@ -15,8 +15,7 @@ use crate::{
 const ART: u32 = 64;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LICENSE: &str = env!("CARGO_PKG_LICENSE");
-/// The folder icon stands in for an application icon, which mykrut does not have yet.
-const ART_ICON: &str = "folder";
+const ART_ICON: &str = "mykrut";
 
 impl FileManager {
     pub(crate) fn about_view(cx: &ViewCx) -> Element<Msg> {

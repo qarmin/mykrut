@@ -127,6 +127,7 @@ pub const FILES: &[(&str, &[u8])] = &[
         include_bytes!("../assets/icons/color/folder-videos.svg"),
     ),
     ("c-folder", include_bytes!("../assets/icons/color/folder.svg")),
+    ("c-mykrut", include_bytes!("../assets/icons/color/mykrut.svg")),
     ("c-image", include_bytes!("../assets/icons/color/image.svg")),
     ("c-pdf", include_bytes!("../assets/icons/color/pdf.svg")),
     (
