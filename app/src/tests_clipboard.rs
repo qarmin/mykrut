@@ -221,3 +221,31 @@ fn text_on_the_clipboard_is_pasted_as_a_new_file_that_undo_trashes() {
     assert_eq!(h.app().status_note.as_deref(), Some("Nothing to paste"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn paste_in_the_empty_space_menu_is_enabled_by_text_copied_elsewhere() {
+    let dir = fixture("paste-probe");
+    let mut h = harness(&dir);
+    let paste_disabled = |h: &mut zelazo::test::Harness<crate::model::FileManager>| {
+        let at = h
+            .app()
+            .menu
+            .as_ref()
+            .unwrap()
+            .actions
+            .iter()
+            .position(|a| *a == crate::menu::Action::Paste)
+            .unwrap();
+        !h.is_enabled(format!("context-menu-item-{at}").as_str()).unwrap()
+    };
+    h.send(Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    assert!(paste_disabled(&mut h));
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Close));
+    h.set_clipboard("words");
+    h.send(Msg::OpenMenu(300.0, 400.0, None));
+    h.settle();
+    assert!(!paste_disabled(&mut h));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

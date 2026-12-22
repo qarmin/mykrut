@@ -71,6 +71,7 @@ impl FileManager {
             error: None,
             inbox,
             clipboard: None,
+            system_clipboard: crate::paste_text::SystemClipboard::default(),
             window_title: String::new(),
             transfers: Vec::new(),
             transfer_history: std::collections::VecDeque::new(),

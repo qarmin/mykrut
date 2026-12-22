@@ -13,6 +13,12 @@ use crate::{
     undo::UndoOp,
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipboardKind {
+    Files,
+    Text,
+}
+
 /// The name of the new file before `(1)` and the like are added on a clash.
 const PASTED_TEXT_NAME: &str = "Pasted text.txt";
 
@@ -28,7 +34,39 @@ fn write_new(dest: &Path, text: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// What the system clipboard held when a menu last opened: Paste is offered for files and text copied elsewhere.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SystemClipboard {
+    pub files: bool,
+    pub text: bool,
+}
+
 impl FileManager {
+    /// Paste has something to paste: files copied in mykrut, or files or text the system clipboard held when the
+    /// menu opened.
+    pub(crate) fn can_paste(&self) -> bool {
+        self.clipboard.is_some() || self.system_clipboard.files || self.system_clipboard.text
+    }
+
+    /// Asks the system clipboard what it holds, for the enabled state of Paste in a menu that is opening.
+    pub(crate) fn probe_clipboard(&mut self) -> Task<Msg> {
+        self.system_clipboard = SystemClipboard::default();
+        if crate::mock::is_mock() {
+            return Task::none();
+        }
+        Task::batch([
+            Task::read_clipboard_files(|c| Msg::ClipboardProbed(ClipboardKind::Files, !c.files.is_empty())),
+            Task::read_clipboard(|t| Msg::ClipboardProbed(ClipboardKind::Text, t.is_some_and(|t| !t.is_empty()))),
+        ])
+    }
+
+    pub(crate) fn clipboard_probed(&mut self, kind: ClipboardKind, held: bool) {
+        match kind {
+            ClipboardKind::Files => self.system_clipboard.files = held,
+            ClipboardKind::Text => self.system_clipboard.text = held,
+        }
+    }
+
     /// The system clipboard held no files: its text, if any, goes into a new file in `dest`.
     pub(crate) fn paste_text_into(&mut self, dest: PathBuf, text: Option<String>) -> Task<Msg> {
         let Some(text) = text.filter(|t| !t.is_empty()) else {

@@ -38,7 +38,7 @@ impl FileManager {
         let Some(menu) = &self.menu else {
             return Element::container("no-menu");
         };
-        let can_paste = self.clipboard.is_some();
+        let can_paste = self.can_paste();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
         let ctx = match &menu.folder {

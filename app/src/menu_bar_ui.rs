@@ -318,7 +318,7 @@ impl Command {
                 self_count(app) == 0
             }
             Self::Duplicate => self_count(app) == 0 || !app.can_duplicate(),
-            Self::Paste => app.clipboard.is_none(),
+            Self::Paste => !app.can_paste(),
             Self::CloseTab => app.tabs.len() < 2,
             Self::ReopenTab => app.closed_tabs.is_empty(),
             Self::Transfers => app.transfer_history.is_empty(),
@@ -438,6 +438,7 @@ impl FileManager {
     }
 
     pub(crate) fn apply_menu_bar(&mut self, input: MenuBarInput) -> Task<Msg> {
+        let opening = self.menu_bar_state.open.is_none();
         let commands = self.bar_commands();
         let picked = self.menu_bar_state.apply(input, commands.len());
         let command = picked.and_then(|(menu, item)| commands.get(menu)?.get(item).copied());
@@ -446,6 +447,7 @@ impl FileManager {
                 let msg = command.msg(self);
                 self.apply(msg)
             }
+            None if opening && self.menu_bar_state.open.is_some() => self.probe_clipboard(),
             None => Task::none(),
         }
     }

@@ -71,6 +71,7 @@ pub struct FileManager {
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
     pub clipboard: Option<ClipboardJob>,
+    pub system_clipboard: crate::paste_text::SystemClipboard,
     pub window_title: String,
     /// Copies and moves running now, oldest first.
     pub transfers: Vec<Transfer>,
@@ -269,7 +270,10 @@ impl FileManager {
             | Msg::SpringTab(_)
             | Msg::DragEnd { .. }
             | Msg::BackgroundDown => return self.apply_pointer(&msg),
-            Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
+            Msg::OpenMenu(x, y, row) => {
+                self.open_menu(x, y, row);
+                return self.probe_clipboard();
+            }
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
             Msg::TrashSelected => return self.trash_selected(),

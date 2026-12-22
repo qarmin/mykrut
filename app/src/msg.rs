@@ -127,6 +127,8 @@ pub enum Msg {
     PasteFilesInto(PathBuf, Vec<PathBuf>, Op),
     /// The clipboard's text when it held no files: pasted as a new text file.
     PasteTextInto(PathBuf, Option<String>),
+    /// Whether the system clipboard holds files or text, asked when a menu opens.
+    ClipboardProbed(crate::paste_text::ClipboardKind, bool),
     AskDelete,
     TransferProgress(u64, ProgressView),
     TransferConflict(u64, PathBuf),
