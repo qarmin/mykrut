@@ -358,6 +358,9 @@ pub enum Msg {
     /// The paths of the selection, or of the current folder when nothing is selected, as text on the clipboard.
     CopyPath,
     ShowTransferHistory,
+    ShowAbout,
+    /// The settings dialog opened at this page (Help > Keyboard shortcuts opens the shortcuts).
+    OpenSettingsAt(crate::settings_ui::SettingsPage),
     ClearTransferHistory,
     /// "Show" on a row of the finished transfers: the folder written into, its first item selected.
     ShowTransferred(usize),
@@ -444,6 +447,7 @@ pub enum Dialog {
     },
     Network(crate::network::NetworkState),
     TransferHistory,
+    About,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

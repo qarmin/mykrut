@@ -238,6 +238,7 @@ impl FileManager {
                 | Dialog::ConfirmEmptyTrash
                 | Dialog::Network(_)
                 | Dialog::TransferHistory
+                | Dialog::About
                 | Dialog::ConfirmOpen(_)
                 | Dialog::RunScript(_) => Ok((String::new(), None)),
             };

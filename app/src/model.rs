@@ -297,7 +297,9 @@ impl FileManager {
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
                 return self.apply_undo(msg);
             }
+            Msg::ShowAbout => self.start_dialog(Dialog::About, String::new()),
             Msg::OpenSettings
+            | Msg::OpenSettingsAt(_)
             | Msg::CloseSettings
             | Msg::SettingsPage(_)
             | Msg::SetThemeMode(_)

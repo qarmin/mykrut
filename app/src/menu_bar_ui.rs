@@ -1,4 +1,4 @@
-//! The menu bar (File, Edit, View, Go, Bookmarks): every entry is a [`Command`] that sends the message its shortcut
+//! The menu bar (File, Edit, View, Go, Bookmarks, Help): every entry is a [`Command`] that sends the message its shortcut
 //! sends, so the bar only shows what the keyboard already does.
 
 use std::path::PathBuf;
@@ -66,6 +66,8 @@ pub enum Command {
     Network,
     Transfers,
     AddBookmark,
+    KeyboardShortcuts,
+    About,
     /// The bookmark at this index of the bookmark store.
     Bookmark(usize),
 }
@@ -121,6 +123,8 @@ const IDS: &[(Command, &str)] = &[
     (Command::Network, "network"),
     (Command::Transfers, "transfers"),
     (Command::AddBookmark, "add-bookmark"),
+    (Command::KeyboardShortcuts, "keyboard-shortcuts"),
+    (Command::About, "about"),
 ];
 
 /// Pixels one Ctrl+plus step zooms by, as the keyboard does.
@@ -182,7 +186,8 @@ const GO: &[Command] = &[
     Command::Network,
     Command::Transfers,
 ];
-const TITLES: [&str; 5] = ["File", "Edit", "View", "Go", "Bookmarks"];
+const HELP: &[Command] = &[Command::KeyboardShortcuts, Command::About];
+const TITLES: [&str; 6] = ["File", "Edit", "View", "Go", "Bookmarks", "Help"];
 
 impl Command {
     /// The commands `shortcuts.toml` can bind, in menu order.
@@ -294,6 +299,8 @@ impl Command {
             Self::Network => (tr("Network"), ""),
             Self::Transfers => (tr("Finished transfers"), ""),
             Self::AddBookmark => (tr("Add bookmark"), "Ctrl+D"),
+            Self::KeyboardShortcuts => (tr("Keyboard shortcuts"), "F1"),
+            Self::About => (tr("About mykrut"), ""),
             Self::Bookmark(index) => {
                 let name = app.bookmarks.entries.get(index).map_or("", |b| b.name.as_str());
                 return MenuItem::new(name);
@@ -386,6 +393,8 @@ impl Command {
             Self::Network => Msg::StartNetwork,
             Self::Transfers => Msg::ShowTransferHistory,
             Self::AddBookmark => Msg::AddBookmark,
+            Self::KeyboardShortcuts => Msg::OpenSettingsAt(crate::settings_ui::SettingsPage::Shortcuts),
+            Self::About => Msg::ShowAbout,
             Self::Bookmark(index) => app
                 .bookmarks
                 .entries
@@ -401,7 +410,7 @@ fn self_count(app: &FileManager) -> usize {
 
 impl FileManager {
     /// The commands of every menu, in the order of [`TITLES`].
-    fn bar_commands(&self) -> [Vec<Command>; 5] {
+    fn bar_commands(&self) -> [Vec<Command>; 6] {
         let bookmarks =
             std::iter::once(Command::AddBookmark).chain((0..self.bookmarks.entries.len()).map(Command::Bookmark));
         [
@@ -410,6 +419,7 @@ impl FileManager {
             VIEW.to_vec(),
             GO.to_vec(),
             bookmarks.collect(),
+            HELP.to_vec(),
         ]
     }
 
@@ -464,7 +474,7 @@ mod tests {
 
     #[test]
     fn every_menu_has_its_title_and_no_command_is_listed_twice() {
-        let all: Vec<Command> = [FILE, EDIT, VIEW, GO].concat();
+        let all: Vec<Command> = [FILE, EDIT, VIEW, GO, HELP].concat();
         for (i, command) in all.iter().enumerate() {
             assert!(!all.get(i + 1..).unwrap().contains(command), "{command:?} twice");
             assert!(

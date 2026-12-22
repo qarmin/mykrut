@@ -116,6 +116,7 @@ pub fn all() -> impl Iterator<Item = &'static Screen> {
         .chain(crate::screens_sidebar::SIDEBAR_SCREENS)
         .chain(crate::screens_edit::EDIT_SCREENS)
         .chain(crate::screens_empty::EMPTY_SCREENS)
+        .chain(crate::screens_help::HELP_SCREENS)
 }
 
 /// How long `Screen::show` lets running transitions finish.
@@ -154,7 +155,7 @@ pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
     }
 }
 
-fn documents(h: &mut Harness<FileManager>, home: &Path) {
+pub(crate) fn documents(h: &mut Harness<FileManager>, home: &Path) {
     go(h, &home.join("Documents"));
 }
 

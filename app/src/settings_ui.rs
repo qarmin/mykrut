@@ -91,6 +91,10 @@ impl FileManager {
     pub(crate) fn apply_settings(&mut self, msg: &Msg) -> Task<Msg> {
         match msg {
             Msg::OpenSettings => self.settings_open = true,
+            Msg::OpenSettingsAt(page) => {
+                self.settings_open = true;
+                self.settings_page = *page;
+            }
             Msg::CloseSettings => {
                 self.settings_open = false;
                 self.shortcut_edit.capturing = None;

@@ -258,3 +258,32 @@ fn shift_f10_opens_the_menu_of_the_selected_item_under_it_with_the_first_entry_f
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_help_menu_shows_the_shortcuts_and_the_about_dialog() {
+    let dir = crate::tests::fixture("help-menu");
+    let mut h = crate::tests::harness(&dir);
+    h.click("menubar-5").unwrap();
+    h.settle();
+    assert_eq!(
+        h.text("menubar-5-menu-item-0-label").as_deref(),
+        Some("Keyboard shortcuts")
+    );
+    h.click("menubar-5-menu-item-1").unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::About));
+    let version = h.text("about-version").unwrap();
+    assert!(version.ends_with(env!("CARGO_PKG_VERSION")), "{version}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(zelazo::app::Key::Escape, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, None);
+
+    h.press_key(zelazo::app::Key::F(1), zelazo::app::Modifiers::NONE)
+        .unwrap();
+    h.settle();
+    assert!(h.app().settings_open);
+    assert_eq!(h.app().settings_page, crate::settings_ui::SettingsPage::Shortcuts);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
