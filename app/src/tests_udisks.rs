@@ -23,7 +23,7 @@ use zbus::{Connection, OwnedVariant, interface};
 use crate::{devices::DeviceKind, udisks};
 
 const DRIVE: &str = "/org/freedesktop/UDisks2/drives/Stick";
-const BLOCK: &str = "/org/freedesktop/UDisks2/block_devices/sdb1";
+pub(crate) const BLOCK: &str = "/org/freedesktop/UDisks2/block_devices/sdb1";
 
 struct FakeDrive {
     ejected: Arc<Mutex<bool>>,
@@ -91,8 +91,8 @@ impl FakeBlock {
     }
 }
 
-struct FakeFilesystem {
-    mounted: Arc<Mutex<Option<String>>>,
+pub(crate) struct FakeFilesystem {
+    pub(crate) mounted: Arc<Mutex<Option<String>>>,
 }
 
 #[interface(name = "org.freedesktop.UDisks2.Filesystem")]
@@ -151,7 +151,7 @@ impl FakeEncrypted {
     }
 }
 
-struct Bus(Child);
+pub(crate) struct Bus(Child);
 
 impl Drop for Bus {
     fn drop(&mut self) {
@@ -160,7 +160,7 @@ impl Drop for Bus {
     }
 }
 
-fn start_bus() -> Option<(Bus, String)> {
+pub(crate) fn start_bus() -> Option<(Bus, String)> {
     let mut child = Command::new("dbus-daemon")
         .args(["--session", "--nofork", "--print-address"])
         .stdout(Stdio::piped())
@@ -172,7 +172,7 @@ fn start_bus() -> Option<(Bus, String)> {
     Some((bus, address.trim().to_owned()))
 }
 
-async fn connect(address: &str) -> Connection {
+pub(crate) async fn connect(address: &str) -> Connection {
     zbus::connection::Builder::address(address).build().await.unwrap()
 }
 

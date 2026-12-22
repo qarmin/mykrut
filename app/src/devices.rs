@@ -62,6 +62,8 @@ pub struct Device {
     pub can_eject: bool,
     /// An encrypted volume that needs its passphrase before it can be mounted.
     pub locked: bool,
+    /// The `UDisks2` object of the encrypted volume this cleartext device was unlocked from.
+    pub crypto_backing: Option<String>,
 }
 
 /// "`mtp:host=Pixel_7`" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
@@ -259,8 +261,8 @@ fn unmount_device(device: &Device) -> Result<(), String> {
         return mock_refused();
     }
     match (&device.object, device.device.strip_prefix("gvfs:")) {
-        (Some(block), _) => {
-            udisks::block_on(async { udisks::unmount(&udisks::system_connection().await?, block).await })?
+        (Some(_), _) => {
+            udisks::block_on(async { udisks::unmount_and_lock(&udisks::system_connection().await?, device).await })?
         }
         (None, Some(path)) => gio_unmount(path),
         (None, None) => Err("not a mounted device".to_owned()),
@@ -275,10 +277,10 @@ fn eject_device(device: &Device, siblings: &[Device]) -> Result<(), String> {
     let drive = device.drive.as_deref().ok_or("not a removable drive")?;
     udisks::block_on(async {
         let connection = udisks::system_connection().await?;
-        for sibling in siblings.iter().filter(|d| d.drive == device.drive && d.mount.is_some()) {
-            if let Some(block) = &sibling.object {
-                udisks::unmount(&connection, block).await?;
-            }
+        for sibling in siblings.iter().filter(|d| {
+            d.drive == device.drive && d.object.is_some() && (d.mount.is_some() || d.crypto_backing.is_some())
+        }) {
+            udisks::unmount_and_lock(&connection, sibling).await?;
         }
         udisks::eject(&connection, drive).await
     })?

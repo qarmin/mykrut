@@ -148,7 +148,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
 | Mount, unmount, eject | yes, through gvfs / udisks | yes, gvfs / udisks | yes, gvfs, eject | yes, udisks2 over D-Bus, signal driven, no polling |
-| Encrypted volumes | yes | yes | to confirm | yes, passphrase dialog for removable drives; no re-lock |
+| Encrypted volumes | yes | yes | to confirm | yes, passphrase dialog for removable drives; an unlocked volume shows once (its cleartext filesystem, on the drive of the encrypted one, so Eject works) and Unmount or Eject locks it again |
 | Disk images | partial, through an extension | yes, through gnome-disk-image-mounter | to confirm | yes, "Mount disk image" attaches read-only |
 | MTP phones | yes, gvfs | yes, gvfs | yes, gvfs | yes, through gvfs: a phone or camera connected over USB shows under Devices with a phone icon (read from `gio mount -li`), a click mounts it with `gio mount` and opens it; mounted ones are browsed through the gvfs FUSE folder, Unmount in the sidebar |
 | Network locations | yes, gvfs: smb, sftp, ftp, dav | yes, gvfs: smb, sftp, ftp, dav, nfs | yes, gvfs: smb, sftp, ftp, dav, nfs, afp; remember password | yes, through `gio`, "Connect to server..." (protocol buttons SSH / SMB / FTP / WebDAV / NFS set the scheme, an example address for the chosen one, Connect enabled once a server is named, "Recent servers" under the field: a click fills the address, a double click connects, like Nautilus), remembered without the password |

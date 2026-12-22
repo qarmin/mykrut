@@ -71,14 +71,34 @@ pub fn list_from(objects: &Objects) -> Vec<Device> {
 fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<Device> {
     let block = interfaces.get(BLOCK)?;
     let locked = interfaces.contains_key(ENCRYPTED) && !interfaces.contains_key(FILESYSTEM);
+    let unlocked = interfaces
+        .get(ENCRYPTED)
+        .and_then(|e| prop::<OwnedObjectPath>(e, "CleartextDevice"))
+        .is_some_and(|p| p.as_str() != "/");
+    if locked && unlocked {
+        // its cleartext device is listed instead, as the one to open, unmount and lock
+        return None;
+    }
+    let backing = prop::<OwnedObjectPath>(block, "CryptoBackingDevice")
+        .map(|p| p.as_str().to_owned())
+        .filter(|p| p != "/");
     let no_props = Props::new();
     let filesystem = interfaces.get(FILESYSTEM).or(locked.then_some(&no_props))?;
     if prop::<bool>(block, "HintIgnore").unwrap_or(false) {
         return None;
     }
-    let drive_path = prop::<OwnedObjectPath>(block, "Drive")
-        .map(|p| p.as_str().to_owned())
-        .filter(|p| p != "/");
+    let drive_of = |block: &Props| {
+        prop::<OwnedObjectPath>(block, "Drive")
+            .map(|p| p.as_str().to_owned())
+            .filter(|p| p != "/")
+    };
+    let drive_path = drive_of(block).or_else(|| {
+        backing
+            .as_ref()
+            .and_then(|b| objects.get(b))
+            .and_then(|i| i.get(BLOCK))
+            .and_then(drive_of)
+    });
     let drive = drive_path
         .as_ref()
         .and_then(|p| objects.get(p))
@@ -122,6 +142,7 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
                 && (prop::<bool>(d, "Ejectable").unwrap_or(false) || prop::<bool>(d, "CanPowerOff").unwrap_or(false))
         }),
         locked,
+        crypto_backing: backing,
         icon: DeviceIcon::Disk,
     })
 }
@@ -235,6 +256,18 @@ pub(crate) fn is_wrong_passphrase(text: &str) -> bool {
 
 pub async fn unmount(connection: &Connection, block: &str) -> Result<(), String> {
     call(connection, block, FILESYSTEM, "Unmount").await.map(|_| ())
+}
+
+/// Unmounts `device` and locks its encrypted volume when it is the cleartext of one, like Nautilus and Nemo do.
+pub async fn unmount_and_lock(connection: &Connection, device: &Device) -> Result<(), String> {
+    let block = device.object.as_deref().ok_or("not a block device")?;
+    if device.mount.is_some() {
+        unmount(connection, block).await?;
+    }
+    match &device.crypto_backing {
+        Some(backing) => call(connection, backing, ENCRYPTED, "Lock").await.map(|_| ()),
+        None => Ok(()),
+    }
 }
 
 /// Ejects the drive, or powers it off when it cannot eject (a USB stick); the caller unmounts its filesystems first.

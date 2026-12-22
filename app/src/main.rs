@@ -234,6 +234,8 @@ mod tests_starred;
 #[cfg(test)]
 mod tests_udisks;
 #[cfg(test)]
+mod tests_udisks_crypt;
+#[cfg(test)]
 mod tests_watch;
 
 #[cfg(test)]
