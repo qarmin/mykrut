@@ -50,6 +50,8 @@ fn the_checksum_tab_hashes_the_file_and_compares_a_pasted_digest() {
 fn the_open_with_tab_sets_the_default_application_of_the_type() {
     let dir = fixture("props-apps");
     fs::write(dir.join("b.rtf"), "{\\rtf1}").unwrap();
+    let mut h = harness(&dir);
+    // After the harness: it points XDG_DATA_HOME into the test folder.
     let apps = dirs::data_local_dir().unwrap().join("applications");
     fs::create_dir_all(&apps).unwrap();
     let id = format!("mykrut-test-rtf-{}.desktop", std::process::id());
@@ -58,7 +60,6 @@ fn the_open_with_tab_sets_the_default_application_of_the_type() {
         "[Desktop Entry]\nType=Application\nName=Rtf Viewer\nExec=true %f\nMimeType=application/rtf;\n",
     )
     .unwrap();
-    let mut h = harness(&dir);
     let row = h.app().tab().entries().position(|e| e.name() == "b.rtf").unwrap();
     h.click(format!("t0-row-{row}").as_str()).unwrap();
     h.send(Msg::ShowProperties);
