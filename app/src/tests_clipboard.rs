@@ -195,3 +195,29 @@ fn paste_into_folder_from_the_menu_of_a_folder_row_lands_inside_it() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn text_on_the_clipboard_is_pasted_as_a_new_file_that_undo_trashes() {
+    let dir = fixture("paste-text");
+    let mut h = harness(&dir);
+    h.set_clipboard("some words");
+    h.send(Msg::PasteFilesInto(dir.clone(), Vec::new(), Op::Copy));
+    let pasted = dir.join("Pasted text.txt");
+    h.settle();
+    wait_for(&mut h, "pasted", |app| {
+        app.tab().entries().any(|e| e.name() == "Pasted text.txt")
+    });
+    assert_eq!(fs::read_to_string(&pasted).unwrap(), "some words");
+    assert_eq!(
+        h.app().status_note.as_deref(),
+        Some("Pasted the text as Pasted text.txt")
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::Undo);
+    wait_for(&mut h, "undone", |_| !pasted.exists());
+
+    h.send(Msg::PasteTextInto(dir.clone(), Some(String::new())));
+    assert_eq!(h.app().status_note.as_deref(), Some("Nothing to paste"));
+    fs::remove_dir_all(&dir).unwrap();
+}

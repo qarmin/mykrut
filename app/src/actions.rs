@@ -114,6 +114,10 @@ impl FileManager {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
             }
+            Msg::PasteFilesInto(dest, paths, _) if paths.is_empty() => {
+                return Task::read_clipboard(move |text| Msg::PasteTextInto(dest, text));
+            }
+            Msg::PasteTextInto(dest, text) => return self.paste_text_into(dest, text),
             Msg::PasteFilesInto(dest, paths, op) => {
                 let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
                 if !paths.is_empty() {

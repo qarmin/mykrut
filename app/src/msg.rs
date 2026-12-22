@@ -123,6 +123,8 @@ pub enum Msg {
     PasteInto(PathBuf),
     /// Files read from the system clipboard; `Op::Move` when another program cut them.
     PasteFilesInto(PathBuf, Vec<PathBuf>, Op),
+    /// The clipboard's text when it held no files: pasted as a new text file.
+    PasteTextInto(PathBuf, Option<String>),
     AskDelete,
     TransferProgress(u64, ProgressView),
     TransferConflict(u64, PathBuf),
