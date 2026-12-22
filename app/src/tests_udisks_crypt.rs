@@ -123,3 +123,27 @@ fn unmounting_an_unlocked_volume_locks_it_again() {
     assert_eq!(*seen_mounted.lock().unwrap(), None, "unmounted first");
     assert!(*seen_locked.lock().unwrap(), "then locked");
 }
+
+#[test]
+fn an_unlocked_volume_that_is_not_mounted_offers_lock_in_the_sidebar() {
+    let dir = crate::tests::fixture("lock-button");
+    let mut h = crate::tests::harness(&dir);
+    let unlocked = Device {
+        name: "Vault".into(),
+        object: Some(CLEARTEXT.to_owned()),
+        crypto_backing: Some(VAULT.to_owned()),
+        ..Device::default()
+    };
+    let mounted = Device {
+        mount: Some(dir.clone()),
+        ..unlocked.clone()
+    };
+    h.send(crate::model::Msg::DevicesListed(vec![unlocked, mounted]));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.rect("lock-0").unwrap();
+    h.rect("unmount-0").unwrap_err();
+    assert!(h.rect("lock-1").is_err(), "a mounted one is locked by Unmount");
+    h.rect("unmount-1").unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -142,6 +142,8 @@
 "Computer" = "Komputer"
 "Devices" = "Urządzenia"
 "Unmount" = "Odmontuj"
+"Lock" = "Zablokuj"
+"Locked {device}" = "Zablokowano {device}"
 "Eject" = "Wysuń"
 "Used space" = "Zajęte miejsce"
 "Free space" = "Wolne miejsce"

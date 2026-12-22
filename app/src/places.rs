@@ -152,6 +152,16 @@ impl FileManager {
                 Msg::UnmountDevice(i),
             ));
         }
+        if d.mount.is_none() && d.crypto_backing.is_some() {
+            line.push(Self::icon_button(
+                cx,
+                &format!("lock-{i}"),
+                "lock",
+                tr("Lock"),
+                true,
+                Msg::UnmountDevice(i),
+            ));
+        }
         if d.can_eject {
             line.push(Self::icon_button(
                 cx,
