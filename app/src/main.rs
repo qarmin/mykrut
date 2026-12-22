@@ -38,6 +38,7 @@ mod init;
 mod keymap;
 mod list_view;
 mod listing;
+mod location_column;
 mod logging;
 mod make_link;
 mod menu;

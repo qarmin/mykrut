@@ -114,7 +114,7 @@ impl SortKey {
             Self::Owner => crate::i18n::tr("Owner"),
             Self::Group => crate::i18n::tr("Group"),
             Self::Starred => crate::i18n::tr("Starred"),
-            Self::Origin => crate::i18n::tr("Original location"),
+            Self::Origin => crate::i18n::tr("Location"),
         }
     }
 }
@@ -126,7 +126,8 @@ pub struct Shown {
     pub folders_first: bool,
     /// The starred paths, read only when sorting by [`SortKey::Starred`].
     pub starred: Option<Arc<HashSet<PathBuf>>>,
-    /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`].
+    /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`]; an item missing from it is
+    /// placed by its own folder (search results).
     pub origins: Option<Arc<HashMap<PathBuf, PathBuf>>>,
 }
 
@@ -137,7 +138,7 @@ struct Keyed<'a> {
     starred: bool,
     /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
     kind: Option<Arc<str>>,
-    /// The folded original folder, only when sorting by [`SortKey::Origin`].
+    /// The folded original (or own) folder, only when sorting by [`SortKey::Origin`].
     origin: Option<Box<str>>,
 }
 
@@ -153,9 +154,10 @@ fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>
                 .mime
                 .filter(|_| key == SortKey::Kind)
                 .map(|mime| crate::mime_names::description(mime).unwrap_or_else(|| Arc::from(mime))),
-            origin: origins
-                .and_then(|map| map.get(&entry.path))
-                .map(|original| natural::fold(&original.parent().unwrap_or(original).to_string_lossy())),
+            origin: origins.map(|map| {
+                let path = map.get(&entry.path).unwrap_or(&entry.path);
+                natural::fold(&path.parent().unwrap_or(path).to_string_lossy())
+            }),
         })
         .collect()
 }
@@ -183,14 +185,17 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         SortKey::Origin => x.origin.cmp(&y.origin),
     };
     let primary = if descending { primary.reverse() } else { primary };
-    primary.then_with(|| {
-        let by_name = natural::cmp(&x.folded, &y.folded, a.name(), b.name());
-        if descending && key == SortKey::Name {
-            by_name.reverse()
-        } else {
-            by_name
-        }
-    })
+    primary
+        .then_with(|| {
+            let by_name = natural::cmp(&x.folded, &y.folded, a.name(), b.name());
+            if descending && key == SortKey::Name {
+                by_name.reverse()
+            } else {
+                by_name
+            }
+        })
+        // equal names come only from search results and collections: their folders decide, whatever order the walk found
+        .then_with(|| a.path.cmp(&b.path))
 }
 
 /// Indices into `all` of the entries to show: directories first (unless mixed), then by the key, ties by natural name

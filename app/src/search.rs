@@ -364,14 +364,9 @@ fn read_recent() -> Vec<mykrut_core::recent::RecentFile> {
         .unwrap_or_default()
 }
 
-/// The entry of a file of a collection, shown by its path with the home folder as `~`.
+/// The entry of a file of a collection; its folder shows in the location column.
 fn collected_entry(path: &std::path::Path) -> Option<FileEntry> {
-    let mut entry = LocalFs::entry_for(path).ok()?;
-    entry.display_name = match dirs::home_dir().as_deref().and_then(|h| path.strip_prefix(h).ok()) {
-        Some(inside) => format!("~/{}", inside.display()),
-        None => path.display().to_string(),
-    };
-    Some(entry)
+    LocalFs::entry_for(path).ok()
 }
 
 /// Entries of the recent files, dated by their last use.

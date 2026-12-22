@@ -19,7 +19,11 @@ fn hits(h: &mut zelazo::test::Harness<FileManager>) -> Vec<String> {
     wait_for(h, "search", |app| {
         app.tab().search.as_ref().is_some_and(|s| !s.searching)
     });
-    let mut names: Vec<String> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    let tab = h.app().tab();
+    let mut names: Vec<String> = tab
+        .entries()
+        .map(|e| e.path.strip_prefix(&tab.current).unwrap().display().to_string())
+        .collect();
     names.sort();
     names
 }
@@ -112,7 +116,13 @@ fn search_finds_nested_files_and_close_restores_the_listing() {
         app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 1
     });
     let hit = h.app().tab().entry(0).unwrap();
-    assert_eq!(hit.name(), "sub/deeper/Needle.txt");
+    assert_eq!(hit.name(), "Needle.txt", "a result shows its own name");
+    let location = h.text("t0-row-0-origin").unwrap();
+    assert!(
+        location.ends_with("/sub/deeper"),
+        "and its folder in the location column: {location:?}"
+    );
+    assert_eq!(h.text("t0-sort-8-label").as_deref(), Some("Location"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::SearchClose);
     h.settle();

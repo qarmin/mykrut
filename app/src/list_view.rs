@@ -146,7 +146,8 @@ impl FileManager {
         let arrow = (sort.key == key).then_some(if sort.descending { SORT_DOWN_ICON } else { SORT_UP_ICON });
         let id = format!("{pre}sort-{}", key.index());
         let name = match key {
-            SortKey::Modified if self.tab().in_trash() => tr("Deleted"),
+            SortKey::Modified if self.tab_at(ti).in_trash() => tr("Deleted"),
+            SortKey::Origin => self.location_title(ti),
             _ => key.label(),
         };
         let label = name.to_owned();
@@ -198,7 +199,7 @@ impl FileManager {
             ..LayoutStyle::default()
         };
         let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
-        cells.extend(self.origin_header(ti));
+        cells.extend(self.location_header(ti));
         cells.extend(
             self.visible_columns()
                 .into_iter()
@@ -383,7 +384,7 @@ impl FileManager {
             ))
             .child(name)
             .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
-            .with_children(self.origin_cell(ti, index, entry))
+            .with_children(self.location_cell(ti, index, entry))
             .with_children(self.visible_columns().into_iter().map(|column| {
                 let layout = column_layout(self.column_width(column) * zoom);
                 match column {

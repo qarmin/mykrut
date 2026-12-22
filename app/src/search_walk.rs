@@ -44,7 +44,6 @@ impl Criteria {
 }
 
 struct Walk<'a> {
-    root: &'a Path,
     needle: String,
     criteria: &'a Criteria,
     now: SystemTime,
@@ -57,7 +56,7 @@ impl Walk<'_> {
         if !name_matches && !search_contents {
             return None;
         }
-        let mut entry = LocalFs::entry_for(item.path()).ok()?;
+        let entry = LocalFs::entry_for(item.path()).ok()?;
         if !self.criteria.kind.matches(&entry)
             || !self.criteria.size.matches(&entry)
             || !self.criteria.date.matches(entry.mtime, self.now)
@@ -67,10 +66,6 @@ impl Walk<'_> {
         if !name_matches && (entry.is_dir() || !file_contains(item.path(), &self.needle)) {
             return None;
         }
-        entry.display_name = item
-            .path()
-            .strip_prefix(self.root)
-            .map_or_else(|_| entry.display_name.clone(), |p| p.display().to_string());
         Some(entry)
     }
 }
@@ -84,7 +79,6 @@ fn walk(
     send: &dyn Fn(Vec<FileEntry>),
 ) {
     let walk = Walk {
-        root,
         needle: criteria.query.trim().to_lowercase(),
         criteria,
         now: SystemTime::now(),
