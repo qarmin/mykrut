@@ -2,7 +2,7 @@ use std::path::{Component, Path, PathBuf};
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Align, Dimension, Edges, LayoutStyle, Overflow, Token, tokens::color},
+    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
     widgets::{ElementExt, button, row, text_input},
 };
 
@@ -16,6 +16,8 @@ use crate::{
 pub const PATH_FIELD: &str = "path";
 /// How many candidate folders the status line names when Tab cannot decide.
 const SHOWN_CANDIDATES: usize = 8;
+/// Height of the line under a pane bar in split view, in the accent color for the active pane.
+const PANE_MARK_PX: f32 = 2.0;
 
 /// The focused node is a location field, of the toolbar or of a pane.
 pub fn is_path_field(key: &str) -> bool {
@@ -216,11 +218,31 @@ impl FileManager {
                 button("view", tab.mode.icon(), tr("Toggle grid view"), true, Msg::ToggleView),
             ],
         );
-        bar.map_node(|mut n| {
+        let bar = bar.map_node(|mut n| {
             n.layout.padding = Edges::symmetric(2.0, 2.0);
             n.layout.overflow_x = Overflow::Clip;
             n
-        })
+        });
+        // Nemo greys the inactive pane's bar; a line under the active one says where keys and the toolbar act.
+        let mark = Element::container(format!("{pre}pane-mark"))
+            .layout(LayoutStyle {
+                size: Size {
+                    width: Dimension::Percent(100.0),
+                    height: Dimension::Px(PANE_MARK_PX),
+                },
+                ..LayoutStyle::default()
+            })
+            .style(Style {
+                fill: Some(Token::new(if active { color::ACCENT } else { color::BORDER })),
+                ..Style::default()
+            });
+        Element::container(format!("{pre}pane-head"))
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                ..LayoutStyle::default()
+            })
+            .child(bar)
+            .child(mark)
     }
 }
 

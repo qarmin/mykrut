@@ -16,12 +16,24 @@ fn split_view_shows_two_panes_and_clicking_the_other_activates_it() {
     assert_eq!(h.app().split, Some([0, 1]));
     assert_eq!(h.app().active, 0);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let before = pane_mark_fills(&mut h);
+    assert_ne!(before[0], before[1], "only the active pane's line is accented");
     h.rect("t1-row-1").unwrap();
     h.click("t1-row-1").unwrap();
     h.settle();
     assert_eq!(h.app().active, 1);
     assert_eq!(h.app().tab().selected_paths(), [dir.join("a.txt")]);
+    assert_eq!(pane_mark_fills(&mut h), [before[1].clone(), before[0].clone()]);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The fill drawn under each pane bar, left pane first.
+fn pane_mark_fills(h: &mut zelazo::test::Harness<crate::model::FileManager>) -> [String; 2] {
+    let tree = h.tree_painted().unwrap();
+    ["t0-pane-mark", "t1-pane-mark"].map(|key| {
+        let node = tree.nodes.iter().find(|n| n.key.as_str() == key).unwrap();
+        node.paint.as_ref().and_then(|p| p.fill.clone()).unwrap()
+    })
 }
 
 #[test]

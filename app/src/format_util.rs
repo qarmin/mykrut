@@ -162,6 +162,10 @@ mod tests {
         assert_eq!(human_duration(Duration::from_secs(185)), "3 min 5 s");
         assert_eq!(human_duration(Duration::from_mins(25)), "25 min");
         assert_eq!(human_duration(Duration::from_secs(3 * 3600 + 120 + 7)), "3 h 2 min");
+        i18n::set_language(i18n::Language::Polish);
+        let polish = human_duration(Duration::from_secs(3 * 3600 + 120 + 7));
+        i18n::set_language(i18n::Language::English);
+        assert_eq!(polish, "3 godz. 2 min");
     }
 
     #[test]
