@@ -13,6 +13,7 @@ pub mod id {
     pub const LIST_EXPANDED: &str = "list-expanded";
     pub const GRID_CAPTIONS: &str = "grid-captions";
     pub const DRAG_COPY: &str = "drag-copy";
+    pub const DROP_ASK: &str = "drop-ask";
 }
 
 pub const EDIT_SCREENS: &[Screen] = &[
@@ -87,6 +88,30 @@ pub const EDIT_SCREENS: &[Screen] = &[
             let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
             h.set_modifiers(Modifiers::CTRL);
             let _ = h.drag_to(to.x + 40.0, to.y + 5.0);
+        },
+    },
+    Screen {
+        id: id::DROP_ASK,
+        about: "notes.txt dropped on the projects folder with Alt held: a menu at the pointer asks Copy here, Move here, Link here or Cancel",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            let tab = h.app().tab();
+            let row = |name: &str| tab.entries().position(|e| e.name() == name);
+            let (Some(file), Some(folder)) = (row("notes.txt"), row("projects")) else {
+                return;
+            };
+            let (Ok(from), Ok(to)) = (
+                h.rect(format!("t0-row-{file}").as_str()),
+                h.rect(format!("t0-row-{folder}").as_str()),
+            ) else {
+                return;
+            };
+            let onto = Selector::Point(to.x + 40.0, to.y + 5.0);
+            let _ = h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0));
+            h.set_modifiers(Modifiers::ALT);
+            let _ = h.drag_to(to.x + 40.0, to.y + 5.0);
+            let _ = h.release(onto);
+            h.set_modifiers(Modifiers::default());
         },
     },
 ];

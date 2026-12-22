@@ -55,6 +55,8 @@ pub enum Msg {
         row: usize,
         modifiers: Modifiers,
         clicks: u8,
+        /// The window position of the pressed row's (or cell's) top-left corner.
+        origin: (f32, f32),
     },
     BackgroundDown,
     Band {
@@ -80,6 +82,8 @@ pub enum Msg {
         pane_w: f32,
         /// Keys held at the release: they choose copy, move or link (`drop_op::DropOp`).
         held: zelazo::app::Modifiers,
+        /// The pointer relative to the pressed node's top-left corner.
+        local: (f32, f32),
     },
     /// The pointer came onto (`over`) or left a folder row of tab `tab` while files are dragged.
     DropOver {
@@ -407,4 +411,6 @@ pub struct MenuState {
     pub apps: Vec<crate::default_app::DesktopApp>,
     /// The open submenus, as `MenuInput::Open` gave them.
     pub open: Vec<usize>,
+    /// The items of an Alt drop the menu asks about.
+    pub dropped: Option<crate::drop_op::Dropped>,
 }

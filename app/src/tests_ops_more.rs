@@ -21,6 +21,7 @@ fn bulk_rename_applies_the_pattern_and_can_be_undone() {
         row: c,
         modifiers: Modifiers::CTRL,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.settle();
     h.press_key(Key::F(6), Modifiers::NONE).unwrap();

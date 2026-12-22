@@ -18,6 +18,7 @@ fn select_row(h: &mut zelazo::test::Harness<crate::model::FileManager>, name: &s
         row,
         modifiers,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.settle();
 }

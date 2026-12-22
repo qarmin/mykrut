@@ -21,6 +21,7 @@ pub(crate) fn select_by_name(h: &mut Harness<FileManager>, name: &str) {
         row,
         modifiers: Modifiers::NONE,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.settle();
 }

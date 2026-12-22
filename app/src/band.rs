@@ -145,6 +145,7 @@ pub fn drop_handler(
                 layout,
                 pane_w,
                 held: d.held,
+                local: (d.x, d.y),
             },
         )
     }
@@ -224,6 +225,7 @@ impl FileManager {
         layout: BandLayout,
         pane_w: f32,
         held: zelazo::app::Modifiers,
+        window: (f32, f32),
     ) -> Task<Msg> {
         let dragging = std::mem::take(&mut self.drag_files);
         self.drag_op = crate::drop_op::DropOp::Auto;
@@ -245,11 +247,11 @@ impl FileManager {
             return Task::none();
         }
         if let Some(place) = over_place {
-            return self.drop_into(paths, place, held);
+            return self.drop_into(paths, place, held, window);
         }
         if let Some(tab) = over_tab.filter(|&tab| tab != self.active && tab < self.tabs.len()) {
             let dest = self.tab_at(tab).current.clone();
-            return self.drop_into(paths, dest, held);
+            return self.drop_into(paths, dest, held, window);
         }
         if (0.0..=pane_w).contains(&at.0) {
             let band = Band {
@@ -268,11 +270,11 @@ impl FileManager {
                 None if self.tab().current != self.drag_from && !self.tab().in_trash() => self.tab().current.clone(),
                 None => return Task::none(),
             };
-            return self.drop_into(paths, dest, held);
+            return self.drop_into(paths, dest, held, window);
         }
         if let Some(other) = self.other_pane() {
             let dest = self.tab_at(other).current.clone();
-            return self.drop_into(paths, dest, held);
+            return self.drop_into(paths, dest, held, window);
         }
         Task::none()
     }

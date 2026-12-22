@@ -101,6 +101,8 @@ impl Screen {
         h.settle();
         h.wait_until(WAIT, |app| app.counts_pending() == 0);
         h.settle();
+        // A menu fades in once a frame was shown before it opened; the shot wants it opaque.
+        let _ = h.wait_still(zelazo::test::FRAME_MS, STILL_LIMIT_MS);
     }
 }
 
@@ -113,6 +115,9 @@ pub fn all() -> impl Iterator<Item = &'static Screen> {
         .chain(crate::screens_sidebar::SIDEBAR_SCREENS)
         .chain(crate::screens_edit::EDIT_SCREENS)
 }
+
+/// How long `Screen::show` lets running transitions finish.
+const STILL_LIMIT_MS: u64 = 1000;
 
 pub fn find(id: &str) -> Option<&'static Screen> {
     all().find(|screen| screen.id == id)
@@ -142,6 +147,7 @@ pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
             row,
             modifiers,
             clicks: 1,
+            origin: (0.0, 0.0),
         });
     }
 }

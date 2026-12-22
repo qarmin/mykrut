@@ -65,6 +65,7 @@ fn ctrl_drag_keeps_the_earlier_selection() {
         row: 0,
         modifiers: zelazo::app::Modifiers::CTRL,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.settle();
     assert_eq!(h.app().tab().selected.len(), 21);

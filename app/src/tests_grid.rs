@@ -184,6 +184,7 @@ fn screenshot_grid() {
         row: 3,
         modifiers: Modifiers::NONE,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.settle();
     h.save_png(Path::new("../tmp/screenshot_grid.png")).unwrap();

@@ -27,6 +27,7 @@ fn new_folder_with_selection_moves_the_items_into_a_folder_named_after_them() {
         row: second,
         modifiers: zelazo::app::Modifiers::CTRL,
         clicks: 1,
+        origin: (0.0, 0.0),
     });
     h.send(Msg::OpenMenu(100.0, 100.0, Some(second)));
     h.settle();

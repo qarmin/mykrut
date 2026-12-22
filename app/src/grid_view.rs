@@ -375,6 +375,7 @@ impl FileManager {
                         row: index,
                         modifiers: p.modifiers,
                         clicks: p.clicks,
+                        origin: (p.window_x - p.x, p.window_y - p.y),
                     },
                 )
             })

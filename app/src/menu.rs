@@ -105,6 +105,9 @@ impl FileManager {
         if let Some(folder) = menu.folder {
             return self.folder_action(action, folder);
         }
+        if let Action::Drop(pick) = action {
+            return self.drop_picked(pick, menu.dropped);
+        }
         match (action, menu.bookmark) {
             (
                 Action::RemoveBookmark | Action::RenameBookmark | Action::MoveBookmarkUp | Action::MoveBookmarkDown,
@@ -234,6 +237,7 @@ impl FileManager {
             user_actions,
             apps,
             open: Vec::new(),
+            dropped: None,
         });
     }
 
@@ -362,6 +366,7 @@ impl FileManager {
             | Action::RunScript(_)
             | Action::RunUserAction(_)
             | Action::OpenWithApp(_)
+            | Action::Drop(_)
             | Action::Group(_) => Task::none(),
             Action::Tab(command, index) => self.tab_command(command, usize::from(index)),
         }
@@ -398,6 +403,7 @@ mod tests {
             user_actions: Vec::new(),
             apps: Vec::new(),
             open: Vec::new(),
+            dropped: None,
         };
         action.item(&ctx, &menu).label
     }

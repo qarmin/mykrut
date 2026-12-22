@@ -7,7 +7,12 @@ use crate::model::{FileManager, Msg};
 impl FileManager {
     pub(crate) fn apply_pointer(&mut self, msg: &Msg) -> Task<Msg> {
         match *msg {
-            Msg::RowDown { row, modifiers, clicks } => {
+            Msg::RowDown {
+                row,
+                modifiers,
+                clicks,
+                origin,
+            } => {
                 self.menu = None;
                 let was_selected = self
                     .tab()
@@ -20,6 +25,7 @@ impl FileManager {
                     self.drag_paths = self.tab().selected_paths();
                     self.drag_folders = self.tab().selected.folder_count() > 0;
                     self.drag_from = self.tab().current.clone();
+                    self.drag_origin = origin;
                 }
                 self.drag_ghost = None;
                 let plain = !modifiers.ctrl && !modifiers.shift;
@@ -74,7 +80,11 @@ impl FileManager {
                 layout,
                 pane_w,
                 held,
-            } => return self.drag_end(at, layout, pane_w, held),
+                local,
+            } => {
+                let window = (self.drag_origin.0 + local.0, self.drag_origin.1 + local.1);
+                return self.drag_end(at, layout, pane_w, held, window);
+            }
             Msg::BackgroundDown => {
                 self.menu = None;
                 self.drag_files = false;

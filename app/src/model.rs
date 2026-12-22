@@ -58,6 +58,8 @@ pub struct FileManager {
     pub drag_from: std::path::PathBuf,
     /// What the dragged files do if released now, from the keys held at the last drag step.
     pub drag_op: crate::drop_op::DropOp,
+    /// The window position of the top-left corner of the row a file drag started on (`Msg::RowDown::origin`).
+    pub drag_origin: (f32, f32),
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
     /// The folder row (tab, row) the dragged files would land in.

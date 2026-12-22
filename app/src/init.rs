@@ -62,6 +62,7 @@ impl FileManager {
             drag_files: false,
             drag_paths: Vec::new(),
             drag_op: crate::drop_op::DropOp::Auto,
+            drag_origin: (0.0, 0.0),
             drag_from: std::path::PathBuf::new(),
             drag_ghost: None,
             drop_target: None,

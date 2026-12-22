@@ -86,6 +86,8 @@ pub enum Action {
     OpenScriptsFolder,
     /// A command of the menu of the tab at this index.
     Tab(crate::tab_menu::TabCommand, u16),
+    /// An entry of the menu an Alt drop opens.
+    Drop(crate::drop_op::DropPick),
     /// Opens a submenu instead of acting.
     Group(Group),
 }
@@ -266,6 +268,7 @@ impl Action {
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
             Self::Tab(command, _) => command.item(),
+            Self::Drop(pick) => pick.item(),
             Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
         }
     }

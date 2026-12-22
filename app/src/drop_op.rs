@@ -1,14 +1,18 @@
 //! What dropped files do, chosen by the keys held at the release like GTK file managers: Ctrl copies, Shift moves,
-//! Ctrl+Shift links, no key moves on the same device and copies across devices.
+//! Ctrl+Shift links, Alt asks with a menu, no key moves on the same device and copies across devices.
 
 use std::path::PathBuf;
 
 use mykrut_core::Op;
-use zelazo::app::{Modifiers, Task};
+use zelazo::{
+    app::{Modifiers, Task},
+    widgets::MenuItem,
+};
 
 use crate::{
     i18n::{tr, trn},
-    model::{FileManager, Msg},
+    menu::Action,
+    model::{FileManager, MenuState, Msg},
     transfer::ClipboardJob,
 };
 
@@ -19,10 +23,53 @@ pub enum DropOp {
     Copy,
     Move,
     Link,
+    /// A menu at the drop asks which of the others.
+    Ask,
+}
+
+/// The entries of the menu an Alt drop opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DropPick {
+    CopyHere,
+    MoveHere,
+    LinkHere,
+    Cancel,
+}
+
+impl DropPick {
+    pub const ALL: [Self; 4] = [Self::CopyHere, Self::MoveHere, Self::LinkHere, Self::Cancel];
+
+    pub(crate) fn item(self) -> MenuItem {
+        match self {
+            Self::CopyHere => MenuItem::new(tr("Copy here")),
+            Self::MoveHere => MenuItem::new(tr("Move here")),
+            Self::LinkHere => MenuItem::new(tr("Link here")),
+            Self::Cancel => MenuItem::new(tr("Cancel")).divided(),
+        }
+    }
+
+    fn op(self) -> Option<DropOp> {
+        match self {
+            Self::CopyHere => Some(DropOp::Copy),
+            Self::MoveHere => Some(DropOp::Move),
+            Self::LinkHere => Some(DropOp::Link),
+            Self::Cancel => None,
+        }
+    }
+}
+
+/// Dragged items waiting for a pick in the menu of an Alt drop.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Dropped {
+    pub paths: Vec<PathBuf>,
+    pub dest: PathBuf,
 }
 
 impl DropOp {
     pub fn from_held(held: Modifiers) -> Self {
+        if held.alt {
+            return Self::Ask;
+        }
         match (held.ctrl, held.shift) {
             (true, true) => Self::Link,
             (true, false) => Self::Copy,
@@ -39,6 +86,7 @@ impl DropOp {
             Self::Copy => trn(n, "Copy {n} item", "Copy {n} items", &[]),
             Self::Move => trn(n, "Move {n} item", "Move {n} items", &[]),
             Self::Link => trn(n, "Link {n} item", "Link {n} items", &[]),
+            Self::Ask => trn(n, "Choose for {n} item", "Choose for {n} items", &[]),
         }
     }
 
@@ -70,17 +118,50 @@ impl DropOp {
                 "Linking {n} items: release where the links go",
                 &[],
             ),
+            Self::Ask => trn(
+                n,
+                "Dragging {n} item: release to choose copy, move or link",
+                "Dragging {n} items: release to choose copy, move or link",
+                &[],
+            ),
         }
     }
 }
 
 impl FileManager {
-    /// Dragged `paths` released over folder `dest` with `held` keys.
-    pub(crate) fn drop_into(&mut self, paths: Vec<PathBuf>, dest: PathBuf, held: Modifiers) -> Task<Msg> {
+    /// Dragged `paths` released at `at` in the window over folder `dest` with `held` keys.
+    pub(crate) fn drop_into(
+        &mut self,
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+        held: Modifiers,
+        at: (f32, f32),
+    ) -> Task<Msg> {
         if paths.is_empty() {
             return Task::none();
         }
         let choice = DropOp::from_held(held);
+        if choice == DropOp::Ask {
+            self.menu = Some(MenuState {
+                at,
+                actions: DropPick::ALL.into_iter().map(Action::Drop).collect(),
+                dropped: Some(Dropped { paths, dest }),
+                ..MenuState::default()
+            });
+            return Task::none();
+        }
+        self.drop_as(paths, dest, choice)
+    }
+
+    /// The entry picked in the menu of an Alt drop.
+    pub(crate) fn drop_picked(&mut self, pick: DropPick, dropped: Option<Dropped>) -> Task<Msg> {
+        match (pick.op(), dropped) {
+            (Some(op), Some(Dropped { paths, dest })) => self.drop_as(paths, dest, op),
+            _ => Task::none(),
+        }
+    }
+
+    fn drop_as(&mut self, paths: Vec<PathBuf>, dest: PathBuf, choice: DropOp) -> Task<Msg> {
         if choice == DropOp::Link {
             return links_task(paths, dest);
         }
@@ -97,7 +178,7 @@ impl FileManager {
         let moves = match choice {
             DropOp::Copy => false,
             DropOp::Move => true,
-            DropOp::Auto | DropOp::Link => crate::place_drop::same_device(&paths, &dest),
+            DropOp::Auto | DropOp::Link | DropOp::Ask => crate::place_drop::same_device(&paths, &dest),
         };
         let op = if moves { Op::Move } else { Op::Copy };
         self.begin_transfer_to(ClipboardJob { paths, op }, dest);
