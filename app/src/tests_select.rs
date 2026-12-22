@@ -1,6 +1,9 @@
 use std::fs;
 
-use zelazo::app::{Key, Modifiers};
+use zelazo::{
+    app::{Key, Modifiers},
+    widgets::MenuInput,
+};
 
 use crate::tests::harness;
 
@@ -126,13 +129,18 @@ fn the_empty_space_menu_makes_a_document_from_a_template() {
     h.send(crate::model::Msg::OpenMenu(300.0, 400.0, None));
     h.settle();
     let actions = h.app().menu.as_ref().unwrap().actions.clone();
-    let at = actions
-        .iter()
-        .position(|a| *a == crate::menu::Action::NewFromTemplate(0))
-        .unwrap();
+    let group = crate::menu::Action::Group(crate::menu::Group::NewDocument);
+    let at = actions.iter().position(|a| *a == group).unwrap();
     assert_eq!(actions.get(at - 1), Some(&crate::menu::Action::NewFile));
-    assert!(!actions.contains(&crate::menu::Action::NewFromTemplate(1)));
-    h.send(crate::model::Msg::MenuPick(at));
+    h.send(crate::model::Msg::Menu(MenuInput::Open(vec![at])));
+    h.settle();
+    assert_eq!(
+        h.text(format!("context-menu-item-{at}-0").as_str()).as_deref(),
+        Some("Report")
+    );
+    h.rect(format!("context-menu-item-{at}-1").as_str()).unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(crate::model::Msg::Menu(MenuInput::Pick(vec![at, 0])));
     h.settle();
     assert_eq!(h.app().dialog_text, "Report.md");
     h.click("dialog-ok").unwrap();
@@ -225,14 +233,13 @@ fn a_script_from_the_item_menu_runs_on_the_selection() {
     h.send(crate::model::Msg::OpenMenu(300.0, 200.0, Some(row)));
     h.settle();
     let actions = h.app().menu.as_ref().unwrap().actions.clone();
-    let at = actions
-        .iter()
-        .position(|a| *a == crate::menu::Action::RunScript(0))
-        .unwrap();
+    let group = crate::menu::Action::Group(crate::menu::Group::Scripts);
+    let at = actions.iter().position(|a| *a == group).unwrap();
     assert_eq!(actions.get(at + 1), Some(&crate::menu::Action::Properties));
-    assert!(!actions.contains(&crate::menu::Action::RunScript(1)));
+    let menu = h.app().menu.as_ref().unwrap();
+    assert_eq!(crate::menu::Group::Scripts.children(menu).len(), 1);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    h.send(crate::model::Msg::MenuPick(at));
+    h.send(crate::model::Msg::Menu(MenuInput::Pick(vec![at, 0])));
     h.settle();
     assert_eq!(h.app().status_note.as_deref(), Some("Started Show names"));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

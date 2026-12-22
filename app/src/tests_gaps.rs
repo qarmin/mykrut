@@ -145,12 +145,16 @@ fn the_background_menu_sorts_and_the_grid_has_no_sort_bar() {
     h.send(Msg::ToggleView);
     h.settle();
     h.rect("t0-grid-sort-bar").unwrap_err();
-    let index = actions_for(false, false)
+    let group = actions_for(false, false)
         .iter()
-        .position(|a| *a == Action::SortBy(crate::listing::SortKey::Size))
+        .position(|a| *a == Action::Group(crate::menu::Group::SortBy))
+        .unwrap();
+    let size = crate::listing::SortKey::MENU
+        .iter()
+        .position(|k| *k == crate::listing::SortKey::Size)
         .unwrap();
     h.send(Msg::OpenMenu(300.0, 300.0, None));
-    h.send(Msg::MenuPick(index));
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Pick(vec![group, size])));
     h.settle();
     assert_eq!(h.app().tab().sort.key, crate::listing::SortKey::Size);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());

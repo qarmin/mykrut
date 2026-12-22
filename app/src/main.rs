@@ -36,6 +36,7 @@ mod listing;
 mod logging;
 mod make_link;
 mod menu;
+mod menu_entries;
 mod menu_bar_ui;
 mod mock;
 mod mock_chaos;

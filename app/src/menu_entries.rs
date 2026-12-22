@@ -1,0 +1,275 @@
+//! The entries of the context menus: what each does, its label, and which entries a menu starts from.
+
+use zelazo::widgets::MenuItem;
+
+use crate::{
+    i18n::{tr, trf},
+    listing::{Sort, SortKey},
+    model::MenuState,
+};
+
+/// What the selection allows, for the enabled state and the wording of the entries.
+#[derive(Clone, Copy)]
+pub(crate) struct ItemContext {
+    pub can_paste: bool,
+    pub single: bool,
+    pub all_archives: bool,
+    /// How many items are selected when all of them are folders, else 0.
+    pub folders: usize,
+    pub sort: Sort,
+    pub columns: [bool; crate::columns::COUNT],
+    /// Every selected item is starred.
+    pub starred: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Open,
+    OpenWith,
+    Rename,
+    Trash,
+    Copy,
+    Cut,
+    CopyTo,
+    MoveTo,
+    Paste,
+    PasteInto,
+    NewFolder,
+    NewFolderWith,
+    NewFile,
+    Refresh,
+    Properties,
+    AddBookmark,
+    Star,
+    NewTab,
+    NewWindow,
+    BulkRename,
+    Extract,
+    ExtractTo,
+    Compress,
+    OpenTerminal,
+    /// Open terminal in the single selected folder.
+    OpenInTerminal,
+    OpenAsRoot,
+    EmptyTrash,
+    MountImage,
+    OpenLocation,
+    Restore,
+    DeletePermanently,
+    CopyPath,
+    MakeLink,
+    SortBy(SortKey),
+    ToggleColumn(crate::columns::Column),
+    RemoveBookmark,
+    RenameBookmark,
+    MoveBookmarkUp,
+    MoveBookmarkDown,
+    SelectAll,
+    SelectMatching,
+    InvertSelection,
+    ForgetRecent,
+    ClearRecent,
+    /// The template at this index of `MenuState::templates`.
+    NewFromTemplate(u8),
+    /// The script at this index of `MenuState::scripts`.
+    RunScript(u8),
+    /// The action at this index of `MenuState::user_actions`.
+    RunUserAction(u8),
+    /// Opens a submenu instead of acting.
+    Group(Group),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Group {
+    SortBy,
+    /// One entry per template of the templates folder (Nautilus "New Document").
+    NewDocument,
+    Scripts,
+}
+
+impl Group {
+    pub fn children(self, menu: &MenuState) -> Vec<Action> {
+        match self {
+            Self::SortBy => SortKey::MENU.map(Action::SortBy).to_vec(),
+            Self::NewDocument => (0..menu.templates.len())
+                .map(|i| Action::NewFromTemplate(i as u8))
+                .collect(),
+            Self::Scripts => (0..menu.scripts.len()).map(|i| Action::RunScript(i as u8)).collect(),
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::SortBy => tr("Sort by"),
+            Self::NewDocument => tr("New document"),
+            Self::Scripts => tr("Scripts"),
+        }
+    }
+}
+
+impl Action {
+    pub(crate) fn item(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
+        let default_app = menu.default_app.as_deref();
+        let ItemContext {
+            can_paste,
+            single,
+            all_archives,
+            folders,
+            sort,
+            columns,
+            starred,
+        } = *ctx;
+        match self {
+            Self::Open => MenuItem::new(default_app.map_or_else(
+                || tr("Open").to_owned(),
+                |name| trf("Open with {app}", &[("app", name)]),
+            )),
+            Self::OpenWith => MenuItem::new(tr("Open with...")),
+            Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
+            Self::Trash => MenuItem::new(tr("Move to trash")).shortcut("Del").destructive(),
+            Self::Copy => MenuItem::new(tr("Copy")).shortcut("Ctrl+C").divided(),
+            Self::Cut => MenuItem::new(tr("Cut")).shortcut("Ctrl+X"),
+            Self::CopyTo => MenuItem::new(tr("Copy to...")),
+            Self::MoveTo => MenuItem::new(tr("Move to...")),
+            Self::Paste => MenuItem::new(tr("Paste")).disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::PasteInto => MenuItem::new(tr("Paste into folder")).disabled(!can_paste),
+            Self::NewFolder => MenuItem::new(tr("New folder")).divided().shortcut("Ctrl+Shift+N"),
+            Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")).divided(),
+            Self::NewFile => MenuItem::new(tr("New file")).shortcut("Ctrl+N"),
+            Self::Refresh => MenuItem::new(tr("Refresh")),
+            Self::Properties => MenuItem::new(tr("Properties")).shortcut("Ctrl+I").divided(),
+            Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
+            Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
+            Self::NewTab => MenuItem::new(if folders > 1 {
+                tr("Open in new tabs")
+            } else {
+                tr("Open in new tab")
+            })
+            .disabled(folders == 0),
+            Self::NewWindow => MenuItem::new(if folders > 1 {
+                tr("Open in new windows")
+            } else {
+                tr("Open in new window")
+            }),
+            Self::CopyPath => MenuItem::new(if single { tr("Copy path") } else { tr("Copy paths") }),
+            Self::MakeLink => MenuItem::new(if single { tr("Make link") } else { tr("Make links") }),
+            Self::Extract => MenuItem::new(tr("Extract here")).disabled(!all_archives),
+            Self::ExtractTo => MenuItem::new(tr("Extract to...")).disabled(!all_archives),
+            Self::Compress => MenuItem::new(tr("Compress...")),
+            Self::OpenTerminal => MenuItem::new(tr("Open terminal here")).divided(),
+            Self::OpenInTerminal => MenuItem::new(tr("Open in terminal")),
+            Self::OpenAsRoot => MenuItem::new(tr("Open as root")),
+            Self::Restore => MenuItem::new(tr("Restore")),
+            Self::DeletePermanently => MenuItem::new(tr("Delete permanently..."))
+                .shortcut("Shift+Del")
+                .destructive(),
+            Self::EmptyTrash => MenuItem::new(tr("Empty trash")).divided().destructive(),
+            Self::MountImage => MenuItem::new(tr("Mount disk image")),
+            Self::OpenLocation => MenuItem::new(tr("Open item location")).disabled(!single),
+            Self::RenameBookmark => MenuItem::new(tr("Rename...")),
+            Self::MoveBookmarkUp => MenuItem::new(tr("Move up")),
+            Self::MoveBookmarkDown => MenuItem::new(tr("Move down")),
+            Self::RemoveBookmark => MenuItem::new(tr("Remove bookmark")).divided().destructive(),
+            Self::ForgetRecent => MenuItem::new(tr("Remove from recent")),
+            Self::ClearRecent => MenuItem::new(tr("Clear recent files")).destructive(),
+            Self::SelectAll => MenuItem::new(tr("Select all")).shortcut("Ctrl+A").divided(),
+            Self::SelectMatching => MenuItem::new(tr("Select items matching...")).shortcut("Ctrl+S"),
+            Self::InvertSelection => MenuItem::new(tr("Invert selection")).shortcut("Ctrl+Shift+I"),
+            Self::NewFromTemplate(index) => {
+                let name = menu
+                    .templates
+                    .get(usize::from(index))
+                    .and_then(|t| t.file_stem())
+                    .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+                MenuItem::new(name)
+            }
+            Self::RunScript(index) => {
+                let name = menu
+                    .scripts
+                    .get(usize::from(index))
+                    .map_or_else(String::new, |s| mykrut_core::scripts::label(s));
+                MenuItem::new(name)
+            }
+            Self::RunUserAction(index) => {
+                let label = menu
+                    .user_actions
+                    .get(usize::from(index))
+                    .map_or_else(String::new, |offered| offered.label.clone());
+                let item = MenuItem::new(label);
+                if index == 0 { item.divided() } else { item }
+            }
+            Self::SortBy(key) => {
+                let args = [("key", key.label())];
+                MenuItem::new(match (sort.key == key, sort.descending) {
+                    (true, true) => trf("{key} (descending)", &args),
+                    (true, false) => trf("{key} (ascending)", &args),
+                    _ => key.label().to_owned(),
+                })
+            }
+            Self::Group(group) => {
+                let children = group.children(menu).into_iter().map(|child| child.item(ctx, menu));
+                let item = MenuItem::new(group.label()).submenu(children);
+                match group {
+                    Group::SortBy | Group::Scripts => item.divided(),
+                    Group::NewDocument => item,
+                }
+            }
+            Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
+            Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
+        }
+    }
+}
+
+pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
+    use Action::{
+        AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, EmptyTrash, Extract,
+        ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow, Open,
+        OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename, Restore,
+        SelectAll, SelectMatching, Star, Trash,
+    };
+    if on_row && in_trash {
+        vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
+    } else if on_row {
+        vec![
+            Open,
+            OpenWith,
+            NewTab,
+            NewWindow,
+            Rename,
+            BulkRename,
+            Extract,
+            ExtractTo,
+            Compress,
+            Trash,
+            DeletePermanently,
+            Copy,
+            Cut,
+            CopyTo,
+            MoveTo,
+            CopyPath,
+            MakeLink,
+            Paste,
+            PasteInto,
+            AddBookmark,
+            Star,
+            NewFolderWith,
+            OpenInTerminal,
+            Properties,
+        ]
+    } else if in_trash {
+        vec![Refresh, EmptyTrash]
+    } else {
+        let mut actions = vec![
+            Paste,
+            NewFolder,
+            NewFile,
+            Refresh,
+            SelectAll,
+            SelectMatching,
+            InvertSelection,
+        ];
+        actions.push(Action::Group(Group::SortBy));
+        actions.extend([NewWindow, OpenTerminal, OpenAsRoot]);
+        actions
+    }
+}

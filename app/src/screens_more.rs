@@ -343,4 +343,20 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::MenuPick(0));
         },
     },
+    Screen {
+        id: id::SORT_SUBMENU,
+        about: "the empty-space menu with its Sort by submenu open",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::OpenMenu(320.0, 180.0, None));
+            let Some(group) = h.app().menu.as_ref().and_then(|menu| {
+                menu.actions
+                    .iter()
+                    .position(|a| *a == crate::menu::Action::Group(crate::menu::Group::SortBy))
+            }) else {
+                return;
+            };
+            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![group])));
+        },
+    },
 ];

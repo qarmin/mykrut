@@ -259,9 +259,9 @@ impl FileManager {
             Msg::OpenMenu(x, y, row) => self.open_menu(x, y, row),
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
-            Msg::CloseMenu => self.menu = None,
             Msg::TrashSelected => return self.trash_selected(),
             Msg::MenuPick(index) => return self.pick_menu(index),
+            Msg::Menu(input) => return self.menu_input(input),
             Msg::PathEdited(text) => self.tab_mut().path_text = text,
             Msg::CompletePath => return self.complete_path(),
             Msg::EditPath => {

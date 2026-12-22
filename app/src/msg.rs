@@ -90,8 +90,8 @@ pub enum Msg {
     OpenMenu(f32, f32, Option<usize>),
     /// Right click on the list header, at window coordinates.
     OpenHeaderMenu(f32, f32),
-    CloseMenu,
     MenuPick(usize),
+    Menu(zelazo::widgets::MenuInput),
     PathEdited(String),
     /// Tab in the location field: complete the folder name being typed.
     CompletePath,
@@ -352,4 +352,6 @@ pub struct MenuState {
     pub templates: Vec<std::path::PathBuf>,
     /// Scripts offered by the `RunScript` entries, by index.
     pub scripts: Vec<std::path::PathBuf>,
+    /// The open submenus, as `MenuInput::Open` gave them.
+    pub open: Vec<usize>,
 }

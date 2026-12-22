@@ -183,6 +183,7 @@ impl FileManager {
             user_actions: Vec::new(),
             templates: Vec::new(),
             scripts: Vec::new(),
+            open: Vec::new(),
         });
     }
 }

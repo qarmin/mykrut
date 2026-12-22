@@ -97,11 +97,6 @@
 "Remove bookmark" = "Usuń zakładkę"
 "Remove from recent" = "Usuń z ostatnich"
 "Clear recent files" = "Wyczyść ostatnie pliki"
-"New {template}" = "Nowy: {template}"
-"Script: {script}" = "Skrypt: {script}"
-"Sort by {key}" = "Sortuj wg: {key}"
-"Sort by {key} (ascending)" = "Sortuj wg: {key} (rosnąco)"
-"Sort by {key} (descending)" = "Sortuj wg: {key} (malejąco)"
 "Bulk rename..." = "Zmień nazwy wielu..."
 
 # Columns and sort keys
@@ -384,6 +379,11 @@
 "{size} in {files}, {folders}" = "{size} w: {files}, {folders}"
 "counting..." = "liczenie..."
 "{free} free of {total}" = "Wolne: {free} z {total}"
+
+"Sort by" = "Sortuj według"
+"Scripts" = "Skrypty"
+"{key} (ascending)" = "{key} (rosnąco)"
+"{key} (descending)" = "{key} (malejąco)"
 
 # Texts with a count: one, few (2-4, 22-24, ...), many
 [plural]

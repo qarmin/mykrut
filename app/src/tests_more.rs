@@ -24,7 +24,7 @@ fn the_mount_image_entry_appears_only_for_a_disk_image() {
         let has = h.app().menu.as_ref().unwrap().actions.contains(&Action::MountImage);
         assert_eq!(has, expected, "{name}");
         assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-        h.send(Msg::CloseMenu);
+        h.send(Msg::Menu(zelazo::widgets::MenuInput::Close));
     }
     fs::remove_dir_all(&dir).unwrap();
 }

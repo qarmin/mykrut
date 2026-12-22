@@ -146,6 +146,7 @@ impl FileManager {
             templates: Vec::new(),
             user_actions: Vec::new(),
             scripts: Vec::new(),
+            open: Vec::new(),
         });
     }
 
