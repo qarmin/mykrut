@@ -109,12 +109,14 @@ impl<F: FnMut(DeleteProgress)> Run<'_, F> {
                 return Err(std::io::ErrorKind::Interrupted.into());
             }
             let result = match entry {
-                Ok(entry) if entry.file_type().is_dir() => std::fs::remove_dir(entry.path()).map(|()| entry),
-                Ok(entry) => std::fs::remove_file(entry.path()).map(|()| entry),
-                Err(e) => Err(e.into()),
+                Ok(entry) if entry.file_type().is_dir() => {
+                    std::fs::remove_dir(entry.path()).map(|()| entry.into_path())
+                }
+                Ok(entry) => std::fs::remove_file(entry.path()).map(|()| entry.into_path()),
+                Err(e) => swapped_for_file(&e).unwrap_or_else(|| Err(e.into())),
             };
             match result {
-                Ok(entry) => self.removed_one(entry.path()),
+                Ok(path) => self.removed_one(&path),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => {
                     self.denied |= e.kind() == std::io::ErrorKind::PermissionDenied;
@@ -133,4 +135,12 @@ impl<F: FnMut(DeleteProgress)> Run<'_, F> {
             removed,
         });
     }
+}
+
+/// A folder that another program swapped for a link or a file after it was listed cannot be entered (walkdir refuses
+/// to read it); the entry under its name is removed instead, never what a link points to.
+fn swapped_for_file(e: &walkdir::Error) -> Option<std::io::Result<PathBuf>> {
+    let path = e.path()?;
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    (!meta.is_dir()).then(|| std::fs::remove_file(path).map(|()| path.to_path_buf()))
 }
