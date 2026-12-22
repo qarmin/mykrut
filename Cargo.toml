@@ -10,7 +10,7 @@ version = "0.1.0"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
-zelazo = { path = "../zelazo/crates/zelazo", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "wayland-csd", "system-fonts", "svg", "protocol", "test"] }
+zelazo = { path = "../zelazo/crates/zelazo", default-features = false, features = ["wgpu", "cpu", "clipboard", "x11", "wayland", "system-fonts", "svg", "protocol", "test"] }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
@@ -49,6 +49,8 @@ roxmltree = "0.21.3"
 imagia = { path = "../imagia" }
 # hayro 0.10 on zelazo's vello_cpu 0.5 without png, resampling through imagia instead of pic-scale (docs/EXTERNAL_DEPS.md)
 hayro = { path = "vendor/hayro" }
+# hayro-syntax 0.10 decoding DCTDecode images with imagia instead of zune-jpeg (docs/EXTERNAL_DEPS.md)
+hayro-syntax = { path = "vendor/hayro-syntax" }
 
 [profile.release]
 opt-level = 3

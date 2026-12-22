@@ -1,0 +1,161 @@
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml	2026-12-22 01:00:55.065659697 +0100
++++ b/Cargo.toml	2026-12-22 01:00:55.088014432 +0100
+@@ -33,7 +33,8 @@
+     "images",
+ ]
+ images = [
+-    "dep:zune-jpeg",
++    "std",
++    "dep:imagia",
+     "dep:hayro-ccitt",
+     "dep:hayro-jbig2",
+     "dep:hayro-jpeg2000",
+@@ -43,7 +44,6 @@
+     "hayro-jbig2?/std",
+     "hayro-jpeg2000?/std",
+     "dep:rustc-hash",
+-    "zune-jpeg?/std",
+ ]
+ unsafe = [
+     "std",
+@@ -51,8 +51,6 @@
+     "dep:memchr",
+     "hayro-jbig2?/simd",
+     "hayro-jpeg2000?/simd",
+-    "zune-jpeg?/x86",
+-    "zune-jpeg?/neon",
+ ]
+ 
+ [lib]
+@@ -102,10 +100,11 @@
+ optional = true
+ default-features = false
+ 
+-[dependencies.zune-jpeg]
+-version = "0.5"
++[dependencies.imagia]
++version = "0.3"
+ optional = true
+ default-features = false
++features = ["jpeg"]
+ 
+ [dev-dependencies.aes]
+ version = "0.8.4"
+diff -ru -x Cargo.lock -x examples -x Cargo.toml.orig -x .cargo_vcs_info.json -x .cargo-ok a/src/filter/dct.rs b/src/filter/dct.rs
+--- a/src/filter/dct.rs	2026-12-22 01:00:55.070283216 +0100
++++ b/src/filter/dct.rs	2026-12-22 01:00:55.102334461 +0100
+@@ -2,12 +2,13 @@
+ use crate::object::dict::keys::COLOR_TRANSFORM;
+ use crate::object::stream::{FilterResult, ImageColorSpace, ImageData, ImageDecodeParams};
+ use alloc::borrow::Cow;
+-use core::num::NonZeroU32;
+-use zune_jpeg::zune_core::bytestream::ZCursor;
+-use zune_jpeg::zune_core::colorspace::ColorSpace;
+-use zune_jpeg::zune_core::colorspace::ColorSpace::CMYK;
+-use zune_jpeg::zune_core::options::DecoderOptions;
++use imagia::YccOutput;
+ 
++/// The Adobe marker's transform flag of a YCCK stream.
++const ADOBE_YCCK: u8 = 2;
++
++// The samples come from imagia's `decode_jpeg_components` with the meaning zune-jpeg's output had here: gray, RGB
++// (YCbCr converted unless `ColorTransform` is 0), and four or more components as stored.
+ pub(crate) fn decode(
+     data: &[u8],
+     params: &Dict<'_>,
+@@ -20,48 +21,20 @@
+     // Some JPEGs have bogus oversized dimensions, so patch them from the image dictionary.
+     let data = maybe_patch_jpeg_dimensions(data, image_params)?;
+ 
+-    let options = DecoderOptions::default()
+-        .set_max_width(u16::MAX as usize)
+-        .set_max_height(u16::MAX as usize);
+-    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(&*data), options);
+-    decoder.decode_headers().ok()?;
+-
++    let multiband = image_params
++        .num_components
++        .is_some_and(|num_components| !matches!(num_components, 1 | 3 | 4));
+     let color_transform = params.get::<u8>(COLOR_TRANSFORM);
+-    let input_color_space = decoder.input_colorspace().unwrap();
+-
+-    let mut out_colorspace = if let Some(num_components) = image_params.num_components
+-        && !matches!(num_components, 1 | 3 | 4)
+-    {
+-        ColorSpace::MultiBand(NonZeroU32::new(num_components as u32)?)
++    let ycc = if !multiband && color_transform.is_none_or(|c| c == 1) {
++        YccOutput::Rgb
+     } else {
+-        match input_color_space {
+-            ColorSpace::YCbCr => {
+-                if color_transform.is_none_or(|c| c == 1) {
+-                    ColorSpace::RGB
+-                } else {
+-                    ColorSpace::YCbCr
+-                }
+-            }
+-            ColorSpace::RGB | ColorSpace::RGBA => ColorSpace::RGB,
+-            ColorSpace::Luma | ColorSpace::LumaA => ColorSpace::Luma,
+-            // TODO: Find test case with color transform on cmyk
+-            CMYK => CMYK,
+-            ColorSpace::YCCK => ColorSpace::YCCK,
+-            _ => ColorSpace::RGB,
+-        }
++        YccOutput::Stored
+     };
++    let mut decoded = imagia::decode_jpeg_components(&data, ycc).ok()?;
+ 
+-    // In case image had APP14 marker, we might have to override the colorspace.
+-    if input_color_space == CMYK && decoder.info().unwrap().components == 3 {
+-        out_colorspace = ColorSpace::RGB;
+-    }
+-
+-    decoder.set_options(DecoderOptions::default().jpeg_set_out_colorspace(out_colorspace));
+-    let mut decoded = decoder.decode().ok()?;
+-
+-    if out_colorspace == ColorSpace::YCCK {
++    if decoded.components == 4 && decoded.adobe_transform == Some(ADOBE_YCCK) {
+         // See <https://github.com/mozilla/pdf.js/blob/69595a29192b7704733404a42a2ebb537601117b/src/core/jpg.js#L1331>
+-        for c in decoded.chunks_mut(4) {
++        for c in decoded.data.chunks_mut(4) {
+             let y = c[0] as f32;
+             let cb = c[1] as f32;
+             let cr = c[2] as f32;
+@@ -71,25 +44,23 @@
+         }
+     }
+ 
+-    let width = decoder.dimensions().unwrap().0 as u32;
+-    let height = decoder.dimensions().unwrap().1 as u32;
+-
++    let color_space = match decoded.components {
++        _ if multiband => None,
++        1 => Some(ImageColorSpace::Gray),
++        3 => Some(ImageColorSpace::Rgb),
++        4 => Some(ImageColorSpace::Cmyk),
++        _ => None,
++    };
+     let image_data = ImageData {
+         alpha: None,
+-        color_space: match out_colorspace {
+-            ColorSpace::RGB | ColorSpace::YCbCr => Some(ImageColorSpace::Rgb),
+-            ColorSpace::Luma => Some(ImageColorSpace::Gray),
+-            ColorSpace::YCCK | CMYK => Some(ImageColorSpace::Cmyk),
+-            ColorSpace::MultiBand(_) => None,
+-            _ => None,
+-        },
++        color_space,
+         bits_per_component: 8,
+-        width,
+-        height,
++        width: decoded.width,
++        height: decoded.height,
+     };
+ 
+     Some(FilterResult {
+-        data: Cow::Owned(decoded),
++        data: Cow::Owned(decoded.data),
+         image_data: Some(image_data),
+     })
+ }
