@@ -107,6 +107,7 @@ impl FileManager {
             thumb_size_index: persisted.thumb_size,
             settings_open: false,
             settings_page: crate::settings_ui::SettingsPage::default(),
+            caption_menu: false,
             bookmarks: crate::bookmarks::load(),
             starred: crate::starred::load(),
             servers: crate::servers::load(),

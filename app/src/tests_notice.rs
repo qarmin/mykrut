@@ -62,3 +62,60 @@ fn a_cancelled_delete_in_the_background_says_it_stopped() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn compressing_and_extracting_in_the_background_notify_the_desktop() {
+    let dir = fixture("notice-archive");
+    fs::write(dir.join("one.txt"), b"one").unwrap();
+    let mut h = harness(&dir);
+    h.set_window_focused(false);
+    h.settle();
+    crate::tests_ops::select_by_name(&mut h, "one.txt");
+    h.send(Msg::StartCompress);
+    h.settle();
+    h.send(Msg::DialogInput("pack.zip".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "compressed", |app| {
+        app.last_notice.is_some() && !app.tab().loading
+    });
+    assert_eq!(
+        h.app().last_notice,
+        Some(Notice {
+            title: "Compressing finished".to_owned(),
+            body: "Archive created".to_owned(),
+        })
+    );
+
+    h.set_window_focused(true);
+    h.settle();
+    h.set_window_focused(false);
+    h.settle();
+    crate::tests_ops::select_by_name(&mut h, "pack.zip");
+    h.send(Msg::Extract);
+    wait_for(&mut h, "extracted", |app| {
+        app.last_notice.is_some() && !app.tab().loading
+    });
+    assert_eq!(
+        h.app().last_notice,
+        Some(Notice {
+            title: "Extracting finished".to_owned(),
+            body: "Extracted 1 item".to_owned(),
+        })
+    );
+
+    fs::write(dir.join("broken.zip"), b"not a zip").unwrap();
+    h.send(Msg::Refresh);
+    wait_for(&mut h, "listed", |app| !app.tab().loading);
+    h.set_window_focused(true);
+    h.settle();
+    h.set_window_focused(false);
+    h.settle();
+    crate::tests_ops::select_by_name(&mut h, "broken.zip");
+    h.send(Msg::Extract);
+    wait_for(&mut h, "failed", |app| app.last_notice.is_some());
+    assert_eq!(
+        h.app().last_notice.as_ref().map(|n| n.title.as_str()),
+        Some("Extracting failed")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

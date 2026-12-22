@@ -240,6 +240,7 @@ impl FileManager {
             | Msg::CycleTab(_)
             | Msg::ToggleSplit => return self.apply_tabs(msg),
             Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
+            Msg::HistoryMenu(x, y, direction) => self.open_history_menu(x, y, direction),
             Msg::Nop => {}
             Msg::CopyPath => return self.copy_paths_as_text(),
             Msg::SidebarResize(px) => {
@@ -253,6 +254,7 @@ impl FileManager {
                 }
                 return self.apply(*inner);
             }
+            Msg::Notifying(ended, inner) => return self.notify_inner(ended, *inner),
             Msg::ToggleView | Msg::SetViewMode(_) => {
                 let tab = self.tab_mut();
                 tab.mode = match msg {
@@ -314,6 +316,7 @@ impl FileManager {
             | Msg::SetTyping(_)
             | Msg::SetExpandable(_)
             | Msg::SetGridCaption(_)
+            | Msg::GridCaptionMenu(_)
             | Msg::SetDateFormat(_)
             | Msg::SetRestoreTabs(_)
             | Msg::RestoreSession

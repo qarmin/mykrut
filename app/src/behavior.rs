@@ -1,8 +1,9 @@
 //! Preferences of how items open and how a folder is ordered, and the click that opens in single-click mode.
 
-use zelazo::app::Task;
+use zelazo::{app::Task, widgets::DropdownState};
 
 use crate::{
+    grid_caption::GridCaption,
     listing::Shown,
     model::{FileManager, Msg},
 };
@@ -86,6 +87,18 @@ impl FileManager {
             Msg::SetGridCaption(caption) => {
                 self.behavior.grid_caption = caption;
                 self.persist();
+            }
+            Msg::GridCaptionMenu(input) => {
+                let mut menu = DropdownState {
+                    open: self.caption_menu,
+                    selected: Some(usize::from(self.behavior.grid_caption.index())),
+                    disabled: false,
+                };
+                if let Some(picked) = menu.apply(input) {
+                    self.behavior.grid_caption = GridCaption::ALL.get(picked).copied().unwrap_or_default();
+                    self.persist();
+                }
+                self.caption_menu = menu.open;
             }
             Msg::SetDateFormat(format) => {
                 self.behavior.date_format = format;

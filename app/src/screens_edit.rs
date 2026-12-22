@@ -1,4 +1,4 @@
-//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, grid captions, drags (also out of the window), a folder's properties, location suggestions.
+//! Screens of the registry in `screens.rs` about the files in place: names edited under their row, a menu opened from the keyboard, expanded folders, grid captions and their setting, drags (also out of the window), a folder's properties, location suggestions.
 
 use zelazo::{app::Modifiers, test::Selector};
 
@@ -12,6 +12,7 @@ pub mod id {
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
     pub const LIST_EXPANDED: &str = "list-expanded";
     pub const GRID_CAPTIONS: &str = "grid-captions";
+    pub const GRID_CAPTION_MENU: &str = "grid-caption-menu";
     pub const GRID_LONG_NAMES: &str = "grid-long-names";
     pub const DELETING: &str = "deleting";
     pub const TYPE_AHEAD: &str = "type-ahead";
@@ -88,6 +89,17 @@ pub const EDIT_SCREENS: &[Screen] = &[
             h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Size));
             h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
             h.wait_until(crate::screens::WAIT, |app| app.counts_pending() == 0);
+        },
+    },
+    Screen {
+        id: id::GRID_CAPTION_MENU,
+        about: "the views page of the settings with the list of grid captions open, Permissions chosen",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Permissions));
+            h.send(Msg::OpenSettings);
+            h.send(Msg::SettingsPage(crate::settings_ui::SettingsPage::Views));
+            h.send(Msg::GridCaptionMenu(zelazo::widgets::DropdownInput::Toggle));
         },
     },
     Screen {

@@ -20,6 +20,8 @@ pub struct Notice {
 pub enum Ended {
     Transfer(Op),
     Delete,
+    Extract,
+    Compress,
 }
 
 impl Ended {
@@ -31,6 +33,10 @@ impl Ended {
             (Self::Transfer(Op::Copy), false) => tr("Copying stopped"),
             (Self::Transfer(Op::Move), false) => tr("Moving stopped"),
             (Self::Delete, false) => tr("Deleting stopped"),
+            (Self::Extract, true) => tr("Extracting finished"),
+            (Self::Extract, false) => tr("Extracting failed"),
+            (Self::Compress, true) => tr("Compressing finished"),
+            (Self::Compress, false) => tr("Compressing failed"),
         }
     }
 }
@@ -60,5 +66,16 @@ impl FileManager {
         };
         self.last_notice = Some(notice);
         task
+    }
+
+    /// Handles the end message `inner` of `ended`, telling the desktop first when it says how the operation ended.
+    pub(crate) fn notify_inner(&mut self, ended: Ended, inner: Msg) -> Task<Msg> {
+        let outcome = match &inner {
+            Msg::Done { note, .. } => Some((true, note.clone())),
+            Msg::Finished(Err(error)) => Some((false, error.clone())),
+            _ => None,
+        };
+        let notify = outcome.map_or_else(Task::none, |(complete, body)| self.notify_ended(ended, complete, body));
+        Task::batch([notify, self.apply(inner)])
     }
 }

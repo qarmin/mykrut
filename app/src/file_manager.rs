@@ -113,6 +113,8 @@ pub struct FileManager {
     pub thumb_size_index: u8,
     pub settings_open: bool,
     pub settings_page: crate::settings_ui::SettingsPage,
+    /// The list of grid captions in the settings is open.
+    pub caption_menu: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub starred: crate::starred::StarredStore,
     pub servers: crate::servers::ServerStore,

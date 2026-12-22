@@ -86,6 +86,8 @@ pub enum Action {
     OpenScriptsFolder,
     /// A command of the menu of the tab at this index.
     Tab(crate::tab_menu::TabCommand, u16),
+    /// The folder this many steps back or forward, from the menu of the Back or Forward button.
+    History(crate::history_menu::Direction, u8),
     /// An entry of the menu an Alt drop opens.
     Drop(crate::drop_op::DropPick),
     /// Opens a submenu instead of acting.
@@ -268,6 +270,10 @@ impl Action {
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
             Self::Tab(command, _) => command.item(),
+            Self::History(_, steps) => menu
+                .history
+                .get(usize::from(steps).saturating_sub(1))
+                .map_or_else(|| MenuItem::new(String::new()), |name| MenuItem::new(name.clone())),
             Self::Drop(pick) => pick.item(),
             Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
         }

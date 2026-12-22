@@ -372,15 +372,8 @@ impl FileManager {
             "toolbar",
             Space::Xs,
             [
-                Self::icon_button(cx, "back", "back", tr("Back"), !self.tab().back.is_empty(), Msg::Back),
-                Self::icon_button(
-                    cx,
-                    "forward",
-                    "forward",
-                    tr("Forward"),
-                    !self.tab().forward.is_empty(),
-                    Msg::Forward,
-                ),
+                self.step_button(cx, self.active, "", crate::history_menu::Direction::Back, |msg| msg),
+                self.step_button(cx, self.active, "", crate::history_menu::Direction::Forward, |msg| msg),
                 Self::icon_button(cx, "up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
                 Self::icon_button(cx, "home", "home", tr("Home"), true, Msg::Home),
                 Self::icon_button(cx, "refresh", "refresh", tr("Refresh"), true, Msg::Refresh),

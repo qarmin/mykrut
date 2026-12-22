@@ -40,6 +40,7 @@ mod format_util;
 mod fs_atomic;
 mod grid_caption;
 mod grid_view;
+mod history_menu;
 mod i18n;
 mod icon_files;
 mod icons;
@@ -139,6 +140,8 @@ mod tests_expand;
 mod tests_folder_with;
 #[cfg(test)]
 mod tests_frame;
+#[cfg(test)]
+mod tests_history_menu;
 #[cfg(test)]
 mod tests_i18n;
 #[cfg(test)]

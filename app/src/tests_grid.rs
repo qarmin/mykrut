@@ -322,7 +322,10 @@ fn a_grid_caption_chosen_in_the_settings_shows_under_each_name_and_makes_the_cel
 
     h.send(Msg::OpenSettings);
     h.click("set-pages-tab-1").unwrap();
-    h.click("set-grid-caption-1").unwrap();
+    h.click("set-grid-caption-trigger").unwrap();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("set-grid-caption-option-1").unwrap();
+    assert!(!h.app().caption_menu, "picking closes the list");
     assert_eq!(h.app().behavior.grid_caption, crate::grid_caption::GridCaption::Size);
     h.send(Msg::CloseSettings);
     wait_for(&mut h, "folder counts", |app| app.counts_pending() == 0);
@@ -338,6 +341,13 @@ fn a_grid_caption_chosen_in_the_settings_shows_under_each_name_and_makes_the_cel
     let taller = h.rect(format!("t0-cell-{file}").as_str()).unwrap();
     assert!(taller.height > plain.height, "{taller:?} vs {plain:?}");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+
+    h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Permissions));
+    h.settle();
+    let entry = h.app().tab().entries().nth(file).unwrap().clone();
+    let permissions = h.app().cell_text(crate::columns::Column::Permissions, &entry);
+    assert!(!permissions.is_empty());
+    assert_eq!(h.text(format!("t0-cell-{file}-caption").as_str()), Some(permissions));
 
     h.send(Msg::SetViewMode(ViewMode::Compact));
     h.settle();

@@ -9,10 +9,26 @@ pub enum GridCaption {
     Size,
     Modified,
     Kind,
+    Created,
+    Accessed,
+    Permissions,
+    Owner,
+    Group,
 }
 
 impl GridCaption {
-    pub const ALL: [Self; 4] = [Self::Nothing, Self::Size, Self::Modified, Self::Kind];
+    /// In the order offered; the settings file keeps the index, so new captions go at the end.
+    pub const ALL: [Self; 9] = [
+        Self::Nothing,
+        Self::Size,
+        Self::Modified,
+        Self::Kind,
+        Self::Created,
+        Self::Accessed,
+        Self::Permissions,
+        Self::Owner,
+        Self::Group,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -20,6 +36,11 @@ impl GridCaption {
             Self::Size => tr("Size"),
             Self::Modified => tr("Modified"),
             Self::Kind => tr("Type"),
+            Self::Created => tr("Created"),
+            Self::Accessed => tr("Accessed"),
+            Self::Permissions => tr("Permissions"),
+            Self::Owner => tr("Owner"),
+            Self::Group => tr("Group"),
         }
     }
 
@@ -30,6 +51,11 @@ impl GridCaption {
             Self::Size => Some(Column::Size),
             Self::Modified => Some(Column::Modified),
             Self::Kind => Some(Column::Kind),
+            Self::Created => Some(Column::Created),
+            Self::Accessed => Some(Column::Accessed),
+            Self::Permissions => Some(Column::Permissions),
+            Self::Owner => Some(Column::Owner),
+            Self::Group => Some(Column::Group),
         }
     }
 

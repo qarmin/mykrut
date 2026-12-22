@@ -226,6 +226,8 @@ pub enum Msg {
     OpenWithStep(isize),
     OpenWithRun,
     Activate(usize, Box<Self>),
+    /// The end of a background operation that tells the desktop when it ends while the window is in the background.
+    Notifying(crate::notice::Ended, Box<Self>),
     ToOtherPane(bool),
     GridVisible {
         tab: usize,
@@ -372,9 +374,12 @@ pub enum Msg {
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),
     SetGridCaption(crate::grid_caption::GridCaption),
+    GridCaptionMenu(DropdownInput),
     SetDateFormat(crate::date_format::DateFormat),
     /// Right click on the label of the tab at this index.
     TabMenu(f32, f32, usize),
+    /// Right click on the Back or Forward button of the active tab, at this window point.
+    HistoryMenu(f32, f32, crate::history_menu::Direction),
     /// Media facts of the file shown in the details pane, `(label, value)` already translated.
     DetailsMedia {
         path: std::path::PathBuf,
@@ -466,4 +471,6 @@ pub struct MenuState {
     pub dropped: Option<crate::drop_op::Dropped>,
     /// Opened from the keyboard: drawn under that item of the active pane instead of at `at`.
     pub key: Option<crate::key_menu::KeyMenu>,
+    /// The names of the folders offered by the `History` entries, the nearest first.
+    pub history: Vec<String>,
 }

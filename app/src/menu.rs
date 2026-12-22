@@ -245,6 +245,7 @@ impl FileManager {
             open: Vec::new(),
             dropped: None,
             key: None,
+            history: Vec::new(),
         });
     }
 
@@ -376,6 +377,7 @@ impl FileManager {
             | Action::Drop(_)
             | Action::Group(_) => Task::none(),
             Action::Tab(command, index) => self.tab_command(command, usize::from(index)),
+            Action::History(direction, steps) => self.history_picked(direction, steps),
         }
     }
 }
@@ -412,6 +414,7 @@ mod tests {
             open: Vec::new(),
             dropped: None,
             key: None,
+            history: Vec::new(),
         };
         action.item(&ctx, &menu).label
     }

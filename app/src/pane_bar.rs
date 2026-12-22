@@ -7,6 +7,7 @@ use zelazo::{
 };
 
 use crate::{
+    history_menu::Direction,
     i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
@@ -243,14 +244,8 @@ impl FileManager {
             &format!("{pre}pane-bar"),
             Space::Xs,
             [
-                button("back", "back", tr("Back"), !tab.back.is_empty(), Msg::Back),
-                button(
-                    "forward",
-                    "forward",
-                    tr("Forward"),
-                    !tab.forward.is_empty(),
-                    Msg::Forward,
-                ),
+                self.step_button(cx, ti, &pre, Direction::Back, move |msg| pane_msg(active, ti, msg)),
+                self.step_button(cx, ti, &pre, Direction::Forward, move |msg| pane_msg(active, ti, msg)),
                 button("up", "up", tr("Up"), tab.can_go_up(), Msg::Up),
                 crate::view::fill(location),
                 button("view", tab.mode.icon(), tr("Toggle grid view"), true, Msg::ToggleView),

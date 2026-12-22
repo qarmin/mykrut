@@ -3,7 +3,9 @@ use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Dimension, FlexDirection, LayoutStyle, Size},
     theme::Theme,
-    widgets::{button, checkbox, dialog_with_width, label, muted, radio_group, row, slider, tabs},
+    widgets::{
+        DropdownState, button, checkbox, dialog_with_width, dropdown, label, muted, radio_group, row, slider, tabs,
+    },
 };
 
 use crate::{
@@ -31,6 +33,8 @@ const THUMB_SIZES: [ThumbSize; 4] = [
 const PAGE_MIN_HEIGHT: f32 = 330.0;
 /// Wide enough for four tabs and the shortcuts list with its names, keys and buttons in one row.
 const DIALOG_WIDTH: f32 = 600.0;
+/// Wide enough for the longest caption name in every language.
+const CAPTION_WIDTH: f32 = 200.0;
 
 /// The tabs of the settings dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,6 +94,7 @@ impl FileManager {
             Msg::CloseSettings => {
                 self.settings_open = false;
                 self.shortcut_edit.capturing = None;
+                self.caption_menu = false;
             }
             Msg::SettingsPage(page) => {
                 self.settings_page = *page;
@@ -286,15 +291,19 @@ impl FileManager {
             label("set-item-title", tr("Grid item size")),
             item,
             label("set-caption-title", tr("Captions in the grid")),
-            radio_group(
+            dropdown(
                 cx,
                 "set-grid-caption",
                 tr("Captions in the grid"),
-                GridCaption::ALL.map(GridCaption::label),
-                GridCaption::ALL.iter().position(|c| *c == self.behavior.grid_caption),
-            )
-            .horizontal()
-            .on_select(|i| Msg::SetGridCaption(GridCaption::ALL.get(i).copied().unwrap_or_default())),
+                &GridCaption::ALL.map(|c| c.label().to_owned()),
+                DropdownState {
+                    open: self.caption_menu,
+                    selected: Some(usize::from(self.behavior.grid_caption.index())),
+                    disabled: false,
+                },
+                CAPTION_WIDTH,
+                Msg::GridCaptionMenu,
+            ),
             label("set-date-title", tr("Dates in the list")),
             radio_group(
                 cx,
