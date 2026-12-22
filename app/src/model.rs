@@ -42,6 +42,8 @@ impl FileManager {
 
     pub fn reload_all(&mut self) -> Task<Msg> {
         self.trash_full = crate::places::trash_has_items();
+        // these listings already see every change the watcher reported so far (mostly our own operation's)
+        self.watch_dirty.clear();
         Task::batch(self.tabs.iter_mut().map(Tab::load))
     }
 
@@ -109,6 +111,8 @@ impl FileManager {
             }
             Msg::Refresh => {
                 self.trash_full = crate::places::trash_has_items();
+                let current = self.tab().current.clone();
+                self.watch_dirty.remove(&current);
                 return self.tab_mut().load();
             }
             Msg::Preview(preview) => self.preview(preview),

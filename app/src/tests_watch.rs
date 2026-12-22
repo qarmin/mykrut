@@ -57,3 +57,28 @@ fn reading_files_in_a_watched_folder_does_not_reload_it() {
     h.send(Msg::SetAutoRefresh(false));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_reload_after_our_own_operation_drops_the_watch_reload_of_the_same_changes() {
+    let dir = fixture("watch-own");
+    let mut h = harness_with(&dir, |app| app.auto_refresh = true);
+    wait_for(&mut h, "the listing", |app| !app.tab().loading);
+    fs::write(dir.join("copied.txt"), b"x").unwrap();
+    wait_for(&mut h, "the watch event", |app| !app.watch_dirty.is_empty());
+    h.send(Msg::Finished(Ok("Copied 1 item".to_owned())));
+    wait_for(&mut h, "the reload", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "copied.txt")
+    });
+    let token = h.app().tab().listing_token;
+    for _ in 0..30 {
+        h.advance(100);
+        h.settle();
+    }
+    assert_eq!(
+        h.app().tab().listing_token,
+        token,
+        "no second listing of the same change"
+    );
+    h.send(Msg::SetAutoRefresh(false));
+    fs::remove_dir_all(&dir).unwrap();
+}
