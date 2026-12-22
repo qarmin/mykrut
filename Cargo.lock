@@ -4904,6 +4904,8 @@ dependencies = [
  "web-sys",
  "web-time",
  "winit",
+ "wl-clipboard-rs",
+ "x11rb",
  "zelazo-app",
  "zelazo-film",
  "zelazo-gpu",
