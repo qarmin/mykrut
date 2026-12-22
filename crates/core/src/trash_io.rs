@@ -237,7 +237,19 @@ fn purge(info_file: &Path) -> std::io::Result<()> {
 /// the trash for a match. Picks the newest if several share the path.
 pub fn restore_by_original(orig: &Path) -> Result<()> {
     let items = trash::os_limited::list().map_err(TrashError::List)?;
-    let mut matches: Vec<trash::TrashItem> = items.into_iter().filter(|it| it.original_path() == orig).collect();
+    // The trash crate records the folder with symlinks resolved, while the caller knows the path it browsed.
+    let resolved = orig
+        .parent()
+        .and_then(|parent| parent.canonicalize().ok())
+        .zip(orig.file_name())
+        .map(|(parent, name)| parent.join(name));
+    let mut matches: Vec<trash::TrashItem> = items
+        .into_iter()
+        .filter(|it| {
+            let original = it.original_path();
+            original == orig || resolved.as_deref() == Some(original.as_path())
+        })
+        .collect();
     if matches.is_empty() {
         return Err(TrashError::NotInTrash(orig.to_path_buf()));
     }

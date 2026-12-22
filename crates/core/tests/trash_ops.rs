@@ -43,6 +43,8 @@ async fn trash_restore_and_delete() {
     a_name_at_the_length_limit_goes_to_the_trash_and_back(&work);
     undo_finds_the_item_by_its_original_path(&work);
     undo_takes_the_newest_of_two_trashed_from_one_path(&work);
+    trashing_a_symlink_trashes_the_link_not_its_target(&work);
+    undo_finds_an_item_trashed_through_a_symlinked_folder(&work);
     items_from_another_file_system_come_back(&root);
     delete_removes_a_link_not_its_target(&work).await;
     empty_trash_removes_everything(&work);
@@ -184,6 +186,40 @@ fn undo_takes_the_newest_of_two_trashed_from_one_path(work: &Path) {
     fs::remove_file(&file).unwrap();
     trash_io::restore_by_original(&file).unwrap();
     assert_eq!(fs::read(&file).unwrap(), b"first");
+}
+
+fn trashing_a_symlink_trashes_the_link_not_its_target(work: &Path) {
+    let target = work.join("link-target");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("inside.txt"), b"kept").unwrap();
+    let link = work.join("link-to-folder");
+    let dangling = work.join("dangling-link");
+    symlink(&target, &link).unwrap();
+    symlink(work.join("nowhere"), &dangling).unwrap();
+    move_to_trash([&link, &dangling]).unwrap();
+    assert_eq!(fs::read(target.join("inside.txt")).unwrap(), b"kept");
+    assert!(fs::symlink_metadata(&link).is_err() && fs::symlink_metadata(&dangling).is_err());
+    for path in [&link, &dangling] {
+        trash_io::restore_by_original(path).unwrap();
+        assert!(
+            fs::symlink_metadata(path).unwrap().file_type().is_symlink(),
+            "{}",
+            path.display()
+        );
+    }
+    assert_eq!(fs::read_link(&link).unwrap(), target);
+}
+
+fn undo_finds_an_item_trashed_through_a_symlinked_folder(work: &Path) {
+    let real = work.join("real-folder");
+    fs::create_dir_all(&real).unwrap();
+    let via = work.join("via-link");
+    symlink(&real, &via).unwrap();
+    let file = via.join("through.txt");
+    fs::write(&file, b"through").unwrap();
+    move_to_trash([&file]).unwrap();
+    trash_io::restore_by_original(&file).unwrap();
+    assert_eq!(fs::read(real.join("through.txt")).unwrap(), b"through");
 }
 
 /// The trash crate copies an item into the home trash when its volume has no usable trash can; a plain rename
