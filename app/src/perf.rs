@@ -244,6 +244,27 @@ fn profiled_frames(h: &mut zelazo::test::Harness<crate::model::FileManager>, ste
     }
 }
 
+/// Like [`frame_profile`] for the grid view: callgrind target `*profiled_grid_frames*`.
+#[test]
+#[ignore = "profiling target, needs PERF_DIR with many files"]
+fn grid_frame_profile() {
+    let dir = PathBuf::from(std::env::var("PERF_DIR").unwrap_or_else(|_| "../tmp/perf_dir".to_owned()));
+    let mut h = harness(&dir.canonicalize().unwrap());
+    h.send(Msg::ToggleView);
+    h.settle();
+    h.frame().unwrap();
+    h.set_raster(zelazo::test::Raster::Incremental);
+    profiled_grid_frames(&mut h, 30);
+}
+
+#[inline(never)]
+fn profiled_grid_frames(h: &mut zelazo::test::Harness<crate::model::FileManager>, steps: u32) {
+    for _ in 0..steps {
+        h.scroll("grid-0", 0.0, 280.0).unwrap();
+        h.frame().unwrap();
+    }
+}
+
 /// Where the start of a window on a big folder goes: model, harness (fonts, theme), listing, folder counts.
 #[test]
 #[ignore = "benchmark, needs PERF_DIR with many files"]
