@@ -34,6 +34,42 @@ pub(super) fn first_mount_point(root: &Path) -> Option<PathBuf> {
         .map(walkdir::DirEntry::into_path)
 }
 
+/// Whether the user may remove `p` from its folder: the folder is writable and searchable for them, and in a
+/// sticky folder (`/tmp`) they own the folder or the entry. A move to another file system checks this before it
+/// copies, so a source that would stay does not end up in both places.
+pub(super) fn removable(p: &Path, meta: &Metadata) -> bool {
+    let Some(parent) = p.parent().map(|parent| {
+        if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        }
+    }) else {
+        return false;
+    };
+    let Ok(parent_c) = crate::no_replace::c_path(parent) else {
+        return false;
+    };
+    // SAFETY: a NUL-terminated path alive for the call; AT_EACCESS checks with the effective ids, as unlink does.
+    let writable = unsafe {
+        libc::faccessat(
+            libc::AT_FDCWD,
+            parent_c.as_ptr(),
+            libc::W_OK | libc::X_OK,
+            libc::AT_EACCESS,
+        )
+    } == 0;
+    if !writable {
+        return false;
+    }
+    let Ok(parent_meta) = std::fs::metadata(parent) else {
+        return false;
+    };
+    // SAFETY: geteuid has no preconditions.
+    let me = unsafe { libc::geteuid() };
+    parent_meta.mode() & libc::S_ISVTX == 0 || me == 0 || parent_meta.uid() == me || meta.uid() == me
+}
+
 /// Removes a tree the user moved or deleted. A rename on one file system moves read-only folders with their contents
 /// and the user asked for the tree to go, so read-only folders of the user's own are made writable first instead of
 /// failing half-way (a Go module cache, an unpacked archive of read-only folders).

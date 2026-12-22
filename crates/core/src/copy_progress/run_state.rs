@@ -12,7 +12,7 @@ use tracing::{debug, warn};
 use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     data::COPY_CHUNK,
-    tree::{HardLinks, first_mount_point, remove_recursive, remove_tree_forcing_own_folders},
+    tree::{HardLinks, first_mount_point, removable, remove_recursive, remove_tree_forcing_own_folders},
     xattrs,
 };
 use crate::file_ops::{FileOpError, unique_destination};
@@ -353,6 +353,9 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
                 debug!("EXDEV fallback to copy+remove");
+                if !removable(src, &src_meta) {
+                    return Err(FileOpError::SourceNotRemovable(src.to_path_buf()));
+                }
                 if src_is_dir {
                     refuse_mount_point_inside(src)?;
                 }

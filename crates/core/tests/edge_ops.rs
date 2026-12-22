@@ -295,3 +295,33 @@ fn a_merged_move_keeps_skipped_files_on_one_file_system_and_across_two() {
     skipped_file_of_a_merged_move_stays_in_the_source(&src2, &far);
     let _ = fs::remove_dir_all(&far);
 }
+
+#[test]
+fn a_move_out_of_a_read_only_folder_to_another_file_system_copies_nothing() {
+    let root = scratch("cross-fs-read-only-source");
+    let Some(far) = other_file_system(&root) else {
+        eprintln!("skipped: /dev/shm is not another file system");
+        return;
+    };
+    let locked = root.join("locked");
+    fs::create_dir_all(locked.join("d")).unwrap();
+    fs::write(locked.join("a.txt"), b"alpha").unwrap();
+    fs::write(locked.join("d/b.txt"), b"beta").unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+    let writable_anyway = fs::write(locked.join("probe"), b"").is_ok();
+    let out = with(
+        &[locked.join("a.txt"), locked.join("d")],
+        &far,
+        Op::Move,
+        &Conflict::KeepBoth,
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    let landed = names(&far);
+    let _ = fs::remove_dir_all(&far);
+    if writable_anyway {
+        return;
+    }
+    assert_eq!((out.succeeded, out.errors.len()), (0, 2), "{out:?}");
+    assert!(landed.is_empty(), "copied although the sources stay: {landed:?}");
+    assert_eq!(names(&locked), ["a.txt", "d"]);
+}

@@ -30,6 +30,10 @@ pub enum FileOpError {
     MountPointInside(PathBuf),
     #[error("the file is too large for the target file system (FAT holds files below 4 GiB): {0}")]
     TooLargeForTarget(PathBuf),
+    #[error(
+        "the source cannot be removed from its folder (read-only, or another user's in a sticky folder), so it is not moved: {0}"
+    )]
+    SourceNotRemovable(PathBuf),
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]
