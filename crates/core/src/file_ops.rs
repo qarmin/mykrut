@@ -14,8 +14,10 @@ const NAME_MAX: usize = 255;
 pub enum FileOpError {
     #[error("path exists at destination: {0}")]
     DestExists(PathBuf),
-    #[error("invalid name (contains '/' or empty): {0}")]
+    #[error("invalid name (empty, '.', '..', or contains '/' or a NUL byte): {0}")]
     InvalidName(String),
+    #[error("the name is longer than the 255 bytes file systems allow: {0}")]
+    NameTooLong(String),
     #[error("source path is gone: {0}")]
     SourceGone(PathBuf),
     #[error("a folder cannot be copied or moved into itself: {0}")]
@@ -85,8 +87,11 @@ where
 
 /// Validate a candidate new file name (no '/', not empty, not "." or "..").
 pub fn validate_name(name: &str) -> Result<(), FileOpError> {
-    if name.is_empty() || name == "." || name == ".." || name.contains('/') {
+    if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\0']) {
         return Err(FileOpError::InvalidName(name.to_string()));
+    }
+    if name.len() > NAME_MAX {
+        return Err(FileOpError::NameTooLong(name.to_string()));
     }
     Ok(())
 }
@@ -233,6 +238,12 @@ mod tests {
         assert!(validate_name(".").is_err());
         assert!(validate_name("..").is_err());
         assert!(validate_name("a/b").is_err());
+        assert!(validate_name("a\0b").is_err());
+        assert!(matches!(
+            validate_name(&"x".repeat(NAME_MAX + 1)),
+            Err(FileOpError::NameTooLong(_))
+        ));
+        validate_name(&"\u{17c}".repeat(NAME_MAX / 2)).unwrap();
         validate_name("hello.txt").unwrap();
     }
 
