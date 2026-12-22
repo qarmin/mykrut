@@ -1,10 +1,21 @@
 //! Runs the real binary in mock mode with a fake HOME and checks that nothing outside the sandbox is touched.
 #![expect(clippy::unwrap_used, reason = "helpers of an integration test")]
 
-use std::process::Command;
+use std::{
+    process::Command,
+    sync::{Mutex, MutexGuard, PoisonError},
+};
+
+/// The latency test compares run times, so runs of the binary must not overlap with each other.
+static SERIAL: Mutex<()> = Mutex::new(());
+
+fn serial() -> MutexGuard<'static, ()> {
+    SERIAL.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 #[test]
 fn mock_mode_leaves_the_real_home_untouched_and_cleans_up() {
+    let _serial = serial();
     let base = std::env::temp_dir().join(format!("mykrut-mock-test-{}", std::process::id()));
     let fake_home = base.join("home");
     std::fs::create_dir_all(&fake_home).unwrap();
@@ -62,6 +73,7 @@ fn run_mock(extra: &[&str]) -> (std::process::Output, String, std::time::Duratio
 
 #[test]
 fn fail_rate_one_shows_the_injected_listing_error() {
+    let _serial = serial();
     let (output, tree, _) = run_mock(&["--fail-rate", "1"]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(
@@ -72,6 +84,7 @@ fn fail_rate_one_shows_the_injected_listing_error() {
 
 #[test]
 fn latency_delays_the_listing() {
+    let _serial = serial();
     let (_, _, fast) = run_mock(&[]);
     let (output, _, slow) = run_mock(&["--latency", "1500"]);
     assert!(output.status.success());
@@ -83,6 +96,7 @@ fn latency_delays_the_listing() {
 
 #[test]
 fn every_screen_renders_and_an_unknown_one_lists_the_catalog() {
+    let _serial = serial();
     let (output, tree, _) = run_mock(&["--screen", "empty"]);
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(tree.contains("This folder is empty"));
