@@ -105,7 +105,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 
 | Feature | Nemo | Nautilus | cosmic-files | mykrut |
 |---|---|---|---|---|
-| Copy, cut, paste files | yes, GNOME clipboard targets, shared with other managers | yes, GNOME clipboard targets | yes, shared with other file managers (to confirm the cut flag) | partial, system clipboard for copy; cut is remembered inside mykrut only (no `x-special/gnome-copied-files` flag yet) |
+| Copy, cut, paste files | yes, GNOME clipboard targets, shared with other managers | yes, GNOME clipboard targets | yes, shared with other file managers (to confirm the cut flag) | yes, the system clipboard carries `x-special/gnome-copied-files`, the URI list and the KDE cut mark: files cut in mykrut move when pasted in Nautilus, Nemo or Dolphin and files cut there move when pasted here; a cut is pasted once (the clipboard empties) |
 | Drag between panes, tabs, folders | yes, also onto sidebar places | yes, onto folders, tabs and sidebar places | yes, onto folders and tabs (to confirm) | yes, onto the other pane, a folder row (accent border), a tab label, a sidebar place, bookmark, mounted device or tree folder (Trash trashes them) |
 | Drop from other applications | yes | yes | yes | yes, files dropped in are copied into the folder |
 | Drag out to other applications | yes | yes | yes | no, the toolkit has no drag source |

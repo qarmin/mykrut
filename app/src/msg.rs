@@ -1,6 +1,6 @@
 use std::{path::PathBuf, sync::Arc};
 
-use mykrut_core::{Conflict, FileEntry};
+use mykrut_core::{Conflict, FileEntry, Op};
 use zelazo::{
     app::{Key, Modifiers},
     widgets::DropdownInput,
@@ -121,7 +121,8 @@ pub enum Msg {
     Paste,
     /// Pastes into this folder instead of the one shown (Nemo's "Paste into folder").
     PasteInto(PathBuf),
-    PasteFilesInto(PathBuf, Vec<PathBuf>),
+    /// Files read from the system clipboard; `Op::Move` when another program cut them.
+    PasteFilesInto(PathBuf, Vec<PathBuf>, Op),
     AskDelete,
     TransferProgress(u64, ProgressView),
     TransferConflict(u64, PathBuf),

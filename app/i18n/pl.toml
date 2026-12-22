@@ -410,3 +410,4 @@
 "Copy {n} item to" = ["Kopiuj {n} element do", "Kopiuj {n} elementy do", "Kopiuj {n} elementów do"]
 "Move {n} item to" = ["Przenieś {n} element do", "Przenieś {n} elementy do", "Przenieś {n} elementów do"]
 "Extract {n} archive to" = ["Rozpakuj {n} archiwum do", "Rozpakuj {n} archiwa do", "Rozpakuj {n} archiwów do"]
+"Restored {n} item" = ["Przywrócono {n} element", "Przywrócono {n} elementy", "Przywrócono {n} elementów"]

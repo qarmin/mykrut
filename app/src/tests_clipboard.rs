@@ -1,5 +1,7 @@
 use std::fs;
 
+use mykrut_core::Op;
+
 use crate::{
     model::{Dialog, Msg},
     tests::{fixture, harness, wait_for},
@@ -13,6 +15,7 @@ fn files_from_the_system_clipboard_are_pasted_into_the_current_folder() {
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
         vec![dir.join("a.txt"), dir.join("missing.txt")],
+        Op::Copy,
     ));
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
@@ -37,6 +40,36 @@ fn the_window_title_follows_the_current_folder() {
 }
 
 #[test]
+fn files_cut_in_another_program_are_moved_and_a_cut_here_is_pasted_once() {
+    let dir = fixture("system-cut");
+    let dest = dir.join("sub");
+    let mut h = harness(&dest);
+    h.send(Msg::PasteFilesInto(
+        h.app().tab().current.clone(),
+        vec![dir.join("a.txt")],
+        Op::Move,
+    ));
+    wait_for(&mut h, "cut paste", |app| {
+        app.transfers.is_empty() && !app.tab().loading
+    });
+    assert_eq!(fs::read(dest.join("a.txt")).unwrap(), b"hello");
+    assert!(!dir.join("a.txt").exists());
+
+    h.send(Msg::Go(dir.clone()));
+    wait_for(&mut h, "parent", |app| !app.tab().loading);
+    crate::screens::select(&mut h, &["sub"]);
+    h.send(Msg::Cut);
+    assert!(h.app().clipboard.is_some());
+    fs::create_dir(dir.join("other")).unwrap();
+    h.send(Msg::PasteInto(dir.join("other")));
+    assert!(h.app().clipboard.is_none(), "a cut is pasted only once");
+    wait_for(&mut h, "cut move", |app| app.transfers.is_empty());
+    assert!(dir.join("other/sub/a.txt").exists());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
     let dir = fixture("two-transfers");
     let first_dest = dir.join("sub");
@@ -47,6 +80,7 @@ fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
         vec![dir.join("a.txt")],
+        Op::Copy,
     ));
     wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     assert!(
@@ -58,6 +92,7 @@ fn a_second_copy_runs_while_the_first_waits_for_an_answer() {
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
         vec![dir.join("a.txt")],
+        Op::Copy,
     ));
     wait_for(&mut h, "second copy", |app| {
         app.transfers.len() == 1 && second_dest.join("a.txt").exists()
@@ -89,6 +124,7 @@ fn a_transfer_in_the_panel_pauses_and_cancels_by_its_own_buttons() {
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
         vec![dir.join("a.txt")],
+        Op::Copy,
     ));
     wait_for(&mut h, "conflict", |app| app.conflicting().is_some());
     h.send(Msg::TransferPause(1));
@@ -113,6 +149,7 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
         vec![dir.join("a.txt"), dir.join("missing.txt")],
+        Op::Copy,
     ));
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     let done = h.app().transfer_history.front().cloned().unwrap();

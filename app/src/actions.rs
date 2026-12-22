@@ -1,5 +1,5 @@
 use mykrut_core::copy_progress::Op;
-use zelazo::app::Task;
+use zelazo::app::{ClipboardAction, Task};
 
 use crate::{
     model::{Dialog, FileManager, Msg},
@@ -37,7 +37,10 @@ impl FileManager {
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::copy_files_to_clipboard(paths)
+        match op {
+            Op::Copy => Task::copy_files_to_clipboard(paths),
+            Op::Move => Task::cut_files_to_clipboard(paths),
+        }
     }
 
     fn begin_transfer(&mut self, job: ClipboardJob) {
@@ -60,13 +63,23 @@ impl FileManager {
     fn paste_into(&mut self, dest: std::path::PathBuf) -> Task<Msg> {
         self.menu = None;
         if let Some(job) = self.clipboard.clone() {
+            // A cut is pasted once: the files are gone from where the clipboard points.
+            if job.op == Op::Move {
+                self.clipboard = None;
+            }
             self.begin_transfer_to(job, dest);
             return Task::none();
         }
         if crate::mock::is_mock() {
             return Task::none();
         }
-        Task::read_clipboard_files(move |clipboard| Msg::PasteFilesInto(dest, clipboard.files))
+        Task::read_clipboard_files(move |clipboard| {
+            let op = match clipboard.action {
+                ClipboardAction::Copy => Op::Copy,
+                ClipboardAction::Cut => Op::Move,
+            };
+            Msg::PasteFilesInto(dest, clipboard.files, op)
+        })
     }
 
     pub(crate) fn apply_transfer(&mut self, msg: Msg) -> Task<Msg> {
@@ -88,10 +101,10 @@ impl FileManager {
                 }
             }
             Msg::PasteInto(dest) => return self.paste_into(dest),
-            Msg::PasteFilesInto(dest, paths) => {
+            Msg::PasteFilesInto(dest, paths, op) => {
                 let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
                 if !paths.is_empty() {
-                    self.begin_transfer_to(ClipboardJob { paths, op: Op::Copy }, dest);
+                    self.begin_transfer_to(ClipboardJob { paths, op }, dest);
                 }
             }
             Msg::AskDelete => {
@@ -117,7 +130,12 @@ impl FileManager {
                         .collect();
                     match failed.first() {
                         Some(first) => Msg::Finished(Err(first.clone())),
-                        None => Msg::Finished(Ok(format!("{} restored", paths.len()))),
+                        None => Msg::Finished(Ok(crate::i18n::trn(
+                            paths.len() as u64,
+                            "Restored {n} item",
+                            "Restored {n} items",
+                            &[],
+                        ))),
                     }
                 });
             }
