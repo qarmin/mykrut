@@ -116,6 +116,8 @@ pub struct Tab {
     pub trail: PathBuf,
     /// Folders shown expanded in the list, see `expand.rs`.
     pub expanded: Vec<PathBuf>,
+    /// Where each item of a trash can listing was trashed from, read from its `.trashinfo`.
+    pub origins: std::collections::HashMap<PathBuf, PathBuf>,
 }
 
 /// How many entries of a big folder are shown before the rest has been read.
@@ -129,6 +131,7 @@ impl Tab {
             path_text: path.display().to_string(),
             trail: path.clone(),
             expanded: Vec::new(),
+            origins: std::collections::HashMap::new(),
             current: path,
             back: Vec::new(),
             forward: Vec::new(),
@@ -230,6 +233,7 @@ impl Tab {
         }
         self.selected.clear();
         self.expanded.clear();
+        self.origins.clear();
         self.anchor = None;
         self.cursor = None;
         self.error = None;

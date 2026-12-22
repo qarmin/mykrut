@@ -140,6 +140,10 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     });
     h.rect("trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert_eq!(h.text("t0-colhead-origin").as_deref(), Some("Original location"));
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    let origin = h.text(format!("t0-row-{row}-origin").as_str()).unwrap_or_default();
+    assert!(origin.starts_with('~') || origin.starts_with('/'), "{origin:?}");
     let shown = h.app().tab().entries().find(|e| e.name() == "a.txt").unwrap().mtime;
     let deleted = mykrut_core::trash_io::deletion_time(&trash.join("a.txt")).unwrap();
     assert_eq!(shown, deleted, "the trash lists the time of deletion");

@@ -52,14 +52,14 @@ pub fn pane_msg(active: bool, ti: usize, msg: Msg) -> Msg {
 /// Same offset as the grab handle in the header, so header text and cells line up.
 const MIN_NAME_WIDTH: f32 = 120.0;
 
-fn list_text_style() -> Style {
+pub(crate) fn list_text_style() -> Style {
     Style {
         typography: Some(Token::new(crate::settings_ui::LIST_TYPE)),
         ..Style::default().text_overflow(TextOverflow::Ellipsis)
     }
 }
 
-fn column_layout(width: f32) -> LayoutStyle {
+pub(crate) fn column_layout(width: f32) -> LayoutStyle {
     LayoutStyle {
         padding: Edges {
             left: GRAB_WIDTH,
@@ -198,6 +198,7 @@ impl FileManager {
             ..LayoutStyle::default()
         };
         let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
+        cells.extend(self.origin_header(ti));
         cells.extend(
             self.visible_columns()
                 .into_iter()
@@ -381,6 +382,7 @@ impl FileManager {
             ))
             .child(name)
             .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
+            .with_children(self.origin_cell(ti, index, entry))
             .with_children(self.visible_columns().into_iter().map(|column| {
                 let layout = column_layout(self.column_width(column) * zoom);
                 match column {

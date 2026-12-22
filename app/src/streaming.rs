@@ -69,6 +69,11 @@ impl FileManager {
                         .get(&target.current)
                         .copied()
                         .unwrap_or(self.default_view);
+                    target.origins = if target.in_trash() {
+                        crate::trash_view::origins(&target.all)
+                    } else {
+                        std::collections::HashMap::new()
+                    };
                     target.rebuild(&shown);
                     target.select_located();
                 }
