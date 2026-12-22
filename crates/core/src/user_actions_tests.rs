@@ -121,3 +121,41 @@ fn actions_load_from_every_folder_with_the_first_one_winning_a_file_name() {
     let labels: Vec<String> = loaded.iter().map(|a| a.label(&[])).collect();
     assert_eq!(labels, ["Another", "Mine"]);
 }
+
+#[test]
+fn exec_and_dir_exists_conditions_are_checked_and_others_hide_the_action() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = crate::test_support::scratch_dir("user-action-conditions");
+    let script = root.join("check.sh");
+    fs::write(&script, "#!/bin/sh\nexit \"$1\"\n").unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let with = |conditions: &str| {
+        UserAction::parse(
+            &root.join("a.nemo_action"),
+            &format!("[Nemo Action]\nName=A\nExec=a\nSelection=s\nExtensions=any;\nConditions={conditions}"),
+        )
+        .is_some()
+    };
+    let dir = root.display();
+    assert!(with("exec true;"));
+    assert!(!with("exec false;"));
+    assert!(with("exec <check.sh 0>;"), "a program beside the action");
+    assert!(!with("exec <check.sh 3>;"), "a non-zero exit fails");
+    assert!(!with("exec no-such-program-xyz;"));
+    assert!(with(&format!("dir_exists {dir};")));
+    assert!(!with(&format!("dir_exists {dir}/missing;")));
+    assert!(
+        !with(&format!("dir_exists {};", script.display())),
+        "a file is not a folder"
+    );
+    assert!(with(&format!("exec true; dir_exists {dir};")), "all must hold");
+    assert!(!with(&format!("exec true; dir_exists {dir}/missing;")));
+    assert!(!with("exec true;desktop;"), "an unknown condition hides it");
+    assert!(!with("removable;") && !with("exec;"));
+    assert!(with(";"), "an empty list holds");
+    let started = std::time::Instant::now();
+    assert!(!with("exec sleep 5;"), "a program that hangs fails");
+    assert!(started.elapsed() < std::time::Duration::from_secs(3));
+    fs::remove_dir_all(&root).unwrap();
+}

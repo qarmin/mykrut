@@ -1,6 +1,6 @@
 //! Menu entries defined by files in Nemo's `.nemo_action` format, so actions written for Nemo show up in mykrut
 //! unchanged: `Name`, `Exec`, `Selection`, `Extensions`, `Mimetypes`, `Separator`, `Quote`, `Dependencies`,
-//! `Active`. `Conditions` other than none are not understood and hide the action.
+//! `Active`, `Conditions` (only `exec` and `dir_exists`, see `conditions`).
 
 use std::{
     collections::HashMap,
@@ -105,12 +105,15 @@ pub struct UserAction {
 }
 
 impl UserAction {
-    /// The action of one file, or `None` when it is inactive, malformed, needs a missing program or has conditions
-    /// mykrut does not check.
+    /// The action of one file, or `None` when it is inactive, malformed, needs a missing program or has a condition
+    /// that fails or that mykrut does not check.
     pub fn parse(file: &Path, text: &str) -> Option<Self> {
         let keys = section(text, SECTION)?;
         let get = |key: &str| keys.get(key).map(String::as_str);
-        if get("Active").is_some_and(|v| v.eq_ignore_ascii_case("false")) || get("Conditions").is_some() {
+        let beside = file.parent().unwrap_or_else(|| Path::new("/"));
+        if get("Active").is_some_and(|v| v.eq_ignore_ascii_case("false"))
+            || get("Conditions").is_some_and(|list| !conditions::hold(list, beside))
+        {
             return None;
         }
         let list = |key: &str| -> Vec<String> {
@@ -364,6 +367,9 @@ fn section(text: &str, name: &str) -> Option<HashMap<String, String>> {
     }
     found.then_some(keys)
 }
+
+#[path = "user_actions_conditions.rs"]
+mod conditions;
 
 #[cfg(test)]
 #[path = "user_actions_tests.rs"]
