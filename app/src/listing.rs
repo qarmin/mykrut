@@ -7,7 +7,7 @@ use std::{
 
 use mykrut_core::FileEntry;
 use rayon::{
-    iter::{IntoParallelRefIterator, ParallelIterator},
+    iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelExtend, ParallelIterator},
     slice::ParallelSliceMut,
 };
 
@@ -136,7 +136,7 @@ pub struct Shown {
 /// An entry with the folded form of its name, see [`natural`].
 struct Keyed<'a> {
     entry: &'a FileEntry,
-    folded: Box<str>,
+    folded: &'a str,
     starred: bool,
     /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
     kind: Option<Arc<str>>,
@@ -144,13 +144,20 @@ struct Keyed<'a> {
     origin: Option<Box<str>>,
 }
 
-fn keyed<'a>(all: &'a [FileEntry], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
+/// The folded names of `all`, see [`natural::fold`].
+pub fn folded_names(all: &[FileEntry]) -> Vec<Box<str>> {
+    all.par_iter().map(|entry| natural::fold(entry.name())).collect()
+}
+
+/// `folded` holds the folded name of every entry of `all`, in the same order.
+fn keyed<'a>(all: &'a [FileEntry], folded: &'a [Box<str>], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
     let starred = shown.starred.as_deref().filter(|_| key == SortKey::Starred);
     let origins = shown.origins.as_deref().filter(|_| key == SortKey::Origin);
     all.par_iter()
-        .map(|entry| Keyed {
+        .zip(folded.par_iter())
+        .map(|(entry, folded)| Keyed {
             entry,
-            folded: natural::fold(entry.name()),
+            folded,
             starred: starred.is_some_and(|set| set.contains(&entry.path)),
             kind: entry
                 .mime
@@ -189,7 +196,7 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
     let primary = if descending { primary.reverse() } else { primary };
     primary
         .then_with(|| {
-            let by_name = natural::cmp(&x.folded, &y.folded, a.name(), b.name());
+            let by_name = natural::cmp(x.folded, y.folded, a.name(), b.name());
             if descending && key == SortKey::Name {
                 by_name.reverse()
             } else {
@@ -203,7 +210,8 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
 /// Indices into `all` of the entries to show: directories first (unless mixed), then by the key, ties by natural name
 /// order.
 pub fn arrange(all: &[FileEntry], shown: &Shown, key: SortKey, descending: bool) -> Vec<u32> {
-    arrange_keyed(&keyed(all, shown, key), 0, shown, key, descending)
+    let folded = folded_names(all);
+    arrange_keyed(&keyed(all, &folded, shown, key), 0, shown, key, descending)
 }
 
 /// [`arrange`] of `keys[from..]`, giving indices into the whole `keys`.
@@ -227,16 +235,23 @@ fn arrange_keyed(keys: &[Keyed], from: usize, shown: &Shown, key: SortKey, desce
 }
 
 /// `order` (already arranged) with the entries `all[from..]` merged in: a chunk of a streamed listing is sorted on its
-/// own and merged in linear time instead of sorting the whole growing listing again.
+/// own and merged in linear time instead of sorting the whole growing listing again. `folded` holds the folded names of
+/// a prefix of `all` and is extended to all of it, so a growing listing folds every name once.
 pub fn merge_tail(
     all: &[FileEntry],
+    folded: &mut Vec<Box<str>>,
     order: &[u32],
     from: usize,
     shown: &Shown,
     key: SortKey,
     descending: bool,
 ) -> Vec<u32> {
-    let keys = keyed(all, shown, key);
+    if folded.len() > all.len() {
+        folded.clear();
+    }
+    let missing = all.get(folded.len()..).unwrap_or_default();
+    folded.par_extend(missing.par_iter().map(|entry| natural::fold(entry.name())));
+    let keys = keyed(all, folded, shown, key);
     let added = arrange_keyed(&keys, from, shown, key, descending);
     if order.is_empty() {
         return added;
@@ -424,10 +439,11 @@ mod tests {
             .collect();
         for key in SortKey::ALL {
             for (shown, descending) in [(VISIBLE, false), (ALL, true), (ALL, false), (MIXED, true)] {
-                let mut order = Vec::new();
+                let (mut order, mut folded) = (Vec::new(), Vec::new());
                 for (from, end) in [(0, 40), (40, 41), (41, 170), (170, 300)] {
-                    order = merge_tail(&v[..end], &order, from, &shown, key, descending);
+                    order = merge_tail(&v[..end], &mut folded, &order, from, &shown, key, descending);
                 }
+                assert_eq!(folded, folded_names(&v));
                 let whole = arrange(&v, &shown, key, descending);
                 assert_eq!(
                     names_of(&v, &order),

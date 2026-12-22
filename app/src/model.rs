@@ -116,7 +116,7 @@ impl FileManager {
                 free_space,
             } => return self.listed(tab, token, result, free_space),
             Msg::SubListed { .. } | Msg::ToggleExpand { .. } => return self.apply_expand(msg),
-            Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, &entries),
+            Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, entries),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
                 self.rebuild_all();

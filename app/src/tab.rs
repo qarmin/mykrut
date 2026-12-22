@@ -106,6 +106,8 @@ pub struct Tab {
     pub loading: bool,
     /// Only the head of a big folder is in `all` so far.
     pub partial: bool,
+    /// The folded names of `all` while it is `partial`, kept so each streamed chunk folds only its own names.
+    pub folded: Vec<Box<str>>,
     pub error: Option<String>,
     pub path_text: String,
     pub editing_path: bool,
@@ -152,6 +154,7 @@ impl Tab {
             visible: 0..0,
             loading: false,
             partial: false,
+            folded: Vec::new(),
             error: None,
             editing_path: false,
             suggest: crate::path_suggest::Suggestions::default(),
@@ -303,20 +306,35 @@ impl Tab {
     }
 
     /// Adds a chunk of a listing being streamed; the order is merged, the cursor and anchor stay on their entries.
-    pub fn append(&mut self, entries: &[FileEntry], shown: &listing::Shown) {
+    pub fn append(&mut self, entries: Vec<FileEntry>, shown: &listing::Shown) {
+        let from = self.all.len();
+        self.all.extend(entries);
+        self.merge_from(from, shown);
+    }
+
+    /// Merges `all[from..]` into the order of the entries before it; the cursor and anchor stay on their entries.
+    pub fn merge_from(&mut self, from: usize, shown: &listing::Shown) {
         if !self.expanded.is_empty() {
-            self.all.extend_from_slice(entries);
             self.rebuild_keeping_cursor(shown);
             return;
         }
-        let from = self.all.len();
         let entry_at = |row: Option<usize>, order: &[u32]| row.and_then(|r| order.get(r).copied());
         let (cursor, anchor) = (entry_at(self.cursor, &self.order), entry_at(self.anchor, &self.order));
-        self.all.extend_from_slice(entries);
-        self.order = listing::merge_tail(&self.all, &self.order, from, shown, self.sort.key, self.sort.descending);
+        self.order = listing::merge_tail(
+            &self.all,
+            &mut self.folded,
+            &self.order,
+            from,
+            shown,
+            self.sort.key,
+            self.sort.descending,
+        );
         let row_of = |entry: Option<u32>| entry.and_then(|e| self.order.iter().position(|&i| i == e));
         (self.cursor, self.anchor) = (row_of(cursor), row_of(anchor));
-        self.folders += entries
+        self.folders += self
+            .all
+            .get(from..)
+            .unwrap_or_default()
             .iter()
             .filter(|e| e.is_dir() && (shown.hidden || !e.is_hidden))
             .count();

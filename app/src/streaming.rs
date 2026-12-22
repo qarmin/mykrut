@@ -5,7 +5,7 @@ use tracing::warn;
 use zelazo::app::Task;
 
 use crate::{
-    listing::Sort,
+    listing::{Sort, SortKey},
     model::{Dialog, FileManager, Msg},
 };
 
@@ -16,7 +16,7 @@ impl FileManager {
     }
 
     /// The head and then the middle chunks of a big folder while the rest is still being read; ignored once the listing is complete.
-    pub(crate) fn listed_chunk(&mut self, tab: u64, token: u64, entries: &[FileEntry]) -> Task<Msg> {
+    pub(crate) fn listed_chunk(&mut self, tab: u64, token: u64, entries: Arc<Vec<FileEntry>>) -> Task<Msg> {
         let shown = self.shown();
         let Some(target) = self
             .tabs
@@ -31,10 +31,12 @@ impl FileManager {
             .get(&target.current)
             .copied()
             .unwrap_or(self.default_view);
+        let entries = Arc::unwrap_or_clone(entries);
         if target.partial {
             target.append(entries, &shown);
         } else {
-            target.all = entries.to_vec();
+            target.all = entries;
+            target.folded.clear();
             target.rebuild(&shown);
         }
         target.partial = true;
@@ -53,8 +55,8 @@ impl FileManager {
             return Task::none();
         };
         let mut failed_folder = None;
+        let was_partial = std::mem::take(&mut target.partial);
         target.loading = false;
-        target.partial = false;
         target.free_space = free_space;
         match result {
             Ok(entries) => {
@@ -63,6 +65,9 @@ impl FileManager {
                 if let Some(search) = &mut target.search {
                     search.stash = listing;
                 } else {
+                    let tail_from = (was_partial && !target.in_trash())
+                        .then(|| streamed_prefix(&target.all, &listing, target.sort.key))
+                        .flatten();
                     target.all = listing;
                     target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
                     target.mode = self
@@ -75,7 +80,11 @@ impl FileManager {
                     } else {
                         Arc::default()
                     };
-                    target.rebuild(&shown);
+                    match tail_from {
+                        Some(from) => target.merge_from(from, &shown),
+                        None => target.rebuild(&shown),
+                    }
+                    target.folded = Vec::new();
                     target.select_located();
                 }
             }
@@ -97,6 +106,16 @@ impl FileManager {
             .map_or_else(Task::none, |ti| self.relist_expanded(ti));
         Task::batch([self.pump_thumbnails(), relist])
     }
+}
+
+/// How many entries of `full` are the streamed `chunks` unchanged, so only the rest has to be merged into their order;
+/// None when the listing changed under them (a sniffed type matters only to the Type sort).
+fn streamed_prefix(chunks: &[FileEntry], full: &[FileEntry], key: SortKey) -> Option<usize> {
+    let head = full.get(..chunks.len())?;
+    head.iter()
+        .zip(chunks)
+        .all(|(a, b)| a.path == b.path && (key != SortKey::Kind || a.mime == b.mime))
+        .then_some(chunks.len())
 }
 
 fn sort_of(

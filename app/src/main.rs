@@ -163,6 +163,8 @@ mod tests_props;
 #[cfg(test)]
 mod tests_rename;
 #[cfg(test)]
+mod tests_streaming;
+#[cfg(test)]
 mod tests_tabs;
 #[cfg(test)]
 mod tests_theme;
