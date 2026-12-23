@@ -1,7 +1,10 @@
 //! The optional columns of the list view beside the always shown Name.
 
 use mykrut_core::{FileEntry, FileType, uid_map};
-use zelazo::widgets::MenuItem;
+use zelazo::{
+    app::{Space, ViewCx},
+    widgets::MenuItem,
+};
 
 use crate::{
     i18n::trf,
@@ -24,6 +27,10 @@ pub enum Column {
 }
 
 pub const COUNT: usize = 9;
+/// What a name keeps of the row before columns give way to it.
+const NAME_ROOM: f32 = 140.0;
+/// The narrowest a column gets for want of room, as a part of its own width.
+const LEAST_SHARE: f32 = 0.6;
 
 impl Column {
     /// In the order they are offered, and drawn until headers are dragged (`column_order.rs`).
@@ -211,6 +218,36 @@ impl FileManager {
             .into_iter()
             .filter(|c| self.column_shown(*c) && (self.split.is_none() || c.fits_split()))
             .collect()
+    }
+
+    /// The columns of pane `ti` with the widths they are drawn at. Beside a readable name they get narrower in a narrow
+    /// pane, and the last ones are left out whole once that is not enough, instead of being cut at the edge.
+    pub(crate) fn drawn_columns(&self, cx: &ViewCx, ti: usize) -> Vec<(Column, f32)> {
+        let zoom = self.list_zoom();
+        let mut columns: Vec<(Column, f32)> = self
+            .visible_columns()
+            .into_iter()
+            .map(|column| (column, self.column_width(column) * zoom))
+            .collect();
+        let pane = Self::pane_width(cx, ti);
+        if pane <= 0.0 {
+            return columns;
+        }
+        let gap = cx.space(Space::Xs);
+        let location = self.shown_location_width(ti).map_or(0.0, |width| width + gap);
+        let room = pane - 2.0 * cx.space(Space::Sm) - NAME_ROOM * zoom - location;
+        let share = loop {
+            let wanted: f32 = columns.iter().map(|(_, width)| width).sum();
+            let share = (room - columns.len() as f32 * gap) / wanted;
+            if columns.is_empty() || share >= LEAST_SHARE {
+                break share.min(1.0);
+            }
+            columns.pop();
+        };
+        for (_, width) in &mut columns {
+            *width = (*width * share).floor();
+        }
+        columns
     }
 
     /// Right click on the list header: show or hide each column, or go back to the default ones.

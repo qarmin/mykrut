@@ -17,6 +17,8 @@ pub const BAR: &str = "color.bar";
 /// Every other row of the file list, so a line can be followed across the columns; the rows between are `ROW`.
 pub const ROW_ALT: &str = "color.row_alt";
 pub const ROW: &str = "color.row";
+/// Behind an item of the icon view: clear, and only a quiet gray when selected, where its name has the selection color.
+pub const TILE: &str = "color.tile";
 /// Between two panes: quiet until the pointer is on it and it can be dragged.
 pub const DIVIDER: &str = "color.divider";
 /// The corners of the narrow bars of the zoom strip.
@@ -123,6 +125,7 @@ pub fn apply(theme: Theme, dark: bool) -> Theme {
     for (row, fill) in [
         (color::SURFACE, palette.panel),
         (ROW, palette.panel),
+        (TILE, palette.panel),
         (ROW_ALT, palette.row_alt),
     ] {
         set(row, "", fill);
@@ -132,6 +135,9 @@ pub fn apply(theme: Theme, dark: bool) -> Theme {
     set(color::SURFACE, SELECTED, palette.selected);
     set(color::SURFACE, SELECTED_HOVER, palette.selected_hover);
     set(color::SURFACE, SELECTED_PRESSED, palette.selected_pressed);
+    set(TILE, SELECTED, palette.hover);
+    set(TILE, SELECTED_HOVER, palette.raised);
+    set(TILE, SELECTED_PRESSED, palette.raised_pressed);
     set(color::SELECTION, "", palette.selected);
     set(color::SURFACE_VARIANT, "", palette.raised);
     set(color::SURFACE_VARIANT, HOVER, palette.raised_hover);

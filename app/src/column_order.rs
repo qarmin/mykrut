@@ -85,13 +85,8 @@ fn column_at(spans: &[(Column, f32)], gap: f32, from: Column, x: f32) -> Column 
 
 impl FileManager {
     /// The header `cell` of `column` with the drag handlers, marked while another column would land on it.
-    pub(crate) fn movable_header(&self, cx: &ViewCx, column: Column, cell: Element<Msg>) -> Element<Msg> {
-        let zoom = self.list_zoom();
-        let spans: Vec<(Column, f32)> = self
-            .visible_columns()
-            .into_iter()
-            .map(|c| (c, self.column_width(c) * zoom))
-            .collect();
+    pub(crate) fn movable_header(&self, cx: &ViewCx, ti: usize, column: Column, cell: Element<Msg>) -> Element<Msg> {
+        let spans = self.drawn_columns(cx, ti);
         if spans.len() < 2 {
             return cell;
         }

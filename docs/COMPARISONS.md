@@ -43,7 +43,7 @@ Open work for mykrut is in [`TODO.md`](TODO.md), the reasons for the design in [
 | Items pinned to the top | yes, "Pin to Top" in the item menu lists an item above the rest of its folder | no | no | yes, "Pin to top" / "Unpin" in the item menu: pinned files and folders stay above everything else in any sort order, with a pin on the icon; follows renames and moves done in mykrut; search results, Recent and Starred keep their own order |
 | Folder colors and icons | yes, a color in the item menu on Linux Mint (an extension that switches to the icon theme's colored folders), any picture as the icon in Properties (to confirm) | partial, any picture as the icon in Properties, no colors | no (to confirm) | yes, "Folder icon" in the menu of folders (several at once), sidebar places, bookmarks, tree rows and crumbs: ten colors, each shown as a painted folder, or any picture, chosen in a dialog with a sample of it (also by a click on the icon in Properties); the look shows in the list, grid, sidebar, tree, tabs and folder chooser and follows renames and moves made in mykrut (also undo / redo); with the system icon theme its own `folder-COLOR` icons are used when it has them; icons set in Nemo or Nautilus are not read |
 | Open item location from search or trash | yes | yes | yes, open item location | yes, "Open item location" |
-| Window size, maximized | yes | yes | yes (to confirm) | partial, both restored; window position is not |
+| Window size, maximized | yes | yes | yes (to confirm) | yes, and the position where the desktop allows it (not on Wayland) |
 
 ## Tabs and panes
 

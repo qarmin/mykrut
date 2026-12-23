@@ -111,9 +111,8 @@ impl FileManager {
     }
 
     /// A fixed-width header whose left edge drags the column width.
-    fn sized_header(&self, cx: &ViewCx, ti: usize, pre: &str, column: Column) -> Element<Msg> {
-        let zoom = self.list_zoom();
-        let width = self.column_width(column) * zoom;
+    fn sized_header(&self, cx: &ViewCx, ti: usize, pre: &str, column: Column, width: f32) -> Element<Msg> {
+        let scale = width / self.column_width(column);
         let index = column.index();
         let grab = Element::new(format!("{pre}grab-{index}"), Role::Group)
             .named(tr("Resize column"))
@@ -126,7 +125,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .cursor(zelazo::ir::Cursor::ColResize)
-            .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / zoom));
+            .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / scale));
         let cell = fill(self.header_cell(
             ti,
             pre,
@@ -144,7 +143,7 @@ impl FileManager {
                 ..fixed(width)
             })
             .child(grab)
-            .child(self.movable_header(cx, column, cell))
+            .child(self.movable_header(cx, ti, column, cell))
     }
 
     pub(crate) fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
@@ -204,12 +203,13 @@ impl FileManager {
             grow: 1.0,
             ..LayoutStyle::default()
         };
+        let columns = self.drawn_columns(cx, ti);
         let mut cells = vec![self.header_cell(ti, &pre, SortKey::Name, &name_layout)];
         cells.extend(self.location_header(ti));
         cells.extend(
-            self.visible_columns()
-                .into_iter()
-                .map(|column| self.sized_header(cx, ti, &pre, column)),
+            columns
+                .iter()
+                .map(|&(column, width)| self.sized_header(cx, ti, &pre, column, width)),
         );
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header
@@ -229,7 +229,7 @@ impl FileManager {
             list = list.scroll_to(tab.reveal, y);
         }
         let mut rows = list
-            .build(|i| self.file_row(cx, ti, i))
+            .build(|i| self.file_row(cx, ti, i, &columns))
             .on_visible(move |range| Msg::GridVisible { tab: ti, range });
         if let Some(ghost) = self.drag_ghost_for(ti) {
             rows = rows.child(ghost);
@@ -258,7 +258,7 @@ impl FileManager {
         }
     }
 
-    fn file_row(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {
+    fn file_row(&self, cx: &ViewCx, ti: usize, index: usize, columns: &[(Column, f32)]) -> Element<Msg> {
         let tab = self.tab_at(ti);
         let pre = format!("t{ti}-");
         let active = ti == self.active;
@@ -395,8 +395,8 @@ impl FileManager {
                 zoom,
             ))
             .with_children(self.location_cell(ti, index, entry))
-            .with_children(self.visible_columns().into_iter().map(|column| {
-                let layout = column_layout(self.column_width(column) * zoom);
+            .with_children(columns.iter().map(|&(column, width)| {
+                let layout = column_layout(width);
                 match column {
                     Column::Starred => star_cell(
                         format!("{pre}row-{index}-{}", column.key()),

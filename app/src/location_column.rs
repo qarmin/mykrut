@@ -45,6 +45,10 @@ impl FileManager {
         width * self.list_zoom()
     }
 
+    pub(crate) fn shown_location_width(&self, ti: usize) -> Option<f32> {
+        self.shows_location(ti).then(|| self.location_width())
+    }
+
     /// The header title: the trash names where items were deleted from.
     pub(crate) fn location_title(&self, ti: usize) -> &'static str {
         if self.tab_at(ti).in_trash() {

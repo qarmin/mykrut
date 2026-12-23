@@ -19,6 +19,9 @@ const SELECTION_FILLS: [&str; 4] = [
 ];
 /// The selected letters of a text field.
 const FIELD_SELECTION: &str = "-selection";
+/// The name of a selected item of the icon view, on a tile of a quieter color.
+const GRID_CELL: &str = "-cell-";
+const NAME: &str = "-name";
 
 /// Nodes drawn in the color of the selection without being selected themselves.
 fn falsely_marked(h: &mut Harness<FileManager>) -> Vec<String> {
@@ -29,6 +32,7 @@ fn falsely_marked(h: &mut Harness<FileManager>) -> Vec<String> {
         .nodes
         .into_iter()
         .filter(|node| !node.state.selected && !node.key.as_str().ends_with(FIELD_SELECTION))
+        .filter(|node| !(node.key.as_str().contains(GRID_CELL) && node.key.as_str().ends_with(NAME)))
         .filter(|node| {
             let fill = node.paint.as_ref().and_then(|paint| paint.fill.as_ref());
             fill.is_some_and(|fill| marks.contains(fill))
@@ -78,4 +82,34 @@ fn the_current_folder_is_marked_alike_in_the_places_and_in_the_tree() {
     let _ = std::fs::remove_dir_all(&root);
     assert_eq!(places.len(), 1, "{places:?}");
     assert_eq!(places, tree);
+}
+
+#[test]
+fn a_selected_icon_has_a_quiet_tile_and_only_its_name_in_the_color_of_the_selection() {
+    let (root, home) = sandbox("grid-selection");
+    let mut h = harness(&home);
+    screens::all()
+        .find(|screen| screen.id == crate::screens_edit::id::CUT_GRID)
+        .unwrap()
+        .show(&mut h, &home);
+    h.resize(1100, 700);
+    h.settle();
+    let theme = theme_for(h.app().dark_theme, 1.0);
+    let selection = theme.color["surface-selected"].to_string();
+    let nodes = h.tree_painted().unwrap().nodes;
+    let fill = |key: &str| {
+        let node = nodes.iter().find(|node| node.key.as_str() == key).unwrap();
+        node.paint.as_ref().and_then(|paint| paint.fill.clone())
+    };
+    let selected = nodes
+        .iter()
+        .find(|node| node.state.selected && node.key.as_str().starts_with("t0-cell-"))
+        .unwrap()
+        .key
+        .as_str()
+        .to_owned();
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(fill(&selected), Some(theme.color["tile-selected"].to_string()));
+    assert_eq!(fill(&format!("{selected}{NAME}")), Some(selection));
+    assert_eq!(fill(&format!("t0-cell-0{NAME}")), None);
 }

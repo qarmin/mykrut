@@ -255,3 +255,29 @@ fn a_dragged_header_moves_its_column_and_the_menu_restores_the_default() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_narrow_pane_leaves_out_the_last_columns_whole_and_a_wide_one_brings_them_back() {
+    let (root, home) = crate::tests_screens::sandbox("narrow-columns");
+    let mut h = harness(&home);
+    let last = h.app().visible_columns().last().unwrap().index();
+    let mut left_out = false;
+    for width in [1100, 800, 700, 600, 500, 1100] {
+        h.resize(width, 700);
+        h.settle();
+        let pane = h.rect("t0-files-pane").unwrap();
+        let pane_right = pane.x + pane.width;
+        for column in Column::ALL {
+            if let Ok(head) = h.rect(format!("t0-colhead-{}", column.index()).as_str()) {
+                assert!(head.x + head.width <= pane_right + 0.5, "{width}: {column:?} is cut");
+            }
+        }
+        let shown = h.rect(format!("t0-colhead-{last}").as_str()).is_ok();
+        left_out |= !shown;
+        assert!(shown || width < 1100, "{width}");
+        let problems = h.diagnostics().unwrap();
+        assert!(problems.is_empty(), "{width}: {problems:?}");
+    }
+    assert!(left_out);
+    let _ = std::fs::remove_dir_all(root);
+}

@@ -17,6 +17,7 @@ use crate::{
     icons,
     list_view::pane_msg,
     model::{FileManager, Msg},
+    palette::TILE,
     tab::{Tab, ViewMode},
     thumb_art,
     view::fill,
@@ -30,7 +31,12 @@ const CELL_PAD: f32 = 8.0;
 const NAME_LINES: std::num::NonZeroU8 = std::num::NonZeroU8::new(2).unwrap();
 /// Two lines of body text and a little room above them.
 const LABEL_HEIGHT: f32 = 44.0;
-const LABEL_TOP: f32 = 4.0;
+const LABEL_TOP: f32 = 3.0;
+/// Room beside and above a name on the fill that marks it as selected.
+const NAME_PAD_X: f32 = 4.0;
+const NAME_PAD_Y: f32 = 1.0;
+/// Ends the key of the box that keeps the place of a name; the name itself is only as wide as its text.
+const NAME_BOX: &str = "namebox";
 /// One line of caption text under the name.
 const CAPTION_HEIGHT: f32 = 20.0;
 /// Room for the cell's gap between the name and the caption.
@@ -218,6 +224,26 @@ impl FileManager {
         )
     }
 
+    /// The place of a name `size` wide under its icon: the name sits at its top, in the middle.
+    fn name_box(key: String, size: f32, label: Element<Msg>) -> Element<Msg> {
+        Element::container(key)
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                align_items: Align::Center,
+                size: Size {
+                    width: Dimension::Px(size + 2.0 * NAME_PAD_X),
+                    height: Dimension::Px(LABEL_HEIGHT),
+                },
+                padding: Edges {
+                    top: LABEL_TOP - NAME_PAD_Y,
+                    ..Edges::default()
+                },
+                shrink: 0.0,
+                ..LayoutStyle::default()
+            })
+            .child(label)
+    }
+
     fn grid_row(&self, cx: &ViewCx, ti: usize, row: usize, cols: usize, cells: Cells) -> Element<Msg> {
         let items: Vec<Element<Msg>> = (row * cols..(row + 1) * cols)
             .filter(|&i| i < self.tab_at(ti).len())
@@ -308,15 +334,11 @@ impl FileManager {
                 }
             } else {
                 LayoutStyle {
-                    size: Size {
-                        width: Dimension::Px(size as f32),
-                        height: Dimension::Px(LABEL_HEIGHT),
+                    max_size: Size {
+                        width: Dimension::Px(size as f32 + 2.0 * NAME_PAD_X),
+                        height: Dimension::Auto,
                     },
-                    padding: Edges {
-                        top: LABEL_TOP,
-                        ..Edges::default()
-                    },
-                    shrink: 0.0,
+                    padding: Edges::symmetric(NAME_PAD_Y, NAME_PAD_X),
                     ..LayoutStyle::default()
                 }
             })
@@ -338,8 +360,20 @@ impl FileManager {
                         TextOverflow::EllipsisAfter(NAME_LINES)
                     }),
             );
+        let label = if cells.compact {
+            label
+        } else {
+            let label = label.map_node(|mut node| {
+                node.style.fill = selected.then(|| Token::new(color::SURFACE));
+                node.style.radius = Some(Token::new(radius::SM));
+                node
+            });
+            Self::name_box(format!("{pre}cell-{index}-{NAME_BOX}"), size as f32, label)
+        };
         // a selected node takes the `-selected` variant of its fill, which follows the desktop's accent color
-        let base = if selected {
+        let base = if selected && !cells.compact {
+            TILE
+        } else if selected {
             color::SURFACE
         } else if tab.cursor == Some(index) {
             color::SURFACE_VARIANT
@@ -416,7 +450,7 @@ impl FileManager {
             .with_children(self.full_name(
                 cx,
                 &format!("{pre}cell-{index}"),
-                &format!("{pre}cell-{index}-name"),
+                &format!("{pre}cell-{index}-{}", if cells.compact { "name" } else { NAME_BOX }),
                 entry.name(),
                 if cells.compact { 1 } else { NAME_LINES.get() },
                 1.0,
