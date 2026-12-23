@@ -379,6 +379,7 @@ impl FileManager {
             },
             Action::SortBy(key) => self.apply(Msg::SortBy(key)),
             Action::ToggleColumn(column) => self.apply(Msg::SetColumn(column, !self.column_shown(column))),
+            Action::DefaultColumns => self.apply(Msg::Columns(crate::column_order::ColumnMsg::Reset)),
             Action::ForgetRecent => self.apply(Msg::Recent(RecentMsg::ForgetSelected)),
             Action::ClearRecent => self.apply(Msg::Recent(RecentMsg::Clear)),
             Action::RemoveBookmark

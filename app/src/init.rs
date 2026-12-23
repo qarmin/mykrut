@@ -117,6 +117,8 @@ impl FileManager {
             preview: None,
             columns: crate::columns::shown_in(&persisted),
             col_widths: crate::columns::widths_in(&persisted),
+            column_order: crate::column_order::order_in(&persisted),
+            column_drag: None,
             // SAFETY: geteuid has no preconditions and cannot fail.
             is_root: unsafe { libc::geteuid() } == 0,
             auto_refresh: persisted.watch_folders,

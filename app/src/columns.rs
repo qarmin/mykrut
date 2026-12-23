@@ -4,7 +4,7 @@ use mykrut_core::{FileEntry, FileType, uid_map};
 use zelazo::widgets::MenuItem;
 
 use crate::{
-    i18n::tr,
+    i18n::trf,
     listing::SortKey,
     menu::Action,
     model::{FileManager, MAX_COLUMN, MIN_COLUMN, MenuState},
@@ -26,7 +26,7 @@ pub enum Column {
 pub const COUNT: usize = 9;
 
 impl Column {
-    /// In the order they are drawn and offered.
+    /// In the order they are offered, and drawn until headers are dragged (`column_order.rs`).
     pub const ALL: [Self; COUNT] = [
         Self::Size,
         Self::Modified,
@@ -109,14 +109,23 @@ impl Column {
         }
     }
 
+    /// The star column is narrower by default than any other may get.
+    pub fn clamp_width(self, width: f32) -> f32 {
+        width.clamp(MIN_COLUMN.min(self.default_width()), MAX_COLUMN)
+    }
+
     /// A split pane is too narrow for more than the size and the date beside the name.
     pub fn fits_split(self) -> bool {
         matches!(self, Self::Size | Self::Modified)
     }
 
     fn menu_item(self, shown: bool) -> MenuItem {
-        let verb = if shown { tr("Hide") } else { tr("Show") };
-        MenuItem::new(format!("{verb} {} column", self.label()))
+        let args = [("column", self.label())];
+        MenuItem::new(if shown {
+            trf("Hide {column} column", &args)
+        } else {
+            trf("Show {column} column", &args)
+        })
     }
 }
 
@@ -175,7 +184,7 @@ pub fn widths_in(settings: &crate::settings::PersistedSettings) -> [f32; COUNT] 
         settings
             .col_widths
             .get(column.index())
-            .map_or_else(|| column.default_width(), |w| w.clamp(MIN_COLUMN, MAX_COLUMN))
+            .map_or_else(|| column.default_width(), |w| column.clamp_width(*w))
     })
 }
 
@@ -198,17 +207,21 @@ impl FileManager {
 
     /// The columns drawn now, in order.
     pub(crate) fn visible_columns(&self) -> Vec<Column> {
-        Column::ALL
+        self.column_order
             .into_iter()
             .filter(|c| self.column_shown(*c) && (self.split.is_none() || c.fits_split()))
             .collect()
     }
 
-    /// Right click on the list header: show or hide each column.
+    /// Right click on the list header: show or hide each column, or go back to the default ones.
     pub(crate) fn open_header_menu(&mut self, x: f32, y: f32) {
         self.menu = Some(MenuState {
             at: (x, y),
-            actions: Column::ALL.map(Action::ToggleColumn).to_vec(),
+            actions: Column::ALL
+                .map(Action::ToggleColumn)
+                .into_iter()
+                .chain([Action::DefaultColumns])
+                .collect(),
             ..MenuState::default()
         });
     }

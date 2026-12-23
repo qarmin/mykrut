@@ -127,6 +127,8 @@ pub struct FileManager {
     /// Visibility and width of the optional list columns, by `columns::Column::index`.
     pub columns: [bool; crate::columns::COUNT],
     pub col_widths: [f32; crate::columns::COUNT],
+    pub column_order: crate::column_order::Order,
+    pub column_drag: Option<crate::column_order::ColumnDrag>,
     pub is_root: bool,
     pub auto_refresh: bool,
     pub show_menu_bar: bool,

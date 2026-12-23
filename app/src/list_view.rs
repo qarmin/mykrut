@@ -21,7 +21,7 @@ use crate::{
     view::{files_key, fill, fixed},
 };
 
-const GRAB_WIDTH: f32 = 6.0;
+pub(crate) const GRAB_WIDTH: f32 = 6.0;
 const ICON: u32 = 20;
 const SORT_ARROW: u32 = 14;
 const SORT_UP_ICON: &str = "sort-up";
@@ -110,7 +110,7 @@ impl FileManager {
     }
 
     /// A fixed-width header whose left edge drags the column width.
-    fn sized_header(&self, ti: usize, pre: &str, column: Column) -> Element<Msg> {
+    fn sized_header(&self, cx: &ViewCx, ti: usize, pre: &str, column: Column) -> Element<Msg> {
         let zoom = self.list_zoom();
         let width = self.column_width(column) * zoom;
         let index = column.index();
@@ -143,7 +143,7 @@ impl FileManager {
                 ..fixed(width)
             })
             .child(grab)
-            .child(cell)
+            .child(self.movable_header(cx, column, cell))
     }
 
     pub(crate) fn header_cell(&self, ti: usize, pre: &str, key: SortKey, layout: &LayoutStyle) -> Element<Msg> {
@@ -208,7 +208,7 @@ impl FileManager {
         cells.extend(
             self.visible_columns()
                 .into_iter()
-                .map(|column| self.sized_header(ti, &pre, column)),
+                .map(|column| self.sized_header(cx, ti, &pre, column)),
         );
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header

@@ -127,7 +127,7 @@ impl FileManager {
             }
             Msg::ResizeColumn(column, width) => {
                 if let Some(slot) = self.col_widths.get_mut(column.index()) {
-                    *slot = width.clamp(crate::model::MIN_COLUMN, crate::model::MAX_COLUMN);
+                    *slot = column.clamp_width(*width);
                     self.persist();
                 }
             }

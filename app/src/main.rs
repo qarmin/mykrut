@@ -17,6 +17,7 @@ mod chmod_tree;
 mod chooser;
 mod chooser_save;
 mod cli;
+mod column_order;
 mod columns;
 mod conflict_sides;
 mod connect_dialog;

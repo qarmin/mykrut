@@ -96,6 +96,7 @@ impl Action {
             | Self::InvertSelection
             | Self::SortBy(_)
             | Self::ToggleColumn(_)
+            | Self::DefaultColumns
             | Self::NewFromTemplate(_)
             | Self::RunUserAction(_)
             | Self::OpenWithApp(_)

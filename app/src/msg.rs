@@ -345,6 +345,7 @@ pub enum Msg {
     SetThumbSize(u8),
     SetItemSize(u32),
     SetColumn(crate::columns::Column, bool),
+    Columns(crate::column_order::ColumnMsg),
     ResizeColumn(crate::columns::Column, f32),
     RemoteOpen(String),
     StartConnect,

@@ -65,6 +65,7 @@ pub enum Action {
     Duplicate,
     SortBy(SortKey),
     ToggleColumn(crate::columns::Column),
+    DefaultColumns,
     RemoveBookmark,
     RenameBookmark,
     MoveBookmarkUp,
@@ -286,6 +287,7 @@ impl Action {
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
+            Self::DefaultColumns => MenuItem::new(tr("Default columns")).divided(),
             Self::Tab(command, _) => command.item(),
             Self::Server(command) => command.item(),
             Self::Device(command) => command.item(),

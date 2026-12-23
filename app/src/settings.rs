@@ -126,6 +126,9 @@ pub struct PersistedSettings {
     /// Widths in pixels of the columns in `columns::Column::index` order; older files have only the first ones.
     #[serde(default = "default_col_widths")]
     pub col_widths: Vec<f32>,
+    /// The columns from left to right by `columns::Column::index`; empty is the default order.
+    #[serde(default)]
+    pub col_order: Vec<u8>,
     /// Upper bound on RAM held by loaded thumbnails, in MiB. Once reached, more
     /// images simply stop loading (they fall back to the generic icon) so a
     /// folder with thousands of large images can't exhaust memory. 0 = no cap.
@@ -239,6 +242,7 @@ impl Default for PersistedSettings {
             col_created_visible: false,
             col_accessed_visible: false,
             col_widths: default_col_widths(),
+            col_order: Vec::new(),
             thumb_mem_budget_mb: default_thumb_mem_budget_mb(),
             custom_commands: Vec::new(),
             restore_tabs: false,

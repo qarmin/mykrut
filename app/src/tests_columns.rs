@@ -1,16 +1,16 @@
 use std::os::unix::fs::PermissionsExt;
 
-use zelazo::ir::CheckState;
+use zelazo::{ir::CheckState, test::Selector};
 
 use crate::{
-    columns::Column,
+    columns::{self, Column},
     listing::SortKey,
     menu::Action,
-    model::Msg,
+    model::{FileManager, Msg},
     tests::{fixture, harness},
 };
 
-fn row_of(h: &zelazo::test::Harness<crate::model::FileManager>, name: &str) -> usize {
+fn row_of(h: &zelazo::test::Harness<FileManager>, name: &str) -> usize {
     h.app().tab().entries().position(|e| e.name() == name).unwrap()
 }
 
@@ -73,7 +73,8 @@ fn the_header_menu_shows_the_owner_and_permissions_columns_which_sort() {
     h.context_click("t0-sort-2").unwrap();
     h.settle();
     let menu = h.app().menu.clone().expect("the header menu opened");
-    assert_eq!(menu.actions, Column::ALL.map(Action::ToggleColumn).to_vec());
+    assert_eq!(menu.actions[..columns::COUNT], Column::ALL.map(Action::ToggleColumn));
+    assert_eq!(menu.actions[columns::COUNT..], [Action::DefaultColumns]);
     assert_eq!(h.text("context-menu-item-0-label").as_deref(), Some("Hide Size column"));
     assert_eq!(
         h.text(&format!(
@@ -196,5 +197,61 @@ fn the_star_header_sorts_the_starred_items_first_and_a_new_star_moves_its_row() 
     h.click(header.as_str()).unwrap();
     h.settle();
     assert_eq!(names(&h), ["sub", "a.txt", "b.txt", "c.txt"]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+fn press_and_drag(h: &mut zelazo::test::Harness<FileManager>, from: SortKey, to: SortKey) -> Selector {
+    let header = |h: &mut zelazo::test::Harness<FileManager>, key: SortKey| {
+        h.rect(format!("t0-sort-{}", key.index()).as_str()).unwrap()
+    };
+    let (start, end) = (header(h, from), header(h, to));
+    h.press_down(Selector::Point(start.x + 10.0, start.y + 8.0)).unwrap();
+    h.drag_to(start.x + 25.0, start.y + 8.0).unwrap();
+    h.drag_to(end.x + 12.0, end.y + 8.0).unwrap();
+    h.settle();
+    Selector::Point(end.x + 12.0, end.y + 8.0)
+}
+
+#[test]
+fn a_dragged_header_moves_its_column_and_the_menu_restores_the_default() {
+    let dir = fixture("columns-drag");
+    let mut h = harness(&dir);
+    let sort = h.app().tab().sort;
+    let defaults = h.app().visible_columns();
+    assert_eq!(defaults, [Column::Size, Column::Modified, Column::Kind]);
+
+    let end = press_and_drag(&mut h, SortKey::Size, SortKey::Kind);
+    let drag = h.app().column_drag.expect("the header is held");
+    assert_eq!((drag.column, drag.onto), (Column::Size, Column::Kind));
+    h.release(end).unwrap();
+    h.settle();
+    assert_eq!(h.app().column_drag, None);
+    let moved = [Column::Modified, Column::Kind, Column::Size];
+    assert_eq!(h.app().visible_columns(), moved);
+    assert_eq!(h.app().tab().sort, sort, "a drag does not sort");
+    let x = |h: &mut zelazo::test::Harness<FileManager>, key: &str| h.rect(key).unwrap().x;
+    assert!(x(&mut h, "t0-row-0-size") > x(&mut h, "t0-row-0-kind"));
+    assert!(x(&mut h, "t0-sort-1") > x(&mut h, "t0-sort-3"));
+    assert_eq!(
+        crate::column_order::order_in(&crate::settings::load()),
+        h.app().column_order,
+        "the order is saved"
+    );
+
+    let end = press_and_drag(&mut h, SortKey::Size, SortKey::Modified);
+    h.release(end).unwrap();
+    h.settle();
+    assert_eq!(h.app().visible_columns(), defaults);
+
+    h.send(Msg::ResizeColumn(Column::Size, 200.0));
+    h.send(Msg::SetColumn(Column::Kind, false));
+    h.context_click("t0-sort-0").unwrap();
+    h.settle();
+    h.click(format!("context-menu-item-{}", columns::COUNT).as_str())
+        .unwrap();
+    h.settle();
+    assert_eq!(h.app().visible_columns(), defaults);
+    assert_eq!(h.app().col_widths, Column::BY_INDEX.map(Column::default_width));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
