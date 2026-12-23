@@ -43,8 +43,12 @@ impl FileManager {
                 tracing::warn!(error = %e, "could not save the window size");
             }
         }
-        self.trash_full = crate::places::trash_has_items();
-        self.root_space = crate::places::root_space();
-        Task::timer("window-size", TICK, Msg::WindowSizeTick)
+        let next = Task::timer("window-size", TICK, Msg::WindowSizeTick);
+        let (trash_full, root_space) = (crate::places::trash_has_items(), crate::places::root_space());
+        if trash_full == self.trash_full && crate::usage_bar::shows_the_same(root_space, self.root_space) {
+            return Task::batch([next, Task::keep_view()]);
+        }
+        (self.trash_full, self.root_space) = (trash_full, root_space);
+        next
     }
 }

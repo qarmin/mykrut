@@ -190,6 +190,8 @@ mod tests_history_menu;
 #[cfg(test)]
 mod tests_i18n;
 #[cfg(test)]
+mod tests_idle;
+#[cfg(test)]
 mod tests_keys;
 #[cfg(test)]
 mod tests_link;

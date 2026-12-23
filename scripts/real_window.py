@@ -6,8 +6,8 @@ usage: real_window.py [BINARY] [--shots DIR]     (default target/debug/mykrut, t
 Every case runs in an X server of its own (Xvfb), with and without the frame mykrut draws itself, or under weston,
 which draws no frames, like GNOME. The window is driven through the control socket: Places, Tree with folders
 expanded, Trash, Recent, Starred, back to Places. After each step the status bar has to end at the bottom of the
-window, the sidebar has to end above it, and nothing around the sidebar may have moved. The pictures are what the
-display server shows. Exit code 1 when a check fails.
+window, the sidebar has to end above it, and nothing around the sidebar may have moved. A window nobody touches has to
+draw nothing. The pictures are what the display server shows. Exit code 1 when a check fails.
 """
 
 import argparse
@@ -23,6 +23,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOLERANCE = 1.0
+# longer than the period of every timer of the application
+IDLE_SECONDS = 5.0
 # generous: a debug build on a loaded machine
 START_TIMEOUT = 120.0
 X_CASES = [
@@ -119,7 +121,15 @@ def walk(name: str, control: Control, window_height, capture, shots: Path) -> in
         capture(shots / f"{name}-{step}.png")
         failed += len(faults)
         print(f"{'FAIL' if faults else 'ok  '} {name} {step}", *faults, sep="\n       " if faults else " ", flush=True)
-    return failed
+    return failed + idle_frames(name, control)
+
+
+def idle_frames(name: str, control: Control) -> int:
+    before = control.call("window")["presented_frames"]
+    time.sleep(IDLE_SECONDS)
+    drawn = control.call("window")["presented_frames"] - before
+    print(f"{'FAIL' if drawn else 'ok  '} {name} idle: {drawn} frames in {IDLE_SECONDS:g} s", flush=True)
+    return int(drawn > 0)
 
 
 def launch(binary: Path, env: dict, control: Path, size: tuple[int, int]) -> subprocess.Popen:

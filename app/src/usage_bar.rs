@@ -54,6 +54,11 @@ fn used_of_total(disk: DiskSpace) -> String {
     format!("{used} / {total}")
 }
 
+/// Whether the strip and the caption of both show the same: the free space of a disk in use changes all the time.
+pub fn shows_the_same(a: Option<DiskSpace>, b: Option<DiskSpace>) -> bool {
+    a.map(used_of_total) == b.map(used_of_total)
+}
+
 pub fn usage_strip(key: &str, disk: DiskSpace) -> Element<Msg> {
     let used = used_fraction(disk);
     progress_bar(key, tr("Used space"), used).map_node(|mut node| {
