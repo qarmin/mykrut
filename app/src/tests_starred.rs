@@ -55,7 +55,7 @@ fn a_starred_file_has_an_emblem_follows_a_rename_and_is_listed_under_starred_unt
     });
     let listed: Vec<_> = h.app().tab().entries().map(|e| e.path.clone()).collect();
     assert_eq!(listed, [dir.join("b.txt")]);
-    assert_eq!(h.text("collection-title").as_deref(), Some("Starred files"));
+    assert_eq!(h.text("t0-collection-title").as_deref(), Some("Starred files"));
     assert_eq!(h.app().tab().title(), "Starred");
     h.click("crumb-collection").unwrap();
     h.settle();
@@ -69,7 +69,7 @@ fn a_starred_file_has_an_emblem_follows_a_rename_and_is_listed_under_starred_unt
     pick(&mut h, 0, Action::Star);
     assert_eq!(h.app().tab().len(), 0, "an unstarred file leaves the starred view");
     assert!(!h.app().starred.contains(&dir.join("b.txt")));
-    h.click("search-close").unwrap();
+    h.click("t0-search-close").unwrap();
     h.settle();
     assert!(h.app().tab().search.is_none());
     let _ = fs::remove_dir_all(&dir);

@@ -138,7 +138,7 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     wait_for(&mut h, "trash view", |app| {
         app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt")
     });
-    h.rect("trash-restore").unwrap();
+    h.rect("t0-trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     assert!(!h.app().tab().can_go_up(), "Up stays in the trash can");
     h.send(Msg::Up);

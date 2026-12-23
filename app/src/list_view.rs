@@ -5,7 +5,7 @@ use zelazo::{
         Align, CheckState, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style,
         TextOverflow, Token,
     },
-    widgets::{button, row, virtual_list},
+    widgets::{row, virtual_list},
 };
 
 use crate::{
@@ -250,36 +250,11 @@ impl FileManager {
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(drop_message);
-        let mut pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
-        if tab.in_trash() {
-            pane = pane.child(self.trash_bar(cx, ti));
-        }
+        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         match self.placeholder(cx, ti) {
             Some(note) => pane.child(header).child(note),
             None => pane.child(header).child(fill(rows)),
         }
-    }
-
-    pub(crate) fn trash_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
-        let can_restore = !self.tab_at(ti).selected.is_empty();
-        let bar = row(
-            cx,
-            "trash-bar",
-            Space::Sm,
-            [
-                fill(zelazo::widgets::muted("trash-note", tr("Items in the trash"))),
-                button(cx, "trash-restore", tr("Restore"))
-                    .secondary()
-                    .disabled(!can_restore)
-                    .build::<Msg>()
-                    .on_press(Msg::RestoreSelected),
-                button(cx, "trash-empty", tr("Empty trash"))
-                    .danger()
-                    .on_press(Msg::EmptyTrash),
-            ],
-        );
-        let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
-        crate::palette::surface(bar, crate::palette::BAR, padding)
     }
 
     fn file_row(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {

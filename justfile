@@ -77,6 +77,12 @@ check:
 test:
     scripts/timed.sh test cargo test --workspace -- --nocapture
 
+# opens the application (mock mode) in real windows under Xvfb and weston and checks where its bars are; pictures in tmp/screens/real_window
+[group('test')]
+real-window:
+    cargo build --bin mykrut
+    scripts/timed.sh real-window python3 scripts/real_window.py
+
 # long explorer run over seeds FROM..TO in the background; log in tmp/logs/explore.txt, pid in tmp/explore.pid
 [group('test')]
 explore-bg from='126' to='170':

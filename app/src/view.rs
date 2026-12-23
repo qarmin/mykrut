@@ -82,13 +82,13 @@ impl FileManager {
                 Split::Horizontal,
                 self.sidebar_px,
                 self.sidebar(cx),
-                fill(self.files_and_details(cx)),
+                fill(self.files_column(cx)),
             )
             .limits(120.0, 500.0)
             .on_resize(Msg::SidebarResize);
             quiet_divider(split, BODY_KEY)
         } else {
-            self.files_and_details(cx)
+            self.files_column(cx)
         };
         let (xs, sm) = (cx.space(Space::Xs), cx.space(Space::Sm));
         let bar = |element: Element<Msg>, bottom: f32| {
@@ -113,13 +113,7 @@ impl FileManager {
             .with_children(self.show_menu_bar.then(|| bar(self.menu_bar(cx), 0.0)))
             .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
             .with_children([bar(self.toolbar(cx), xs), separator("toolbar-rule")])
-            .with_children(self.is_root.then(|| {
-                zelazo::widgets::error_text("root-warning", tr("Running as root: changes affect the whole system"))
-            }))
-            .with_children(self.tab().search.is_some().then(|| bar(self.search_bar(cx), xs)))
             .child(fill(body))
-            .with_children(self.transfer_panel(cx).map(|panel| bar(panel, xs)))
-            .with_children(self.chooser_bar(cx).map(|chooser| bar(chooser, xs)))
             .child(separator("status-rule"))
             .child(surface(self.status_bar(cx), SIDEBAR, Edges::symmetric(xs, sm)))
             .on_shortcut(move |key, modifiers| {
@@ -212,6 +206,29 @@ impl FileManager {
         }
     }
 
+    /// Everything beside the sidebar. Whatever comes and goes (a warning, running transfers) takes its room from the
+    /// files, so the bars of the window and the sidebar never move.
+    fn files_column(&self, cx: &ViewCx) -> Element<Msg> {
+        let bar = |element: Element<Msg>| {
+            let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
+            surface(element, BAR, padding)
+        };
+        Element::container("files-column")
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                ..LayoutStyle::default()
+            })
+            .with_children(self.is_root.then(|| {
+                bar(zelazo::widgets::error_text(
+                    "root-warning",
+                    tr("Running as root: changes affect the whole system"),
+                ))
+            }))
+            .child(fill(self.files_and_details(cx)))
+            .with_children(self.transfer_panel(cx).map(bar))
+            .with_children(self.chooser_bar(cx).map(bar))
+    }
+
     fn files_and_details(&self, cx: &ViewCx) -> Element<Msg> {
         if !self.show_details {
             return self.panes(cx);
@@ -236,10 +253,17 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .child(fill(self.files(cx, ti)))
-                .with_children(self.type_ahead_chip(ti))
+                .with_children(self.type_ahead_chip(ti));
+            let slot = crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
+            return Element::container("files-area")
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    ..LayoutStyle::default()
+                })
+                .with_children(self.folder_bar(cx, ti))
+                .child(fill(slot))
                 // not on the window root: a listener there kept the toolbar tooltips from showing (zelazo)
                 .on_nav_press(|press| history_step(press.button));
-            return crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         };
         let active = self.active;
         let panes = pair.map(|ti| {
@@ -251,6 +275,7 @@ impl FileManager {
                     ..LayoutStyle::default()
                 })
                 .child(header)
+                .with_children(self.folder_bar(cx, ti))
                 .child(fill(self.files(cx, ti)))
                 .with_children(self.type_ahead_chip(ti))
                 .on_nav_press(move |press| crate::list_view::pane_msg(ti == active, ti, history_step(press.button)));

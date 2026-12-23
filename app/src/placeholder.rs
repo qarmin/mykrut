@@ -205,8 +205,9 @@ fn boxed(key: &str, page: Element<Msg>) -> Element<Msg> {
             direction: FlexDirection::Column,
             justify: Justify::Center,
             align_items: Align::Center,
-            // A pane squeezed narrower than one word (big text in a split) cuts the page.
+            // A pane squeezed smaller than the page (big text in a split, a short window under a tall bar) cuts it.
             overflow_x: Overflow::Clip,
+            overflow_y: Overflow::Clip,
             ..LayoutStyle::default()
         })
         .style(Style {

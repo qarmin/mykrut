@@ -716,7 +716,6 @@
 "Extract {n} archive to" = ["Rozpakuj {n} archiwum do", "Rozpakuj {n} archiwa do", "Rozpakuj {n} archiwów do"]
 "Restored {n} item" = ["Przywrócono {n} element", "Przywrócono {n} elementy", "Przywrócono {n} elementów"]
 "searching... {n} found" = ["wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}"]
-"{n} found" = ["znaleziono {n}", "znaleziono {n}", "znaleziono {n}"]
 "Bookmarked {n} folder" = ["Dodano {n} katalog do zakładek", "Dodano {n} katalogi do zakładek", "Dodano {n} katalogów do zakładek"]
 "It holds {n} hidden item" = ["Zawiera {n} ukryty element", "Zawiera {n} ukryte elementy", "Zawiera {n} ukrytych elementów"]
 "Deleting... {count} item removed" = ["Usuwanie... usunięto {count} element", "Usuwanie... usunięto {count} elementy", "Usuwanie... usunięto {count} elementów"]

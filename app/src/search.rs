@@ -10,26 +10,19 @@ use mykrut_core::{
     FileEntry, LocalFs,
     search_filter::{DateFilter, KindFilter, SizeFilter},
 };
-use zelazo::{
-    app::{Element, Space, Task, ViewCx},
-    widgets::{DropdownState, ElementExt, button, checkbox, dropdown, muted, row, text_input},
-};
+use zelazo::{app::Task, widgets::DropdownState};
 
 use crate::{
     i18n::tr,
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
     search_walk::{Criteria, spawn_walk},
-    view::fill,
 };
 
 /// The recent files view shows at most this many, newest first.
 const MAX_RECENT: usize = 500;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
-const KIND_WIDTH: f32 = 130.0;
-const DATE_WIDTH: f32 = 140.0;
-const SIZE_WIDTH: f32 = 160.0;
 
 pub struct Search {
     /// A list of files from all over instead of a query (recent or starred files): no search field.
@@ -127,7 +120,7 @@ impl FileManager {
             tab.selected.clear();
             tab.folders = 0;
         }
-        Task::focus("search")
+        Task::focus(crate::folder_bar::key(self.active, crate::folder_bar::SEARCH_FIELD))
     }
 
     pub(crate) fn collection(&self) -> Option<Collection> {
@@ -289,89 +282,6 @@ impl FileManager {
                 tab: tab.id,
                 generation,
             },
-        )
-    }
-
-    pub(crate) fn search_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let Some(search) = &self.tab().search else {
-            return Element::container("no-search");
-        };
-        let found = self.tab().len() as u64;
-        let status = if search.searching {
-            crate::i18n::trn(found, "searching... {n} found", "searching... {n} found", &[])
-        } else {
-            crate::i18n::trn(found, "{n} found", "{n} found", &[])
-        };
-        if let Some(view) = &search.collection {
-            let mut items = vec![
-                fill(muted("collection-title", view.kind.title())),
-                muted("search-status", crate::i18n::trn(found, "{n} file", "{n} files", &[])),
-            ];
-            if view.kind == Collection::Recent {
-                items.push(
-                    button(cx, "recent-clear", tr("Clear list"))
-                        .ghost()
-                        .disabled(self.tab().len() == 0)
-                        .on_press(Msg::Recent(crate::recent_edit::RecentMsg::Clear))
-                        .destructive(),
-                );
-            }
-            items.push(
-                button(cx, "search-close", tr("Close"))
-                    .ghost()
-                    .on_press(Msg::SearchClose),
-            );
-            return row(cx, "search-bar", Space::Sm, items);
-        }
-        row(
-            cx,
-            "search-bar",
-            Space::Sm,
-            [
-                fill(
-                    text_input(
-                        cx,
-                        "search",
-                        tr("Search in this folder and below"),
-                        search.criteria.query.clone(),
-                    )
-                    .build()
-                    .on_input(Msg::SearchEdited),
-                ),
-                dropdown(
-                    cx,
-                    "search-kind",
-                    tr("Type"),
-                    &KindFilter::ALL.map(|k| tr(k.label()).to_owned()),
-                    search.kind_menu,
-                    KIND_WIDTH,
-                    Msg::SearchKind,
-                ),
-                dropdown(
-                    cx,
-                    "search-date",
-                    tr("Modified"),
-                    &DateFilter::ALL.map(|d| tr(d.label()).to_owned()),
-                    search.date_menu,
-                    DATE_WIDTH,
-                    Msg::SearchDate,
-                ),
-                dropdown(
-                    cx,
-                    "search-size",
-                    tr("Size"),
-                    &SizeFilter::ALL.map(|s| tr(s.label()).to_owned()),
-                    search.size_menu,
-                    SIZE_WIDTH,
-                    Msg::SearchSize,
-                ),
-                checkbox(cx, "search-contents", tr("Contents"), search.criteria.contents)
-                    .on_toggle(Msg::SearchContents),
-                muted("search-status", status),
-                button(cx, "search-close", tr("Close"))
-                    .ghost()
-                    .on_press(Msg::SearchClose),
-            ],
         )
     }
 }

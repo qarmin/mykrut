@@ -480,6 +480,14 @@ impl Tab {
             }
             return trf("Loading {folder}...", &[("folder", &folder)]);
         }
+        if self.search.as_ref().is_some_and(|search| search.searching) {
+            return trn(
+                self.len() as u64,
+                "searching... {n} found",
+                "searching... {n} found",
+                &[],
+            );
+        }
         let folders = self.folders;
         let files = self.len() - folders;
         let mut text = count_contents(folders, files);

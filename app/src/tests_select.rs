@@ -189,7 +189,7 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
             dir.join("older.txt").display().to_string()
         ]
     );
-    h.rect("collection-title").unwrap();
+    h.rect("t0-collection-title").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
 
     h.context_click("t0-row-0").unwrap();
@@ -205,10 +205,10 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
     assert_eq!(left.len(), 1);
     assert!(dir.join("newer.txt").exists(), "the file itself stays");
 
-    h.click("recent-clear").unwrap();
+    h.click("t0-recent-clear").unwrap();
     crate::tests::wait_for(&mut h, "list cleared", |app| app.tab().len() == 0);
     assert!(mykrut_core::recent::read(&list, 10).unwrap().is_empty());
-    h.click("search-close").unwrap();
+    h.click("t0-search-close").unwrap();
     h.settle();
     assert!(h.app().tab().search.is_none());
     assert_eq!(h.app().tab().len(), 3);

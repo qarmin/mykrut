@@ -98,7 +98,7 @@ fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
         ));
     }
     if let Ok(sidebar) = h.rect(SIDEBAR_KEY)
-        && bottom(sidebar) > rule.y + TOLERANCE
+        && !close(bottom(sidebar), rule.y)
     {
         out.push(format!(
             "sidebar ends at {}, the status bar starts at {}",
@@ -110,7 +110,7 @@ fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
 }
 
 fn frame_parts(h: &mut H) -> Vec<(&'static str, Rect)> {
-    [TITLE_BAR, "menu-bar", "tabs", TOOLBAR, SIDEBAR_KEY, STATUS_BAR]
+    [TITLE_BAR, "menu-bar", "tab-strip", TOOLBAR, SIDEBAR_KEY, STATUS_BAR]
         .into_iter()
         .filter_map(|key| h.rect(key).ok().map(|rect| (key, rect)))
         .collect()
@@ -234,5 +234,82 @@ fn the_saved_window_size_includes_the_title_bar() {
     h.rect(STATUS_BAR).unwrap();
     h.send(Msg::WindowSizeTick);
     assert_eq!(h.app().saved_window, (1200, 800));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// Only over the files something is added, as in the trash of Nemo.
+#[test]
+fn folders_with_a_bar_of_their_own_move_nothing_around_the_files() {
+    let (root, home) = sandbox("layout-bars");
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    std::fs::create_dir_all(&trash).unwrap();
+    let states: [(&str, Msg); 6] = [
+        ("documents", Msg::Go(home.join("Documents"))),
+        ("recent", Msg::ShowRecent),
+        ("starred", Msg::ShowStarred),
+        ("trash", Msg::Go(trash)),
+        ("search", Msg::SearchOpen),
+        ("home", Msg::Go(home.clone())),
+    ];
+    for window in [(1100, 700, 1.0), (640, 450, 1.0), (2200, 1400, 2.0)] {
+        for split in [false, true] {
+            let mut h = harness(&home);
+            place(&mut h, window, OWN_FRAME);
+            if split {
+                h.send(Msg::ToggleSplit);
+                h.settle();
+            }
+            let before = frame_parts(&mut h);
+            for (name, msg) in &states {
+                h.send(msg.clone());
+                wait_for(&mut h, name, |app| {
+                    !app.tab().loading && app.tab().search.as_ref().is_none_or(|s| !s.searching)
+                });
+                h.settle();
+                assert!(
+                    h.diagnostics().unwrap().is_empty(),
+                    "{name} {window:?}: {:?}",
+                    h.diagnostics()
+                );
+                assert_eq!(frame_parts(&mut h), before, "{name} {window:?} split {split}");
+                assert_eq!(
+                    faults(&mut h, window),
+                    Vec::<String>::new(),
+                    "{name} {window:?} split {split}"
+                );
+                let pane = h.app().active;
+                if let Ok(bar) = h.rect(format!("t{pane}-folder-bar").as_str()) {
+                    let sidebar = h.rect(SIDEBAR_KEY).unwrap();
+                    assert!(
+                        bar.x >= sidebar.x + sidebar.width,
+                        "{name}: {bar:?} is over {sidebar:?}"
+                    );
+                } else {
+                    assert!(matches!(*name, "documents" | "home"), "{name} has no bar");
+                }
+            }
+        }
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_bar_of_the_other_pane_acts_on_its_own_pane() {
+    let (root, home) = sandbox("layout-split-bars");
+    let mut h = harness(&home);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let [left, right] = h.app().split.unwrap();
+    for pane in [left, right] {
+        h.send(Msg::Activate(pane, Box::new(Msg::ShowRecent)));
+        h.settle();
+    }
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert_eq!(h.app().active, right);
+    h.click(format!("t{left}-search-close").as_str()).unwrap();
+    h.settle();
+    assert!(h.app().tab_at(left).search.is_none());
+    assert!(h.app().tab_at(right).search.is_some());
+    assert_eq!(h.app().active, left);
     std::fs::remove_dir_all(&root).unwrap();
 }

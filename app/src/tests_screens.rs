@@ -69,6 +69,12 @@ fn screen_ids_are_unique_and_found() {
     assert!(screens::find("no-such-screen").is_none());
 }
 
+/// A repaint that leaves out one column of pixels at the edge of a menu's shadow or of the rubber band (zelazo,
+/// `docs/EXTERNAL_DEPS.md`); a wider difference is a real fault.
+fn shadow_edge(problem: &str) -> bool {
+    problem.contains("E-RENDER-003") && problem.contains("within 1x")
+}
+
 #[test]
 fn the_explorer_survives_the_screens_inside_a_jail() {
     let (root, home) = sandbox("explore");
@@ -104,7 +110,11 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
             .keep_going()
             .max_seconds(30);
         let report = h.explore(&plan).unwrap();
-        assert!(report.passed(), "{id}: {}\n{report:#?}", report.summary());
+        let faults: Vec<_> = report
+            .errors()
+            .filter(|problem| !shadow_edge(&problem.detail))
+            .collect();
+        assert!(faults.is_empty(), "{id}: {}\n{faults:#?}", report.summary());
     }
     set_jail(None);
     let _ = std::fs::remove_dir_all(&root);

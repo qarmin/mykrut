@@ -184,10 +184,7 @@ impl FileManager {
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(crate::list_view::drop_message);
-        let mut pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
-        if tab.in_trash() {
-            pane = pane.child(self.trash_bar(cx, ti));
-        }
+        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
         match self.placeholder(cx, ti) {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),

@@ -42,9 +42,9 @@ fn the_type_filter_alone_lists_matching_files_below_the_folder() {
     let mut h = harness(&dir);
     h.send(Msg::SearchOpen);
     h.settle();
-    pick_option(&mut h, "search-kind", 3);
+    pick_option(&mut h, "t0-search-kind", 3);
     assert_eq!(hits(&mut h), ["sub/photo.jpg"]);
-    pick_option(&mut h, "search-kind", 1);
+    pick_option(&mut h, "t0-search-kind", 1);
     assert_eq!(hits(&mut h), ["sub"]);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
@@ -66,7 +66,7 @@ fn the_date_filter_drops_old_files() {
     h.send(Msg::SearchOpen);
     h.send(Msg::SearchEdited("report".to_owned()));
     assert_eq!(hits(&mut h), ["new-report.txt", "old-report.txt"]);
-    pick_option(&mut h, "search-date", 3);
+    pick_option(&mut h, "t0-search-date", 3);
     assert_eq!(hits(&mut h), ["new-report.txt"]);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -81,7 +81,7 @@ fn contents_search_finds_text_inside_files_but_not_in_binaries() {
     h.send(Msg::SearchOpen);
     h.send(Msg::SearchEdited("invoice".to_owned()));
     assert_eq!(hits(&mut h), ["invoice.pdf"]);
-    h.click("search-contents").unwrap();
+    h.click("t0-search-contents").unwrap();
     assert!(h.app().tab().search.as_ref().unwrap().criteria.contents);
     assert_eq!(hits(&mut h), ["invoice.pdf", "sub/letter.txt"]);
     fs::remove_dir_all(&dir).unwrap();
@@ -96,7 +96,7 @@ fn the_size_filter_keeps_files_of_the_chosen_class() {
     h.send(Msg::SearchOpen);
     h.send(Msg::SearchEdited("log".to_owned()));
     assert_eq!(hits(&mut h), ["big-log.txt", "small-log.txt"]);
-    pick_option(&mut h, "search-size", 2);
+    pick_option(&mut h, "t0-search-size", 2);
     assert_eq!(hits(&mut h), ["big-log.txt"]);
     fs::remove_dir_all(&dir).unwrap();
 }
