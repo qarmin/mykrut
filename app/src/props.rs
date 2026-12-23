@@ -274,7 +274,7 @@ impl FileManager {
                 self.menu = None;
                 self.properties = Some(Properties::for_entries(&[&entry], &self.inbox));
             }
-            Err(e) => self.status_note = Some(format!("{}: {e}", path.display())),
+            Err(e) => self.status_note = Some(crate::errors::at(path, &crate::errors::listing(&e))),
         }
     }
 
@@ -331,7 +331,7 @@ impl FileManager {
                                 "Permissions set to {mode}",
                                 &[("mode", &format!("{:03o}", mode & 0o777))],
                             ))),
-                            Err(e) => Msg::Finished(Err(format!("{}: {e}", path.display()))),
+                            Err(e) => Msg::Finished(Err(crate::errors::at(&path, &crate::errors::file_op(&e)))),
                         })
                     }
                     _ => Task::run(move || Msg::Finished(crate::chmod_edit::apply(&plan).message())),

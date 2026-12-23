@@ -82,15 +82,18 @@ fn run_extract(mut command: Command, password: Option<&str>) -> Result<(), Extra
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command
-        .spawn()
-        .map_err(|e| ExtractError::Failed(format!("{name} could not be started: {e}")))?;
+    let mut child = command.spawn().map_err(|e| {
+        ExtractError::Failed(crate::i18n::trf(
+            "Could not start {app}: {error}",
+            &[("app", &name), ("error", &crate::errors::io(&e))],
+        ))
+    })?;
     if let (Some(mut stdin), Some(password)) = (child.stdin.take(), password) {
         let _ = writeln!(stdin, "{password}");
     }
     let output = child
         .wait_with_output()
-        .map_err(|e| ExtractError::Failed(e.to_string()))?;
+        .map_err(|e| ExtractError::Failed(crate::errors::io(&e)))?;
     if output.status.success() {
         return Ok(());
     }
@@ -119,7 +122,7 @@ pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, Extrac
 /// returns what was made.
 pub fn extract_into(archive: &Path, parent: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
     let target = unique_destination(parent, stem_of(archive));
-    std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(e.to_string()))?;
+    std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(crate::errors::io(&e)))?;
     let mut c;
     if is_tar(archive) {
         c = Command::new("tar");
@@ -258,13 +261,16 @@ fn run_with_input(mut command: Command, input: Option<String>) -> Result<(), Str
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("{name} could not be started: {e}"))?;
+    let mut child = command.spawn().map_err(|e| {
+        crate::i18n::trf(
+            "Could not start {app}: {error}",
+            &[("app", &name), ("error", &crate::errors::io(&e))],
+        )
+    })?;
     if let (Some(mut stdin), Some(input)) = (child.stdin.take(), input) {
         let _ = stdin.write_all(input.as_bytes());
     }
-    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    let output = child.wait_with_output().map_err(|e| crate::errors::io(&e))?;
     if output.status.success() {
         return Ok(());
     }

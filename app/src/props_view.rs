@@ -12,7 +12,7 @@ use zelazo::{
 
 use crate::{
     format_util::human_size,
-    i18n::tr,
+    i18n::{tr, trf},
     model::{FileManager, Msg},
     props::Properties,
     props_tabs::{Apps, Checksum, FileFacts, PropsMsg, PropsPage, same_digest},
@@ -109,7 +109,7 @@ impl FileManager {
                             let text = if mixed & bit == 0 {
                                 what.to_owned()
                             } else {
-                                format!("{what} (mixed)")
+                                trf("{permission} (mixed)", &[("permission", what)])
                             };
                             checkbox(cx, &format!("perm-{i}-{weight}"), &text, mode & bit != 0)
                                 .on_toggle(move |on| Msg::PropsMode(bit, on))

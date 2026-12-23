@@ -89,7 +89,7 @@ impl SideTree {
     pub fn new(mode: SidebarMode) -> Self {
         let mut roots = Vec::new();
         if let Some(home) = dirs::home_dir() {
-            roots.push(("Home".to_owned(), home));
+            roots.push((tr("Home").to_owned(), home));
         }
         roots.push((tr("File System").to_owned(), crate::places::fs_root()));
         Self {

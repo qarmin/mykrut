@@ -37,6 +37,7 @@ mod xattrs;
 pub use prescan::prescan;
 use prescan::{Totals, counted_len, prescan_counting};
 use run_state::RunState;
+pub(crate) use space::human;
 
 use crate::file_ops::FileOpError;
 
@@ -120,7 +121,20 @@ pub enum Op {
 #[derive(Clone, Debug)]
 pub struct CopyError {
     pub path: PathBuf,
-    pub message: String,
+    pub cause: Arc<FileOpError>,
+}
+
+impl CopyError {
+    pub fn new(path: PathBuf, cause: impl Into<FileOpError>) -> Self {
+        Self {
+            path,
+            cause: Arc::new(cause.into()),
+        }
+    }
+
+    pub fn message(&self) -> String {
+        self.cause.to_string()
+    }
 }
 
 /// Result of a copy/move run. The operation is resilient: an error on one
@@ -131,7 +145,7 @@ pub struct CopyError {
 pub struct CopyOutcome {
     /// Top-level paths processed without error.
     pub succeeded: u64,
-    /// Per-path failures (path + human-readable reason).
+    /// Per-path failures (path + reason).
     pub errors: Vec<CopyError>,
     /// True if the user cancelled before the batch finished.
     pub cancelled: bool,
@@ -370,14 +384,10 @@ where
         warn!(needed, free, dest = %dest_dir.display(), "not enough space");
         return CopyOutcome {
             succeeded: 0,
-            errors: vec![CopyError {
-                path: dest_dir.to_path_buf(),
-                message: format!(
-                    "not enough free space: {} needed, {} free",
-                    space::human(needed),
-                    space::human(free)
-                ),
-            }],
+            errors: vec![CopyError::new(
+                dest_dir.to_path_buf(),
+                FileOpError::NotEnoughSpace { needed, free },
+            )],
             cancelled: false,
             skipped: 0,
             dests: Vec::new(),
@@ -440,7 +450,7 @@ where
             }
             // Skipped on the user's request (conflict → Skip) - not an error.
             Ok(None) => {}
-            Err(err) => state.record(src.clone(), &err),
+            Err(err) => state.record(src.clone(), err),
         }
     }
 

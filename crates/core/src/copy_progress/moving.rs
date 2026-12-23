@@ -130,20 +130,17 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(err) => {
-                    self.errors.push(CopyError {
-                        path: src.to_path_buf(),
-                        message: err.to_string(),
-                    });
+                    self.errors.push(CopyError::new(src.to_path_buf(), err));
                     continue;
                 }
             };
             let child_src = entry.path();
             if let Err(err) = self.move_entry(&child_src, &dest.join(entry.file_name()), emitter) {
                 if let Some(lost) = super::folder::lost_folder(&err, src, dest) {
-                    self.record_lost(&lost);
+                    self.record_lost(lost);
                     return Ok(None);
                 }
-                self.record(child_src, &err);
+                self.record(child_src, err);
             }
         }
         match std::fs::remove_dir(src) {

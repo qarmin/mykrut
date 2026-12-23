@@ -82,7 +82,7 @@ impl FileManager {
         let name = self.dialog_text.trim();
         let unchanged = path.file_name().is_some_and(|old| old == name);
         if !unchanged && let Err(e) = mykrut_core::validate_name(name) {
-            self.error = Some(e.to_string());
+            self.error = Some(crate::errors::file_op(&e));
             return Task::none();
         }
         if !unchanged && self.name_hint(&Dialog::Rename(path)).is_some_and(NameHint::blocks) {

@@ -164,7 +164,7 @@ fn a_copy_bigger_than_the_free_space_is_refused_before_writing() {
         assert!(out.cancelled || out.succeeded == 1, "{out:?}");
         return;
     }
-    assert!(out.errors[0].message.contains("not enough free space"), "{out:?}");
+    assert!(out.errors[0].message().contains("not enough free space"), "{out:?}");
     assert_eq!(names(&dest), Vec::<String>::new());
 }
 

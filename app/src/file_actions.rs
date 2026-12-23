@@ -82,7 +82,10 @@ impl FileManager {
                     note,
                     op: Some(UndoOp::Trash { paths }),
                 },
-                Err(e) => Msg::Finished(Err(e.to_string())),
+                Err(e) => {
+                    tracing::warn!(error = %e, "move to trash failed");
+                    Msg::Finished(Err(crate::errors::file_op(&e)))
+                }
             }
         })
     }
@@ -132,9 +135,11 @@ impl FileManager {
                 return Task::none();
             };
             let count = self.tab_mut().select_matching(&pattern);
-            self.status_note = Some(format!(
-                "{count} matching {}",
-                if count == 1 { "item" } else { "items" }
+            self.status_note = Some(crate::i18n::trn(
+                count as u64,
+                "{n} matching item",
+                "{n} matching items",
+                &[],
             ));
             return Task::none();
         }
@@ -203,7 +208,7 @@ impl FileManager {
         }
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
-            self.error = Some(e.to_string());
+            self.error = Some(crate::errors::file_op(&e));
             // the dialog stays open with the typed name, so it can be corrected
             self.dialog = Some(dialog);
             return Task::none();
@@ -220,7 +225,7 @@ impl FileManager {
                     .map(|path| (tr("File created").to_owned(), Some(UndoOp::Create { path }))),
                 Dialog::NewFromTemplate(template) => mykrut_core::templates::create_from(&template, &parent, &name)
                     .map(|path| (tr("Document created").to_owned(), Some(UndoOp::Create { path })))
-                    .map_err(|e| format!("{name}: {e}")),
+                    .map_err(|e| format!("{name}: {}", crate::errors::io(&e))),
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| (tr("Renamed").to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_)
@@ -316,7 +321,7 @@ fn create_file(parent: &Path, name: &str) -> Result<PathBuf, String> {
         .create_new(true)
         .open(&path)
         .map(|_| path)
-        .map_err(|e| format!("{name}: {e}"))
+        .map_err(|e| format!("{name}: {}", crate::errors::io(&e)))
 }
 
 fn block_on<T>(future: impl std::future::Future<Output = Result<T, mykrut_core::FileOpError>>) -> Result<T, String> {
@@ -324,5 +329,5 @@ fn block_on<T>(future: impl std::future::Future<Output = Result<T, mykrut_core::
         .enable_all()
         .build()
         .map_err(|e| e.to_string())?;
-    runtime.block_on(future).map_err(|e| e.to_string())
+    runtime.block_on(future).map_err(|e| crate::errors::file_op(&e))
 }

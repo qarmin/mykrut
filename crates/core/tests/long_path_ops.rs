@@ -60,7 +60,7 @@ fn a_copy_stops_at_the_limit_with_an_error_and_keeps_the_source() {
     let out = run_copy(std::slice::from_ref(&top), &dest, Op::Copy, &CancelFlag::new(), |_| {});
 
     assert!(
-        out.errors.iter().any(|e| e.message.contains("os error 36")),
+        out.errors.iter().any(|e| e.message().contains("os error 36")),
         "{:?}",
         out.errors
     );

@@ -34,6 +34,7 @@ mod dialogs;
 mod dir_counts;
 mod drag_out;
 mod drop_op;
+mod errors;
 mod expand;
 mod file_actions;
 mod file_manager;

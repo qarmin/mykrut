@@ -53,8 +53,8 @@ fn write_new(dest: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
         .write(true)
         .create_new(true)
         .open(&path)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    file.write_all(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        .map_err(|e| crate::errors::io_at(&path, &e))?;
+    file.write_all(bytes).map_err(|e| crate::errors::io_at(&path, &e))?;
     Ok(path)
 }
 

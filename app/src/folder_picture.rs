@@ -234,7 +234,7 @@ impl FileManager {
         {
             self.status_note = Some(crate::i18n::trf(
                 "Could not save the folder icons: {error}",
-                &[("error", &e.to_string())],
+                &[("error", &crate::errors::io(&e))],
             ));
         }
         self.folder_pictures.tidy(&self.thumbs.shared);

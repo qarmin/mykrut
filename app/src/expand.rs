@@ -93,7 +93,7 @@ impl Tab {
 pub(crate) fn list_task(tab: u64, token: u64, folder: PathBuf) -> Task<Msg> {
     Task::run(move || {
         let result = crate::mock_chaos::gate("listing").and_then(|()| {
-            let mut listed = LocalFs::list_sync(&folder).map_err(|e| format!("{e:#}"))?;
+            let mut listed = LocalFs::list_sync(&folder).map_err(|e| crate::errors::listing(&e))?;
             crate::hidden_list::HiddenNames::read(&folder).mark(&mut listed);
             Ok(listed)
         });

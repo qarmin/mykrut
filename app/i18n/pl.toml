@@ -574,6 +574,54 @@
 "{h} h {m} min" = "{h} godz. {m} min"
 
 # Texts with a count: one, few (2-4, 22-24, ...), many
+
+# Errors (errors.rs)
+"You do not have permission to do this" = "Nie masz do tego uprawnień"
+"You do not have permission to open this folder" = "Nie masz uprawnień do otwarcia tego katalogu"
+"This folder no longer exists" = "Ten katalog już nie istnieje"
+"The file or folder no longer exists" = "Plik lub katalog już nie istnieje"
+"An item with this name already exists" = "Element o tej nazwie już istnieje"
+"There is no space left on the disk" = "Na dysku nie ma już miejsca"
+"Your quota on this disk is used up" = "Twój przydział miejsca na tym dysku jest wyczerpany"
+"The disk is read-only" = "Dysk jest tylko do odczytu"
+"Another program is using it" = "Używa go inny program"
+"This is not a folder" = "To nie jest katalog"
+"The folder is not empty" = "Katalog nie jest pusty"
+"The name is too long" = "Nazwa jest za długa"
+"The file is too large for this disk" = "Plik jest za duży na ten dysk"
+"The disk or server did not answer in time" = "Dysk lub serwer nie odpowiedział na czas"
+"The connection to the disk or server was lost" = "Utracono połączenie z dyskiem lub serwerem"
+"The disk reported a read or write error" = "Dysk zgłosił błąd odczytu lub zapisu"
+"This name cannot be used (it is empty, . or .., or contains a slash)" = "Tej nazwy nie można użyć (jest pusta, to . lub .., albo zawiera ukośnik)"
+"Pipes, sockets and devices are not copied" = "Potoki, gniazda i urządzenia nie są kopiowane"
+"Another disk is mounted inside this folder; unmount it first" = "W tym katalogu zamontowany jest inny dysk; najpierw go odmontuj"
+"The file is too large for the disk (FAT holds files below 4 GB)" = "Plik jest za duży na ten dysk (FAT mieści pliki poniżej 4 GB)"
+"You do not have permission to remove it from its folder, so it was not moved" = "Nie masz uprawnień do usunięcia go z jego katalogu, więc nie został przeniesiony"
+"The disk is full, the rest was not copied" = "Dysk jest pełny, reszta nie została skopiowana"
+"The folder was removed or moved away during the copy, the rest was not copied" = "Katalog został usunięty lub przeniesiony podczas kopiowania, reszta nie została skopiowana"
+"The folder became read-only during the copy, the rest was not copied" = "Katalog stał się tylko do odczytu podczas kopiowania, reszta nie została skopiowana"
+"The file was replaced by something else during the copy" = "Plik został zastąpiony czymś innym podczas kopiowania"
+"There is not enough free space: {needed} needed, {free} free" = "Za mało wolnego miejsca: potrzeba {needed}, wolne {free}"
+"It cannot be moved to the trash" = "Nie można tego przenieść do kosza"
+"The trash cannot be read" = "Nie można odczytać kosza"
+"This item is no longer in the trash" = "Tego elementu nie ma już w koszu"
+"The folder it came from no longer exists" = "Katalog, z którego pochodzi, już nie istnieje"
+"The item was not moved" = "Element nie został przeniesiony"
+"Could not start {app}: {error}" = "Nie udało się uruchomić {app}: {error}"
+"The device was mounted, but its folder was not found" = "Urządzenie zamontowano, ale nie znaleziono jego katalogu"
+"{permission} (mixed)" = "{permission} (różnie)"
+"{checksum} copied" = "Skopiowano {checksum}"
+"{command} has its built-in keys again" = "{command} znów ma wbudowane klawisze"
+"{key} alone is used for typing and moving; add Ctrl or Alt" = "Sam klawisz {key} służy do pisania i poruszania się; dodaj Ctrl lub Alt"
+"{key} now runs {command}" = "{key} uruchamia teraz: {command}"
+"{key} now runs {command} instead of {other}" = "{key} uruchamia teraz: {command} zamiast: {other}"
+"{note}, but it could not be saved: {error}" = "{note}, ale nie udało się tego zapisać: {error}"
+"{note} until mykrut closes (no config folder)" = "{note} do zamknięcia mykrut (brak katalogu ustawień)"
+"{s} s" = "{s} s"
+"{m} min {s} s" = "{m} min {s} s"
+"{m} min" = "{m} min"
+"The disk does not allow this name (FAT and exFAT refuse \\ : * ? \" < > |)" = "Dysk nie pozwala na tę nazwę (FAT i exFAT nie przyjmują \\ : * ? \" < > |)"
+
 [plural]
 "{n} item" = ["{n} element", "{n} elementy", "{n} elementów"]
 "{n} folder" = ["{n} katalog", "{n} katalogi", "{n} katalogów"]
@@ -589,6 +637,7 @@
 "Unstarred {n} item" = ["Usunięto gwiazdkę z {n} elementu", "Usunięto gwiazdkę z {n} elementów", "Usunięto gwiazdkę z {n} elementów"]
 "Pinned {n} item to the top" = ["Przypięto na górze {n} element", "Przypięto na górze {n} elementy", "Przypięto na górze {n} elementów"]
 "Unpinned {n} item" = ["Odpięto {n} element", "Odpięto {n} elementy", "Odpięto {n} elementów"]
+"{n} matching item" = ["Pasuje {n} element", "Pasują {n} elementy", "Pasuje {n} elementów"]
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]

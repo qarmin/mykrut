@@ -54,7 +54,7 @@ pub fn apply(root: &Path, mode: u32) -> Outcome {
             Ok(item) => item,
             Err(e) => {
                 let path = e.path().map_or_else(|| root.to_path_buf(), Path::to_path_buf);
-                outcome.fail(path, e.to_string());
+                outcome.fail(path, crate::errors::file_op(&e.into()));
                 continue;
             }
         };
@@ -68,14 +68,14 @@ pub fn apply(root: &Path, mode: u32) -> Outcome {
             match std::fs::symlink_metadata(item.path()) {
                 Ok(meta) => file_mode(mode, std::os::unix::fs::MetadataExt::mode(&meta)),
                 Err(e) => {
-                    outcome.fail(item.path().to_path_buf(), e.to_string());
+                    outcome.fail(item.path().to_path_buf(), crate::errors::io(&e));
                     continue;
                 }
             }
         };
         match mykrut_core::set_permissions(item.path(), wanted) {
             Ok(()) => outcome.changed += 1,
-            Err(e) => outcome.fail(item.path().to_path_buf(), e.to_string()),
+            Err(e) => outcome.fail(item.path().to_path_buf(), crate::errors::file_op(&e)),
         }
     }
     outcome

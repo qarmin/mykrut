@@ -64,11 +64,7 @@ impl From<CopyOutcome> for Summary {
             succeeded: o.succeeded,
             skipped: o.skipped,
             cancelled: o.cancelled,
-            errors: o
-                .errors
-                .iter()
-                .map(|e| format!("{}: {}", e.path.display(), e.message))
-                .collect(),
+            errors: o.errors.iter().map(crate::errors::copy).collect(),
             dests: o.dests,
         }
     }

@@ -35,7 +35,7 @@ impl FileManager {
         if let Err(e) = self.starred.save(FILE_NAME) {
             self.status_note = Some(crate::i18n::trf(
                 "Could not save the starred files: {error}",
-                &[("error", &e.to_string())],
+                &[("error", &crate::errors::io(&e))],
             ));
             return Task::none();
         }

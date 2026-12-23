@@ -7,6 +7,8 @@ use thiserror::Error;
 use tokio::fs;
 use tracing::{info, warn};
 
+use crate::copy_progress::human;
+
 /// The longest file name, in bytes, of Linux file systems (ext4, btrfs, xfs, tmpfs).
 const NAME_MAX: usize = 255;
 
@@ -42,12 +44,25 @@ pub enum FileOpError {
     FolderNotWritable(PathBuf),
     #[error("the file became a link, a pipe or a folder during the copy, so it was not copied: {0}")]
     ChangedDuringCopy(PathBuf),
+    #[error("not enough free space: {} needed, {} free", human(*needed), human(*free))]
+    NotEnoughSpace { needed: u64, free: u64 },
     #[error("io: {0}")]
     Io(#[from] std::io::Error),
     #[error("trash: {0}")]
     Trash(#[from] trash::Error),
     #[error("walkdir: {0}")]
     Walk(#[from] walkdir::Error),
+}
+
+impl FileOpError {
+    /// The system error behind this one, wherever it was wrapped.
+    pub fn system(&self) -> Option<&std::io::Error> {
+        match self {
+            Self::Io(e) | Self::Trash(trash::Error::FileSystem { source: e, .. }) => Some(e),
+            Self::Walk(e) => e.io_error(),
+            _ => None,
+        }
+    }
 }
 
 /// Move a list of paths to the OS trash.

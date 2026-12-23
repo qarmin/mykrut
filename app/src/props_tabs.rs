@@ -252,7 +252,10 @@ impl FileManager {
             PropsMsg::Compare(text) => props.checksum.compare = text,
             PropsMsg::CopyChecksum => {
                 if let Some(digest) = props.checksum.digest() {
-                    self.status_note = Some(format!("{} copied", props.checksum.algorithm.label()));
+                    self.status_note = Some(crate::i18n::trf(
+                        "{checksum} copied",
+                        &[("checksum", props.checksum.algorithm.label())],
+                    ));
                     return Task::copy_to_clipboard(digest.to_owned());
                 }
             }

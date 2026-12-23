@@ -128,7 +128,10 @@ pub fn scan() -> Result<Vec<NetworkHost>, String> {
         .output()
         .map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => "avahi-browse is not installed (package avahi-utils)".to_owned(),
-            _ => format!("avahi-browse could not be started: {e}"),
+            _ => crate::i18n::trf(
+                "Could not start {app}: {error}",
+                &[("app", "avahi-browse"), ("error", &crate::errors::io(&e))],
+            ),
         })?;
     if !output.status.success() {
         return Err("avahi-browse failed, is the avahi daemon running?".to_owned());

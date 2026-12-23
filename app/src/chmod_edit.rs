@@ -67,7 +67,7 @@ pub fn apply(plan: &[(PathBuf, u32)]) -> Outcome {
     for (path, mode) in plan {
         match mykrut_core::set_permissions(path, *mode) {
             Ok(()) => outcome.changed += 1,
-            Err(e) => outcome.fail(path.clone(), e.to_string()),
+            Err(e) => outcome.fail(path.clone(), crate::errors::file_op(&e)),
         }
     }
     outcome

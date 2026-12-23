@@ -62,3 +62,59 @@ fn status_notes_and_properties_use_the_plural_forms_of_polish() {
     assert_eq!(h.app().status_note.as_deref(), Some("Copied 3 items"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The first string literal of `text` when nothing but white space stands before it.
+fn literal(text: &str) -> Option<String> {
+    let text = text.trim_start().strip_prefix('"')?;
+    let mut out = String::new();
+    let mut chars = text.chars();
+    loop {
+        match chars.next()? {
+            '"' => return Some(out),
+            '\\' => out.push(chars.next()?),
+            c => out.push(c),
+        }
+    }
+}
+
+#[test]
+fn every_text_written_in_a_tr_call_has_a_polish_translation() {
+    let catalog = include_str!("../i18n/pl.toml").parse::<toml::Table>().unwrap();
+    let plural = catalog["plural"].as_table().unwrap();
+    let mut seen = 0;
+    let mut missing = Vec::new();
+    for file in fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap() {
+        let path = file.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        if name.starts_with("tests") || path.extension().is_none_or(|e| e != "rs") {
+            continue;
+        }
+        let source = fs::read_to_string(&path).unwrap();
+        let code = source.split("#[cfg(test)]\nmod tests {").next().unwrap();
+        for (call, texts) in [("tr(", &catalog), ("trf(", &catalog), ("trn(", plural)] {
+            for (at, _) in code.match_indices(call) {
+                if code
+                    .get(..at)
+                    .unwrap()
+                    .ends_with(|c: char| c.is_alphanumeric() || c == '_')
+                {
+                    continue;
+                }
+                let args = code.get(at + call.len()..).unwrap();
+                // the count comes first in `trn`: its text is after the first comma
+                let args = if call == "trn(" {
+                    args.split_once(',').unwrap().1
+                } else {
+                    args
+                };
+                let Some(text) = literal(args) else { continue };
+                seen += 1;
+                if !texts.contains_key(&text) {
+                    missing.push(format!("{name}: {text}"));
+                }
+            }
+        }
+    }
+    assert!(seen > 300, "{seen} texts found");
+    assert!(missing.is_empty(), "{missing:#?}");
+}

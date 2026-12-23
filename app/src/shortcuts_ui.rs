@@ -8,7 +8,7 @@ use zelazo::{
 };
 
 use crate::{
-    i18n::tr,
+    i18n::{tr, trf},
     menu_bar_ui::Command,
     model::{FileManager, Msg},
 };
@@ -86,7 +86,10 @@ impl FileManager {
             KeysMsg::Reset(command) => {
                 edit.capturing = None;
                 self.keymap.unbind(command);
-                let note = format!("{} has its built-in keys again", name(command, self));
+                let note = trf(
+                    "{command} has its built-in keys again",
+                    &[("command", &name(command, self))],
+                );
                 self.save_keymap(note);
             }
         }
@@ -105,7 +108,10 @@ impl FileManager {
         };
         let chord = KeyChord::new(key, modifiers);
         if needs_modifier(chord) {
-            self.shortcut_edit.note = Some(format!("{chord} alone is used for typing and moving; add Ctrl or Alt"));
+            self.shortcut_edit.note = Some(trf(
+                "{key} alone is used for typing and moving; add Ctrl or Alt",
+                &[("key", &chord.to_string())],
+            ));
             return;
         }
         self.shortcut_edit.capturing = None;
@@ -115,12 +121,18 @@ impl FileManager {
             .find(|other| other.built_in_keys(self).as_deref() == Some(typed.as_str()));
         let replaced = self.keymap.bind(chord, command).or(taken);
         let note = match replaced {
-            Some(other) => format!(
-                "{typed} now runs {} instead of {}",
-                name(command, self),
-                name(other, self)
+            Some(other) => trf(
+                "{key} now runs {command} instead of {other}",
+                &[
+                    ("key", &typed),
+                    ("command", &name(command, self)),
+                    ("other", &name(other, self)),
+                ],
             ),
-            None => format!("{typed} now runs {}", name(command, self)),
+            None => trf(
+                "{key} now runs {command}",
+                &[("key", &typed), ("command", &name(command, self))],
+            ),
         };
         self.save_keymap(note);
     }
@@ -129,8 +141,11 @@ impl FileManager {
         let saved = crate::bookmarks::config_dir().map(|dir| self.keymap.save(&dir));
         self.shortcut_edit.note = Some(match saved {
             Some(Ok(())) => note,
-            Some(Err(e)) => format!("{note}, but it could not be saved: {e}"),
-            None => format!("{note} until mykrut closes (no config folder)"),
+            Some(Err(e)) => trf(
+                "{note}, but it could not be saved: {error}",
+                &[("note", &note), ("error", &crate::errors::io(&e))],
+            ),
+            None => trf("{note} until mykrut closes (no config folder)", &[("note", &note)]),
         });
     }
 

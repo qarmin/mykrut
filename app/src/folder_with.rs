@@ -32,7 +32,7 @@ impl FileManager {
     pub(crate) fn confirm_new_folder_with(&mut self, paths: Vec<PathBuf>) -> Task<Msg> {
         let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
-            self.error = Some(e.to_string());
+            self.error = Some(crate::errors::file_op(&e));
             self.dialog = Some(Dialog::NewFolderWith(paths));
             return Task::none();
         }
@@ -105,7 +105,7 @@ fn create_with(parent: &Path, name: &str, paths: &[PathBuf]) -> Result<(PathBuf,
         .map_err(|e| e.to_string())?;
     let folder = runtime
         .block_on(mykrut_core::create_directory(parent, name))
-        .map_err(|e| format!("{name}: {e}"))?;
+        .map_err(|e| format!("{name}: {}", crate::errors::file_op(&e)))?;
     let mut pairs: Vec<(PathBuf, PathBuf)> = Vec::with_capacity(paths.len());
     for src in paths {
         let Some(file_name) = src.file_name() else {
@@ -117,7 +117,7 @@ fn create_with(parent: &Path, name: &str, paths: &[PathBuf]) -> Result<(PathBuf,
                 let _ = mykrut_core::rename_no_replace(back_dest, back_src);
             }
             let _ = std::fs::remove_dir(&folder);
-            return Err(format!("{}: {e}", src.display()));
+            return Err(crate::errors::io_at(src, &e));
         }
         pairs.push((src.clone(), dest));
     }

@@ -22,7 +22,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - "Show in folder" (show_service.rs) is tested on a private dbus-daemon only; not tried with a real browser, nor `just install-show-in-folder` with a real session bus.
 - Set as wallpaper (wallpaper.rs): only the commands and the COSMIC entry text are tested (no desktop here); not tried on a real GNOME, Cinnamon, MATE, XFCE, KDE or COSMIC session (COSMIC: `~/.config/cosmic/com.system76.CosmicBackground/v1/all` gets its `source` line replaced, `same-on-all` set to true; check that cosmic-bg picks it up live).
 
-- Translation (i18n.rs, app/i18n/pl.toml): the UI goes through `tr` / `trf` / `trn` (plural forms); still English are low-level error texts passed through from tools and services (gio, udisks, archive tools, system errors) and the full date format (ISO style in every language); no other language than Polish.
+- Translation (i18n.rs, app/i18n/pl.toml): the UI goes through `tr` / `trf` / `trn` (plural forms); still English are the texts passed through from tools and services (gio, udisks, archive tools) and system errors `errors.rs` has no words for and the full date format (ISO style in every language); no other language than Polish.
 
 ## File operations (glue to port off Slint)
 

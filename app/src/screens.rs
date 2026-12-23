@@ -273,7 +273,7 @@ const BASE: &[Screen] = &[
         build: |h, home| {
             documents(h, home);
             h.send(Msg::Preview(Preview::Error(
-                "Permission denied (os error 13)".to_owned(),
+                "You do not have permission to open this folder".to_owned(),
             )));
         },
     },

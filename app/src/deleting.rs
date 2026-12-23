@@ -47,11 +47,7 @@ impl From<DeleteOutcome> for DeleteEnd {
             deleted: outcome.deleted.len(),
             removed: outcome.removed,
             cancelled: outcome.cancelled,
-            errors: outcome
-                .errors
-                .iter()
-                .map(|e| format!("{}: {}", e.path.display(), e.message))
-                .collect(),
+            errors: outcome.errors.iter().map(crate::errors::copy).collect(),
         }
     }
 }

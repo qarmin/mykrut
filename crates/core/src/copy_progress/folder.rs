@@ -72,33 +72,29 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
     }
 
     /// A failed entry; a full destination is recorded once and stops the run.
-    pub(super) fn record(&mut self, path: PathBuf, err: &FileOpError) {
+    pub(super) fn record(&mut self, path: PathBuf, err: FileOpError) {
         warn!(path = %path.display(), ?err, "skip");
-        let full = matches!(err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOSPC | libc::EDQUOT)));
+        let full =
+            matches!(&err, FileOpError::Io(io) if matches!(io.raw_os_error(), Some(libc::ENOSPC | libc::EDQUOT)));
         if full {
             if !self.full {
                 self.full = true;
-                let message = FileOpError::DestinationFull(path.clone()).to_string();
-                self.errors.push(CopyError { path, message });
+                let cause = FileOpError::DestinationFull(path.clone());
+                self.errors.push(CopyError::new(path, cause));
             }
             return;
         }
-        self.errors.push(CopyError {
-            path,
-            message: err.to_string(),
-        });
+        self.errors.push(CopyError::new(path, err));
     }
 
     /// The one error of a folder `lost_folder` found.
-    pub(super) fn record_lost(&mut self, err: &FileOpError) {
-        let (FileOpError::FolderGone(path) | FileOpError::FolderNotWritable(path)) = err else {
+    pub(super) fn record_lost(&mut self, err: FileOpError) {
+        let (FileOpError::FolderGone(path) | FileOpError::FolderNotWritable(path)) = &err else {
             return;
         };
         warn!(path = %path.display(), ?err, "rest of the folder skipped");
-        self.errors.push(CopyError {
-            path: path.clone(),
-            message: err.to_string(),
-        });
+        let path = path.clone();
+        self.errors.push(CopyError::new(path, err));
     }
 
     /// The names in `src`; an unreadable entry is recorded and left out.
@@ -109,10 +105,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 Ok(entry) => names.push(entry.file_name()),
                 Err(err) => {
                     warn!(dir = %src.display(), ?err, "skip unreadable child");
-                    self.errors.push(CopyError {
-                        path: src.to_path_buf(),
-                        message: err.to_string(),
-                    });
+                    self.errors.push(CopyError::new(src.to_path_buf(), err));
                 }
             }
         }
@@ -154,12 +147,12 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 {
                     // One error for a folder another program removed or locked, not one per child left in it.
                     Some(lost) => {
-                        self.record_lost(&lost);
+                        self.record_lost(lost);
                         if let Some(folder) = stack.last_mut() {
                             folder.children = Vec::new().into_iter();
                         }
                     }
-                    None => self.record(child_src, &err),
+                    None => self.record(child_src, err),
                 },
             }
         }

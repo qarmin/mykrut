@@ -263,7 +263,7 @@ impl FileManager {
         {
             self.status_note = Some(crate::i18n::trf(
                 "Could not save the folder colors: {error}",
-                &[("error", &e.to_string())],
+                &[("error", &crate::errors::io(&e))],
             ));
         }
         Task::none()

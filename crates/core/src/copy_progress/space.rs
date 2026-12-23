@@ -82,7 +82,7 @@ fn fs_magic(path: &Path) -> Option<i64> {
 }
 
 /// Decimal units, as file managers show sizes: `1.5 GB`.
-pub(super) fn human(bytes: u64) -> String {
+pub(crate) fn human(bytes: u64) -> String {
     #[expect(clippy::cast_precision_loss, reason = "a size shown with one decimal")]
     let mut value = bytes as f64;
     let mut unit = 0;

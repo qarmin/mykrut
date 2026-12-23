@@ -164,7 +164,7 @@ fn is_picture_name(name: &str) -> bool {
 /// The subfolders of `dir` and, for `PickGoal::Picture`, its pictures, by name in natural order; hidden ones only when
 /// `hidden` is set.
 fn list(dir: &Path, hidden: bool, goal: PickGoal) -> Result<Listing, String> {
-    let read = std::fs::read_dir(dir).map_err(|e| e.to_string())?;
+    let read = std::fs::read_dir(dir).map_err(|e| crate::errors::io(&e))?;
     let (mut folders, mut pictures) = (Vec::new(), Vec::new());
     for entry in read.filter_map(Result::ok) {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -447,7 +447,7 @@ fn make_folder(path: PathBuf) -> Result<PathBuf, String> {
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
             Err(tr("A folder or file with this name already exists.").to_owned())
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(crate::errors::io(&e)),
     }
 }
 

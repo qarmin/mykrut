@@ -30,7 +30,10 @@ impl FileManager {
             tab.rebuild_keeping_cursor(&shown);
         }
         self.status_note = Some(match self.pinned.save(FILE_NAME) {
-            Err(e) => trf("Could not save the pinned items: {error}", &[("error", &e.to_string())]),
+            Err(e) => trf(
+                "Could not save the pinned items: {error}",
+                &[("error", &crate::errors::io(&e))],
+            ),
             Ok(()) if pin => trn(
                 changed as u64,
                 "Pinned {n} item to the top",

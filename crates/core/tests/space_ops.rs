@@ -96,7 +96,7 @@ fn a_dense_file_larger_than_the_free_space_is_refused_before_writing() {
     let _ = fs::remove_dir_all(&far);
     let _ = fs::remove_file(&big);
     assert_eq!((out.succeeded, out.errors.len()), (0, 1), "{out:?}");
-    assert!(out.errors[0].message.contains("not enough free space"), "{out:?}");
+    assert!(out.errors[0].message().contains("not enough free space"), "{out:?}");
     assert_eq!(landed, 0);
 }
 
@@ -142,7 +142,7 @@ fn a_disk_that_fills_during_the_copy_leaves_no_partial_file() {
         .collect();
     let _ = fs::remove_dir_all(&far);
     assert_eq!(out.errors.len(), 1, "{out:?}");
-    assert!(out.errors[0].message.contains("destination is full"), "{out:?}");
+    assert!(out.errors[0].message().contains("destination is full"), "{out:?}");
     assert!(!out.cancelled);
     assert!(!copied.is_empty() && copied.len() < 200, "{copied:?}");
     assert!(copied.iter().all(|(_, len)| *len == 1000), "{copied:?}");

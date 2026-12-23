@@ -216,7 +216,10 @@ impl Tab {
                         hidden.mark(&mut listed.entries);
                         listed
                     })
-                    .map_err(|e| format!("{e:#}"))
+                    .map_err(|e| {
+                        tracing::warn!(error = %e, "listing failed");
+                        crate::errors::listing(&e)
+                    })
                 })
                 .map(|mut listed| {
                     mykrut_core::trash_io::apply_deletion_times(&mut listed.entries);

@@ -51,10 +51,7 @@ pub fn delete_with_progress<F: FnMut(DeleteProgress)>(
             Err(e) if cancel.is_cancelled() && e.kind() == std::io::ErrorKind::Interrupted => break,
             Err(e) => {
                 warn!(path = %path.display(), %e, "delete failed");
-                outcome.errors.push(CopyError {
-                    path: path.clone(),
-                    message: e.to_string(),
-                });
+                outcome.errors.push(CopyError::new(path.clone(), e));
             }
         }
     }

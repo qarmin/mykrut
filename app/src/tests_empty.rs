@@ -101,7 +101,7 @@ fn a_folder_that_cannot_be_listed_offers_to_try_again() {
     let dir = fixture("empty-error");
     let mut h = harness(&dir);
     h.send(Msg::Preview(crate::screens::Preview::Error(
-        "Permission denied (os error 13)".to_owned(),
+        "You do not have permission to open this folder".to_owned(),
     )));
     h.settle();
     assert!(matches!(h.app().empty_state(0), Some(EmptyState::Error(_))));
@@ -114,6 +114,20 @@ fn a_folder_that_cannot_be_listed_offers_to_try_again() {
     wait_for(&mut h, "listed again", |app| {
         app.tab().len() == 2 && app.tab().error.is_none()
     });
+    clean(&mut h);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_that_is_gone_says_so_without_system_call_names() {
+    let dir = fixture("empty-gone");
+    let mut h = harness(&dir);
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    fs::remove_dir_all(dir.join("sub")).unwrap();
+    h.send(Msg::Refresh);
+    wait_for(&mut h, "the failed listing", |app| app.tab().error.is_some());
+    assert_eq!(h.app().tab().error.as_deref(), Some("This folder no longer exists"));
     clean(&mut h);
     fs::remove_dir_all(&dir).unwrap();
 }

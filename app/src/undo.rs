@@ -11,6 +11,7 @@ use zelazo::{
 };
 
 use crate::{
+    errors,
     i18n::{tr, trf},
     model::{FileManager, Msg},
 };
@@ -46,9 +47,11 @@ pub enum UndoOp {
 fn rename_path(from: &Path, to: &Path) -> Result<(), String> {
     match mykrut_core::rename_no_replace(from, to) {
         Ok(()) => Ok(()),
-        Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(format!("{} already exists", to.display())),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+            Err(errors::at(to, tr("An item with this name already exists")))
+        }
         Err(e) if e.kind() == ErrorKind::CrossesDevices => move_across(from, to),
-        Err(e) => Err(format!("{}: {e}", from.display())),
+        Err(e) => Err(errors::io_at(from, &e)),
     }
 }
 
@@ -56,27 +59,25 @@ fn rename_path(from: &Path, to: &Path) -> Result<(), String> {
 /// recorded name (the engine keeps the source name and avoids clashes).
 fn move_across(from: &Path, to: &Path) -> Result<(), String> {
     if std::fs::symlink_metadata(to).is_ok() {
-        return Err(format!("{} already exists", to.display()));
+        return Err(errors::at(to, tr("An item with this name already exists")));
     }
-    let dest_dir = to
-        .parent()
-        .ok_or_else(|| format!("{} has no parent folder", to.display()))?;
+    let dest_dir = to.parent().ok_or_else(|| errors::at(to, tr("This is not a folder")))?;
     let outcome = mykrut_core::run_copy(&[from.to_path_buf()], dest_dir, Op::Move, &CancelFlag::new(), |_| {});
     if let Some(err) = outcome.errors.first() {
-        return Err(format!("{}: {}", err.path.display(), err.message));
+        return Err(errors::copy(err));
     }
     match outcome.dests.first() {
         Some((_, landed)) if landed != to => {
-            mykrut_core::rename_no_replace(landed, to).map_err(|e| format!("{}: {e}", landed.display()))
+            mykrut_core::rename_no_replace(landed, to).map_err(|e| errors::io_at(landed, &e))
         }
         Some(_) => Ok(()),
-        None => Err(format!("{} was not moved", from.display())),
+        None => Err(errors::at(from, tr("The item was not moved"))),
     }
 }
 
 /// Every pair at once through temporary names, so names exchanged inside the batch (a -> b, b -> a) can be reversed.
 fn rename_all(pairs: &[(PathBuf, PathBuf)]) -> Result<(), String> {
-    mykrut_core::bulk_apply::apply(pairs).map_err(|e| e.to_string())
+    mykrut_core::bulk_apply::apply(pairs).map_err(|e| errors::renaming(&e))
 }
 
 fn rename_pairs(ops: &[UndoOp]) -> Option<Vec<(PathBuf, PathBuf)>> {
@@ -89,12 +90,14 @@ fn rename_pairs(ops: &[UndoOp]) -> Option<Vec<(PathBuf, PathBuf)>> {
 }
 
 fn trash(paths: &[PathBuf]) -> Result<(), String> {
-    mykrut_core::move_to_trash(paths).map(|_| ()).map_err(|e| e.to_string())
+    mykrut_core::move_to_trash(paths)
+        .map(|_| ())
+        .map_err(|e| errors::file_op(&e))
 }
 
 fn restore(paths: &[PathBuf]) -> Result<(), String> {
     for p in paths {
-        restore_by_original(p).map_err(|e| format!("{e:#}"))?;
+        restore_by_original(p).map_err(|e| errors::restoring(&e))?;
     }
     Ok(())
 }

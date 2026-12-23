@@ -282,7 +282,7 @@ fn a_file_too_large_for_the_target_file_system_is_refused_before_writing_and_the
     space::FORCE_MAX_FILE_LEN.set(None);
     assert_eq!(outcome.errors.len(), 1, "{outcome:?}");
     assert!(outcome.errors[0].path.ends_with("d/big.bin"), "{outcome:?}");
-    assert!(outcome.errors[0].message.contains("too large"), "{outcome:?}");
+    assert!(outcome.errors[0].message().contains("too large"), "{outcome:?}");
     assert!(!dst_dir.join("d/big.bin").exists());
     assert_eq!(fs::read(dst_dir.join("d/small.bin")).unwrap(), [7u8; 10]);
     let _ = fs::remove_dir_all(&src_dir);

@@ -14,7 +14,10 @@ use std::{
 use thiserror::Error;
 use tracing::{info, warn};
 
-use crate::trash_cans::{self, TrashCan};
+use crate::{
+    copy_progress::CopyError,
+    trash_cans::{self, TrashCan},
+};
 
 #[derive(Debug, Error)]
 pub enum TrashError {
@@ -45,11 +48,11 @@ pub enum TrashError {
         #[source]
         source: std::io::Error,
     },
-    #[error("move {} back to {} (another file system): {message}", from.display(), to.display())]
+    #[error("move {} back to {} (another file system): {}: {}", from.display(), to.display(), error.path.display(), error.message())]
     MoveBack {
         from: PathBuf,
         to: PathBuf,
-        message: String,
+        error: CopyError,
     },
 }
 
@@ -340,7 +343,7 @@ fn move_back_across_file_systems(trashed: &Path, orig: &Path) -> Result<()> {
         return Err(TrashError::MoveBack {
             from: trashed.to_path_buf(),
             to: orig.to_path_buf(),
-            message: format!("{}: {}", error.path.display(), error.message),
+            error,
         });
     }
     Ok(())

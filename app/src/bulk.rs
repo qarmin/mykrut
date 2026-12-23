@@ -233,7 +233,7 @@ pub fn plan(paths: &[PathBuf], rule: &Rule) -> Result<Vec<(PathBuf, PathBuf)>, S
     let sources: HashSet<&PathBuf> = paths.iter().collect();
     let mut pairs = Vec::new();
     for (from, name) in paths.iter().zip(&names) {
-        validate_name(name).map_err(|e| e.to_string())?;
+        validate_name(name).map_err(|e| crate::errors::file_op(&e))?;
         let to = from.parent().map_or_else(|| PathBuf::from(name), |p| p.join(name));
         if !seen.insert(to.clone()) {
             return Err(trf("\"{name}\" would be used twice", &[("name", name)]));
@@ -252,7 +252,7 @@ pub fn apply(paths: &[PathBuf], rule: &Rule) -> Result<Vec<UndoOp>, String> {
     if pairs.is_empty() {
         return Err(tr("No name changes").to_owned());
     }
-    mykrut_core::bulk_apply::apply(&pairs).map_err(|e| e.to_string())?;
+    mykrut_core::bulk_apply::apply(&pairs).map_err(|e| crate::errors::renaming(&e))?;
     Ok(pairs
         .into_iter()
         .map(|(from, to)| UndoOp::Rename { from, to })

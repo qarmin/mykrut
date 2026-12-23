@@ -14,7 +14,7 @@ pub(crate) fn empty_trash_task() -> Task<Msg> {
             "Trash emptied ({n} items)",
             &[],
         ))),
-        Err(e) => Msg::Finished(Err(format!("{e:#}"))),
+        Err(e) => Msg::Finished(Err(crate::errors::restoring(&e))),
     })
 }
 
@@ -166,7 +166,7 @@ impl FileManager {
                         .filter_map(|p| {
                             mykrut_core::trash_io::restore(p)
                                 .err()
-                                .map(|e| format!("{}: {e:#}", p.display()))
+                                .map(|e| crate::errors::at(p, &crate::errors::restoring(&e)))
                         })
                         .collect();
                     match failed.first() {
