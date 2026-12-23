@@ -12,7 +12,7 @@ use crate::{
     props::Properties,
     tab::{Tab, ViewMode},
     thumbs::Thumbs,
-    transfer::{ClipboardJob, Transfer},
+    transfer::Transfer,
     undo::UndoOp,
 };
 
@@ -83,7 +83,7 @@ pub struct FileManager {
     pub drag_folders: bool,
     pub error: Option<String>,
     pub inbox: Inbox<Msg>,
-    pub clipboard: Option<ClipboardJob>,
+    pub clipboard: crate::held_files::HeldFiles,
     pub system_clipboard: crate::paste_text::SystemClipboard,
     pub window_title: String,
     /// Copies and moves running now, oldest first.

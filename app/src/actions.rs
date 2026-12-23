@@ -30,7 +30,7 @@ impl FileManager {
             ("Cut {n} item", "Cut {n} items")
         };
         self.status_note = Some(crate::i18n::trn(paths.len() as u64, one, other, &[]));
-        self.clipboard = Some(ClipboardJob {
+        self.clipboard.hold(ClipboardJob {
             paths: paths.clone(),
             op,
         });
@@ -69,17 +69,11 @@ impl FileManager {
 
     fn paste_into(&mut self, dest: std::path::PathBuf) -> Task<Msg> {
         self.menu = None;
-        if let Some(job) = self.clipboard.clone() {
-            // A cut is pasted once: the files are gone from where the clipboard points.
-            if job.op == Op::Move {
-                self.clipboard = None;
-            }
-            self.begin_transfer_to(job, dest);
-            return Task::none();
-        }
         if crate::mock::is_mock() {
+            self.paste_held(dest);
             return Task::none();
         }
+        // the system clipboard decides: another program may have copied something since
         Task::read_clipboard_files(move |clipboard| {
             let op = match clipboard.action {
                 ClipboardAction::Copy => Op::Copy,
@@ -87,6 +81,15 @@ impl FileManager {
             };
             Msg::PasteFilesInto(dest, clipboard.files, op)
         })
+    }
+
+    /// Pastes what was copied or cut here; false when there is nothing.
+    pub(crate) fn paste_held(&mut self, dest: std::path::PathBuf) -> bool {
+        let Some(job) = self.clipboard.take_for_paste() else {
+            return false;
+        };
+        self.begin_transfer_to(job, dest);
+        true
     }
 
     pub(crate) fn apply_transfer(&mut self, msg: Msg) -> Task<Msg> {
@@ -122,14 +125,23 @@ impl FileManager {
                     Msg::PasteImageInto(dest, data)
                 });
             }
-            Msg::PasteImageInto(dest, Some(data)) => return crate::paste_text::paste_image_into(dest, data),
+            Msg::PasteImageInto(dest, Some(data)) => {
+                self.clipboard.clear();
+                return crate::paste_text::paste_image_into(dest, data);
+            }
             Msg::PasteImageInto(dest, None) => {
                 return Task::read_clipboard(move |text| Msg::PasteTextInto(dest, text));
             }
             Msg::PasteTextInto(dest, text) => return self.paste_text_into(dest, text),
             Msg::ClipboardProbed(kind, held) => self.clipboard_probed(kind, held),
+            Msg::ClipboardSeen(files) => self.clipboard.compare_with_system(&files),
             Msg::PasteFilesInto(dest, paths, op) => {
-                let paths: Vec<_> = paths.into_iter().filter(|p| p.exists()).collect();
+                self.clipboard.compare_with_system(&paths);
+                if op == Op::Move {
+                    self.clipboard.clear();
+                }
+                // a broken link is there to paste too, so not `exists`
+                let paths: Vec<_> = paths.into_iter().filter(|p| p.symlink_metadata().is_ok()).collect();
                 if !paths.is_empty() {
                     self.begin_transfer_to(ClipboardJob { paths, op }, dest);
                 }

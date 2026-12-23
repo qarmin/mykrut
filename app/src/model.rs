@@ -166,7 +166,12 @@ impl FileManager {
             Msg::SideMenu(x, y, entry) => self.open_side_menu((x, y), entry),
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
-            Msg::WindowFocused(focused) => self.window_focus(focused),
+            Msg::WindowFocused(focused) => {
+                self.window_focus(focused);
+                if focused {
+                    return self.recheck_cut();
+                }
+            }
             Msg::ChooserAccept | Msg::ChooserCancel | Msg::ChooserName(_) | Msg::ChooserFocus => {
                 return self.apply_chooser(&msg);
             }

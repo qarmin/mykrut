@@ -167,6 +167,8 @@ pub enum Msg {
     PasteImageInto(PathBuf, Option<zelazo::app::ClipboardData>),
     /// The clipboard's text when it held no files or picture: pasted as a new text file.
     PasteTextInto(PathBuf, Option<String>),
+    /// The files on the system clipboard when the window got the focus back.
+    ClipboardSeen(Vec<PathBuf>),
     /// Whether the system clipboard holds files or text, asked when a menu opens.
     ClipboardProbed(crate::paste_text::ClipboardKind, bool),
     AskDelete,

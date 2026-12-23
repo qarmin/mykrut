@@ -80,7 +80,7 @@ impl FileManager {
             drag_folders: false,
             error: None,
             inbox,
-            clipboard: None,
+            clipboard: crate::held_files::HeldFiles::default(),
             system_clipboard: crate::paste_text::SystemClipboard::default(),
             window_title: String::new(),
             transfers: Vec::new(),

@@ -10,6 +10,7 @@ use zelazo::{
 
 use crate::{
     i18n::{tr, trf},
+    menu_icons::{tinted, with_icon},
     model::{FileManager, Msg},
     side_tree::{SidebarMode, TreeMsg},
     tab::ViewMode,
@@ -446,9 +447,9 @@ impl FileManager {
             let menus: Vec<Menu> = TITLES
                 .iter()
                 .zip(self.bar_commands())
-                .map(|(title, commands)| Menu::new(tr(title), commands.iter().map(|c| c.item(self))))
+                .map(|(title, commands)| Menu::new(tr(title), commands.iter().map(|c| with_icon(c.item(self), c.icon()))))
                 .collect();
-            menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar)
+            tinted(menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar))
         })
     }
 

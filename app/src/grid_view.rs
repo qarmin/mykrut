@@ -11,6 +11,7 @@ use zelazo::{
 
 use crate::{
     band::BandLayout,
+    held_files::{cut_badge, dimmed},
     i18n::tr,
     icons,
     list_view::pane_msg,
@@ -242,6 +243,7 @@ impl FileManager {
         };
         let selected = tab.selected.contains(&entry.path);
         let starred = self.starred.contains(&entry.path);
+        let cut = self.clipboard.is_cut(&entry.path);
         let cols = self.grid_columns(cx, ti);
         let slot = Self::slot_for(cx, ti, cols, cells);
         let gap = slot - cells.width();
@@ -395,8 +397,9 @@ impl FileManager {
                 layout,
                 Self::pane_width(cx, ti),
             ))
-            .child(frame.child(art))
-            .child(label)
+            .child(dimmed(frame.child(art), cut))
+            .child(dimmed(label, cut))
+            .with_children((cut && !cells.compact).then(|| cut_badge(format!("{pre}cell-{index}-cut"))))
             .with_children(self.grid_caption(&pre, index, entry, cells))
             .with_children(
                 (self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())),

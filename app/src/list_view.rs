@@ -291,6 +291,7 @@ impl FileManager {
             return Element::container(format!("{pre}row-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
+        let cut = self.clipboard.is_cut(&entry.path);
         let cell = |key: &str, text: String, layout: LayoutStyle| {
             Element::text(format!("{pre}row-{index}-{key}"), text)
                 .layout(LayoutStyle {
@@ -388,7 +389,7 @@ impl FileManager {
                 BandLayout::List { row_h: self.row_px },
                 Self::pane_width(cx, ti),
             ))
-            .child(name)
+            .child(crate::held_files::dimmed(name, cut))
             .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
             .with_children(self.location_cell(ti, index, entry))
             .with_children(self.visible_columns().into_iter().map(|column| {

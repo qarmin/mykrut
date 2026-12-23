@@ -99,10 +99,15 @@ impl FileManager {
 
     /// The system clipboard held no files or picture: its text, if any, goes into a new file in `dest`.
     pub(crate) fn paste_text_into(&mut self, dest: PathBuf, text: Option<String>) -> Task<Msg> {
-        let Some(text) = text.filter(|t| !t.is_empty()) else {
-            self.status_note = Some(tr("Nothing to paste").to_owned());
+        // Without the files, but nothing or our own list of paths there: the clipboard gave out less than was put on it.
+        let text = text.filter(|t| !t.is_empty() && !self.clipboard.is_text_of_held(t));
+        let Some(text) = text else {
+            if !self.paste_held(dest) {
+                self.status_note = Some(tr("Nothing to paste").to_owned());
+            }
             return Task::none();
         };
+        self.clipboard.clear();
         paste_new_file(
             dest,
             tr(PASTED_TEXT_NAME).to_owned(),

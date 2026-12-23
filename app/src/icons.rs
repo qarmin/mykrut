@@ -267,9 +267,14 @@ fn fixed_square(size: u32) -> LayoutStyle {
 /// The emblem of a starred item, also the icon of the Starred place.
 const STARRED_EMBLEM: &str = "starred";
 
+/// What an image node names a monochrome icon with; it is drawn in the foreground of the node.
+pub fn mono_source(name: &str, size: u32) -> String {
+    SvgSource::new(format!("m-{name}"), size, size).to_string()
+}
+
 /// A monochrome toolbar icon, tinted with the text color.
 pub fn mono<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
-    let source = SvgSource::new(format!("m-{name}"), size, size).to_string();
+    let source = mono_source(name, size);
     // images do not inherit the text color (zelazo draws them white without one of their own)
     Element::image(key.into(), source)
         .layout(fixed_square(size))

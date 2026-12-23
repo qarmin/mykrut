@@ -85,8 +85,8 @@ impl FileManager {
             first: summary.dests.first().map(|(_, dest)| dest.clone()),
         });
         self.transfer_history.truncate(HISTORY_LEN);
-        if op == Op::Move && !summary.cancelled {
-            self.clipboard = None;
+        if op == Op::Move {
+            self.clipboard.forget_moved(summary.dests.iter().map(|(source, _)| source));
         }
         if let Some(first) = summary.errors.first() {
             self.error = Some(first.clone());

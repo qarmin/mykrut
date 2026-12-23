@@ -67,8 +67,8 @@ impl FileManager {
                 starred: self.selection_starred(),
             },
         };
-        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.item(&ctx, menu)).collect();
-        nested_menu(cx, "context-menu", at, &items, &menu.open, Msg::Menu)
+        let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.entry(&ctx, menu)).collect();
+        crate::menu_icons::tinted(nested_menu(cx, "context-menu", at, &items, &menu.open, Msg::Menu))
     }
 
     pub(crate) fn menu_input(&mut self, input: MenuInput) -> Task<Msg> {

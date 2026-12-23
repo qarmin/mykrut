@@ -5,6 +5,7 @@ use zelazo::widgets::MenuItem;
 use crate::{
     i18n::{tr, trf},
     listing::{Sort, SortKey},
+    menu_icons::with_icon,
     model::MenuState,
 };
 
@@ -157,6 +158,12 @@ impl Group {
 }
 
 impl Action {
+    /// [`Self::item`] with its icon.
+    pub(crate) fn entry(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
+        let item = self.item(ctx, menu);
+        if item.icon.is_some() { item } else { with_icon(item, self.icon()) }
+    }
+
     pub(crate) fn item(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
         let default_app = menu.default_app.as_deref();
         let ItemContext {
@@ -267,7 +274,7 @@ impl Action {
                 })
             }
             Self::Group(group) => {
-                let children = group.children(menu).into_iter().map(|child| child.item(ctx, menu));
+                let children = group.children(menu).into_iter().map(|child| child.entry(ctx, menu));
                 let item = MenuItem::new(group.label(menu)).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),

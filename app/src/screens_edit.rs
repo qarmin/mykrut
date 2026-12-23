@@ -26,9 +26,42 @@ pub mod id {
     pub const KEY_MENU: &str = "key-menu";
     pub const LIST_THUMBNAILS: &str = "list-thumbnails";
     pub const PICTURE_MENU: &str = "picture-menu";
+    pub const CUT_GRID: &str = "cut-grid";
+    pub const CUT_LIST: &str = "cut-list";
+    pub const MENU_LIGHT: &str = "menu-light";
 }
 
+const CUT_PICTURES: [&str; 3] = ["img_001.png", "img_002.png", "img_007.png"];
+
 pub const EDIT_SCREENS: &[Screen] = &[
+    Screen {
+        id: id::CUT_GRID,
+        about: "three pictures cut in the grid: pale, with scissors in the corner, until they are pasted",
+        build: |h, home| {
+            photos(h, home);
+            select(h, &CUT_PICTURES);
+            h.send(Msg::Cut);
+            select(h, &["img_009.png"]);
+        },
+    },
+    Screen {
+        id: id::CUT_LIST,
+        about: "two files cut in the list view: pale names and icons",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "paper.pdf"]);
+            h.send(Msg::Cut);
+            select(h, &["report.csv"]);
+        },
+    },
+    Screen {
+        id: id::MENU_LIGHT,
+        about: "the menu of a file in the light theme",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::SetThemeMode(crate::theme_mode::ThemeMode::Light));
+            h.send(Msg::OpenMenu(320.0, 180.0, Some(0)));
+        },
+    },
     Screen {
         id: id::PICTURE_MENU,
         about: "the item menu of a picture with Set as wallpaper under Open with, like Nautilus and Nemo",

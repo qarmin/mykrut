@@ -332,7 +332,7 @@ impl FileManager {
                 Self::icon_button(
                     cx,
                     "trash",
-                    "delete",
+                    "trash",
                     tr("Move to trash"),
                     has_selection,
                     Msg::TrashSelected,

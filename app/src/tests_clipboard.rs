@@ -1,11 +1,22 @@
 use std::fs;
 
 use mykrut_core::Op;
+use zelazo::{
+    app::{ClipboardAction, ClipboardFiles},
+    test::Harness,
+};
 
 use crate::{
-    model::{Dialog, Msg},
+    model::{Dialog, FileManager, Msg},
     tests::{fixture, harness, wait_for},
 };
+
+/// Another program puts `file` on the clipboard.
+fn set_system_files(h: &mut Harness<FileManager>, file: &std::path::Path, action: ClipboardAction) {
+    h.runtime_mut()
+        .platform()
+        .set_clipboard_files(&ClipboardFiles::new(vec![file.to_path_buf()], action));
+}
 
 #[test]
 fn files_from_the_system_clipboard_are_pasted_into_the_current_folder() {
@@ -62,6 +73,7 @@ fn files_cut_in_another_program_are_moved_and_a_cut_here_is_pasted_once() {
     assert!(h.app().clipboard.is_some());
     fs::create_dir(dir.join("other")).unwrap();
     h.send(Msg::PasteInto(dir.join("other")));
+    h.settle();
     assert!(h.app().clipboard.is_none(), "a cut is pasted only once");
     wait_for(&mut h, "cut move", |app| app.transfers.is_empty());
     assert!(dir.join("other/sub/a.txt").exists());
@@ -292,5 +304,65 @@ fn a_picture_on_the_clipboard_is_pasted_as_an_image_file_before_any_text() {
     h.send(Msg::PasteFilesInto(dir.clone(), Vec::new(), Op::Copy));
     wait_for(&mut h, "second paste", |_| dir.join("Pasted image.jpg").exists());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn files_copied_in_another_program_later_win_over_those_copied_here() {
+    let dir = fixture("newer-clipboard");
+    let elsewhere = dir.join("elsewhere.txt");
+    fs::write(&elsewhere, b"newer").unwrap();
+    let mut h = harness(&dir);
+    crate::screens::select(&mut h, &["a.txt"]);
+    h.send(Msg::Copy);
+    set_system_files(&mut h, &elsewhere, ClipboardAction::Copy);
+    h.send(Msg::PasteInto(dir.join("sub")));
+    h.settle();
+    wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    assert_eq!(fs::read(dir.join("sub/elsewhere.txt")).unwrap(), b"newer");
+    assert!(!dir.join("sub/a.txt").exists());
+    assert!(h.app().clipboard.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_cut_item_is_marked_until_another_program_takes_the_clipboard() {
+    let dir = fixture("cut-mark");
+    let mut h = harness(&dir);
+    h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+    crate::screens::select(&mut h, &["a.txt"]);
+    h.send(Msg::Copy);
+    h.rect("t0-cell-1-cut").unwrap_err();
+    h.send(Msg::Cut);
+    h.settle();
+    h.rect("t0-cell-1-cut").unwrap();
+    h.rect("t0-cell-0-cut").unwrap_err();
+    h.send(Msg::WindowFocused(true));
+    h.settle();
+    h.rect("t0-cell-1-cut").unwrap();
+    set_system_files(&mut h, &dir.join("sub"), ClipboardAction::Copy);
+    h.send(Msg::WindowFocused(true));
+    h.settle();
+    h.rect("t0-cell-1-cut").unwrap_err();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_broken_link_is_pasted_and_an_unreachable_clipboard_falls_back_to_the_files_copied_here() {
+    let dir = fixture("broken-paste");
+    std::os::unix::fs::symlink("nowhere", dir.join("broken")).unwrap();
+    fs::create_dir(dir.join("other")).unwrap();
+    let mut h = harness(&dir);
+    crate::screens::select(&mut h, &["broken"]);
+    h.send(Msg::Copy);
+    h.send(Msg::PasteFilesInto(dir.join("sub"), Vec::new(), Op::Copy));
+    h.settle();
+    wait_for(&mut h, "fallback paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    dir.join("sub/broken").symlink_metadata().unwrap();
+    h.send(Msg::PasteInto(dir.join("other")));
+    h.settle();
+    wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    dir.join("other/broken").symlink_metadata().unwrap();
     fs::remove_dir_all(&dir).unwrap();
 }
