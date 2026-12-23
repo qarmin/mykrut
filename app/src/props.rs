@@ -274,7 +274,7 @@ impl FileManager {
                 self.menu = None;
                 self.properties = Some(Properties::for_entries(&[&entry], &self.inbox));
             }
-            Err(e) => self.status_note = Some(crate::errors::at(path, &crate::errors::listing(&e))),
+            Err(e) => self.status_note = Some(crate::errors::at(path, &crate::errors::listing(&e).text)),
         }
     }
 

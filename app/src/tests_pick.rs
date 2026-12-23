@@ -43,6 +43,8 @@ fn copy_to_from_the_item_menu_copies_into_the_folder_entered_in_the_dialog() {
     let row = row_of(&h, "a.txt");
     h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
     h.settle();
+    h.click(Find::text("Copy or move")).unwrap();
+    h.settle();
     h.click(Find::text("Copy to...")).unwrap();
     pick_listed(&mut h);
     assert_eq!(h.app().folder_pick.as_ref().unwrap().dir, dir);

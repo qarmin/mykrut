@@ -22,6 +22,8 @@ fn make_link_from_the_item_menu_links_the_selection_and_undo_removes_the_links()
     let row = row_of(&h, "a.txt").unwrap();
     h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
     h.settle();
+    h.click(Find::text("Copy or move")).unwrap();
+    h.settle();
     h.click(Find::text("Make links")).unwrap();
     wait_for(&mut h, "links listed", |app| app.tab().len() == 4);
     assert_eq!(
@@ -64,6 +66,8 @@ fn duplicate_copies_the_selection_beside_it_and_undo_removes_the_copies() {
     h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
     h.settle();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(Find::text("Copy or move")).unwrap();
+    h.settle();
     h.click(Find::text("Duplicate")).unwrap();
     wait_for(&mut h, "copies listed", |app| {
         app.transfers.is_empty() && app.tab().len() == 4

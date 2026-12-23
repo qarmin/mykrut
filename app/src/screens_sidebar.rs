@@ -5,7 +5,7 @@ use zelazo::test::Selector;
 use crate::{
     folder_color::FolderColor,
     folder_pick::PickMsg,
-    menu::{Action, Group},
+    menu::Group,
     model::Msg,
     screens::{Screen, go, with_selection},
 };
@@ -102,15 +102,7 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
             colored_home(h, home);
             let row = h.app().tab().entries().position(|e| e.name() == "Pictures");
             h.send(Msg::OpenMenu(320.0, 20.0, row));
-            let Some(group) = h
-                .app()
-                .menu
-                .as_ref()
-                .and_then(|menu| menu.actions.iter().position(|a| *a == Action::Group(Group::FolderIcon)))
-            else {
-                return;
-            };
-            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![group])));
+            crate::screens::open_submenu(h, Group::FolderIcon, &[]);
         },
     },
     Screen {

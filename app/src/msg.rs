@@ -27,7 +27,7 @@ pub enum Msg {
     Listed {
         tab: u64,
         token: u64,
-        result: Result<Arc<mykrut_core::local_fs::Streamed>, String>,
+        result: Result<Arc<mykrut_core::local_fs::Streamed>, crate::errors::ListingFailure>,
         free_space: Option<mykrut_core::disk_space::DiskSpace>,
     },
     /// The listing of a folder expanded in the list of tab `tab` (its id), while its listing `token` is current.
@@ -392,6 +392,8 @@ pub enum Msg {
     ShowTransferred(usize),
     /// The selected folders, or the current one when none is selected, each in a window of its own.
     OpenInNewWindow,
+    /// Another window on this folder, run by root.
+    OpenAsRoot(PathBuf),
     SearchOpen,
     SearchClose,
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
@@ -508,6 +510,9 @@ pub struct MenuState {
     pub scripts: crate::script_menu::ScriptTree,
     /// Applications offered by the `OpenWithApp` entries, by index.
     pub apps: Vec<crate::default_app::DesktopApp>,
+    /// The entries [`Group::Copying`] and [`Group::Marking`] hold, those that apply to the selection.
+    pub copying: Vec<Action>,
+    pub marking: Vec<Action>,
     /// The open submenus, as `MenuInput::Open` gave them.
     pub open: Vec<usize>,
     /// The items of an Alt drop the menu asks about.

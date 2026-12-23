@@ -10,6 +10,7 @@ use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
 use zelazo::app::Task;
 
 use crate::{
+    errors::ListingFailure,
     i18n::{tr, trf, trn},
     listing::{self, Sort},
     model::Msg,
@@ -110,7 +111,7 @@ pub struct Tab {
     pub folded: Vec<Box<str>>,
     /// The chunks of a reload the watcher asked for, held back so the shown listing changes once, at the end.
     pub quiet: Option<Vec<FileEntry>>,
-    pub error: Option<String>,
+    pub error: Option<ListingFailure>,
     pub path_text: String,
     pub editing_path: bool,
     /// Folders offered under the location field while it is edited.
@@ -201,6 +202,7 @@ impl Tab {
             tab,
             token,
             result: crate::mock_chaos::gate("listing")
+                .map_err(ListingFailure::from)
                 .and_then(|()| {
                     let hidden = crate::hidden_list::HiddenNames::read(&path);
                     LocalFs::list_streaming(&path, HEAD, |mut chunk| {
@@ -244,7 +246,7 @@ impl Tab {
             return Task::none();
         }
         if crate::mock::outside_sandbox(&path) {
-            self.error = Some(tr("MOCK mode: cannot leave the sandbox").to_owned());
+            self.error = Some(tr("MOCK mode: cannot leave the sandbox").to_owned().into());
             return Task::none();
         }
         // going up to an ancestor selects the folder it was entered through, like Nautilus and Nemo
@@ -461,7 +463,7 @@ impl Tab {
 
     pub fn status(&self) -> String {
         if let Some(error) = &self.error {
-            return error.clone();
+            return error.text.clone();
         }
         if self.loading && self.quiet.is_none() {
             let folder = self.current.display().to_string();

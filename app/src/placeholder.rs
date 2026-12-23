@@ -1,4 +1,4 @@
-//! What a pane shows while it has no rows: a status page with an icon, a title, a line of help and at most one
+//! What a pane shows while it has no rows: a status page with an icon, a title, a line of help and mostly one
 //! button (Nautilus' "Folder is Empty", "No Results Found", "Trash is Empty" pages).
 
 use zelazo::{
@@ -11,6 +11,7 @@ use zelazo::{
 };
 
 use crate::{
+    errors::ListingFailure,
     i18n::{tr, trf, trn},
     icons,
     model::{FileManager, Msg},
@@ -25,7 +26,7 @@ const TEXT_MAX_WIDTH: f32 = 360.0;
 /// Why a pane has no rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum EmptyState {
-    Error(String),
+    Error(ListingFailure),
     Loading,
     /// A search runs and found nothing yet.
     Searching,
@@ -88,13 +89,26 @@ impl FileManager {
         let (icon, title, help, action): (Option<&str>, String, Option<String>, Option<(String, Msg)>) = match state {
             EmptyState::Error(error) => {
                 let mut page = page(cx, &key);
+                page = page.child(icons::themed(format!("{key}-icon"), "folder", ICON_SIZE));
                 page = page.child(heading(&format!("{key}-title"), tr("This folder cannot be shown")));
-                page = page.child(centered_width(error_text(&key, error)));
-                page = page.child(
-                    button(cx, format!("{key}-action"), tr("Try again"))
+                page = page.child(centered_width(error_text(&key, error.text.clone())));
+                let as_root = (error.denied && !self.is_root).then(|| {
+                    button(cx, format!("{key}-root"), tr("Open as root"))
                         .secondary()
-                        .on_press(Msg::Refresh),
-                );
+                        .on_press(Msg::OpenAsRoot(self.tab_at(ti).current.clone()))
+                });
+                let actions = Element::container(format!("{key}-actions"))
+                    .layout(LayoutStyle {
+                        gap: cx.space(Space::Sm),
+                        ..LayoutStyle::default()
+                    })
+                    .child(
+                        button(cx, format!("{key}-action"), tr("Try again"))
+                            .secondary()
+                            .on_press(Msg::Refresh),
+                    )
+                    .with_children(as_root);
+                page = page.child(actions);
                 return Some(fill(boxed(&key, page)));
             }
             EmptyState::Loading => (None, tr("Loading...").to_owned(), None, None),

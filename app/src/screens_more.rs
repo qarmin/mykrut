@@ -10,9 +10,10 @@ use crate::{
     bulk::{BulkMode, BulkMsg, TextCase},
     columns::Column,
     folder_pick::PickMsg,
+    menu::Group,
     model::{FileManager, Msg},
     props_tabs::{PropsMsg, PropsPage},
-    screens::{Preview, Screen, WAIT, id, with_selection},
+    screens::{Preview, Screen, WAIT, id, open_submenu, with_selection},
     side_tree::TreeMsg,
 };
 
@@ -406,14 +407,7 @@ pub const MORE: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &[]);
             h.send(Msg::OpenMenu(320.0, 180.0, None));
-            let Some(group) = h.app().menu.as_ref().and_then(|menu| {
-                menu.actions
-                    .iter()
-                    .position(|a| *a == crate::menu::Action::Group(crate::menu::Group::SortBy))
-            }) else {
-                return;
-            };
-            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![group])));
+            open_submenu(h, Group::SortBy, &[]);
         },
     },
     Screen {
@@ -425,16 +419,17 @@ pub const MORE: &[Screen] = &[
                 return;
             };
             h.send(Msg::OpenMenu(320.0, 120.0, Some(row)));
-            let group = crate::menu::Action::Group(crate::menu::Group::OpenWith);
-            let Some(at) = h
-                .app()
-                .menu
-                .as_ref()
-                .and_then(|m| m.actions.iter().position(|a| *a == group))
-            else {
-                return;
-            };
-            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at])));
+            open_submenu(h, Group::OpenWith, &[]);
+        },
+    },
+    Screen {
+        id: id::COPY_SUBMENU,
+        about: "the menu of two selected files with its Copy or move submenu open",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "todo.md"]);
+            let row = h.app().tab().entries().position(|e| e.name() == "notes.txt");
+            h.send(Msg::OpenMenu(320.0, 120.0, row));
+            open_submenu(h, Group::Copying, &[]);
         },
     },
     Screen {
@@ -450,16 +445,7 @@ pub const MORE: &[Screen] = &[
                 return;
             };
             h.send(Msg::OpenMenu(320.0, 120.0, Some(row)));
-            let group = crate::menu::Action::Group(crate::menu::Group::Scripts);
-            let Some(at) = h
-                .app()
-                .menu
-                .as_ref()
-                .and_then(|m| m.actions.iter().position(|a| *a == group))
-            else {
-                return;
-            };
-            h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![at, 0])));
+            open_submenu(h, Group::Scripts, &[0]);
         },
     },
     Screen {

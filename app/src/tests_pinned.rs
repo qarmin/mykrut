@@ -1,5 +1,7 @@
 use std::fs;
 
+use zelazo::widgets::MenuInput;
+
 use crate::{
     menu::Action,
     model::Msg,
@@ -13,15 +15,15 @@ fn names(h: &H) -> Vec<String> {
     h.app().tab().entries().map(|e| e.name().to_owned()).collect()
 }
 
-fn menu_of(h: &mut H, row: usize) -> Vec<Action> {
+fn pin_entry(h: &mut H, row: usize) -> Option<Vec<usize>> {
     h.context_click(format!("t0-row-{row}").as_str()).unwrap();
     h.settle();
-    h.app().menu.as_ref().unwrap().actions.clone()
+    h.app().menu.as_ref().unwrap().path_to(Action::Pin)
 }
 
 fn pick_pin(h: &mut H, row: usize) {
-    let at = menu_of(h, row).iter().position(|a| *a == Action::Pin).unwrap();
-    h.send(Msg::MenuPick(at));
+    let path = pin_entry(h, row).unwrap();
+    h.send(Msg::Menu(MenuInput::Pick(path)));
     h.settle();
 }
 
@@ -75,6 +77,6 @@ fn a_collection_keeps_its_own_order_and_offers_no_pin() {
         app.tab().search.as_ref().is_some_and(|s| !s.searching)
     });
     assert_eq!(names(&h), ["sub", "a.txt", "b.txt"]);
-    assert!(!menu_of(&mut h, 0).contains(&Action::Pin));
+    assert_eq!(pin_entry(&mut h, 0), None);
     let _ = fs::remove_dir_all(&dir);
 }

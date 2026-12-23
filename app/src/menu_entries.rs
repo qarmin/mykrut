@@ -123,12 +123,43 @@ pub enum Group {
     NewDocument,
     /// The colors a folder can get (Nemo on Linux Mint), then a picture (Nemo and Nautilus, in Properties).
     FolderIcon,
+    /// Copy to, Move to and the other ways to have the selection somewhere else: rarer than Copy and Cut.
+    Copying,
+    /// Star, Pin and Add to bookmarks.
+    Marking,
     Scripts,
     /// A subfolder of the scripts folder: the folder at this index of `MenuState::scripts.folders`.
     ScriptFolder(u8),
 }
 
 impl Group {
+    const fn members(self) -> &'static [Action] {
+        match self {
+            Self::Copying => &[
+                Action::CopyTo,
+                Action::MoveTo,
+                Action::MakeLink,
+                Action::Duplicate,
+                Action::CopyPath,
+            ],
+            Self::Marking => &[Action::Star, Action::Pin, Action::AddBookmark],
+            _ => &[],
+        }
+    }
+
+    /// Takes the members of this group out of `actions` and puts the group in place of the first one; what the group
+    /// holds then. A single member stays where it is: a submenu with one entry only costs a click.
+    pub fn fold(self, actions: &mut Vec<Action>) -> Vec<Action> {
+        let is_member = |action: &Action| self.members().contains(action);
+        let held: Vec<Action> = actions.iter().copied().filter(is_member).collect();
+        let Some(first) = actions.iter().position(is_member).filter(|_| held.len() > 1) else {
+            return Vec::new();
+        };
+        actions.retain(|action| !is_member(action));
+        actions.insert(first, Action::Group(self));
+        held
+    }
+
     pub fn children(self, menu: &MenuState) -> Vec<Action> {
         match self {
             Self::OpenWith => (0..menu.apps.len())
@@ -142,6 +173,8 @@ impl Group {
                 .map(Action::Paint)
                 .chain([Action::FolderPicture])
                 .collect(),
+            Self::Copying => menu.copying.clone(),
+            Self::Marking => menu.marking.clone(),
             Self::NewDocument => (0..menu.templates.len())
                 .map(|i| Action::NewFromTemplate(i as u8))
                 .collect(),
@@ -170,6 +203,8 @@ impl Group {
             Self::SortBy => tr("Sort by").to_owned(),
             Self::NewDocument => tr("New document").to_owned(),
             Self::FolderIcon => tr("Folder icon").to_owned(),
+            Self::Copying => tr("Copy or move").to_owned(),
+            Self::Marking => tr("Star or pin").to_owned(),
             Self::Scripts => tr("Scripts").to_owned(),
             Self::ScriptFolder(index) => menu
                 .scripts
@@ -221,8 +256,11 @@ impl Action {
             )),
             Self::OtherApplication => MenuItem::new(tr("Other application...")).divided(),
             Self::OpenScriptsFolder => MenuItem::new(tr("Open scripts folder")).divided(),
-            Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
-            Self::Trash => MenuItem::new(tr("Move to trash")).shortcut("Del").destructive(),
+            Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2").divided(),
+            Self::Trash => MenuItem::new(tr("Move to trash"))
+                .shortcut("Del")
+                .divided()
+                .destructive(),
             Self::Copy => MenuItem::new(tr("Copy")).shortcut("Ctrl+C").divided(),
             Self::Cut => MenuItem::new(tr("Cut")).shortcut("Ctrl+X"),
             Self::CopyTo => MenuItem::new(tr("Copy to...")),
@@ -231,7 +269,7 @@ impl Action {
             Self::PasteLinks => MenuItem::new(tr("Paste as link")).disabled(!can_paste_links),
             Self::PasteInto => MenuItem::new(tr("Paste into folder")).disabled(!can_paste),
             Self::NewFolder => MenuItem::new(tr("New folder")).divided().shortcut("Ctrl+Shift+N"),
-            Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")).divided(),
+            Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")),
             Self::NewFile => MenuItem::new(tr("New file")).shortcut("Ctrl+N"),
             Self::Refresh => MenuItem::new(tr("Refresh")),
             Self::Properties => MenuItem::new(tr("Properties")).shortcut("Ctrl+I").divided(),
@@ -325,7 +363,12 @@ impl Action {
                 let item = MenuItem::new(group.label(menu)).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),
-                    Group::NewDocument | Group::OpenWith | Group::FolderIcon | Group::ScriptFolder(_) => item,
+                    Group::NewDocument
+                    | Group::OpenWith
+                    | Group::FolderIcon
+                    | Group::Copying
+                    | Group::Marking
+                    | Group::ScriptFolder(_) => item,
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
@@ -338,7 +381,10 @@ impl Action {
                 .get(usize::from(steps).saturating_sub(1))
                 .map_or_else(|| MenuItem::new(String::new()), |name| MenuItem::new(name.clone())),
             Self::Drop(pick) => pick.item(),
-            Self::BulkRename => MenuItem::new(tr("Bulk rename...")).disabled(single).shortcut("F6"),
+            Self::BulkRename => MenuItem::new(tr("Bulk rename..."))
+                .disabled(single)
+                .shortcut("F6")
+                .divided(),
         }
     }
 }
@@ -358,28 +404,28 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             OpenWith,
             NewTab,
             NewWindow,
+            OpenInTerminal,
+            Copy,
+            Cut,
+            Paste,
+            PasteInto,
+            CopyTo,
+            MoveTo,
+            MakeLink,
+            Duplicate,
+            CopyPath,
             Rename,
             BulkRename,
+            NewFolderWith,
             Extract,
             ExtractTo,
             Compress,
-            Trash,
-            DeletePermanently,
-            Copy,
-            Cut,
-            CopyTo,
-            MoveTo,
-            CopyPath,
-            MakeLink,
-            Duplicate,
-            Paste,
-            PasteInto,
-            AddBookmark,
             Star,
             Pin,
+            AddBookmark,
             Action::Group(Group::FolderIcon),
-            NewFolderWith,
-            OpenInTerminal,
+            Trash,
+            DeletePermanently,
             Properties,
         ]
     } else if in_trash {

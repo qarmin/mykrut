@@ -30,16 +30,8 @@ fn copy_path_puts_the_selected_paths_on_the_text_clipboard() {
     select_row(&mut h, "a.txt", Modifiers::NONE);
     let row = h.app().tab().entries().position(|e| e.name() == "a.txt");
     h.send(Msg::OpenMenu(120.0, 120.0, row));
-    let index = h
-        .app()
-        .menu
-        .as_ref()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|a| *a == Action::CopyPath)
-        .unwrap();
-    h.send(Msg::MenuPick(index));
+    let path = h.app().menu.as_ref().unwrap().path_to(Action::CopyPath).unwrap();
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Pick(path)));
     h.settle();
     assert_eq!(h.clipboard().as_deref(), Some(dir.join("a.txt").to_str().unwrap()));
     fs::remove_dir_all(&dir).unwrap();

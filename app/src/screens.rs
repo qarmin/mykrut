@@ -12,6 +12,7 @@ use zelazo::{
 
 pub use crate::screens_preview::Preview;
 use crate::{
+    menu::{Action, Group},
     model::{FileManager, Msg},
     network::NetworkHost,
     settings_ui::SettingsPage,
@@ -30,6 +31,7 @@ pub mod id {
     pub const DEVICES: &str = "devices";
     pub const CONTEXT_MENU: &str = "context-menu";
     pub const SORT_SUBMENU: &str = "sort-submenu";
+    pub const COPY_SUBMENU: &str = "copy-submenu";
     pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
     pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
     pub const CRUMB_MENU: &str = "crumb-menu";
@@ -142,6 +144,16 @@ pub(crate) const WAIT: Duration = Duration::from_secs(10);
 pub(crate) fn go(h: &mut Harness<FileManager>, path: &Path) {
     h.send(Msg::Go(path.to_path_buf()));
     h.wait_until(WAIT, |app| !app.tab().loading);
+}
+
+/// Opens the submenu of `group` in the open menu, then those at `inner` inside it.
+pub(crate) fn open_submenu(h: &mut Harness<FileManager>, group: Group, inner: &[usize]) {
+    let menu = h.app().menu.as_ref();
+    let Some(at) = menu.and_then(|m| m.actions.iter().position(|a| *a == Action::Group(group))) else {
+        return;
+    };
+    let path = [&[at], inner].concat();
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(path)));
 }
 
 pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
@@ -269,12 +281,13 @@ const BASE: &[Screen] = &[
     },
     Screen {
         id: id::ERROR,
-        about: "a folder that could not be listed",
+        about: "a folder the user may not open, with a button to open it as root",
         build: |h, home| {
             documents(h, home);
-            h.send(Msg::Preview(Preview::Error(
-                "You do not have permission to open this folder".to_owned(),
-            )));
+            h.send(Msg::Preview(Preview::Error(crate::errors::ListingFailure {
+                text: "You do not have permission to open this folder".to_owned(),
+                denied: true,
+            })));
         },
     },
     Screen {

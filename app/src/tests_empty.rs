@@ -97,11 +97,14 @@ fn starred_with_nothing_starred_explains_how_to_star() {
 }
 
 #[test]
-fn a_folder_that_cannot_be_listed_offers_to_try_again() {
+fn a_folder_that_cannot_be_listed_offers_to_try_again_or_as_root() {
     let dir = fixture("empty-error");
     let mut h = harness(&dir);
     h.send(Msg::Preview(crate::screens::Preview::Error(
-        "You do not have permission to open this folder".to_owned(),
+        crate::errors::ListingFailure {
+            text: "You do not have permission to open this folder".to_owned(),
+            denied: true,
+        },
     )));
     h.settle();
     assert!(matches!(h.app().empty_state(0), Some(EmptyState::Error(_))));
@@ -110,6 +113,11 @@ fn a_folder_that_cannot_be_listed_offers_to_try_again() {
         Some("This folder cannot be shown")
     );
     clean(&mut h);
+    if !h.app().is_root {
+        h.click("t0-placeholder-root").unwrap();
+        let opened = crate::spawn::OPENED_AS_ROOT.with(std::cell::RefCell::take);
+        assert_eq!(opened, std::slice::from_ref(&dir));
+    }
     h.click("t0-placeholder-action").unwrap();
     wait_for(&mut h, "listed again", |app| {
         app.tab().len() == 2 && app.tab().error.is_none()
@@ -127,7 +135,8 @@ fn a_folder_that_is_gone_says_so_without_system_call_names() {
     fs::remove_dir_all(dir.join("sub")).unwrap();
     h.send(Msg::Refresh);
     wait_for(&mut h, "the failed listing", |app| app.tab().error.is_some());
-    assert_eq!(h.app().tab().error.as_deref(), Some("This folder no longer exists"));
+    assert_eq!(h.app().tab().status(), "This folder no longer exists");
+    h.rect("t0-placeholder-root").unwrap_err();
     clean(&mut h);
     fs::remove_dir_all(&dir).unwrap();
 }

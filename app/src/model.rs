@@ -370,6 +370,7 @@ impl FileManager {
             Msg::ApplyTheme => {
                 return self.theme_task();
             }
+            Msg::OpenAsRoot(folder) => crate::spawn::open_as_root(&folder),
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab | Msg::OpenInNewWindow => {
                 return self.apply_places(msg);
             }

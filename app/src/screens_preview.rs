@@ -12,7 +12,7 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Preview {
     Loading,
-    Error(String),
+    Error(crate::errors::ListingFailure),
     Transfer(ProgressView),
     Network(Vec<NetworkHost>),
     /// Finished transfers as if they had run.

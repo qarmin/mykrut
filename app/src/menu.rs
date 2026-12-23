@@ -179,6 +179,7 @@ impl FileManager {
         // Inapplicable entries are left out instead of greyed, so the item menu still fits a 700 px window.
         actions.retain(|action| match action {
             Action::Extract | Action::ExtractTo => all_archives,
+            Action::Rename => selected.len() == 1,
             Action::BulkRename => selected.len() > 1,
             Action::Paste if row.is_some() => self.clipboard.is_some(),
             Action::PasteInto => self.clipboard.is_some() && single_folder,
@@ -249,21 +250,21 @@ impl FileManager {
                 (Collection::Starred, None) => actions = vec![Action::SelectAll, Action::InvertSelection],
             }
         }
+        let on_items = row.is_some() && !self.tab().in_trash();
+        let [copying, marking] =
+            [Group::Copying, Group::Marking].map(|group| if on_items { group.fold(&mut actions) } else { Vec::new() });
         self.menu = Some(MenuState {
             at: (x, y),
             actions,
+            copying,
+            marking,
             default_app,
-            side: None,
-            folder: None,
             all_archives,
             templates,
             scripts,
             user_actions,
             apps,
-            open: Vec::new(),
-            dropped: None,
-            key: None,
-            history: Vec::new(),
+            ..MenuState::default()
         });
     }
 
@@ -415,6 +416,21 @@ impl FileManager {
 }
 
 #[cfg(test)]
+impl MenuState {
+    /// Where `action` stands, as `MenuInput::Pick` gives it: in the menu itself or in a submenu.
+    pub fn path_to(&self, action: Action) -> Option<Vec<usize>> {
+        self.actions.iter().enumerate().find_map(|(at, entry)| match entry {
+            entry if *entry == action => Some(vec![at]),
+            Action::Group(group) => {
+                let inside = group.children(self).iter().position(|a| *a == action)?;
+                Some(vec![at, inside])
+            }
+            _ => None,
+        })
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::{Action, Group, ItemContext, MenuState};
     use crate::listing::Sort;
@@ -433,23 +449,14 @@ mod tests {
             color: None,
         };
         let menu = MenuState {
-            at: (0.0, 0.0),
             actions: vec![action],
             default_app: default_app.map(str::to_owned),
-            side: None,
-            folder: None,
-            all_archives: false,
             templates,
             scripts: crate::script_menu::ScriptTree {
                 scripts: vec!["/s/Resize images.sh".into()],
                 folders: Vec::new(),
             },
-            user_actions: Vec::new(),
-            apps: Vec::new(),
-            open: Vec::new(),
-            dropped: None,
-            key: None,
-            history: Vec::new(),
+            ..MenuState::default()
         };
         action.item(&ctx, &menu).label
     }

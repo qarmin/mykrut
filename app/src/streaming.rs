@@ -6,6 +6,7 @@ use zelazo::app::Task;
 
 use crate::{
     devices::Device,
+    errors::ListingFailure,
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, Msg},
 };
@@ -70,7 +71,7 @@ impl FileManager {
         &mut self,
         tab: u64,
         token: u64,
-        result: Result<Arc<Streamed>, String>,
+        result: Result<Arc<Streamed>, ListingFailure>,
         free_space: Option<DiskSpace>,
     ) -> Task<Msg> {
         let shown = self.shown();
@@ -127,7 +128,7 @@ impl FileManager {
                 }
             }
             Err(e) => {
-                warn!(error = %e, "listing failed");
+                warn!(error = %e.text, "listing failed");
                 target.clear_listing();
                 target.error = Some(e);
                 failed_folder = Some(target.current.clone());

@@ -145,6 +145,8 @@ impl Group {
             Self::OpenWith => "open",
             Self::SortBy => "sort",
             Self::NewDocument => "file-new",
+            Self::Copying => "copy-to",
+            Self::Marking => "starred",
             Self::Scripts => "executable",
             Self::FolderIcon | Self::ScriptFolder(_) => FOLDER,
         }

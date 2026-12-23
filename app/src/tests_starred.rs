@@ -1,5 +1,7 @@
 use std::fs;
 
+use zelazo::widgets::MenuInput;
+
 use crate::{
     menu::Action,
     model::Msg,
@@ -16,9 +18,8 @@ fn row_of(h: &H, name: &str) -> usize {
 fn pick(h: &mut H, row: usize, action: Action) {
     h.context_click(format!("t0-row-{row}").as_str()).unwrap();
     h.settle();
-    let actions = h.app().menu.as_ref().unwrap().actions.clone();
-    let at = actions.iter().position(|a| *a == action).unwrap();
-    h.send(Msg::MenuPick(at));
+    let path = h.app().menu.as_ref().unwrap().path_to(action).unwrap();
+    h.send(Msg::Menu(MenuInput::Pick(path)));
     h.settle();
 }
 

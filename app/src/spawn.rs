@@ -76,8 +76,20 @@ fn sanitize_exe(exe: PathBuf) -> PathBuf {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// What `open_as_root` would have opened.
+    pub static OPENED_AS_ROOT: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(test)]
+pub fn open_as_root(dir: &Path) {
+    OPENED_AS_ROOT.with(|opened| opened.borrow_mut().push(dir.to_path_buf()));
+}
+
 /// Starts this program again as root through polkit, on `dir`; pkexec drops most of the environment, so the variables
 /// the display connection needs are passed through `env`.
+#[cfg(not(test))]
 pub fn open_as_root(dir: &Path) {
     if refuse_in_mock("starting a root instance") {
         return;

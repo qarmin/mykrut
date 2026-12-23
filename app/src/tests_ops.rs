@@ -414,16 +414,8 @@ fn listing_reports_symlinks_and_sniffs_extensionless_files() {
 pub(crate) fn pick(h: &mut Harness<FileManager>, row: usize, action: crate::menu::Action) {
     h.send(Msg::OpenMenu(100.0, 100.0, Some(row)));
     h.settle();
-    let index = h
-        .app()
-        .menu
-        .as_ref()
-        .unwrap()
-        .actions
-        .iter()
-        .position(|a| *a == action)
-        .unwrap();
-    h.send(Msg::MenuPick(index));
+    let path = h.app().menu.as_ref().unwrap().path_to(action).unwrap();
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Pick(path)));
     h.settle();
 }
 

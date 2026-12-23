@@ -59,15 +59,33 @@ pub fn io_at(path: &Path, e: &Error) -> String {
 }
 
 /// Why a folder cannot be shown.
-pub fn listing(e: &LocalFsError) -> String {
-    match e {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListingFailure {
+    pub text: String,
+    /// The user may not read the folder, but root may.
+    pub denied: bool,
+}
+
+impl From<String> for ListingFailure {
+    fn from(text: String) -> Self {
+        Self { text, denied: false }
+    }
+}
+
+pub fn listing(e: &LocalFsError) -> ListingFailure {
+    let denied = matches!(
+        e,
+        LocalFsError::ReadDir { source, .. } | LocalFsError::Io(source) if source.kind() == ErrorKind::PermissionDenied
+    );
+    let text = match e {
         LocalFsError::ReadDir { source, .. } | LocalFsError::Io(source) => match source.kind() {
             ErrorKind::PermissionDenied => tr("You do not have permission to open this folder").to_owned(),
             ErrorKind::NotFound => tr("This folder no longer exists").to_owned(),
             _ => io(source),
         },
         LocalFsError::NotLocal(_) => e.to_string(),
-    }
+    };
+    ListingFailure { text, denied }
 }
 
 /// Why a file operation failed, without the path it failed at.

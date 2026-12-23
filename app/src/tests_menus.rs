@@ -348,3 +348,45 @@ fn the_help_menu_shows_the_shortcuts_and_the_about_dialog() {
     assert!(h.app().settings_open, "Ctrl+? as in Nautilus");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn rare_ways_to_copy_and_marks_are_in_submenus_which_hold_only_what_applies() {
+    use crate::menu::Group;
+    let dir = crate::tests::fixture("menu-groups");
+    let mut h = crate::tests::harness(&dir);
+    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    h.send(Msg::OpenMenu(300.0, 100.0, Some(row)));
+    h.settle();
+    let menu = h.app().menu.clone().unwrap();
+    assert!(menu.actions.contains(&Action::Rename) && !menu.actions.contains(&Action::Duplicate));
+    assert_eq!(menu.marking, [Action::Star, Action::Pin, Action::AddBookmark]);
+    let path = menu.path_to(Action::Duplicate).unwrap();
+    let [group, inside] = path.as_slice() else {
+        panic!("{path:?} is not in a submenu");
+    };
+    h.click(format!("context-menu-item-{group}").as_str()).unwrap();
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(format!("context-menu-item-{group}-{inside}").as_str()).unwrap();
+    crate::tests::wait_for(&mut h, "the duplicate", |app| app.tab().entries().count() == 3);
+
+    h.send(Msg::SelectAll);
+    h.send(Msg::OpenMenu(300.0, 100.0, Some(row)));
+    assert!(
+        !h.app().menu.as_ref().unwrap().actions.contains(&Action::Rename),
+        "several items are renamed in bulk"
+    );
+    h.send(Msg::Star(true));
+    h.send(Msg::ShowStarred);
+    crate::tests::wait_for(&mut h, "the starred files", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching)
+    });
+    h.send(Msg::OpenMenu(300.0, 100.0, Some(0)));
+    let menu = h.app().menu.as_ref().unwrap();
+    assert!(!menu.copying.contains(&Action::Duplicate), "a collection is no folder");
+    assert!(
+        menu.actions.contains(&Action::Star) && !menu.actions.contains(&Action::Group(Group::Marking)),
+        "a single mark needs no submenu"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
