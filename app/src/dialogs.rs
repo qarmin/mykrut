@@ -106,6 +106,7 @@ impl FileManager {
 
 impl FileManager {
     fn confirm_view(cx: &ViewCx, title: &str, text: String, ok: &str, danger: bool) -> Element<Msg> {
+        cx.focus_on_show(if danger { "dialog-cancel" } else { "dialog-ok" });
         let ok_button = button(cx, "dialog-ok", ok.to_owned());
         let ok_button = if danger {
             ok_button.danger()
@@ -236,6 +237,7 @@ impl FileManager {
             }
             _ => (tr("Name"), tr("Rename")),
         };
+        cx.focus_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, label, self.dialog_text.clone())
             .build()
             .with_menu()
@@ -271,6 +273,8 @@ impl FileManager {
     }
 
     fn edit_server_view(&self, cx: &ViewCx, uri: &str) -> Element<Msg> {
+        cx.focus_on_show(NAME_FIELD);
+        cx.select_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
             .with_menu()

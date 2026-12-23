@@ -37,7 +37,7 @@ impl FileManager {
                     .iter()
                     .find(|e| e.path == key)
                     .map_or_else(String::new, |e| e.name.clone());
-                self.start_dialog(Dialog::RenameBookmark(path), name);
+                return self.start_name_dialog(Dialog::RenameBookmark(path), name, true);
             }
             Action::MoveBookmarkUp | Action::MoveBookmarkDown
                 if self.bookmarks.move_by_one(&key, action == Action::MoveBookmarkUp) =>

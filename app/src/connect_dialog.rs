@@ -89,6 +89,8 @@ impl FileManager {
                 pick.on_press(Msg::DialogInput(p.applied_to(&self.dialog_text)))
             }),
         );
+        cx.focus_on_show(NAME_FIELD);
+        cx.caret_to_end_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, tr("Address"), self.dialog_text.clone())
             .placeholder(Protocol::Sftp.example())
             .build()

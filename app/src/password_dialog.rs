@@ -53,6 +53,7 @@ impl PasswordKind {
 impl FileManager {
     /// `name` is the archive, the disk or the server the password is for.
     pub(crate) fn password_dialog(&self, cx: &ViewCx, name: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
+        cx.focus_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, tr("Password"), self.dialog_text.clone())
             .masked(!self.password_shown)
             .placeholder(tr("Password"))

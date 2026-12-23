@@ -115,6 +115,7 @@ impl FileManager {
             "\"{name}\" is an executable text file. Run it, or show its contents?",
             &[("name", &name)],
         );
+        cx.focus_on_show("script-open");
         let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",

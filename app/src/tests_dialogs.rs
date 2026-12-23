@@ -1,12 +1,18 @@
 //! Dialogs stay inside the window with their title and buttons in sight, however low it is.
 
-use zelazo::{ir::Role, layout::Rect, test::Harness};
+use zelazo::{
+    app::{Key, Modifiers},
+    ir::Role,
+    layout::Rect,
+    test::Harness,
+};
 
 use crate::{
+    dialogs::NAME_FIELD,
     model::{FileManager, Msg},
     screens,
     settings_ui::SettingsPage,
-    tests::harness,
+    tests::{fixture, harness, wait_for},
     tests_screens::sandbox,
 };
 
@@ -105,4 +111,51 @@ fn the_settings_keep_their_size_on_every_page() {
     }
     let _ = std::fs::remove_dir_all(&root);
     assert!(cards.windows(2).all(|pair| pair[0] == pair[1]), "{cards:?}");
+}
+
+#[test]
+fn a_dialog_that_asks_for_text_can_be_typed_into_at_once() {
+    let (root, home) = sandbox("dialogs-focus");
+    let mut problems = Vec::new();
+    let mut seen = 0;
+    for screen in screens::all().filter(|screen| screen.id != crate::screens_edit::id::FIELD_MENU) {
+        let mut h = harness(&home);
+        screen.show(&mut h, &home);
+        let nodes = h.tree().unwrap().nodes;
+        if !nodes.iter().any(|node| node.key.as_str() == NAME_FIELD) {
+            continue;
+        }
+        seen += 1;
+        let focused = nodes.iter().find(|node| node.focused).map(|node| node.key.as_str());
+        if focused != Some(NAME_FIELD) {
+            problems.push(format!("{}: {focused:?}", screen.id));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(seen > 8, "only {seen} dialogs");
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn enter_never_deletes_what_the_dialog_only_asks_about() {
+    let dir = fixture("dialogs-enter");
+    let mut h = harness(&dir);
+    h.key(Key::Down).unwrap();
+    let path = h.app().tab().selected_paths()[0].clone();
+    h.press_key(Key::Delete, Modifiers::SHIFT).unwrap();
+    h.settle();
+    assert!(h.app().dialog.is_some());
+    h.key(Key::Enter).unwrap();
+    h.settle();
+    assert_eq!(h.app().dialog, None, "Enter is Cancel");
+    assert!(path.exists());
+
+    h.press_key(Key::Delete, Modifiers::SHIFT).unwrap();
+    h.settle();
+    h.key(Key::Tab).unwrap();
+    h.key(Key::Enter).unwrap();
+    wait_for(&mut h, "Tab goes on to Delete", |app| {
+        app.dialog.is_none() && app.deleting.is_none() && !path.exists()
+    });
+    let _ = std::fs::remove_dir_all(&dir);
 }
