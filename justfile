@@ -1,6 +1,10 @@
 
 BIN_NAME := "mykrut"
-default: run
+
+# the recipes; the application itself starts only when asked for (run, run-mock)
+[private]
+default:
+    @just --list --unsorted
 
 # fmt + clippy --fix + fmt (nightly fmt for import grouping)
 [group('fix')]

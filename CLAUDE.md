@@ -27,6 +27,9 @@ Linux file manager in Rust on the zelazo GUI framework with imagia for all image
 
 ## Rules
 
+- A change of the layout (bars, sidebar, window frame) keeps `app/src/tests_layout.rs` true: the status bar is the lowest thing in the window, and folders, tabs and sidebar modes move nothing around the files. Faults of the real window do not show in the harness, so run `just real-window` (mock mode in its own Xvfb and weston, needs no display) after touching `view.rs`, `window_state.rs` or the frame.
+- `just perf` walks through the application in release mode and times every step; run it before and after a change meant to be faster (`--baseline DIR`), numbers go to `docs/results/PERFORMANCE.md`.
+- A new interactive element also gets a step in one of `app/films/*.toml` (`docs/FILMS.md`); check a script with `just film NAME --film-check` and look at frames from `--film-frames`. Films stay in `tmp/films/`.
 - After every change run `just lint` (clippy with warnings as errors); run `cargo test -p mykrut` when behavior changed; cross builds, window tests and the long ignored explorer only when asked.
 - Run and try the application with `just run-mock`, never the real one, unless the task is about real devices or the real trash. `just run` is the real service.
 - A new UI state gets a registry id (`screens.rs`), a harness test and a pass of the explorer; look at its PNG (`just shot ID`, then read `tmp/screens/ID.png`).
