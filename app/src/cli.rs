@@ -229,11 +229,12 @@ pub fn run() -> Result<()> {
             };
             let inbox = app.inbox.clone();
             let shared = app.thumbs.shared.clone();
-            let window = common.size.unwrap_or(app.saved_window);
+            let window = common.size.unwrap_or((app.saved_window.width, app.saved_window.height));
             let options = WindowOptions {
                 title: title.to_owned(),
-                maximized: common.size.is_none() && app.saved_maximized,
-                maximized_report: Some(app.window_maximized.clone()),
+                maximized: common.size.is_none() && app.saved_window.maximized,
+                // a window opened for a folder would cover the one it was opened from
+                position: app.saved_window.position.filter(|_| show.is_empty()),
                 control,
                 debug_overlay,
                 own_decorations: true,
@@ -253,7 +254,7 @@ pub fn run() -> Result<()> {
                 });
                 harness.runtime_mut().send(Msg::StartShowService);
                 harness.runtime_mut().send(Msg::DevicesTick);
-                harness.runtime_mut().send(Msg::WindowSizeTick);
+                harness.runtime_mut().send(Msg::WindowTick);
                 if saving {
                     harness.runtime_mut().send(Msg::ChooserFocus);
                 }

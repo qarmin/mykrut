@@ -225,18 +225,6 @@ fn a_sidebar_with_more_than_fits_scrolls_to_its_last_entry_in_both_modes() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-/// With the size of the content alone the window would get shorter by its title bar at every start.
-#[test]
-fn the_saved_window_size_includes_the_title_bar() {
-    let (root, home) = sandbox("layout-size");
-    let mut h = harness(&home);
-    place(&mut h, (1200, 800, 1.0), OWN_FRAME);
-    h.rect(STATUS_BAR).unwrap();
-    h.send(Msg::WindowSizeTick);
-    assert_eq!(h.app().saved_window, (1200, 800));
-    std::fs::remove_dir_all(&root).unwrap();
-}
-
 /// Only over the files something is added, as in the trash of Nemo.
 #[test]
 fn folders_with_a_bar_of_their_own_move_nothing_around_the_files() {

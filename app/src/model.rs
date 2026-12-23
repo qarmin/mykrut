@@ -125,7 +125,7 @@ impl FileManager {
                 return self.tab_mut().load();
             }
             Msg::Preview(preview) => self.preview(preview),
-            Msg::WindowSizeTick => return self.window_tick(),
+            Msg::WindowTick => return self.window_tick(),
             Msg::Listed {
                 tab,
                 token,

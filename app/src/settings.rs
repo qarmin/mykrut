@@ -90,6 +90,9 @@ pub struct PersistedSettings {
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
     #[serde(default)]
     pub window_maximized: bool,
+    /// The top left of the window on the desktop; missing on Wayland, which does not tell it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_position: Option<(i32, i32)>,
     /// The sidebar shows the folder tree instead of the places.
     #[serde(default)]
     pub sidebar_tree: bool,
@@ -230,6 +233,7 @@ impl Default for PersistedSettings {
             thumbnail_limit: 0,
             window_size: default_window_size(),
             window_maximized: false,
+            window_position: None,
             sidebar_width: default_sidebar_width(),
             sidebar_tree: false,
             split_ratio: default_split_ratio(),

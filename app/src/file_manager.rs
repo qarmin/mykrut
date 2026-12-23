@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use mykrut_core::disk_space::DiskSpace;
-use zelazo::app::Inbox;
+use zelazo::app::{Inbox, WindowPlacement};
 
 use crate::{
     listing::Sort,
@@ -160,11 +160,9 @@ pub struct FileManager {
     /// The trash holds something: the sidebar shows the full trash icon.
     pub trash_full: bool,
     pub text_menu: zelazo::widgets::TextMenuState,
-    pub window_seen: crate::window_size::Seen,
-    pub saved_window: (u32, u32),
-    /// Kept up to date by the window; saved with the size by the window timer.
-    pub window_maximized: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    pub saved_maximized: bool,
+    pub window_seen: crate::window_state::Seen,
+    /// Where the last window was closed.
+    pub saved_window: WindowPlacement,
     pub open_with: Option<crate::openwith::OpenWith>,
     pub folder_pick: Option<crate::folder_pick::FolderPick>,
     /// Where the last "Copy to..." or "Move to..." went; the next one starts there.

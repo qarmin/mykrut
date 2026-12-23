@@ -406,20 +406,6 @@ fn a_long_path_keeps_its_end_and_jumps_through_the_ellipsis() {
 }
 
 #[test]
-fn the_window_size_is_noticed_and_saved_by_a_timer() {
-    let dir = fixture("window-size");
-    let mut h = harness(&dir);
-    assert_ne!(h.app().saved_window, (900, 600));
-    h.rect("toolbar").unwrap();
-    h.send(Msg::SelectAll);
-    h.rect("toolbar").unwrap();
-    h.send(Msg::WindowSizeTick);
-    h.settle();
-    assert_eq!(h.app().saved_window, (900, 600));
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
     let dir = fixture("connect");
     let mut h = harness(&dir);
@@ -526,23 +512,5 @@ fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     h.settle();
     assert!(h.app().servers.entries.is_empty());
     assert_eq!(h.app().dialog, None);
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn a_maximized_window_is_saved_as_a_flag_and_keeps_the_size_it_returns_to() {
-    let dir = fixture("window-maximized");
-    let mut h = harness(&dir);
-    h.rect("toolbar").unwrap();
-    h.send(Msg::WindowSizeTick);
-    h.settle();
-    let normal = h.app().saved_window;
-    h.app()
-        .window_maximized
-        .store(true, std::sync::atomic::Ordering::Relaxed);
-    h.send(Msg::WindowSizeTick);
-    h.settle();
-    assert!(h.app().saved_maximized);
-    assert_eq!(h.app().saved_window, normal);
     fs::remove_dir_all(&dir).unwrap();
 }

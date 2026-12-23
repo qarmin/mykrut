@@ -2,7 +2,10 @@
 
 use std::path::PathBuf;
 
-use zelazo::{app::Inbox, raster::SharedAssets};
+use zelazo::{
+    app::{Inbox, WindowPlacement},
+    raster::SharedAssets,
+};
 
 use crate::{
     listing::Sort,
@@ -150,10 +153,13 @@ impl FileManager {
             awaits_request: false,
             trash_full: crate::places::trash_has_items(),
             text_menu: zelazo::widgets::TextMenuState::default(),
-            window_seen: crate::window_size::Seen::default(),
-            saved_window: persisted.window_size,
-            window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),
-            saved_maximized: persisted.window_maximized,
+            window_seen: crate::window_state::Seen::default(),
+            saved_window: WindowPlacement {
+                width: persisted.window_size.0,
+                height: persisted.window_size.1,
+                position: persisted.window_position,
+                maximized: persisted.window_maximized,
+            },
             open_with: None,
             folder_pick: None,
             pick_last_dir: None,

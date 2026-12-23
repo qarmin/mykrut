@@ -19,7 +19,7 @@ fn an_idle_window_does_not_build_its_view() {
     let mut seen = None;
     let mut h = harness_with(&dir, |app| seen = Some(app.window_seen.clone()));
     let seen = seen.unwrap();
-    h.send(Msg::WindowSizeTick);
+    h.send(Msg::WindowTick);
     h.settle();
     h.frame().unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());

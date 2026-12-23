@@ -1,5 +1,5 @@
 use zelazo::{
-    app::{App, Element, Key, Space, Task, ViewCx},
+    app::{App, Element, Key, Space, Task, ViewCx, WindowPlacement},
     ir::{Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
     widgets::{Split, separator, split_view},
 };
@@ -57,6 +57,10 @@ impl App for FileManager {
         }
         self.window_title.clone_from(&title);
         Task::batch([task, Task::set_title(title)])
+    }
+
+    fn on_close(&mut self, window: Option<WindowPlacement>) {
+        self.save_window(window);
     }
 
     fn window_focused(&self, focused: bool) -> Option<Msg> {
