@@ -301,6 +301,7 @@ pub enum Msg {
     TogglePreview,
     StepPreview(bool),
     ClosePreview,
+    OpenPreviewed,
     PreviewLoaded(PathBuf, crate::preview::Body),
     DropFiles(Vec<PathBuf>),
     Undo,

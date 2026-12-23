@@ -12,6 +12,7 @@ const SINGLE: &[&str] = &[
 const EXTRACTING_SUFFIX: &str = ".extracting";
 /// The name of an archive of several items that share no name start.
 const DEFAULT_ARCHIVE: &str = "Archive";
+const TAR: &[&str] = &[".tar", ".tgz", ".tbz2", ".txz", ".tzst"];
 const DOUBLE: &[&str] = &[".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
 
 pub fn is_archive_path(path: &Path) -> bool {
@@ -40,6 +41,14 @@ pub fn is_archive_entry(e: &FileEntry) -> bool {
     !e.is_dir() && (is_archive_path(&e.path) || e.mime.is_some_and(is_archive_mime))
 }
 
+/// The archives `tar` handles, compressed ones too.
+pub fn is_tar(archive: &Path) -> bool {
+    let name = archive
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().to_lowercase());
+    DOUBLE.iter().chain(TAR).any(|e| name.ends_with(e))
+}
+
 fn stem_of(path: &Path) -> String {
     let name = path
         .file_name()
@@ -53,7 +62,7 @@ fn stem_of(path: &Path) -> String {
     name
 }
 
-fn seven_zip() -> &'static str {
+pub fn seven_zip() -> &'static str {
     if Command::new("7z").arg("--help").output().is_ok() {
         "7z"
     } else {
@@ -111,11 +120,8 @@ pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, Extrac
 pub fn extract_into(archive: &Path, parent: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
     let target = unique_destination(parent, stem_of(archive));
     std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(e.to_string()))?;
-    let name = archive
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().to_lowercase());
     let mut c;
-    if DOUBLE.iter().any(|e| name.ends_with(e)) || name.ends_with(".tgz") || name.ends_with(".tar") {
+    if is_tar(archive) {
         c = Command::new("tar");
         c.arg("-xf").arg(archive).arg("-C").arg(&target);
     } else {

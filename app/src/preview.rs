@@ -1,19 +1,16 @@
-//! Quick preview (Space): a large image or the head of a text file in a dialog.
+//! Quick preview (Space): what `preview_view.rs` shows of a file or a folder, read on a worker.
 
 use std::{
     io::Read,
     path::{Path, PathBuf},
 };
 
-use zelazo::{
-    app::{Element, Key, Task, ViewCx},
-    ir::{Dimension, LayoutStyle, Size},
-    raster::SharedAssets,
-    scene::Rgba8Image,
-    widgets::{button, dialog_with_width, label, muted},
-};
+use mykrut_core::{ThumbSize, display_thumbnail, icon_for_entry, media_meta::probe};
+use zelazo::{app::Task, raster::SharedAssets, scene::Rgba8Image};
 
 use crate::{
+    contents::Contents,
+    format_util::{human_mtime, kind_text, size_with_bytes},
     i18n::tr,
     model::{FileManager, Msg},
     thumbs::Ready,
@@ -22,15 +19,37 @@ use crate::{
 const ASSET: &str = "preview:current";
 const IMAGE_PX: u32 = 1280;
 const PDF_SCALE: f32 = 1.6;
-const SHOWN_PX: (f32, f32) = (680.0, 440.0);
-const TEXT_BYTES: usize = 8 * 1024;
-const TEXT_LINES: usize = 24;
+const TEXT_BYTES: usize = 64 * 1024;
+const TEXT_LINES: usize = 500;
+const COVER_PX: u32 = 256;
+const APP_NAME: &str = "mykrut";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Body {
     Image(Ready),
     Text(String),
-    Unsupported,
+    Contents(Contents),
+    Facts(Facts),
+}
+
+/// What is said about a file that has no picture and is no text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Facts {
+    pub icon: &'static str,
+    /// The cover of a song.
+    pub cover: Option<Ready>,
+    pub rows: Vec<(String, String)>,
+}
+
+/// What to preview, taken from the listing.
+#[derive(Clone, Debug)]
+struct Target {
+    path: PathBuf,
+    mime: Option<&'static str>,
+    dir: bool,
+    archive: bool,
+    show_hidden: bool,
+    facts: Facts,
 }
 
 #[derive(Debug)]
@@ -48,53 +67,99 @@ impl Drop for Preview {
 
 const PDF_MIME: &str = "application/pdf";
 
-fn load(path: &Path, mime: &str, shared: &SharedAssets) -> Body {
+fn shown(shared: &SharedAssets, image: imagia::Image) -> Ready {
+    let (width, height) = (image.width(), image.height());
+    let data = image.into_rgba8();
+    let source = shared.replace(ASSET, Rgba8Image { width, height, data });
+    Ready { source, width, height }
+}
+
+fn picture_of(path: &Path, mime: &str) -> Option<imagia::Image> {
     if mime.starts_with("image/") {
-        let Ok(thumb) = imagia::thumbnail_file(path, IMAGE_PX, IMAGE_PX) else {
-            return Body::Unsupported;
-        };
-        let (width, height) = (thumb.image.width(), thumb.image.height());
-        let data = thumb.image.into_rgba8();
-        let source = shared.replace(ASSET, Rgba8Image { width, height, data });
-        return Body::Image(Ready { source, width, height });
+        return Some(imagia::thumbnail_file(path, IMAGE_PX, IMAGE_PX).ok()?.image);
     }
-    let rendered = match mime {
-        PDF_MIME => Some(mykrut_core::thumbnails::render_pdf_page(path, PDF_SCALE)),
-        _ if mime.starts_with("video/") => Some(mykrut_core::thumbnails::video_frame(path, IMAGE_PX)),
-        _ => None,
-    };
-    if let Some(rendered) = rendered {
-        let Ok(image) = rendered else {
-            return Body::Unsupported;
-        };
-        let (width, height) = (image.width(), image.height());
-        let source = shared.replace(
-            ASSET,
-            Rgba8Image {
-                width,
-                height,
-                data: image.into_rgba8(),
-            },
-        );
-        return Body::Image(Ready { source, width, height });
+    if mime == PDF_MIME {
+        return mykrut_core::thumbnails::render_pdf_page(path, PDF_SCALE).ok();
     }
+    if mime.starts_with("video/") {
+        return mykrut_core::thumbnails::video_frame(path, IMAGE_PX).ok();
+    }
+    None
+}
+
+fn text_of(path: &Path) -> Option<String> {
     let mut head = Vec::new();
-    let read = std::fs::File::open(path).and_then(|f| f.take(TEXT_BYTES as u64).read_to_end(&mut head));
-    if read.is_err() || head.contains(&0) {
-        return Body::Unsupported;
+    let file = std::fs::File::open(path).ok()?;
+    file.take(TEXT_BYTES as u64).read_to_end(&mut head).ok()?;
+    if head.is_empty() || head.contains(&0) {
+        return None;
     }
     let text = String::from_utf8_lossy(&head);
-    Body::Text(text.lines().take(TEXT_LINES).collect::<Vec<_>>().join("\n"))
+    Some(text.lines().take(TEXT_LINES).collect::<Vec<_>>().join("\n"))
+}
+
+fn load(target: Target, shared: &SharedAssets) -> Body {
+    let Target {
+        path,
+        mime,
+        dir,
+        archive,
+        show_hidden,
+        mut facts,
+    } = target;
+    if dir {
+        return match Contents::of_folder(&path, show_hidden) {
+            Ok(contents) => Body::Contents(contents),
+            Err(_) => Body::Facts(facts),
+        };
+    }
+    if archive && let Some(contents) = Contents::of_archive(&path) {
+        return Body::Contents(contents);
+    }
+    let kind = mime.unwrap_or_default();
+    if let Some(image) = picture_of(&path, kind) {
+        return Body::Image(shown(shared, image));
+    }
+    let audio = kind.starts_with("audio/");
+    if !audio && let Some(text) = text_of(&path) {
+        return Body::Text(text);
+    }
+    facts.rows.extend(probe(&path, mime).rows);
+    if audio {
+        facts.cover = display_thumbnail(&path, ThumbSize::Large, APP_NAME, COVER_PX).map(|image| shown(shared, image));
+    }
+    Body::Facts(facts)
 }
 
 impl FileManager {
-    fn preview_target(&self) -> Option<(PathBuf, String)> {
+    /// The only selected item, else the one under the keyboard cursor.
+    fn preview_row(&self) -> Option<usize> {
         let tab = self.tab();
-        let entry = match tab.selected_entries().as_slice() {
-            [only] => Some(*only),
-            _ => tab.cursor.and_then(|row| tab.entry(row)),
-        }?;
-        (!entry.is_dir()).then(|| (entry.path.clone(), entry.mime.unwrap_or_default().to_owned()))
+        match tab.selected.single() {
+            Some((path, _)) => tab.entries().position(|entry| entry.path == *path),
+            None => tab.cursor,
+        }
+    }
+
+    fn preview_target(&self) -> Option<Target> {
+        let entry = self.tab().entry(self.preview_row()?)?;
+        let mut rows = vec![(tr("Type").to_owned(), kind_text(entry.mime, entry.is_dir()))];
+        if !entry.is_dir() {
+            rows.push((tr("Size").to_owned(), size_with_bytes(entry.size)));
+        }
+        rows.push((tr("Modified").to_owned(), human_mtime(entry.mtime)));
+        Some(Target {
+            path: entry.path.clone(),
+            mime: entry.mime,
+            dir: entry.is_dir(),
+            archive: crate::archive::is_archive_entry(entry),
+            show_hidden: self.show_hidden,
+            facts: Facts {
+                icon: icon_for_entry(entry),
+                cover: None,
+                rows,
+            },
+        })
     }
 
     pub(crate) fn toggle_preview(&mut self) -> Task<Msg> {
@@ -104,19 +169,18 @@ impl FileManager {
         self.open_preview()
     }
 
-    /// Moves the selection to the previous (`back`) or next file and previews it, skipping folders.
+    /// Moves the selection to the previous (`back`) or next file and previews it.
     pub(crate) fn step_preview(&mut self, back: bool) -> Task<Msg> {
         let tab = self.tab();
         let Some(start) = tab.cursor else {
             return Task::none();
         };
-        let is_file = |row: &usize| tab.entry(*row).is_some_and(|e| !e.is_dir());
-        let found = if back {
-            (0..start).rev().find(is_file)
+        let row = if back {
+            start.checked_sub(1)
         } else {
-            (start + 1..tab.len()).find(is_file)
+            Some(start + 1).filter(|row| *row < tab.len())
         };
-        let Some(row) = found else {
+        let Some(row) = row else {
             return Task::none();
         };
         self.tab_mut().select_row_keyboard(row, false);
@@ -125,18 +189,18 @@ impl FileManager {
     }
 
     fn open_preview(&mut self) -> Task<Msg> {
-        let Some((path, mime)) = self.preview_target() else {
+        let Some(target) = self.preview_target() else {
             return Task::none();
         };
         let shared = self.thumbs.shared.clone();
         self.preview = Some(Preview {
-            path: path.clone(),
+            path: target.path.clone(),
             body: None,
             shared: shared.clone(),
         });
         Task::run(move || {
-            let body = load(&path, &mime, &shared);
-            Msg::PreviewLoaded(path, body)
+            let path = target.path.clone();
+            Msg::PreviewLoaded(path, load(target, &shared))
         })
     }
 
@@ -145,6 +209,12 @@ impl FileManager {
             Msg::TogglePreview => return self.toggle_preview(),
             Msg::StepPreview(back) => return self.step_preview(back),
             Msg::ClosePreview => self.preview = None,
+            Msg::OpenPreviewed => {
+                self.preview = None;
+                if let Some(row) = self.preview_row() {
+                    return self.open_entry(row);
+                }
+            }
             Msg::PreviewLoaded(path, body) => {
                 if let Some(p) = self.preview.as_mut().filter(|p| p.path == path) {
                     p.body = Some(body);
@@ -153,45 +223,5 @@ impl FileManager {
             _ => {}
         }
         Task::none()
-    }
-
-    pub(crate) fn preview_dialog(cx: &ViewCx, preview: &Preview) -> Element<Msg> {
-        let name = preview
-            .path
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let body: Element<Msg> = match &preview.body {
-            None => muted("preview-body", tr("Loading...").to_owned()),
-            Some(Body::Unsupported) => muted("preview-body", tr("No preview available").to_owned()),
-            Some(Body::Text(text)) => label("preview-body", text.clone()),
-            Some(Body::Image(ready)) => {
-                let scale = (SHOWN_PX.0 / ready.width as f32)
-                    .min(SHOWN_PX.1 / ready.height as f32)
-                    .min(1.0);
-                Element::image("preview-body", ready.source.clone()).layout(LayoutStyle {
-                    size: Size {
-                        width: Dimension::Px((ready.width as f32 * scale).round().max(1.0)),
-                        height: Dimension::Px((ready.height as f32 * scale).round().max(1.0)),
-                    },
-                    ..LayoutStyle::default()
-                })
-            }
-        };
-        let close = button(cx, "preview-close", tr("Close"))
-            .primary()
-            .on_press(Msg::ClosePreview);
-        let backdrop = dialog_with_width(
-            cx,
-            "preview",
-            &name,
-            720.0,
-            [body, crate::dialogs::footer(cx, "preview-buttons", [close])],
-        );
-        backdrop.on_key(|key, _| match key {
-            Key::Escape | Key::Space => Some(Msg::ClosePreview),
-            Key::Left | Key::Up => Some(Msg::StepPreview(true)),
-            Key::Right | Key::Down => Some(Msg::StepPreview(false)),
-            _ => None,
-        })
     }
 }

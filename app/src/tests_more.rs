@@ -188,7 +188,10 @@ fn space_previews_text_and_images_and_closes_again() {
     h.settle();
     assert!(h.app().preview.is_none(), "escape");
     open_preview(&mut h, "blob.bin");
-    assert_eq!(h.app().preview.as_ref().unwrap().body, Some(Body::Unsupported));
+    h.settle();
+    assert!(matches!(&h.app().preview.as_ref().unwrap().body, Some(Body::Facts(f)) if f.rows.len() == 3));
+    assert_eq!(h.text("preview-fact-1-value").as_deref(), Some("4 bytes"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.send(Msg::ClosePreview);
     open_preview(&mut h, "p.png");
     h.settle();
@@ -219,16 +222,35 @@ fn space_previews_the_first_page_of_a_pdf() {
 }
 
 #[test]
-fn arrows_step_the_preview_over_files_and_skip_folders() {
+fn arrows_step_the_preview_over_folders_and_files() {
     let dir = fixture("preview-step");
     fs::write(dir.join("a.txt"), "alpha").unwrap();
-    fs::create_dir(dir.join("b-dir")).unwrap();
+    fs::remove_dir_all(dir.join("sub")).unwrap();
+    fs::create_dir(dir.join("packed")).unwrap();
+    fs::write(dir.join("packed/inside.txt"), "12345").unwrap();
+    let packed = std::process::Command::new("tar")
+        .args(["-cf", "b.tar", "packed"])
+        .current_dir(&dir)
+        .status()
+        .unwrap();
+    assert!(packed.success());
     fs::write(dir.join("c.txt"), "gamma").unwrap();
     let mut h = harness(&dir);
     open_preview(&mut h, "a.txt");
     h.press_key(zelazo::app::Key::Right, zelazo::app::Modifiers::NONE)
         .unwrap();
-    wait_for(&mut h, "the next file", |a| {
+    wait_for(&mut h, "what the archive holds", |a| {
+        a.preview
+            .as_ref()
+            .is_some_and(|p| p.body.is_some() && p.path.ends_with("b.tar"))
+    });
+    h.settle();
+    assert_eq!(h.text("preview-summary").as_deref(), Some("1 folder, 1 file (5 B)"));
+    assert_eq!(h.text("preview-item-1-name").as_deref(), Some("inside.txt"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(zelazo::app::Key::Right, zelazo::app::Modifiers::NONE)
+        .unwrap();
+    wait_for(&mut h, "the last file", |a| {
         a.preview
             .as_ref()
             .is_some_and(|p| p.body.is_some() && p.path.ends_with("c.txt"))
@@ -241,14 +263,21 @@ fn arrows_step_the_preview_over_files_and_skip_folders() {
     );
     h.press_key(zelazo::app::Key::Left, zelazo::app::Modifiers::NONE)
         .unwrap();
-    wait_for(&mut h, "the previous file", |a| {
+    wait_for(&mut h, "the archive again", |a| {
         a.preview
             .as_ref()
-            .is_some_and(|p| p.body.is_some() && p.path.ends_with("a.txt"))
+            .is_some_and(|p| p.body.is_some() && p.path.ends_with("b.tar"))
     });
     h.press_key(zelazo::app::Key::Space, zelazo::app::Modifiers::NONE)
         .unwrap();
     assert!(h.app().preview.is_none(), "Space closes the preview");
+    open_preview(&mut h, "packed");
+    h.settle();
+    assert_eq!(h.text("preview-summary").as_deref(), Some("1 file (5 B)"));
+    h.click("preview-open").unwrap();
+    h.settle();
+    assert!(h.app().preview.is_none());
+    assert_eq!(h.app().tab().current, dir.join("packed"));
     fs::remove_dir_all(&dir).unwrap();
 }
 
