@@ -138,6 +138,9 @@ pub struct Shown {
     /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`]; an item missing from it is
     /// placed by its own folder (search results).
     pub origins: Option<Arc<HashMap<PathBuf, PathBuf>>>,
+    /// Folder -> how many items it holds, read only when sorting by [`SortKey::Size`]; a folder missing from it counts as
+    /// smaller than an empty one.
+    pub folder_items: Option<Arc<HashMap<PathBuf, u32>>>,
     /// Only the files whose names match are shown (folders always are): the filter of a file chooser.
     pub only: Option<Arc<mykrut_core::NamePattern>>,
 }
@@ -147,6 +150,8 @@ struct Keyed<'a> {
     entry: &'a FileEntry,
     folded: &'a str,
     starred: bool,
+    /// Only for a folder when sorting by [`SortKey::Size`].
+    items: Option<u32>,
     /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
     kind: Option<Arc<str>>,
     /// The folded original (or own) folder, only when sorting by [`SortKey::Origin`].
@@ -162,12 +167,16 @@ pub fn folded_names(all: &[FileEntry]) -> Vec<Box<str>> {
 fn keyed<'a>(all: &'a [FileEntry], folded: &'a [Box<str>], shown: &Shown, key: SortKey) -> Vec<Keyed<'a>> {
     let starred = shown.starred.as_deref().filter(|_| key == SortKey::Starred);
     let origins = shown.origins.as_deref().filter(|_| key == SortKey::Origin);
+    let items = shown.folder_items.as_deref().filter(|_| key == SortKey::Size);
     all.par_iter()
         .zip(folded.par_iter())
         .map(|(entry, folded)| Keyed {
             entry,
             folded,
             starred: starred.is_some_and(|set| set.contains(&entry.path)),
+            items: items
+                .filter(|_| entry.is_dir())
+                .and_then(|map| map.get(&entry.path).copied()),
             kind: entry
                 .mime
                 .filter(|_| key == SortKey::Kind)
@@ -190,7 +199,12 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
     }
     let primary = match key {
         SortKey::Name => Ordering::Equal,
-        SortKey::Size => a.size.cmp(&b.size),
+        // folders by their item count and below every file, as in Nautilus: the size of a folder file means nothing
+        SortKey::Size => match (a.is_dir(), b.is_dir()) {
+            (true, true) => x.items.cmp(&y.items),
+            (false, false) => a.size.cmp(&b.size),
+            (a_dir, b_dir) => b_dir.cmp(&a_dir),
+        },
         SortKey::Modified => a.mtime.cmp(&b.mtime),
         // the names the Type column shows, so equal names sit together
         SortKey::Kind => x.kind.cmp(&y.kind),
@@ -320,6 +334,7 @@ mod tests {
         folders_first: true,
         starred: None,
         origins: None,
+        folder_items: None,
         only: None,
     };
     const VISIBLE: Shown = Shown {
@@ -327,6 +342,7 @@ mod tests {
         folders_first: true,
         starred: None,
         origins: None,
+        folder_items: None,
         only: None,
     };
     const MIXED: Shown = Shown {
@@ -334,6 +350,7 @@ mod tests {
         folders_first: false,
         starred: None,
         origins: None,
+        folder_items: None,
         only: None,
     };
 
@@ -368,6 +385,36 @@ mod tests {
         let v = vec![entry("a", false, 1), entry("b", false, 9), entry("d", true, 0)];
         let names = names_of(&v, &arrange(&v, &ALL, SortKey::Size, true));
         assert_eq!(names, ["d", "b", "a"]);
+    }
+
+    #[test]
+    fn size_sort_orders_folders_by_their_item_count() {
+        let v = vec![
+            entry("a", true, 9),
+            entry("b", true, 1),
+            entry("c", true, 5),
+            entry("unknown", true, 7),
+            entry("empty", false, 0),
+        ];
+        let counts = [("a", 2), ("b", 30), ("c", 0)].map(|(name, n)| (PathBuf::from(name), n));
+        for shown in [ALL, MIXED] {
+            let shown = Shown {
+                folder_items: Some(Arc::new(HashMap::from(counts.clone()))),
+                ..shown
+            };
+            assert_eq!(
+                names_of(&v, &arrange(&v, &shown, SortKey::Size, false)),
+                ["unknown", "c", "a", "b", "empty"]
+            );
+        }
+        let shown = Shown {
+            folder_items: Some(Arc::new(HashMap::from(counts))),
+            ..ALL
+        };
+        assert_eq!(
+            names_of(&v, &arrange(&v, &shown, SortKey::Size, true)),
+            ["b", "a", "c", "unknown", "empty"]
+        );
     }
 
     #[test]

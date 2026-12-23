@@ -96,7 +96,9 @@ impl FileManager {
                     let head = quiet.unwrap_or_else(|| std::mem::take(&mut search.stash));
                     search.stash = after_chunks_of(head, tail, after_chunks);
                 } else {
-                    let tail_from = if !was_partial || target.in_trash() || quiet.is_some() {
+                    // folder counts that arrived between two chunks leave an order that nothing can be merged into
+                    let counts_moved = target.sort.key == SortKey::Size;
+                    let tail_from = if !was_partial || target.in_trash() || quiet.is_some() || counts_moved {
                         None
                     } else if after_chunks {
                         Some(target.all.len())

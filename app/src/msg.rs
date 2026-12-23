@@ -254,7 +254,10 @@ pub enum Msg {
     ThumbTick,
     ToggleDetails,
     OpenSelected,
-    DirCounted(crate::dir_counts::Counted),
+    DirsCounted {
+        generation: u64,
+        counts: Vec<crate::dir_counts::Counted>,
+    },
     SetCountItems(crate::dir_counts::Reach),
     SetThumbnails(crate::dir_counts::Reach),
     Zoom(i32),

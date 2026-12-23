@@ -1,15 +1,20 @@
 //! Item counts shown in the Size column for folders ("12 items", as in Nautilus and Nemo), counted on workers for
 //! the rows on screen and kept until the folder's modification time changes.
+//!
+//! A pane sorted by Size needs the counts of all its folders: they are counted in batches and the pane is put in order
+//! once, when the last one is there, so rows do not wander while counting.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
     time::SystemTime,
 };
 
 use zelazo::app::Task;
 
 use crate::{
+    listing::SortKey,
     model::{FileManager, Msg},
     tab::Tab,
 };
@@ -19,6 +24,11 @@ const MAX_IN_FLIGHT: usize = 4;
 const MARGIN_ITEMS: usize = 20;
 /// Above this many remembered folders the cache starts over, so browsing a huge tree does not grow it forever.
 const MAX_SLOTS: usize = 20_000;
+/// Folders one worker job counts for a pane sorted by Size.
+const BATCH: usize = 64;
+/// Folders of one pane counted for sorting; both panes together stay below [`MAX_SLOTS`], else the cache would start
+/// over again and again.
+const MAX_SORTED: usize = MAX_SLOTS / 2 - 1_000;
 
 /// Where a costly background job (folder item counts, thumbnails) runs, stored in the settings file as its index;
 /// Nautilus and Nemo offer the same three choices.
@@ -66,6 +76,10 @@ enum Slot {
 pub struct DirCounts {
     pub mode: Reach,
     slots: HashMap<PathBuf, Slot>,
+    /// The last known count of every folder, outdated ones too: what a sort by Size goes by until the new count is in.
+    known: Arc<HashMap<PathBuf, u32>>,
+    /// Counting for a pane sorted by Size has started and the pane was not put in order since.
+    unsorted: bool,
     in_flight: usize,
     /// Whether hidden entries are counted; the cache starts over when it changes.
     hidden: bool,
@@ -77,7 +91,6 @@ pub struct DirCounts {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Counted {
     pub path: PathBuf,
-    pub generation: u64,
     pub modified: SystemTime,
     pub count: Option<u32>,
 }
@@ -87,6 +100,8 @@ impl DirCounts {
         Self {
             mode,
             slots: HashMap::new(),
+            known: Arc::default(),
+            unsorted: false,
             in_flight: 0,
             hidden: false,
             generation: 0,
@@ -95,7 +110,12 @@ impl DirCounts {
 
     pub fn clear(&mut self) {
         self.slots.clear();
+        self.known = Arc::default();
         self.generation += 1;
+    }
+
+    pub fn known(&self) -> Arc<HashMap<PathBuf, u32>> {
+        Arc::clone(&self.known)
     }
 
     /// The number of entries in a folder row, once counted and still current.
@@ -118,7 +138,15 @@ impl DirCounts {
             } else {
                 tab.visible.start.min(total)..(tab.visible.end + MARGIN_ITEMS).min(total)
             };
+            let first = wanted.len();
             wanted.extend(visible.filter_map(|i| tab.entry(i)).filter(|e| e.is_dir()));
+            if tab.sort.key == SortKey::Size && tab.folders <= MAX_SORTED {
+                let on_screen: HashSet<&Path> = wanted.iter().skip(first).map(|e| e.path.as_path()).collect();
+                wanted.extend(
+                    tab.entries()
+                        .filter(|e| e.is_dir() && !on_screen.contains(e.path.as_path())),
+                );
+            }
         }
         wanted
     }
@@ -156,42 +184,50 @@ impl DirCounts {
             .filter(|e| !self.is_current(&e.path, e.mtime))
             .map(|e| (e.path.clone(), e.mtime))
             .collect();
+        let sorting = panes.iter().any(|tab| tab.sort.key == SortKey::Size);
+        self.unsorted |= sorting && !wanted.is_empty();
         let mut jobs = Vec::new();
-        for (path, modified) in wanted {
+        for folders in wanted.chunks(if sorting { BATCH } else { 1 }) {
             if self.in_flight >= MAX_IN_FLIGHT {
                 break;
             }
-            self.slots.insert(path.clone(), Slot::Loading);
+            let folders = folders.to_vec();
+            for (path, _) in &folders {
+                self.slots.insert(path.clone(), Slot::Loading);
+            }
             self.in_flight += 1;
             let (generation, mode) = (self.generation, self.mode);
             jobs.push(Task::run(move || {
-                let count = count_entries(&path, hidden, mode);
-                Msg::DirCounted(Counted {
-                    path,
-                    generation,
-                    modified,
-                    count,
-                })
+                let counts = folders
+                    .into_iter()
+                    .map(|(path, modified)| Counted {
+                        count: count_entries(&path, hidden, mode),
+                        path,
+                        modified,
+                    })
+                    .collect();
+                Msg::DirsCounted { generation, counts }
             }));
         }
         Task::batch(jobs)
     }
 
-    pub fn finished(&mut self, counted: Counted) {
+    pub fn finished(&mut self, generation: u64, counts: Vec<Counted>) {
         self.in_flight = self.in_flight.saturating_sub(1);
-        if counted.generation != self.generation {
+        if generation != self.generation {
             return;
         }
-        let slot = match counted.count {
-            Some(count) => Slot::Counted {
-                count,
-                modified: counted.modified,
-            },
-            None => Slot::Skipped {
-                modified: counted.modified,
-            },
-        };
-        self.slots.insert(counted.path, slot);
+        let known = Arc::make_mut(&mut self.known);
+        for Counted { path, modified, count } in counts {
+            let slot = if let Some(count) = count {
+                known.insert(path.clone(), count);
+                Slot::Counted { count, modified }
+            } else {
+                known.remove(&path);
+                Slot::Skipped { modified }
+            };
+            self.slots.insert(path, slot);
+        }
     }
 }
 
@@ -242,19 +278,40 @@ pub(crate) fn is_network_fs(path: &Path) -> bool {
 }
 
 impl FileManager {
-    fn shown_panes(&self) -> Vec<&Tab> {
+    fn shown_tabs(&self) -> Vec<usize> {
         match self.split {
-            Some(pair) => pair.iter().filter_map(|i| self.tabs.get(*i)).collect(),
-            None => vec![self.tab()],
+            Some(pair) => pair.to_vec(),
+            None => vec![self.active.min(self.tabs.len() - 1)],
+        }
+    }
+
+    fn shown_panes(&self) -> Vec<&Tab> {
+        self.shown_tabs().into_iter().filter_map(|i| self.tabs.get(i)).collect()
+    }
+
+    /// Puts the panes sorted by Size in order once all their folders are counted.
+    fn sort_counted(&mut self) -> Task<Msg> {
+        if !self.dir_counts.unsorted || self.counts_pending() > 0 {
+            return Task::none();
+        }
+        self.dir_counts.unsorted = false;
+        self.sort_by_counts();
+        // other rows may be on screen now
+        self.pump_thumbnails()
+    }
+
+    fn sort_by_counts(&mut self) {
+        let shown = self.shown();
+        for i in self.shown_tabs() {
+            if let Some(tab) = self.tabs.get_mut(i).filter(|t| t.sort.key == SortKey::Size) {
+                tab.rebuild_keeping_cursor(&shown);
+            }
         }
     }
 
     pub(crate) fn pump_counts(&mut self) -> Task<Msg> {
         let hidden = self.show_hidden;
-        let shown: Vec<usize> = match self.split {
-            Some(pair) => pair.to_vec(),
-            None => vec![self.active.min(self.tabs.len() - 1)],
-        };
+        let shown = self.shown_tabs();
         let Self { tabs, dir_counts, .. } = self;
         let panes: Vec<&Tab> = shown.into_iter().filter_map(|i| tabs.get(i)).collect();
         dir_counts.pump(&panes, hidden)
@@ -274,13 +331,15 @@ impl FileManager {
 
     pub(crate) fn apply_counts(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
-            Msg::DirCounted(counted) => {
-                self.dir_counts.finished(counted);
-                return self.pump_counts();
+            Msg::DirsCounted { generation, counts } => {
+                self.dir_counts.finished(generation, counts);
+                let more = self.pump_counts();
+                return Task::batch([more, self.sort_counted()]);
             }
             Msg::SetCountItems(mode) => {
                 self.dir_counts.mode = mode;
                 self.dir_counts.clear();
+                self.sort_by_counts();
                 self.persist();
                 return self.pump_counts();
             }
