@@ -87,6 +87,10 @@ impl FileManager {
             .collect();
         self.active = saved.active.min(self.tabs.len().saturating_sub(1));
         self.split = saved.split;
+        self.split_tab = saved
+            .split
+            .and_then(|[_, right]| self.tabs.get(right))
+            .map(|tab| tab.id);
         Task::batch(self.tabs.iter_mut().map(Tab::load).collect::<Vec<_>>())
     }
 

@@ -231,3 +231,71 @@ fn only_the_active_tab_and_the_one_under_the_pointer_show_a_close_button() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn closing_a_split_view_takes_the_tab_made_for_it_and_keeps_the_active_pane() {
+    let dir = fixture("split-tabs");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    h.rect("tab-strip").unwrap_err();
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    assert_eq!((h.app().tabs.len(), h.app().split), (1, None));
+
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    wait_for(&mut h, "sub listed", |app| !app.tab().loading);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 1);
+    assert_eq!(h.app().tab().current, dir.join("sub"), "the active pane stays");
+    h.send(Msg::ReopenTab);
+    h.settle();
+    assert_eq!(h.app().tab().current, dir, "the other one can be reopened");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_split_view_of_two_older_tabs_leaves_both_when_it_closes() {
+    let dir = fixture("split-old-tabs");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::ToggleSplit);
+    assert_eq!(h.app().split, Some([1, 2]));
+    h.send(Msg::Activate(2, Box::new(Msg::SelectTab(0))));
+    assert_eq!(h.app().split, Some([1, 0]));
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    assert_eq!((h.app().tabs.len(), h.app().split), (3, None));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn tabs_opened_and_closed_in_a_split_view_keep_the_panes() {
+    let dir = fixture("split-new-tab");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let ids = |h: &zelazo::test::Harness<crate::model::FileManager>| {
+        h.app().split.map(|pair| pair.map(|i| h.app().tabs[i].id))
+    };
+    let [left, right] = ids(&h).unwrap();
+    h.send(Msg::NewTab);
+    h.settle();
+    let new = h.app().tab().id;
+    assert_eq!(ids(&h), Some([new, right]), "the new tab is in the active pane");
+    h.rect("tab-strip").unwrap();
+    let old = h.app().tabs.iter().position(|t| t.id == left).unwrap();
+    h.send(Msg::CloseTab(old));
+    h.settle();
+    assert_eq!(ids(&h), Some([new, right]));
+    assert_eq!(h.app().tab().id, new);
+    h.send(Msg::ReopenTab);
+    h.settle();
+    assert_eq!(ids(&h).unwrap()[1], right);
+    assert_eq!(h.app().tabs.len(), 3);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

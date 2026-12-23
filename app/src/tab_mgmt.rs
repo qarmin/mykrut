@@ -25,7 +25,6 @@ impl FileManager {
     pub(crate) fn apply_tabs(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::NewTab => {
-                self.split = None;
                 self.new_tab();
                 return self.tab_mut().load();
             }
@@ -80,14 +79,29 @@ impl FileManager {
     }
 
     pub(crate) fn toggle_split(&mut self) -> Task<Msg> {
-        if self.split.take().is_some() {
+        if self.split.is_some() {
+            self.close_split();
             return Task::none();
         }
-        let left = self.active;
-        self.new_tab();
-        self.active = left;
-        self.split = Some([left, left + 1]);
-        self.tabs.get_mut(left + 1).map_or_else(Task::none, Tab::load)
+        let (left, right) = (self.active, self.active + 1);
+        let tab = self.copy_of_tab();
+        self.split_tab = Some(tab.id);
+        self.insert_tab(right, tab);
+        self.split = Some([left, right]);
+        self.tabs.get_mut(right).map_or_else(Task::none, Tab::load)
+    }
+
+    /// The active pane stays; the other one closes unless both show tabs that were open before the split.
+    fn close_split(&mut self) {
+        let made = self.split_tab.take();
+        let extra = self.other_pane().filter(|_| {
+            let shown = self.split.into_iter().flatten().filter_map(|i| self.tabs.get(i));
+            made.is_some_and(|made| shown.into_iter().any(|tab| tab.id == made))
+        });
+        self.split = None;
+        if let Some(extra) = extra {
+            self.close_tab(extra);
+        }
     }
 
     pub(crate) fn other_pane(&self) -> Option<usize> {
@@ -95,23 +109,34 @@ impl FileManager {
         pair.into_iter().find(|&t| t != self.active)
     }
 
+    /// A copy of the active tab beside it, which becomes the active one (in its pane while the view is split).
     pub(crate) fn new_tab(&mut self) {
+        let at = self.active + 1;
+        let tab = self.copy_of_tab();
+        self.insert_tab(at, tab);
+        self.set_active(at);
+    }
+
+    fn copy_of_tab(&mut self) -> Tab {
         let id = self.next_tab_id;
         self.next_tab_id += 1;
-        let tab = self.tab().duplicate(id);
-        self.tabs.insert(self.active + 1, tab);
-        self.active += 1;
+        self.tab().duplicate(id)
+    }
+
+    /// The active tab and the panes keep pointing at the same tabs.
+    fn insert_tab(&mut self, at: usize, tab: Tab) {
+        let moved = |i: usize| if i >= at { i + 1 } else { i };
+        self.tabs.insert(at, tab);
+        self.active = moved(self.active);
+        self.split = self.split.map(|pair| pair.map(moved));
     }
 
     /// A tab on `path` right after the active one, which stays active (a middle click on a folder, like Nautilus and
     /// Nemo).
     pub(crate) fn open_in_background_tab(&mut self, path: PathBuf) -> Task<Msg> {
-        let id = self.next_tab_id;
-        self.next_tab_id += 1;
         let at = self.active + 1;
-        let tab = self.tab().duplicate(id);
-        self.tabs.insert(at, tab);
-        self.split = self.split.map(|pair| pair.map(|i| if i >= at { i + 1 } else { i }));
+        let tab = self.copy_of_tab();
+        self.insert_tab(at, tab);
         self.tabs
             .get_mut(at)
             .map_or_else(Task::none, |tab| tab.navigate(path, false))
@@ -133,7 +158,8 @@ impl FileManager {
 
     pub(crate) fn close_tab(&mut self, index: usize) {
         if self.tabs.len() > 1 && index < self.tabs.len() {
-            self.split = None;
+            let kept = self.split.take().filter(|pair| !pair.contains(&index));
+            self.split = kept.map(|pair| pair.map(|i| if i > index { i - 1 } else { i }));
             let tab = self.tabs.remove(index);
             if self.closed_tabs.len() == MAX_CLOSED_TABS {
                 self.closed_tabs.remove(0);
@@ -163,9 +189,8 @@ impl FileManager {
         tab.forward = closed.forward;
         tab.mode = closed.mode;
         let index = closed.index.min(self.tabs.len());
-        self.split = None;
-        self.tabs.insert(index, tab);
-        self.active = index;
+        self.insert_tab(index, tab);
+        self.set_active(index);
         self.tab_mut().load()
     }
 }

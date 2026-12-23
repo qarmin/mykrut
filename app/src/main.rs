@@ -96,6 +96,7 @@ mod path_suggest;
 mod phones;
 mod pinned;
 mod place_drop;
+mod place_names;
 mod placeholder;
 mod places;
 mod pointer;

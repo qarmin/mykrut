@@ -59,7 +59,7 @@ step = [
     { after_ms = 1300, action = "press", target = "split-btn" },
 
     { after_ms = 1000, action = "caption", text = "Folders open in tabs" },
-    { after_ms = 400, action = "press", target = "new-tab-button" },
+    { after_ms = 400, action = "key", chord = "Ctrl+T" },
     { after_ms = 900, action = "press", target = "place-3" },
     { after_ms = 900, action = "press", target = "tab-0" },
 

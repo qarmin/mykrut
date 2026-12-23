@@ -1,5 +1,5 @@
-//! The row of tab labels, from the first version: the active one shares its fill with the toolbar below it and carries
-//! an accent line, the others lie on the darker strip.
+//! The row of tab labels over the files: the active one shares its fill with what lies below it and carries an accent
+//! line, the others lie on the darker strip.
 
 use zelazo::{
     app::{Element, Space, ViewCx},
@@ -15,6 +15,7 @@ use crate::{
     icons,
     model::{FileManager, Msg},
     palette::{BAR, SIDEBAR, STROKE_RADIUS, surface},
+    tab::ViewMode,
 };
 
 /// The + at the end of the tab strip.
@@ -23,15 +24,15 @@ pub const NEW_TAB_BUTTON: &str = "new-tab-button";
 const TAB_LABEL_MAX: f32 = 200.0;
 const TAB_PADDING_Y: f32 = 6.0;
 const ACCENT_LINE_PX: f32 = 2.0;
-/// Squares the lower corners of the active tab, so it runs into the toolbar.
+/// Squares the lower corners of the active tab, so it runs into what is below.
 const FOOT_PX: f32 = 8.0;
 const TAB_ICON_PX: u32 = 16;
 const CLOSE_ICON_PX: u32 = 12;
 const CLOSE_PADDING: f32 = 2.0;
 
-fn tab_style(selected: bool) -> Style {
+fn tab_style(selected: bool, front: &'static str) -> Style {
     Style {
-        fill: Some(Token::new(if selected { BAR } else { color::GHOST })),
+        fill: Some(Token::new(if selected { front } else { color::GHOST })),
         radius: Some(Token::new(radius::SM)),
         foreground: Some(Token::new(if selected {
             color::ON_SURFACE
@@ -104,11 +105,11 @@ impl FileManager {
         }
     }
 
-    fn tab_label(&self, cx: &ViewCx, i: usize, tab: &crate::tab::Tab) -> Element<Msg> {
+    fn tab_label(&self, cx: &ViewCx, i: usize, tab: &crate::tab::Tab, front: &'static str) -> Element<Msg> {
         let selected = i == self.active;
         let key = format!("tab-{i}");
         let close_key = format!("{key}-close");
-        let mut style = tab_style(selected);
+        let mut style = tab_style(selected, front);
         if self.drop_tab == Some(i) && !selected {
             style.border = Some(Token::new(color::ACCENT));
         }
@@ -133,7 +134,8 @@ impl FileManager {
             })
             .with_children(close_shown.then(|| icons::mono(format!("{key}-close-icon"), "close", CLOSE_ICON_PX)))
             .on_press(Msg::CloseTab(i));
-        let title = Element::text(format!("{key}-label"), tab.title())
+        let name = self.tab_title(tab);
+        let title = Element::text(format!("{key}-label"), name.clone())
             .ellipsis_middle()
             .map_node(|mut n| {
                 n.layout.max_size.width = Dimension::Px(TAB_LABEL_MAX);
@@ -142,7 +144,7 @@ impl FileManager {
             });
         let marks = selected.then(|| {
             [
-                band(format!("{key}-foot"), false, FOOT_PX, 0.0, BAR),
+                band(format!("{key}-foot"), false, FOOT_PX, 0.0, front),
                 band(
                     format!("{key}-mark"),
                     true,
@@ -153,7 +155,7 @@ impl FileManager {
             ]
         });
         Element::new(key.as_str(), Role::Tab)
-            .named(tab.title())
+            .named(name)
             .state(State {
                 selected,
                 ..State::default()
@@ -183,12 +185,29 @@ impl FileManager {
             .on_context_menu(move |p| Msg::TabMenu(p.window_x, p.window_y, i))
     }
 
-    pub(crate) fn tab_strip(&self, cx: &ViewCx) -> Element<Msg> {
+    /// The fill of what is right below the strip: a bar or the column headers, else the files themselves.
+    fn below_tabs(&self) -> &'static str {
+        let tab = self.tab();
+        let bar = self.is_root || self.split.is_some() || tab.search.is_some() || tab.in_trash();
+        if bar || tab.mode == ViewMode::List {
+            BAR
+        } else {
+            color::SURFACE
+        }
+    }
+
+    /// Nothing while there is only one tab, or only the two of a split view, whose panes name their folders.
+    pub(crate) fn tab_strip(&self, cx: &ViewCx) -> Option<Element<Msg>> {
+        let in_sight = if self.split.is_some() { 2 } else { 1 };
+        if self.tabs.len() <= in_sight {
+            return None;
+        }
+        let front = self.below_tabs();
         let mut items: Vec<Element<Msg>> = self
             .tabs
             .iter()
             .enumerate()
-            .map(|(i, tab)| self.tab_label(cx, i, tab))
+            .map(|(i, tab)| self.tab_label(cx, i, tab, front))
             .collect();
         // not a toolbar-sized button: the strip keeps the height of its tabs
         let plus = Element::new(NEW_TAB_BUTTON, Role::Button)
@@ -197,7 +216,7 @@ impl FileManager {
                 padding: Edges::all(6.0),
                 ..LayoutStyle::default()
             })
-            .style(tab_style(false))
+            .style(tab_style(false, front))
             .child(icons::mono::<Msg>(format!("{NEW_TAB_BUTTON}-icon"), "add", 16))
             .on_press(Msg::NewTab);
         items.push(with_tooltip(cx, NEW_TAB_BUTTON, plus, tr("New tab").to_owned()));
@@ -216,6 +235,6 @@ impl FileManager {
             left: sm,
             right: sm,
         };
-        surface(strip, SIDEBAR, padding)
+        Some(surface(strip, SIDEBAR, padding))
     }
 }

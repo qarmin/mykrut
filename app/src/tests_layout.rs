@@ -17,6 +17,7 @@ type H = Harness<FileManager>;
 
 /// Rounding of the layout to whole pixels, at a scale where a unit is less than one.
 const TOLERANCE: f32 = 0.51;
+const MENU_BAR: &str = "menubar";
 const TOOLBAR: &str = "toolbar";
 const STATUS_BAR: &str = "status-bar";
 const STATUS_RULE: &str = "status-rule";
@@ -113,10 +114,9 @@ fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
 }
 
 fn frame_parts(h: &mut H) -> Vec<(&'static str, Rect)> {
-    [TITLE_BAR, "menu-bar", "tab-strip", TOOLBAR, SIDEBAR_KEY, STATUS_BAR]
-        .into_iter()
-        .filter_map(|key| h.rect(key).ok().map(|rect| (key, rect)))
-        .collect()
+    let title = h.rect(TITLE_BAR).ok().map(|rect| (TITLE_BAR, rect));
+    let bars = [MENU_BAR, TOOLBAR, SIDEBAR_KEY, STATUS_BAR].map(|key| (key, h.rect(key).unwrap()));
+    title.into_iter().chain(bars).collect()
 }
 
 #[test]
@@ -302,5 +302,36 @@ fn a_bar_of_the_other_pane_acts_on_its_own_pane() {
     assert!(h.app().tab_at(left).search.is_none());
     assert!(h.app().tab_at(right).search.is_some());
     assert_eq!(h.app().active, left);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn tabs_and_split_views_change_only_the_files_area() {
+    let (root, home) = sandbox("layout-tabs");
+    for window in WINDOWS {
+        let mut h = harness(&home);
+        place(&mut h, window, OWN_FRAME);
+        let before = frame_parts(&mut h);
+        for (name, msg) in [
+            ("a tab", Msg::NewTab),
+            ("another tab", Msg::NewTab),
+            ("split", Msg::ToggleSplit),
+            ("a tab in a pane", Msg::NewTab),
+            ("split closed", Msg::ToggleSplit),
+        ] {
+            h.send(msg);
+            wait_for(&mut h, name, |app| app.tabs.iter().all(|tab| !tab.loading));
+            h.settle();
+            assert!(h.diagnostics().unwrap().is_empty(), "{name}: {:?}", h.diagnostics());
+            assert_eq!(frame_parts(&mut h), before, "{name} {window:?}");
+            assert_eq!(faults(&mut h, window), Vec::<String>::new(), "{name} {window:?}");
+            let (strip, sidebar) = (h.rect("tab-strip").unwrap(), h.rect(SIDEBAR_KEY).unwrap());
+            assert!(
+                strip.x >= sidebar.x + sidebar.width,
+                "{name}: {strip:?} over {sidebar:?}"
+            );
+            assert!(strip.y >= bottom(h.rect(TOOLBAR).unwrap()), "{name}: {strip:?}");
+        }
+    }
     std::fs::remove_dir_all(&root).unwrap();
 }

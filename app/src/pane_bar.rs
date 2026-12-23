@@ -14,6 +14,7 @@ use crate::{
     i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
+    place_names::NamedRoot,
     search::Collection,
     text_fields::FieldMenu,
 };
@@ -75,13 +76,14 @@ struct Crumb {
     path: PathBuf,
 }
 
-/// The crumbs of `path`: one per component, except that the trash and the home folder show as one crumb each
-/// ("Trash", "Home") instead of the folders leading to them, as in Nautilus and Nemo.
-fn crumbs_of(path: &Path) -> Vec<Crumb> {
+/// The crumbs of `path`: one per component, except that the trash, the home folder and a mounted device (`device`) show
+/// as one crumb each ("Trash", "Home") instead of the folders leading to them, as in Nautilus and Nemo.
+fn crumbs_of(path: &Path, device: Option<NamedRoot>) -> Vec<Crumb> {
     let roots = mykrut_core::trash_io::trash_files_dirs()
         .into_iter()
-        .map(|dir| (dir, tr("Trash")))
-        .chain(dirs::home_dir().map(|home| (home, tr("Home"))));
+        .map(|dir| (dir, tr("Trash").to_owned()))
+        .chain(device)
+        .chain(dirs::home_dir().map(|home| (home, tr("Home").to_owned())));
     let mut crumbs = Vec::new();
     let mut acc = PathBuf::new();
     let mut skip_to = 0;
@@ -90,7 +92,7 @@ fn crumbs_of(path: &Path) -> Vec<Crumb> {
             skip_to = root.components().count();
             crumbs.push(Crumb {
                 index: skip_to.saturating_sub(1),
-                label: label.to_owned(),
+                label,
                 path: root.clone(),
             });
             acc = root;
@@ -112,9 +114,9 @@ fn crumbs_of(path: &Path) -> Vec<Crumb> {
     crumbs
 }
 
-/// What `fitting` was asked: the path, the strip width (bits, `None` before the first layout), the fallback count and
-/// the language of the labels.
-type FitKey = (PathBuf, Option<u32>, usize, crate::i18n::Language);
+/// What `fitting` was asked: the path, its device, the strip width (bits, `None` before the first layout), the fallback
+/// count and the language of the labels.
+type FitKey = (PathBuf, Option<NamedRoot>, Option<u32>, usize, crate::i18n::Language);
 /// Remembered `fitting` results, enough for the window toolbar and two panes with their trails.
 const FIT_CACHE_LEN: usize = 8;
 
@@ -124,9 +126,10 @@ thread_local! {
 }
 
 /// The crumbs of `path` and how many of them the strip hides at the start.
-fn fitting(path: &Path, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb>, usize) {
+fn fitting(path: &Path, device: Option<NamedRoot>, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb>, usize) {
     let key: FitKey = (
         path.to_path_buf(),
+        device.clone(),
         strip_width.map(f32::to_bits),
         fallback,
         crate::i18n::current(),
@@ -139,7 +142,7 @@ fn fitting(path: &Path, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb
     }) {
         return hit;
     }
-    let crumbs = crumbs_of(path);
+    let crumbs = crumbs_of(path, device);
     let max = strip_width.map_or(fallback, |width| {
         let chars: Vec<usize> = crumbs.iter().map(|c| c.label.chars().count()).collect();
         crumbs_that_fit(&chars, width)
@@ -204,7 +207,7 @@ impl FileManager {
         let fallback = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
         let strip_width = cx.size(&format!("{pre}crumb-strip")).map(|strip| strip.width);
         // the crumbs ahead of the current folder give way first when the strip is too narrow
-        let (components, hidden) = match fitting(&tab.trail, strip_width, fallback) {
+        let (components, hidden) = match fitting(&tab.trail, self.device_root(&tab.trail), strip_width, fallback) {
             (components, hidden)
                 if tab.trail.starts_with(&tab.current)
                     && components
@@ -214,7 +217,7 @@ impl FileManager {
             {
                 (components, hidden)
             }
-            _ => fitting(&tab.current, strip_width, fallback),
+            _ => fitting(&tab.current, self.device_root(&tab.current), strip_width, fallback),
         };
         for (n, crumb) in components.into_iter().enumerate() {
             if n + 1 < hidden {
@@ -392,13 +395,13 @@ mod path_field_tests {
     fn the_home_folder_is_one_crumb_keyed_by_its_last_component() {
         let home = dirs::home_dir().unwrap();
         let depth = home.components().count();
-        let crumbs = crumbs_of(&home.join("a/b"));
+        let crumbs = crumbs_of(&home.join("a/b"), None);
         let labels: Vec<&str> = crumbs.iter().map(|c| c.label.as_str()).collect();
         assert_eq!(labels, ["Home", "a", "b"]);
         let indexes: Vec<usize> = crumbs.iter().map(|c| c.index).collect();
         assert_eq!(indexes, [depth - 1, depth, depth + 1]);
         assert_eq!(crumbs[0].path, home);
-        let outside: Vec<String> = crumbs_of(std::path::Path::new("/usr/share"))
+        let outside: Vec<String> = crumbs_of(std::path::Path::new("/usr/share"), None)
             .into_iter()
             .map(|c| c.label)
             .collect();

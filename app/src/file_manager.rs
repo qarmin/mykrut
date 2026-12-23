@@ -169,6 +169,8 @@ pub struct FileManager {
     pub pick_last_dir: Option<PathBuf>,
     /// Tab indices shown in the left and right pane while split view is on.
     pub split: Option<[usize; 2]>,
+    /// The id of the tab made for the second pane, which goes away with the split view.
+    pub split_tab: Option<u64>,
     /// Share of the files area taken by the left pane.
     pub split_ratio: f32,
     pub sidebar_px: f32,

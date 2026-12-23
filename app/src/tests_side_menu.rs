@@ -202,3 +202,27 @@ fn a_password_is_asked_for_only_when_the_server_answered() {
         Some(Dialog::RemotePassword { retry: false, .. })
     ));
 }
+
+#[test]
+fn a_folder_of_a_device_is_called_by_the_name_of_the_device() {
+    let dir = fixture("device-crumbs");
+    let deep = dir.join("sub/deep");
+    std::fs::create_dir_all(&deep).unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::DevicesListed(vec![stick(&dir.join("sub"))]));
+    h.send(Msg::Go(deep));
+    h.settle();
+    let depth = dir.join("sub").components().count();
+    let crumb = |h: &mut H, index: usize| h.text(format!("crumb-{index}-label").as_str());
+    assert_eq!(crumb(&mut h, depth - 1).as_deref(), Some("Stick"));
+    assert_eq!(crumb(&mut h, depth).as_deref(), Some("deep"));
+    h.rect(format!("crumb-{}", depth - 2).as_str()).unwrap_err();
+    h.click(format!("crumb-{}", depth - 1).as_str()).unwrap();
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    assert_eq!(h.text("tab-0-label").as_deref(), Some("Stick"));
+    assert_eq!(h.app().window_title, "Stick - mykrut");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

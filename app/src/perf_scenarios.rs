@@ -93,7 +93,7 @@ fn many_folders(data: &Path) -> PathBuf {
     dir
 }
 
-/// The list of the active tab: closing a split view leaves its second tab open.
+/// The list of the active tab.
 fn files_key(h: &Ui, mode: ViewMode) -> String {
     let tab = h.app().active;
     match mode {

@@ -43,7 +43,10 @@ fn the_window_title_follows_the_current_folder() {
     h.send(Msg::Go(dest));
     h.settle();
     let title = h.runtime_mut().take_title();
-    assert_eq!(title, Some(format!("{} - mykrut", h.app().tab().window_title())));
+    assert_eq!(
+        title,
+        Some(format!("{} - mykrut", h.app().tab_window_title(h.app().tab())))
+    );
     assert_eq!(h.runtime_mut().take_title(), None);
     fs::remove_dir_all(&dir).unwrap();
 }

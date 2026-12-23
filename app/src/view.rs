@@ -51,7 +51,7 @@ impl App for FileManager {
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         let task = Task::batch([self.apply(msg), self.follow_tree()]);
-        let title = format!("{} - mykrut", self.tab().window_title());
+        let title = format!("{} - mykrut", self.tab_window_title(self.tab()));
         if title == self.window_title {
             return task;
         }
@@ -115,7 +115,6 @@ impl FileManager {
                 ..Style::default()
             })
             .with_children(self.show_menu_bar.then(|| bar(self.menu_bar(cx), 0.0)))
-            .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
             .with_children([bar(self.toolbar(cx), xs), separator("toolbar-rule")])
             .child(fill(body))
             .child(separator("status-rule"))
@@ -203,8 +202,8 @@ impl FileManager {
         }
     }
 
-    /// Everything beside the sidebar. Whatever comes and goes (a warning, running transfers) takes its room from the
-    /// files, so the bars of the window and the sidebar never move.
+    /// Everything beside the sidebar. Whatever comes and goes (tabs, a warning, running transfers) takes its room from
+    /// the files, so the bars of the window and the sidebar never move.
     fn files_column(&self, cx: &ViewCx) -> Element<Msg> {
         let bar = |element: Element<Msg>| {
             let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
@@ -215,6 +214,7 @@ impl FileManager {
                 direction: FlexDirection::Column,
                 ..LayoutStyle::default()
             })
+            .with_children(self.tab_strip(cx))
             .with_children(self.is_root.then(|| {
                 bar(zelazo::widgets::error_text(
                     "root-warning",

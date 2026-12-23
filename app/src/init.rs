@@ -164,6 +164,7 @@ impl FileManager {
             folder_pick: None,
             pick_last_dir: None,
             split: None,
+            split_tab: None,
             split_ratio: persisted.split_ratio.clamp(SPLIT_RATIO_RANGE.0, SPLIT_RATIO_RANGE.1),
             sidebar_px: persisted.sidebar_width.clamp(120, 500) as f32,
             side_tree: crate::side_tree::SideTree::new(if persisted.sidebar_tree {

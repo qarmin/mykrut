@@ -49,6 +49,8 @@ STEPS = [
     ("starred", "place-1496"),
     ("trash", "place-7"),
     ("home", "place-0"),
+    ("split", "split-btn"),
+    ("split-closed", "split-btn"),
 ]
 FIXED = ["window-frame-title", "menubar", "toolbar", "places", "status-bar"]
 

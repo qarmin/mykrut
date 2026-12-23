@@ -80,7 +80,7 @@ impl FileManager {
     pub(crate) fn placeholder(&self, cx: &ViewCx, ti: usize) -> Option<Element<Msg>> {
         let state = self.empty_state(ti)?;
         let key = format!("t{ti}-placeholder");
-        let folder_name = || crate::tab::folder_title(&self.tab_at(ti).current);
+        let folder_name = || self.folder_name(&self.tab_at(ti).current);
         let (icon, title, help, action): (Option<&str>, String, Option<String>, Option<(String, Msg)>) = match state {
             EmptyState::Error(error) => {
                 let mut page = page(cx, &key);

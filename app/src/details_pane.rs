@@ -102,7 +102,7 @@ impl FileManager {
             (Some(entry), _) => self.single_details(cx, tab, entry, &mut items),
             (None, 0) => {
                 items.push(picture_frame(self.tab_icon("details-icon".to_owned(), tab, ICON)));
-                items.push(title(tab.title()));
+                items.push(title(self.tab_title(tab)));
                 let folders = tab.entries().filter(|e| e.is_dir()).count();
                 let files = tab.len() - folders;
                 let bytes: u64 = tab.entries().filter(|e| !e.is_dir()).map(|e| e.size).sum();
