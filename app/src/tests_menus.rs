@@ -1,6 +1,9 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
-use zelazo::widgets::MenuInput;
+use zelazo::{
+    app::{Key, Modifiers},
+    widgets::MenuInput,
+};
 
 use crate::{
     menu::Action,
@@ -389,5 +392,51 @@ fn rare_ways_to_copy_and_marks_are_in_submenus_which_hold_only_what_applies() {
         menu.actions.contains(&Action::Star) && !menu.actions.contains(&Action::Group(Group::Marking)),
         "a single mark needs no submenu"
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn keys_pressed_over_a_menu_opened_with_the_mouse_never_reach_the_files() {
+    let dir = scratch("menu-keys");
+    for name in ["a.txt", "b.txt"] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = crate::tests::harness(&dir);
+    crate::tests::wait_for(&mut h, "listing", |app| app.tab().entries().count() == 2);
+    h.click("t0-row-0").unwrap();
+    for title in ["menubar-0", "context"] {
+        if title == "context" {
+            h.context_click("t0-row-0").unwrap();
+        } else {
+            h.click(title).unwrap();
+        }
+        h.key(Key::Delete).unwrap();
+        h.press_key(Key::Char('a'), Modifiers::CTRL).unwrap();
+        h.settle();
+        assert_eq!(h.app().tab().selected.len(), 1, "{title}");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "{title}");
+        h.key(Key::Escape).unwrap();
+        h.settle();
+        assert_eq!(h.app().menu_bar_state.open, None, "{title}");
+        assert!(h.app().menu.is_none(), "{title}");
+        assert_eq!(h.app().tab().selected.len(), 1, "{title}: Escape closes the menu only");
+    }
+
+    h.click("menubar-0").unwrap();
+    h.key(Key::Right).unwrap();
+    assert_eq!(h.app().menu_bar_state.open, Some(1));
+    h.key(Key::Down).unwrap();
+    h.settle();
+    let tree = h.tree().unwrap();
+    let focused = tree.nodes.iter().find(|n| n.focused).map(|n| n.key.to_string());
+    assert!(focused.unwrap().starts_with("menubar-1-menu-item-"));
+    h.context_click("t0-row-1").unwrap();
+    h.settle();
+    h.key(Key::Down).unwrap();
+    h.settle();
+    let tree = h.tree().unwrap();
+    let focused = tree.nodes.iter().find(|n| n.focused).map(|n| n.key.to_string());
+    assert_eq!(focused.as_deref(), Some("context-menu-item-0"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

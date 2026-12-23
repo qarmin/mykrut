@@ -13,7 +13,7 @@ use crate::{
 const INDENT: f32 = 32.0;
 /// Where a background menu starts from the top left corner of the visible part of the list.
 const BACKGROUND_AT: (f32, f32) = (24.0, 8.0);
-const FIRST_ITEM: &str = "context-menu-item-0";
+pub(crate) const FIRST_ITEM: &str = "context-menu-item-0";
 
 /// What a menu opened from the keyboard hangs on, in the active pane.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

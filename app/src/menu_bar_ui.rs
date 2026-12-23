@@ -130,6 +130,7 @@ const IDS: &[(Command, &str)] = &[
     (Command::About, "about"),
 ];
 
+const BAR_KEY: &str = "menubar";
 /// Pixels one Ctrl+plus step zooms by, as the keyboard does.
 const ZOOM_STEP: i32 = 16;
 
@@ -449,7 +450,7 @@ impl FileManager {
                 .map(|b| b.name.as_str())
                 .collect::<Vec<_>>(),
         );
-        cx.memo("menubar", &deps, || {
+        cx.memo(BAR_KEY, &deps, || {
             let menus: Vec<Menu> = TITLES
                 .iter()
                 .zip(self.bar_commands())
@@ -460,8 +461,17 @@ impl FileManager {
                     )
                 })
                 .collect();
-            tinted(menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar))
+            tinted(menu_bar(cx, BAR_KEY, &menus, self.menu_bar_state, Msg::MenuBar))
         })
+    }
+
+    /// The key of the first item of an open menu that can be picked.
+    pub(crate) fn first_bar_item(&self, menu: usize) -> String {
+        let commands = self.bar_commands();
+        let first = commands
+            .get(menu)
+            .and_then(|items| items.iter().position(|command| !command.item(self).disabled));
+        format!("{BAR_KEY}-{menu}-menu-item-{}", first.unwrap_or_default())
     }
 
     pub(crate) fn apply_menu_bar(&mut self, input: MenuBarInput) -> Task<Msg> {

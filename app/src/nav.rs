@@ -1,4 +1,7 @@
-use zelazo::app::{Key, Modifiers, Task};
+use zelazo::{
+    app::{Key, Modifiers, Task},
+    widgets::MenuBarInput,
+};
 
 use crate::{
     model::{FileManager, Msg},
@@ -13,6 +16,24 @@ pub struct Nav {
 }
 
 impl FileManager {
+    /// A key pressed while a menu opened with the mouse is there and nothing in it has the focus yet: it is meant for
+    /// the menu, never for the files under it.
+    fn menu_key(&mut self, key: Key) -> Task<Msg> {
+        match (key, self.menu_bar_state.open) {
+            (Key::Escape, _) => {
+                self.menu = None;
+                self.menu_bar_state.open = None;
+                Task::none()
+            }
+            (Key::Left | Key::Right, Some(_)) => self.apply_menu_bar(MenuBarInput::Step {
+                forward: key == Key::Right,
+            }),
+            (Key::Down | Key::Up, Some(menu)) => Task::focus(self.first_bar_item(menu)),
+            (Key::Down | Key::Up, None) => Task::focus(crate::key_menu::FIRST_ITEM),
+            _ => Task::none(),
+        }
+    }
+
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
         if self.preview.is_some() {
             if matches!(key, Key::Space | Key::Escape) {
@@ -44,6 +65,9 @@ impl FileManager {
                 };
             }
             return Task::none();
+        }
+        if self.menu_bar_state.open.is_some() || self.menu.is_some() {
+            return self.menu_key(key);
         }
         if let Some(command) = self.keymap.command(zelazo::app::KeyChord::new(key, modifiers)) {
             let msg = command.msg(self);
