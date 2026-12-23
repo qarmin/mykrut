@@ -6,7 +6,7 @@ use crate::{
     grid_caption::GridCaption,
     listing::Shown,
     model::{FileManager, Msg},
-    pane_bar::PATH_FIELD,
+    path_bar::PATH_FIELD,
     text_fields::focus_at_end,
 };
 

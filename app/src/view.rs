@@ -82,7 +82,7 @@ impl FileManager {
     fn root(&self, cx: &ViewCx) -> Element<Msg> {
         self.note_window_size(cx);
         let typing = cx.focused().is_some_and(|f| f.takes_text);
-        let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
+        let in_path = cx.focused().is_some_and(|f| f.key == crate::path_bar::PATH_FIELD);
         let holder = if self.menu.is_some() || self.menu_bar_state.open.is_some() {
             Holder::of_menu(cx)
         } else {
@@ -266,14 +266,13 @@ impl FileManager {
         };
         let active = self.active;
         let panes = pair.map(|ti| {
-            let header = self.pane_bar(cx, ti);
             let body = Element::container(format!("pane-{ti}"))
                 .layout(LayoutStyle {
                     direction: FlexDirection::Column,
                     overflow_x: Overflow::Clip,
                     ..LayoutStyle::default()
                 })
-                .child(header)
+                .child(self.pane_mark(ti))
                 .with_children(self.folder_bar(cx, ti))
                 .child(fill(self.files(cx, ti)))
                 .with_children(self.type_ahead_chip(ti))

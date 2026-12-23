@@ -78,14 +78,13 @@ fn a_middle_click_on_back_forward_and_up_opens_a_background_tab() {
 }
 
 #[test]
-fn a_middle_click_on_up_in_the_other_pane_opens_the_tab_beside_that_pane() {
+fn a_middle_click_on_up_in_the_second_pane_opens_the_tab_beside_that_pane() {
     let dir = fixture("history-middle-pane");
     let mut h = harness(&dir);
     h.send(Msg::ToggleSplit);
     h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
-    h.send(Msg::Activate(0, Box::new(Msg::Nop)));
     wait_for(&mut h, "listed", |app| app.tabs.iter().all(|t| !t.loading));
-    h.middle_click("t1-up").unwrap();
+    h.middle_click("up").unwrap();
     wait_for(&mut h, "a background tab", |app| {
         app.tabs.len() == 3 && app.tabs.iter().all(|t| !t.loading)
     });
@@ -97,7 +96,7 @@ fn a_middle_click_on_up_in_the_other_pane_opens_the_tab_beside_that_pane() {
 }
 
 #[test]
-fn the_back_menu_of_the_other_pane_acts_on_that_pane() {
+fn the_back_menu_acts_on_the_active_pane() {
     let dir = fixture("history-pane");
     let mut h = harness(&dir);
     h.send(Msg::ToggleSplit);
@@ -106,9 +105,8 @@ fn the_back_menu_of_the_other_pane_acts_on_that_pane() {
     });
     h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
     wait_for(&mut h, "listed", |app| !app.tab().loading);
-    h.send(Msg::Activate(0, Box::new(Msg::Nop)));
     h.settle();
-    h.context_click("t1-back").unwrap();
+    h.context_click("back").unwrap();
     h.settle();
     assert_eq!(h.app().active, 1);
     h.send(Msg::MenuPick(0));

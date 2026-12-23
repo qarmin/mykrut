@@ -18,13 +18,12 @@ const CONTROLS: [&str; 7] = [
 const AIMED: [&str; 3] = ["target", "from", "to"];
 
 /// Controls no film can show, each with the reason. `N` stands for any number.
-const LEFT_OUT: [(&str, &str); 20] = [
+const LEFT_OUT: [(&str, &str); 19] = [
     ("archive-N-cancel", "an archive of the mock home is written at once"),
     ("bookmark-new-drop", "there only while files are dragged"),
     ("chooser-accept", "ends the application"),
     ("chooser-cancel", "ends the application"),
     ("crumb-more", "only in a narrow window"),
-    ("tN-crumb-more", "only in a narrow window"),
     ("details-open", "starts another program"),
     ("preview-open", "starts another program"),
     ("ow-run", "starts another program"),

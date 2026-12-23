@@ -78,7 +78,15 @@ impl FileManager {
     }
 
     /// A button that stays filled while what it stands for is on.
-    fn toggle_button(&self, cx: &ViewCx, key: &str, icon: &str, tip: &str, on: bool, msg: Msg) -> Element<Msg> {
+    pub(crate) fn toggle_button(
+        &self,
+        cx: &ViewCx,
+        key: &str,
+        icon: &str,
+        tip: &str,
+        on: bool,
+        msg: Msg,
+    ) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
         let node = button(cx, key, tip.to_owned())
             .ghost()
@@ -99,7 +107,7 @@ impl FileManager {
         let location = if self.tab().editing_path {
             let field = text_input(
                 cx,
-                crate::pane_bar::PATH_FIELD,
+                crate::path_bar::PATH_FIELD,
                 tr("Location"),
                 self.tab().path_text.clone(),
             )
@@ -107,9 +115,9 @@ impl FileManager {
             .with_menu()
             .on_input(Msg::PathEdited)
             .on_submit(|text| Msg::PathSubmit(text.to_owned()));
-            self.path_field(cx, crate::pane_bar::PATH_FIELD, field)
+            self.path_field(cx, crate::path_bar::PATH_FIELD, field)
         } else {
-            self.breadcrumbs(cx, self.active, "")
+            self.breadcrumbs(cx)
         };
         let has_selection = !self.tab().selected.is_empty();
         let tool = |key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg| {
@@ -144,20 +152,14 @@ impl FileManager {
         let tools = Tools::for_width(cx.window_size().0);
         let at_least = |least: Tools, button: Element<Msg>| (tools >= least).then_some(button);
         let buttons = [
-            self.step_button(cx, self.active, "", Direction::Back, |msg| msg),
-            self.step_button(cx, self.active, "", Direction::Forward, |msg| msg),
+            self.step_button(cx, Direction::Back),
+            self.step_button(cx, Direction::Forward),
             self.opens_tab(
                 cx,
                 tool("up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
                 self.tab().folder_above().map(Path::to_path_buf),
-                |msg| msg,
             ),
-            self.opens_tab(
-                cx,
-                tool("home", "home", tr("Home"), true, Msg::Home),
-                dirs::home_dir(),
-                |msg| msg,
-            ),
+            self.opens_tab(cx, tool("home", "home", tr("Home"), true, Msg::Home), dirs::home_dir()),
         ]
         .into_iter()
         .chain(at_least(

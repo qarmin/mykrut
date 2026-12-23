@@ -357,7 +357,7 @@ pub const MORE: &[Screen] = &[
             };
             h.send(Msg::DevicesListed(devices));
             h.settle();
-            let _ = h.scroll(crate::places::SIDEBAR_KEY, 0.0, 1000.0);
+            let _ = h.scroll(crate::places::PLACES_KEY, 0.0, 1000.0);
             h.send(Msg::SideMenu(DEVICE_MENU_AT.0, DEVICE_MENU_AT.1, entry));
         },
     },

@@ -2,7 +2,7 @@ use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use zelazo::app::Task;
 
-use crate::{i18n::tr, pane_bar::PATH_FIELD, tab::Tab, text_fields::focus_selected};
+use crate::{i18n::tr, path_bar::PATH_FIELD, tab::Tab, text_fields::focus_selected};
 
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;

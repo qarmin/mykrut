@@ -51,9 +51,9 @@ step = [
 
     { after_ms = 900, action = "caption", text = "Back and forward in a pane" },
     { after_ms = 300, action = "screen", id = "split" },
-    { after_ms = 700, action = "press", target = "t1-up" },
-    { after_ms = 700, action = "press", target = "t1-back" },
-    { after_ms = 700, action = "press", target = "t1-forward" },
+    { after_ms = 700, action = "press", target = "up" },
+    { after_ms = 700, action = "press", target = "back" },
+    { after_ms = 700, action = "press", target = "forward" },
     { after_ms = 700, action = "press", target = "split-btn" },
 
     { after_ms = 900, action = "caption", text = "Recent files" },

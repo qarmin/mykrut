@@ -297,7 +297,7 @@ pub const EDIT_SCREENS: &[Screen] = &[
             with_selection(h, home, &[]);
             let _ = h.press_key(zelazo::app::Key::Char('l'), Modifiers::CTRL);
             let text = home.join("D").display().to_string();
-            let _ = h.type_text(crate::pane_bar::PATH_FIELD, &text);
+            let _ = h.type_text(crate::path_bar::PATH_FIELD, &text);
             h.wait_until(crate::screens::WAIT, |a| a.tab().suggest.text == text);
             h.send(Msg::PathSuggestStep(true));
             h.send(Msg::PathSuggestStep(true));

@@ -221,7 +221,7 @@ fn tree(r: &mut StepRecorder, h: &mut Ui, folders: &Path) {
     r.wheel_sweep(h, "tree_scroll", TREE_KEY, WHEEL, TREE_WHEEL_TURNS);
     r.walk_pointer(h, "tree_pointer", TREE_KEY, POINTER_STEPS);
     r.send(h, "tree_mode", Msg::Tree(TreeMsg::Mode(SidebarMode::Places)));
-    r.walk_pointer(h, "places_pointer", crate::places::SIDEBAR_KEY, POINTER_STEPS);
+    r.walk_pointer(h, "places_pointer", crate::places::PLACES_KEY, POINTER_STEPS);
 }
 
 fn tree_listed(h: &mut Ui) -> Result<(), &'static str> {

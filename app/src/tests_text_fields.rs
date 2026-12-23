@@ -8,7 +8,7 @@ use zelazo::{
 use crate::{
     dialogs::NAME_FIELD,
     model::{FileManager, Msg},
-    pane_bar::PATH_FIELD,
+    path_bar::PATH_FIELD,
     tests::{fixture, harness},
 };
 

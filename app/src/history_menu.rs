@@ -1,10 +1,7 @@
 //! The menu of the Back and Forward buttons (right click), listing the folders a step can go to, like Nautilus,
 //! Nemo and cosmic-files.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::path::{Path, PathBuf};
 
 use zelazo::app::{Element, Task, ViewCx};
 
@@ -96,46 +93,31 @@ impl FileManager {
 
 impl FileManager {
     /// A middle click on `button` opens `target` in a background tab.
-    pub(crate) fn opens_tab(
-        &self,
-        cx: &ViewCx,
-        button: Element<Msg>,
-        target: Option<PathBuf>,
-        wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
-    ) -> Element<Msg> {
+    pub(crate) fn opens_tab(&self, cx: &ViewCx, button: Element<Msg>, target: Option<PathBuf>) -> Element<Msg> {
         match target {
             Some(path) => self.passed_by_tab(
                 cx,
-                button.on_middle_press(move |_| wrap(Msg::OpenInBackgroundTab(path.clone()))),
+                button.on_middle_press(move |_| Msg::OpenInBackgroundTab(path.clone())),
             ),
             None => button,
         }
     }
 
-    /// The Back or Forward button of the tab at `ti`, its keys prefixed with `pre`, with its history menu on right
-    /// click and a background tab on middle click (Nautilus, Nemo); `wrap` turns a message into one for that tab's pane.
-    pub(crate) fn step_button(
-        &self,
-        cx: &ViewCx,
-        ti: usize,
-        pre: &str,
-        direction: Direction,
-        wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
-    ) -> Element<Msg> {
-        let nearest = self.tab_at(ti).history(direction).next().cloned();
+    /// The Back or Forward button, with its history menu on right click and a background tab on middle click (Nautilus,
+    /// Nemo).
+    pub(crate) fn step_button(&self, cx: &ViewCx, direction: Direction) -> Element<Msg> {
+        let nearest = self.tab().history(direction).next().cloned();
         let (name, tip, msg) = match direction {
             Direction::Back => ("back", tr("Back"), Msg::Back),
             Direction::Forward => ("forward", tr("Forward"), Msg::Forward),
         };
-        let button = self.icon_button(cx, &format!("{pre}{name}"), name, tip, nearest.is_some(), wrap(msg));
+        let button = self.icon_button(cx, name, name, tip, nearest.is_some(), msg);
         let Some(nearest) = nearest else {
             return button;
         };
-        let wrap = Arc::new(wrap);
-        let wrap_middle = Arc::clone(&wrap);
         let button = button
-            .on_middle_press(move |_| wrap_middle(Msg::OpenInBackgroundTab(nearest.clone())))
-            .on_context_menu(move |p| wrap(Msg::HistoryMenu(p.window_x, p.window_y, direction)));
+            .on_middle_press(move |_| Msg::OpenInBackgroundTab(nearest.clone()))
+            .on_context_menu(move |p| Msg::HistoryMenu(p.window_x, p.window_y, direction));
         self.passed_by_tab(cx, button)
     }
 }

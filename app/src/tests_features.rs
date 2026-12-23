@@ -27,7 +27,7 @@ fn split_view_shows_two_panes_and_clicking_the_other_activates_it() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-/// The fill drawn under each pane bar, left pane first.
+/// The fill of the line above each pane, left pane first.
 fn pane_mark_fills(h: &mut zelazo::test::Harness<crate::model::FileManager>) -> [String; 2] {
     let tree = h.tree_painted().unwrap();
     ["t0-pane-mark", "t1-pane-mark"].map(|key| {
@@ -346,38 +346,38 @@ fn ctrl_digit_switches_to_that_tab() {
 }
 
 #[test]
-fn each_pane_has_its_own_navigation_bar_acting_on_its_own_tab() {
-    let dir = fixture("pane-bar");
+fn the_one_path_bar_belongs_to_the_pane_clicked_last() {
+    let dir = fixture("one-path-bar");
+    let (deep, sub) = (dir.join("sub/deep"), dir.join("sub"));
+    fs::create_dir_all(&deep).unwrap();
+    let crumb = |path: &std::path::Path| format!("crumb-{}", path.components().count() - 1);
     let mut h = harness(&dir);
     h.send(Msg::ToggleSplit);
-    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    h.send(Msg::Activate(1, Box::new(Msg::Go(sub.clone()))));
+    wait_for(&mut h, "listed", |app| app.tabs.iter().all(|t| !t.loading));
     h.settle();
-    h.send(Msg::SelectTab(0));
-    h.settle();
-    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    h.click("t1-back").unwrap();
-    h.settle();
-    assert_eq!(h.app().active, 1, "a click in the other pane activates it");
-    assert_eq!(h.app().tab().current, dir);
-    assert_eq!(h.app().tabs.first().map(|t| t.current.clone()), Some(dir.clone()));
-    h.click("t1-up").unwrap();
-    h.settle();
-    assert_eq!(h.app().tab().current, dir.parent().unwrap());
-    h.save_png(std::path::Path::new("../tmp/pane_bar.png")).unwrap();
-    fs::remove_dir_all(&dir).unwrap();
-}
+    h.rect(crumb(&sub).as_str()).unwrap();
+    for bar in ["t0-pane-bar", "t1-pane-bar", "t0-breadcrumbs", "t1-breadcrumbs"] {
+        h.rect(bar).unwrap_err();
+    }
 
-#[test]
-fn a_pane_toggles_its_own_view_mode() {
-    let dir = fixture("pane-view");
-    let mut h = harness(&dir);
-    h.send(Msg::ToggleSplit);
+    h.click("t0-files-pane").unwrap();
     h.settle();
-    h.click("t1-view").unwrap();
+    assert_eq!(h.app().active, 0);
+    h.rect(crumb(&dir).as_str()).unwrap();
+    h.rect(crumb(&sub).as_str()).unwrap_err();
+    h.click("view-as-grid").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs[0].mode, crate::tab::ViewMode::Grid);
+    assert_eq!(h.app().tabs[1].mode, crate::tab::ViewMode::List);
+
+    h.click("t1-files-pane").unwrap();
     h.settle();
     assert_eq!(h.app().active, 1);
-    assert_eq!(h.app().tabs[1].mode, crate::tab::ViewMode::Grid);
-    assert_eq!(h.app().tabs[0].mode, crate::tab::ViewMode::List);
+    h.click("back").unwrap();
+    wait_for(&mut h, "back", |app| !app.tab().loading);
+    assert_eq!(h.app().tabs[1].current, dir);
+    assert_eq!(h.app().tabs[0].current, dir);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -388,17 +388,17 @@ fn a_long_path_keeps_its_end_and_jumps_through_the_ellipsis() {
     let deep = dir.join("a/b/c/d/e/f/g");
     fs::create_dir_all(&deep).unwrap();
     let mut h = harness(&dir);
-    h.send(Msg::ToggleSplit);
+    h.resize(700, 600);
     h.send(Msg::Go(deep.clone()));
     h.settle();
-    assert!(h.rect("t0-crumb-more").is_ok(), "the start of a long path is folded");
+    assert!(h.rect("crumb-more").is_ok(), "the start of a long path is folded");
     let last = deep.components().count() - 1;
     assert!(
-        h.rect(format!("t0-crumb-{last}").as_str()).is_ok(),
+        h.rect(format!("crumb-{last}").as_str()).is_ok(),
         "the end stays visible"
     );
-    h.rect("t0-crumb-0").unwrap_err();
-    h.click("t0-crumb-more").unwrap();
+    h.rect("crumb-0").unwrap_err();
+    h.click("crumb-more").unwrap();
     h.settle();
     assert!(h.app().tab().current.starts_with(&dir) || dir.starts_with(&h.app().tab().current));
     assert!(h.app().tab().current.components().count() < deep.components().count());

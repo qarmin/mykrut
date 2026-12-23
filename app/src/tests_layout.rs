@@ -6,9 +6,9 @@ use zelazo::{app::WindowFrame, layout::Rect, test::Harness};
 
 use crate::{
     model::{FileManager, Msg},
-    places::SIDEBAR_KEY,
+    places::{PLACES_KEY, SIDEBAR_KEY},
     screens,
-    side_tree::{SidebarMode, TREE_KEY, TreeMsg},
+    side_tree::{MODES_KEY, SidebarMode, TREE_KEY, TreeMsg},
     tests::{harness, harness_with, wait_for},
     tests_screens::sandbox,
 };
@@ -110,6 +110,15 @@ fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
             rule.y
         ));
     }
+    if let Ok(modes) = h.rect(MODES_KEY)
+        && !close(bottom(modes), rule.y)
+    {
+        out.push(format!(
+            "the switch of the sidebar ends at {}, not {}",
+            bottom(modes),
+            rule.y
+        ));
+    }
     out
 }
 
@@ -200,13 +209,13 @@ fn a_sidebar_with_more_than_fits_scrolls_to_its_last_entry_in_both_modes() {
             place(&mut h, window, frame);
             h.send(Msg::Tree(TreeMsg::Mode(SidebarMode::Places)));
             h.settle();
-            assert!(scroll_room(&mut h, SIDEBAR_KEY) > 0.0, "places, {window:?} {frame:?}");
-            h.scroll(SIDEBAR_KEY, 0.0, 10_000.0).unwrap();
+            assert!(scroll_room(&mut h, PLACES_KEY) > 0.0, "places, {window:?} {frame:?}");
+            h.scroll(PLACES_KEY, 0.0, 10_000.0).unwrap();
             h.settle();
-            let (last, sidebar) = (h.rect(LAST_PLACE).unwrap(), h.rect(SIDEBAR_KEY).unwrap());
+            let (last, list) = (h.rect(LAST_PLACE).unwrap(), h.rect(PLACES_KEY).unwrap());
             assert!(
-                bottom(last) <= bottom(sidebar),
-                "{last:?} is below {sidebar:?}, {window:?} {frame:?}"
+                bottom(last) <= bottom(list),
+                "{last:?} is below {list:?}, {window:?} {frame:?}"
             );
 
             h.send(Msg::Tree(TreeMsg::Mode(SidebarMode::Tree)));
@@ -218,10 +227,8 @@ fn a_sidebar_with_more_than_fits_scrolls_to_its_last_entry_in_both_modes() {
                 bottom(tree) <= bottom(sidebar),
                 "{tree:?} is below {sidebar:?}, {window:?} {frame:?}"
             );
-            assert!(
-                tree.y >= bottom(h.rect("sidebar-modes").unwrap()),
-                "the mode buttons stay in sight"
-            );
+            let modes = h.rect(MODES_KEY).unwrap();
+            assert!(bottom(tree) <= modes.y, "{tree:?} is over the switch {modes:?}");
             assert_eq!(faults(&mut h, window), Vec::<String>::new(), "{window:?} {frame:?}");
         }
     }

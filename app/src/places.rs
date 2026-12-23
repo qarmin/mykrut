@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use mykrut_core::disk_space::DiskSpace;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Dimension, Edges, Node, Overflow, TextAlign, Token, tokens::typography},
+    ir::{Dimension, Edges, FlexDirection, LayoutStyle, Node, Overflow, TextAlign, Token, tokens::typography},
     widgets::{button, column, muted, row},
 };
 
@@ -118,7 +118,9 @@ pub fn root_space() -> Option<DiskSpace> {
 }
 
 /// The sidebar column, with the places or the folder tree.
-pub const SIDEBAR_KEY: &str = "places";
+pub const SIDEBAR_KEY: &str = "sidebar";
+/// What scrolls in the sidebar: the entries, or the tree.
+pub const PLACES_KEY: &str = "places";
 
 /// One click must not flood the desktop with windows.
 const MAX_NEW_WINDOWS: usize = 8;
@@ -220,17 +222,11 @@ impl FileManager {
         let current = &self.tab().current;
         let collection = self.collection();
         if self.side_tree.mode == crate::side_tree::SidebarMode::Tree {
-            let items = vec![self.sidebar_modes(cx), self.tree_sidebar(cx)];
-            let sidebar = column(cx, SIDEBAR_KEY, Space::Xs, items);
-            return crate::palette::surface(sidebar, SIDEBAR, Edges::all(cx.space(Space::Sm))).map_node(|mut node| {
-                node.layout.size = fixed(self.sidebar_px).size;
-                node.layout.size.height = Dimension::Percent(100.0);
-                node.layout.shrink = 0.0;
-                node.layout.overflow_y = Overflow::Clip;
-                node
-            });
+            let tree = column(cx, PLACES_KEY, Space::Xs, [self.tree_sidebar(cx)]);
+            let tree = crate::palette::surface(tree, SIDEBAR, Edges::all(cx.space(Space::Sm)));
+            return self.sidebar_frame(cx, tree, Overflow::Clip);
         }
-        let mut items: Vec<Element<Msg>> = vec![self.sidebar_modes(cx)];
+        let mut items: Vec<Element<Msg>> = Vec::new();
         let root = fs_root();
         for (i, p) in self.places.iter().enumerate() {
             let entry = if p.icon == TRASH_ICON {
@@ -376,14 +372,33 @@ impl FileManager {
             }
             items.extend(shown.map(|(i, d)| self.device_item(cx, i, d, current)));
         }
-        let sidebar = column(cx, SIDEBAR_KEY, Space::Xs, items);
-        crate::palette::surface(sidebar, SIDEBAR, Edges::all(cx.space(Space::Sm))).map_node(|mut node| {
+        let list = column(cx, PLACES_KEY, Space::Xs, items);
+        let list = crate::palette::surface(list, SIDEBAR, Edges::all(cx.space(Space::Sm))).map_node(|mut node| {
+            node.layout.padding.right = SCROLL_BAR_ROOM;
+            node.layout.gap = ENTRY_GAP;
+            node
+        });
+        self.sidebar_frame(cx, list, Overflow::Scroll)
+    }
+
+    /// The sidebar column: `content` above the switch of its modes, which stays at the bottom as in Nemo.
+    fn sidebar_frame(&self, cx: &ViewCx, content: Element<Msg>, overflow: Overflow) -> Element<Msg> {
+        let content = fill(content).map_node(|mut node| {
+            node.layout.overflow_y = overflow;
+            node
+        });
+        let sidebar = Element::container(SIDEBAR_KEY)
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                ..LayoutStyle::default()
+            })
+            .child(content)
+            .child(self.sidebar_modes(cx));
+        crate::palette::surface(sidebar, SIDEBAR, Edges::all(0.0)).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;
             node.layout.size.height = Dimension::Percent(100.0);
             node.layout.shrink = 0.0;
-            node.layout.overflow_y = Overflow::Scroll;
-            node.layout.padding.right = SCROLL_BAR_ROOM;
-            node.layout.gap = ENTRY_GAP;
+            node.layout.overflow_y = Overflow::Clip;
             node
         })
     }

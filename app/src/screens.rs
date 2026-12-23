@@ -333,7 +333,7 @@ const BASE: &[Screen] = &[
             h.send(Msg::DevicesListed(devices));
             h.settle();
             // the devices are below the places and bookmarks, past the bottom of the screen
-            let _ = h.scroll(crate::places::SIDEBAR_KEY, 0.0, 1000.0);
+            let _ = h.scroll(crate::places::PLACES_KEY, 0.0, 1000.0);
         },
     },
     Screen {

@@ -10,7 +10,7 @@ use zelazo::{
     app::{Element, Space, Task, ViewCx},
     behavior::{TypeAhead, starts_with},
     ir::{Edges, LayoutStyle, Node, Role, Token, tokens::radius},
-    widgets::{TreeInput, TreeRow, button, row, tree_view},
+    widgets::{TreeInput, TreeRow, row, tree_view},
 };
 
 use crate::{
@@ -32,6 +32,13 @@ impl SidebarMode {
         match self {
             Self::Places => tr("Places"),
             Self::Tree => tr("Tree"),
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Self::Places => "location",
+            Self::Tree => "folder-tree",
         }
     }
 }
@@ -63,7 +70,8 @@ const MIN_INDENT: f32 = 2.0;
 const TREE_ICON: u32 = crate::places::PLACE_ICON;
 pub const TREE_ROW: f32 = crate::places::ENTRY_HEIGHT;
 const FOLDER_ICON: &str = "folder";
-const MODES_KEY: &str = "sidebar-modes";
+/// The switch between the places and the tree at the bottom of the sidebar.
+pub const MODES_KEY: &str = "sidebar-modes";
 /// Height of the tree before the first frame measured the sidebar: enough rows for a tall window.
 const FALLBACK_HEIGHT: f32 = 1200.0;
 
@@ -369,15 +377,17 @@ impl FileManager {
 
     pub(crate) fn sidebar_modes(&self, cx: &ViewCx) -> Element<Msg> {
         let buttons = SidebarMode::ALL.iter().enumerate().map(|(i, &mode)| {
-            let b = button(cx, format!("{MODES_KEY}-{i}"), mode.label()).ellipsis();
-            let b = if self.side_tree.mode == mode {
-                b.secondary()
-            } else {
-                b.ghost()
-            };
-            crate::view::fill(b.on_press(Msg::Tree(TreeMsg::Mode(mode))))
+            self.toggle_button(
+                cx,
+                &format!("{MODES_KEY}-{i}"),
+                mode.icon(),
+                mode.label(),
+                self.side_tree.mode == mode,
+                Msg::Tree(TreeMsg::Mode(mode)),
+            )
         });
-        row(cx, MODES_KEY, Space::Xs, buttons)
+        let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
+        crate::palette::surface(row(cx, MODES_KEY, Space::Xs, buttons), crate::palette::SIDEBAR, padding)
     }
 
     /// A place's own icon (home, documents, ...) for its folder, the plain folder for the others.
@@ -388,7 +398,7 @@ impl FileManager {
             .map_or(FOLDER_ICON, |place| place.icon)
     }
 
-    /// The tree filling the sidebar column `places` below the mode switch.
+    /// The tree filling the sidebar above the mode switch.
     pub(crate) fn tree_sidebar(&self, cx: &ViewCx) -> Element<Msg> {
         let tree = &self.side_tree;
         let gap = cx.space(Space::Xs);

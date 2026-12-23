@@ -70,7 +70,7 @@ fn a_slash_typed_in_the_folder_opens_the_location_field_with_it() {
     assert!(h.app().tab().editing_path);
     assert_eq!(h.app().tab().path_text, "/");
     let rest = dir.join("sub").display().to_string().replacen('/', "", 1);
-    h.type_text(crate::pane_bar::PATH_FIELD, &rest).unwrap();
+    h.type_text(crate::path_bar::PATH_FIELD, &rest).unwrap();
     h.settle();
     assert_eq!(h.app().tab().path_text, dir.join("sub").display().to_string());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());

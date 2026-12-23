@@ -74,7 +74,7 @@ fn the_current_folder_is_marked_alike_in_the_places_and_in_the_tree() {
             .unwrap()
             .nodes
             .into_iter()
-            .filter(|node| node.state.selected && node.path.contains(crate::places::SIDEBAR_KEY))
+            .filter(|node| node.state.selected && node.path.contains(crate::places::PLACES_KEY))
             .map(|node| node.paint.and_then(|paint| paint.fill))
             .collect()
     };
