@@ -331,6 +331,7 @@
 "Cancelled" = "Anulowano"
 "Folder name" = "Nazwa katalogu"
 "Create" = "Utwórz"
+"No item matches" = "Żaden element nie pasuje"
 "No folder matches" = "Żaden katalog nie pasuje"
 "Loading..." = "Wczytywanie..."
 "No folders here." = "Brak katalogów."
@@ -679,7 +680,6 @@
 "Unstarred {n} item" = ["Usunięto gwiazdkę z {n} elementu", "Usunięto gwiazdkę z {n} elementów", "Usunięto gwiazdkę z {n} elementów"]
 "Pinned {n} item to the top" = ["Przypięto na górze {n} element", "Przypięto na górze {n} elementy", "Przypięto na górze {n} elementów"]
 "Unpinned {n} item" = ["Odpięto {n} element", "Odpięto {n} elementy", "Odpięto {n} elementów"]
-"{n} matching item" = ["Pasuje {n} element", "Pasują {n} elementy", "Pasuje {n} elementów"]
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]

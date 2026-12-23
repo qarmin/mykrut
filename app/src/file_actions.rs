@@ -139,12 +139,8 @@ impl FileManager {
                 return Task::none();
             };
             let count = self.tab_mut().select_matching(&pattern);
-            self.status_note = Some(crate::i18n::trn(
-                count as u64,
-                "{n} matching item",
-                "{n} matching items",
-                &[],
-            ));
+            // the status bar counts what is selected anyway
+            self.status_note = (count == 0).then(|| tr("No item matches").to_owned());
             return Task::none();
         }
         if dialog == Dialog::ConnectServer {

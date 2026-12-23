@@ -46,7 +46,14 @@ fn ctrl_s_selects_the_items_matching_a_pattern() {
     h.settle();
     assert_eq!(selected_names(&h), ["a.jpg", "b.JPG", "c.png"]);
     assert!(h.app().dialog.is_none());
-    assert!(h.app().status().contains("3 matching items"), "{}", h.app().status());
+    assert!(h.app().status().contains("3 files selected"), "{}", h.app().status());
+    assert_eq!(h.app().status_note, None, "the selection says it, and would outlive it");
+    h.press_key(Key::Char('s'), Modifiers::CTRL).unwrap();
+    h.settle();
+    h.type_text("dialog-name", "*.nothing").unwrap();
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("No item matches"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let _ = fs::remove_dir_all(&dir);
 }
