@@ -228,8 +228,17 @@ fn work(
         ));
         return;
     }
+    let ask = |existing: &Path, incoming: Option<&Path>| {
+        let sides = crate::conflict_sides::Sides::read(existing, incoming);
+        inbox.send(Msg::TransferConflict(id, existing.to_path_buf(), Box::new(sides)));
+        replies.recv().unwrap_or((Conflict::Cancel, false))
+    };
+    let placed = crate::folder_merge::place(&job.paths, dest, ask);
+    if placed.cancelled {
+        cancel.cancel();
+    }
     let mut remembered: Option<Conflict> = None;
-    let sources = job.paths.clone();
+    let sources = &job.paths;
     let op = job.op;
     let resolver = |existing: &Path| {
         // Pasting into the folder the items come from: the destination is the source itself.
@@ -243,22 +252,16 @@ fn work(
         if let Some(choice) = &remembered {
             return choice.clone();
         }
-        let incoming = crate::conflict_sides::incoming_of(&sources, dest, existing);
-        let sides = crate::conflict_sides::Sides::read(existing, incoming.as_deref());
-        inbox.send(Msg::TransferConflict(id, existing.to_path_buf(), Box::new(sides)));
-        match replies.recv() {
-            Ok((choice, remember)) => {
-                if remember {
-                    remembered = Some(choice.clone());
-                }
-                choice
-            }
-            Err(_) => Conflict::Cancel,
+        let incoming = crate::conflict_sides::incoming_of(sources, dest, existing);
+        let (choice, remember) = ask(existing, incoming.as_deref());
+        if remember {
+            remembered = Some(choice.clone());
         }
+        choice
     };
-    let outcome = copy_progress::run_with(&job.paths, dest, job.op, cancel, pause, resolver, |p| {
-        inbox.send(Msg::TransferProgress(id, p.into()));
-    });
+    let report = |p: Progress| inbox.send(Msg::TransferProgress(id, p.into()));
+    let mut outcome = copy_progress::run_named(&placed.paths, dest, &placed.names, op, cancel, pause, resolver, report);
+    outcome.skipped += placed.skipped;
     inbox.send(Msg::TransferDone(id, outcome.into()));
 }
 

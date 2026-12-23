@@ -333,6 +333,10 @@
 "Skip" = "Pomiń"
 "Keep both" = "Zachowaj oba"
 "Replace all" = "Zastąp wszystkie"
+"Merge" = "Scal"
+"Merge all" = "Scal wszystkie"
+"Merge with" = "Scal z"
+"Files with the same name inside are asked about." = "O pliki o tej samej nazwie w środku padnie osobne pytanie."
 "Skip all" = "Pomiń wszystkie"
 "Replace file \"{name}\"?" = "Zastąpić plik „{name}”?"
 "Replace folder \"{name}\"?" = "Zastąpić katalog „{name}”?"
@@ -498,8 +502,8 @@
 # Copy conflict dialog (conflict_sides.rs)
 "Original" = "Oryginał"
 "Unknown" = "Nieznany"
-"{date}, newer" = "{date}, nowszy"
-"{date}, older" = "{date}, starszy"
+"Newer" = "Nowszy"
+"Older" = "Starszy"
 
 # Connect to server dialog (connect_dialog.rs)
 "For example {address}" = "Na przykład {address}"

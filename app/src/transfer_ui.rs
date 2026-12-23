@@ -212,6 +212,12 @@ impl FileManager {
                     .on_press(Msg::ConflictAnswer(Conflict::RenameTo(typed.into()), false)),
             ],
         );
+        let merge = transfer.sides.merge;
+        let (replace, replace_all) = if merge {
+            (tr("Merge"), tr("Merge all"))
+        } else {
+            (tr("Replace"), tr("Replace all"))
+        };
         let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
             button(cx, key, label.to_owned())
                 .secondary()
@@ -222,7 +228,7 @@ impl FileManager {
             "conflict-buttons",
             Space::Sm,
             [
-                choice("conflict-replace", tr("Replace"), Conflict::Overwrite, false),
+                choice("conflict-replace", replace, Conflict::Overwrite, false),
                 choice("conflict-skip", tr("Skip"), Conflict::Skip, false),
                 choice("conflict-both", tr("Keep both"), Conflict::KeepBoth, false),
             ],
@@ -232,7 +238,7 @@ impl FileManager {
             "conflict-all",
             Space::Sm,
             [
-                choice("conflict-replace-all", tr("Replace all"), Conflict::Overwrite, true),
+                choice("conflict-replace-all", replace_all, Conflict::Overwrite, true),
                 choice("conflict-skip-all", tr("Skip all"), Conflict::Skip, true),
                 button(cx, "conflict-cancel", tr("Cancel"))
                     .danger()
@@ -247,6 +253,12 @@ impl FileManager {
                 [
                     Some(muted("conflict-what", transfer.label.clone()).ellipsis()),
                     Some(muted("conflict-text", text)),
+                    merge.then(|| {
+                        muted(
+                            "conflict-merge-hint",
+                            tr("Files with the same name inside are asked about."),
+                        )
+                    }),
                     crate::conflict_sides::view(self, cx, &transfer.sides),
                     Some(buttons),
                     Some(rename),

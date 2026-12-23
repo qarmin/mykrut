@@ -47,6 +47,8 @@ impl Side {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sides {
+    /// Two real folders: the incoming one is merged into the existing one, not put in its place.
+    pub merge: bool,
     pub existing: Option<Side>,
     pub incoming: Option<Side>,
 }
@@ -54,10 +56,16 @@ pub struct Sides {
 impl Sides {
     pub fn read(existing: &Path, incoming: Option<&Path>) -> Self {
         Self {
+            merge: incoming.is_some_and(|incoming| is_real_dir(incoming) && is_real_dir(existing)),
             existing: Side::read(existing),
             incoming: incoming.and_then(Side::read),
         }
     }
+}
+
+/// A folder itself, not a link to one.
+pub fn is_real_dir(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
 }
 
 /// The source item that would land on `existing`: a copied item itself, or an item inside a copied folder that is
@@ -108,13 +116,14 @@ fn card(
         };
         lines.push(muted(&format!("{key}-size"), size));
         if let Some(modified) = side.modified {
-            let mut date = DateFormat::Full.text(modified);
-            match age(side.modified, other.and_then(|o| o.modified)) {
-                Some(Age::Newer) => date = crate::i18n::trf("{date}, newer", &[("date", &date)]),
-                Some(Age::Older) => date = crate::i18n::trf("{date}, older", &[("date", &date)]),
-                Some(Age::Same) | None => {}
-            }
-            lines.push(muted(&format!("{key}-modified"), date).ellipsis());
+            lines.push(muted(&format!("{key}-modified"), DateFormat::Full.text(modified)).ellipsis());
+            // on a line of its own: it decides the answer and would be the part cut off after the date
+            let age = match age(side.modified, other.and_then(|o| o.modified)) {
+                Some(Age::Newer) => Some(tr("Newer")),
+                Some(Age::Older) => Some(tr("Older")),
+                Some(Age::Same) | None => None,
+            };
+            lines.extend(age.map(|age| label(&format!("{key}-age"), age.to_owned())));
         }
     } else {
         lines.push(muted(&format!("{key}-size"), tr("Unknown")));
@@ -134,7 +143,18 @@ pub fn view(manager: &FileManager, cx: &ViewCx, sides: &Sides) -> Option<Element
         Space::Md,
         [
             card(manager, cx, "conflict-existing", tr("Original"), existing, incoming),
-            card(manager, cx, "conflict-incoming", tr("Replace with"), incoming, existing),
+            card(
+                manager,
+                cx,
+                "conflict-incoming",
+                if sides.merge {
+                    tr("Merge with")
+                } else {
+                    tr("Replace with")
+                },
+                incoming,
+                existing,
+            ),
         ],
     ))
 }
@@ -142,10 +162,12 @@ pub fn view(manager: &FileManager, cx: &ViewCx, sides: &Sides) -> Option<Element
 /// The dialog's title, as Nautilus asks it: replace a file or a folder, or merge two folders.
 pub fn title(sides: &Sides, name: &str) -> String {
     let dir = |side: &Option<Side>| side.as_ref().is_some_and(|s| s.is_dir);
-    let question = match (dir(&sides.existing), dir(&sides.incoming)) {
-        (true, true) => "Merge folder \"{name}\"?",
-        (true, false) => "Replace folder \"{name}\"?",
-        (false, _) => "Replace file \"{name}\"?",
+    let question = if sides.merge {
+        "Merge folder \"{name}\"?"
+    } else if dir(&sides.existing) {
+        "Replace folder \"{name}\"?"
+    } else {
+        "Replace file \"{name}\"?"
     };
     crate::i18n::trf(question, &[("name", name)])
 }

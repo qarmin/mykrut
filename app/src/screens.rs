@@ -54,6 +54,7 @@ pub mod id {
     pub const RUN_SCRIPT: &str = "run-script";
     pub const OPEN_WITH: &str = "open-with";
     pub const CONFLICT: &str = "conflict";
+    pub const CONFLICT_FOLDER: &str = "conflict-folder";
     pub const PROGRESS: &str = "progress";
     pub const CONNECT: &str = "connect";
     pub const SYSTEM_ICONS: &str = "system-icons";
@@ -171,7 +172,15 @@ pub(crate) fn photos(h: &mut Harness<FileManager>, home: &Path) {
     h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
 }
 
+/// Surely older than what is copied onto it, whatever second the sandbox was made in.
+fn make_old(path: &Path) {
+    if let Ok(file) = std::fs::File::open(path) {
+        let _ = file.set_modified(std::time::SystemTime::UNIX_EPOCH);
+    }
+}
+
 fn conflict(h: &mut Harness<FileManager>, home: &Path) {
+    make_old(&home.join("Desktop/conflict.txt"));
     with_selection(h, home, &["conflict.txt"]);
     h.send(Msg::Copy);
     go(h, &home.join("Desktop"));
@@ -482,6 +491,20 @@ const BASE: &[Screen] = &[
         id: id::CONFLICT,
         about: "pasting a file that already exists in the destination",
         build: conflict,
+    },
+    Screen {
+        id: id::CONFLICT_FOLDER,
+        about: "pasting a folder where another one has its name: merge, skip or keep both",
+        build: |h, home| {
+            let taken = home.join("Desktop/projects");
+            let _ = std::fs::create_dir(&taken);
+            make_old(&taken);
+            with_selection(h, home, &["projects"]);
+            h.send(Msg::Copy);
+            go(h, &home.join("Desktop"));
+            h.send(Msg::Paste);
+            h.wait_until(WAIT, |a| a.conflicting().is_some());
+        },
     },
     Screen {
         id: id::CONNECT,

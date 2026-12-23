@@ -347,6 +347,41 @@ fn the_conflict_dialog_copies_under_a_typed_name() {
 }
 
 #[test]
+fn a_folder_over_a_folder_asks_to_merge_keep_both_or_skip() {
+    let (dir, dest) = dir_with_dest("conflict-merge");
+    let photos = dir.join("photos");
+    fs::create_dir(&photos).unwrap();
+    fs::write(photos.join("new.jpg"), b"new").unwrap();
+    fs::create_dir(dest.join("photos")).unwrap();
+    fs::write(dest.join("photos/old.jpg"), b"old").unwrap();
+    let mut h = harness(&dir);
+    let row = h.app().tab().entries().position(|e| e.name() == "photos").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::Copy);
+    go(&mut h, &dest);
+
+    h.send(Msg::Paste);
+    wait_for(&mut h, "merge question", |app| app.conflicting().is_some());
+    assert_eq!(h.text("conflict-replace-label").as_deref(), Some("Merge"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    assert!(
+        !dest.join("photos/new.jpg").exists(),
+        "nothing is copied before the answer"
+    );
+    h.click("conflict-both").unwrap();
+    wait_for(&mut h, "copy beside", |app| app.transfers.is_empty());
+    assert!(dest.join("photos (1)/new.jpg").exists());
+    assert!(!dest.join("photos/new.jpg").exists());
+
+    h.send(Msg::Paste);
+    wait_for(&mut h, "merge question", |app| app.conflicting().is_some());
+    h.click("conflict-replace").unwrap();
+    wait_for(&mut h, "merged", |app| app.transfers.is_empty());
+    assert!(dest.join("photos/new.jpg").exists() && dest.join("photos/old.jpg").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_conflict_dialog_compares_both_files_and_names_the_newer_one() {
     use std::time::{Duration, SystemTime};
     let (dir, dest) = dir_with_dest("conflict-sides");
@@ -367,8 +402,8 @@ fn the_conflict_dialog_compares_both_files_and_names_the_newer_one() {
     h.settle();
     assert_eq!(h.text("conflict-existing-size").as_deref(), Some("16 B"));
     assert_eq!(h.text("conflict-incoming-size").as_deref(), Some("5 B"));
-    assert!(h.text("conflict-existing-modified").unwrap().ends_with(", older"));
-    assert!(h.text("conflict-incoming-modified").unwrap().ends_with(", newer"));
+    assert_eq!(h.text("conflict-existing-age").as_deref(), Some("Older"));
+    assert_eq!(h.text("conflict-incoming-age").as_deref(), Some("Newer"));
     assert_eq!(h.text("transfer-title").as_deref(), Some("Replace file \"a.txt\"?"));
     for side in ["existing", "incoming"] {
         let icon = h.rect(format!("conflict-{side}-icon").as_str()).unwrap();

@@ -9,6 +9,8 @@
 
 use std::{
     borrow::Cow,
+    collections::BTreeMap,
+    ffi::OsString,
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -242,6 +244,38 @@ where
         srcs,
         dest_dir,
         |src| src.file_name().map(|name| dest_dir.join(name)),
+        op,
+        cancel,
+        pause,
+        resolver,
+        on_progress,
+    )
+}
+
+/// Like [`run_with`], the sources found in `names` going to that name instead of their own (a folder kept beside one
+/// of the same name).
+#[expect(clippy::too_many_arguments, reason = "run_with and the names")]
+pub fn run_named<F, R>(
+    srcs: &[PathBuf],
+    dest_dir: &Path,
+    names: &BTreeMap<PathBuf, OsString>,
+    op: Op,
+    cancel: &CancelFlag,
+    pause: &PauseFlag,
+    resolver: R,
+    on_progress: F,
+) -> CopyOutcome
+where
+    F: FnMut(Progress),
+    R: FnMut(&Path) -> Conflict,
+{
+    run_items(
+        srcs,
+        dest_dir,
+        |src| {
+            let name = names.get(src).map(OsString::as_os_str).or_else(|| src.file_name());
+            name.map(|name| dest_dir.join(name))
+        },
         op,
         cancel,
         pause,

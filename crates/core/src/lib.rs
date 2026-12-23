@@ -36,7 +36,7 @@ mod test_support;
 
 pub use copy_progress::{
     CancelFlag, Conflict, CopyError, CopyOutcome, Op, PauseFlag, Progress, prescan, run as run_copy,
-    run_with as run_copy_with,
+    run_named as run_copy_named, run_with as run_copy_with,
 };
 pub use deep_count::{DeepCountStats, deep_count};
 pub use delete_progress::{DeleteOutcome, DeleteProgress, delete_with_progress};
