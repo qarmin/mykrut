@@ -1,5 +1,7 @@
 //! The theme setting: dark, light, or following the desktop's dark mode, optionally in the desktop's accent color.
 
+use std::str::FromStr;
+
 use zelazo::{app::Task, theme::ThemeChoice};
 
 use crate::{
@@ -25,6 +27,19 @@ impl ThemeMode {
             Self::System => tr("System"),
             Self::Dark => tr("Dark"),
             Self::Light => tr("Light"),
+        }
+    }
+}
+
+impl FromStr for ThemeMode {
+    type Err = ();
+
+    fn from_str(text: &str) -> Result<Self, ()> {
+        match text {
+            "system" => Ok(Self::System),
+            "dark" => Ok(Self::Dark),
+            "light" => Ok(Self::Light),
+            _ => Err(()),
         }
     }
 }

@@ -21,7 +21,8 @@ use crate::{
 };
 
 const DIALOG_WIDTH: f32 = 600.0;
-const PLACES_WIDTH: f32 = 150.0;
+const PLACES_WIDTH: f32 = 180.0;
+const SCROLL_BAR_ROOM: f32 = 12.0;
 const ROW_HEIGHT: f32 = 28.0;
 const LIST_HEIGHT: f32 = 280.0;
 const ICON_SIZE: u32 = 18;
@@ -119,10 +120,9 @@ impl FileManager {
             .primary()
             .disabled(blocked.is_some() || pick.error.is_some())
             .on_press(Msg::Pick(PickMsg::Confirm));
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "pick-buttons",
-            Space::Sm,
             [
                 button(cx, "pick-cancel", tr("Cancel"))
                     .ghost()
@@ -205,6 +205,11 @@ impl FileManager {
                 },
                 shrink: 0.0,
                 overflow_y: Overflow::Scroll,
+                // the scroll bar stands beside the buttons, not on them
+                padding: Edges {
+                    right: SCROLL_BAR_ROOM,
+                    ..Edges::all(0.0)
+                },
                 ..LayoutStyle::default()
             })
             .with_children(buttons)

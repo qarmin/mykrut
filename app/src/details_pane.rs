@@ -94,14 +94,6 @@ fn title(text: String) -> Element<Msg> {
     heading("details-title", text).ellipsis()
 }
 
-fn contents_text(folders: usize, files: usize) -> String {
-    format!(
-        "{}, {}",
-        crate::tab::count_folders(folders),
-        crate::tab::count_files(files)
-    )
-}
-
 impl FileManager {
     pub(crate) fn details_pane(&self, cx: &ViewCx) -> Element<Msg> {
         let tab = self.tab();
@@ -109,7 +101,7 @@ impl FileManager {
         match (single_selected(tab), tab.selected.len()) {
             (Some(entry), _) => self.single_details(cx, tab, entry, &mut items),
             (None, 0) => {
-                items.push(picture_frame(self.folder_icon("details-icon", &tab.current, ICON)));
+                items.push(picture_frame(self.tab_icon("details-icon".to_owned(), tab, ICON)));
                 items.push(title(tab.title()));
                 let folders = tab.entries().filter(|e| e.is_dir()).count();
                 let files = tab.len() - folders;
@@ -118,7 +110,7 @@ impl FileManager {
                     cx,
                     "details-contents",
                     tr("Contents"),
-                    contents_text(folders, files),
+                    crate::tab::count_contents(folders, files),
                 ));
                 items.push(fact(cx, "details-size", tr("Files size"), human_size(bytes)));
             }
@@ -134,7 +126,7 @@ impl FileManager {
                     cx,
                     "details-contents",
                     tr("Contents"),
-                    contents_text(folders, count - folders),
+                    crate::tab::count_contents(folders, count - folders),
                 ));
                 items.push(fact(
                     cx,
@@ -290,7 +282,7 @@ fn picture_frame(picture: Element<Msg>) -> Element<Msg> {
 mod tests {
     #[test]
     fn contents_are_counted_in_words() {
-        assert_eq!(super::contents_text(1, 0), "1 folder, 0 files");
-        assert_eq!(super::contents_text(2, 1), "2 folders, 1 file");
+        assert_eq!(crate::tab::count_contents(1, 0), "1 folder");
+        assert_eq!(crate::tab::count_contents(2, 1), "2 folders, 1 file");
     }
 }

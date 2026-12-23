@@ -9,10 +9,11 @@ use crate::{
     i18n::tr,
     model::{FileManager, Msg},
     nav::Nav,
-    palette::{BAR, SIDEBAR, surface},
+    palette::{BAR, SIDEBAR, quiet_divider, surface},
     tab::ViewMode,
 };
 
+const PANES_KEY: &str = "split-panes";
 pub const ROW_HEIGHT: f32 = 28.0;
 pub const ROW_HEIGHT_RANGE: (f32, f32) = (20.0, 56.0);
 pub const ITEM_SIZE_RANGE: (f32, f32) = (64.0, 256.0);
@@ -76,7 +77,7 @@ impl FileManager {
         let in_zoom = cx.focused().is_some_and(|f| f.key == crate::zoom_strip::STRIP);
         let nav = self.nav_geometry(cx);
         let body = if self.show_sidebar {
-            split_view(
+            let split = split_view(
                 BODY_KEY,
                 Split::Horizontal,
                 self.sidebar_px,
@@ -84,7 +85,8 @@ impl FileManager {
                 fill(self.files_and_details(cx)),
             )
             .limits(120.0, 500.0)
-            .on_resize(Msg::SidebarResize)
+            .on_resize(Msg::SidebarResize);
+            quiet_divider(split, BODY_KEY)
         } else {
             self.files_and_details(cx)
         };
@@ -257,9 +259,10 @@ impl FileManager {
         let [left, right] = panes;
         // Both panes shrink alike once the files area is narrower than two minimal panes (big text, details pane).
         let min = MIN_PANE.min(total / 2.0);
-        split_view("split-panes", Split::Horizontal, total * self.split_ratio, left, right)
+        let split = split_view(PANES_KEY, Split::Horizontal, total * self.split_ratio, left, right)
             .limits(min, (total - min).max(min))
-            .on_resize(move |px| Msg::SplitResize(px / total))
+            .on_resize(move |px| Msg::SplitResize(px / total));
+        quiet_divider(split, PANES_KEY)
     }
 }
 

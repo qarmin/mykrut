@@ -14,6 +14,7 @@ use crate::{
     i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
+    search::Collection,
 };
 
 /// Key of the location field: alone in the window toolbar, after the `t{tab}-` prefix in a pane bar.
@@ -37,6 +38,7 @@ const MAX_PANE_CRUMBS: usize = 3;
 const CRUMB_CHAR_PX: f32 = 7.5;
 const CRUMB_PAD_PX: f32 = 36.0;
 const CRUMB_ARROW_PX: u32 = 12;
+const COLLECTION_ICON_PX: u32 = 16;
 const MORE_CRUMB_PX: f32 = 50.0;
 
 /// How many of the last `labels` fit in `width`, leaving room for `...` when some are hidden; at least one.
@@ -151,11 +153,51 @@ fn fitting(path: &Path, strip_width: Option<f32>, fallback: usize) -> (Vec<Crumb
     (crumbs, hidden)
 }
 
+/// The framed strip around the crumbs; a press beside them edits the location as text.
+fn path_box(cx: &ViewCx, ti: usize, active: bool, pre: &str, crumbs: Vec<Element<Msg>>) -> Element<Msg> {
+    let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
+        n.layout.gap = 0.0;
+        n.layout.overflow_x = Overflow::Clip;
+        n.layout.grow = 1.0;
+        n.layout.basis = Dimension::Px(0.0);
+        n
+    });
+    Element::container(format!("{pre}breadcrumbs"))
+        .layout(LayoutStyle {
+            direction: cx.row_direction(),
+            align_items: Align::Center,
+            ..LayoutStyle::default()
+        })
+        .style(Style {
+            fill: Some(Token::new(crate::palette::ROW_ALT)),
+            border: Some(Token::new(color::BORDER)),
+            radius: Some(Token::new(radius::SM)),
+            ..Style::default()
+        })
+        .on_pointer_down(move |_| pane_msg(active, ti, Msg::EditPath))
+        .child(strip)
+}
+
+/// Recent and Starred show files of many folders, so the folder left behind them is not the location.
+fn collection_crumb(cx: &ViewCx, ti: usize, active: bool, pre: &str, list: Collection) -> Element<Msg> {
+    button(cx, format!("{pre}crumb-collection"), list.place())
+        .ghost()
+        .with_icon(crate::icons::themed(
+            format!("{pre}crumb-collection-icon"),
+            list.icon(),
+            COLLECTION_ICON_PX,
+        ))
+        .on_press(pane_msg(active, ti, Msg::Refresh))
+}
+
 impl FileManager {
     /// Breadcrumbs of tab `ti`; `pre` is empty for the window toolbar and `t{ti}-` for a pane in split view.
     pub(crate) fn breadcrumbs(&self, cx: &ViewCx, ti: usize, pre: &str) -> Element<Msg> {
         let active = ti == self.active;
         let tab = self.tab_at(ti);
+        if let Some(list) = tab.collection() {
+            return path_box(cx, ti, active, pre, vec![collection_crumb(cx, ti, active, pre, list)]);
+        }
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
         let here = tab.current.components().count();
         let fallback = if pre.is_empty() { MAX_CRUMBS } else { MAX_PANE_CRUMBS };
@@ -215,27 +257,7 @@ impl FileManager {
             };
             crumbs.push(button);
         }
-        let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
-            n.layout.gap = 0.0;
-            n.layout.overflow_x = Overflow::Clip;
-            n.layout.grow = 1.0;
-            n.layout.basis = Dimension::Px(0.0);
-            n
-        });
-        Element::container(format!("{pre}breadcrumbs"))
-            .layout(LayoutStyle {
-                direction: cx.row_direction(),
-                align_items: Align::Center,
-                ..LayoutStyle::default()
-            })
-            .style(Style {
-                fill: Some(Token::new(crate::palette::ROW_ALT)),
-                border: Some(Token::new(color::BORDER)),
-                radius: Some(Token::new(radius::SM)),
-                ..Style::default()
-            })
-            .on_pointer_down(move |_| pane_msg(active, ti, Msg::EditPath))
-            .child(strip)
+        path_box(cx, ti, active, pre, crumbs)
     }
 
     /// The navigation row above a pane in split view: back, forward, up and the location of that pane's tab.
@@ -320,7 +342,7 @@ impl FileManager {
         let hidden = self.show_hidden;
         let tab = self.tab_mut();
         let Some(done) = mykrut_core::completion::complete_path(&tab.path_text, home.as_deref(), hidden) else {
-            self.status_note = Some("No folder matches".to_owned());
+            self.status_note = Some(tr("No folder matches").to_owned());
             return Task::none();
         };
         let unchanged = done.text == tab.path_text;

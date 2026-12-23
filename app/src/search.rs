@@ -61,6 +61,21 @@ impl Collection {
         }
     }
 
+    /// Its entry in the sidebar, which also names it in the path bar and on the tab.
+    pub fn place(self) -> &'static str {
+        match self {
+            Self::Recent => tr("Recent"),
+            Self::Starred => tr("Starred"),
+        }
+    }
+
+    pub fn icon(self) -> &'static str {
+        match self {
+            Self::Recent => "recent",
+            Self::Starred => "starred",
+        }
+    }
+
     fn sort(self) -> Sort {
         match self {
             Self::Recent => Sort {
@@ -116,7 +131,7 @@ impl FileManager {
     }
 
     pub(crate) fn collection(&self) -> Option<Collection> {
-        self.tab().search.as_ref()?.collection.as_ref().map(|c| c.kind)
+        self.tab().collection()
     }
 
     fn open_collection(&mut self, kind: Collection) -> Task<Msg> {
@@ -148,6 +163,14 @@ impl FileManager {
             });
             Msg::SearchDone { tab: id, generation }
         })
+    }
+
+    /// Reads the list again, in the order it is shown in.
+    pub(crate) fn refresh_collection(&mut self, kind: Collection) -> Task<Msg> {
+        let sort = self.tab().sort;
+        let task = self.open_collection(kind);
+        self.tab_mut().sort = sort;
+        task
     }
 
     pub(crate) fn close_search(&mut self) {

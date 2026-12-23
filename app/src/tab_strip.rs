@@ -25,6 +25,7 @@ const TAB_PADDING_Y: f32 = 6.0;
 const ACCENT_LINE_PX: f32 = 2.0;
 /// Squares the lower corners of the active tab, so it runs into the toolbar.
 const FOOT_PX: f32 = 8.0;
+const TAB_ICON_PX: u32 = 16;
 const CLOSE_ICON_PX: u32 = 12;
 const CLOSE_PADDING: f32 = 2.0;
 
@@ -95,6 +96,14 @@ impl FileManager {
             .collect()
     }
 
+    /// The icon of what the tab shows: its folder's own, or that of Recent or Starred.
+    pub(crate) fn tab_icon(&self, key: String, tab: &crate::tab::Tab, size: u32) -> Element<Msg> {
+        match tab.collection() {
+            Some(list) => icons::themed(key, list.icon(), size),
+            None => self.folder_icon(key, &tab.current, size),
+        }
+    }
+
     fn tab_label(&self, cx: &ViewCx, i: usize, tab: &crate::tab::Tab) -> Element<Msg> {
         let selected = i == self.active;
         let key = format!("tab-{i}");
@@ -163,7 +172,7 @@ impl FileManager {
             })
             .style(style)
             .with_children(marks.into_iter().flatten())
-            .child(self.folder_icon(format!("{key}-icon"), &tab.current, 16))
+            .child(self.tab_icon(format!("{key}-icon"), tab, TAB_ICON_PX))
             .child(title)
             .child(close)
             .on_press(Msg::SelectTab(i))

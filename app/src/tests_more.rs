@@ -368,3 +368,20 @@ fn opening_an_unmounted_device_says_it_is_mounting_until_the_outcome() {
     assert_eq!(h.app().status_note, None, "no note left to come back after the error");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_button_that_does_what_a_dialog_asks_is_named_after_it_and_stands_last_at_the_end() {
+    let dir = fixture("footer");
+    let mut h = harness(&dir);
+    h.send(Msg::StartNewFolder);
+    h.settle();
+    let (cancel, ok) = (h.rect("dialog-cancel").unwrap(), h.rect("dialog-ok").unwrap());
+    let field = h.rect(crate::dialogs::NAME_FIELD).unwrap();
+    assert!(cancel.x + cancel.width <= ok.x, "{cancel:?} {ok:?}");
+    assert!(
+        (ok.x + ok.width - field.x - field.width).abs() < 1.0,
+        "{ok:?} {field:?}"
+    );
+    assert_eq!(h.text("dialog-ok-label").as_deref(), Some("Create"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+}

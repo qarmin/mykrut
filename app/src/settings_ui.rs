@@ -190,10 +190,9 @@ impl FileManager {
             });
         let body = [
             pages,
-            row(
+            crate::dialogs::footer(
                 cx,
                 "set-buttons",
-                Space::Sm,
                 [button(cx, "set-close", tr("Close"))
                     .primary()
                     .on_press(Msg::CloseSettings)],

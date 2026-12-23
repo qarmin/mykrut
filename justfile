@@ -35,18 +35,18 @@ mock *ARGS:
 run-mock *ARGS:
     RUST_LOG="${RUST_LOG:-info,mykrut_app=debug,mykrut_core=debug}" cargo run --bin mykrut -- --mock {{ARGS}}
 
-# one screen of the registry into tmp/ without a window: just shot grid (default: list; an unknown id prints the catalog)
-shot ID="list":
+# one screen of the registry into tmp/ without a window: just shot grid, just shot grid light (default: list; an unknown id prints the catalog)
+shot ID="list" THEME="dark":
     mkdir -p tmp/screens
-    cargo run --quiet --bin mykrut -- --screen {{ID}} --png tmp/screens/{{ID}}.png --tree tmp/screens/{{ID}}.json
+    cargo run --quiet --bin mykrut -- --screen {{ID}} --screen-theme {{THEME}} --png tmp/screens/{{ID}}.png --tree tmp/screens/{{ID}}.json
     @echo tmp/screens/{{ID}}.png
 
-# every screen of the registry into tmp/screens/
+# every screen of the registry into tmp/screens/THEME/
 [group('misc')]
-shots:
+shots THEME="dark":
     cargo build --quiet --bin mykrut
-    mkdir -p tmp/screens
-    for id in $(grep -ho 'pub const [A-Z_]*: &str = "[a-z-]*"' app/src/screens*.rs | sed 's/.*"\(.*\)"/\1/'); do target/debug/mykrut --screen $id --png tmp/screens/$id.png 2>/dev/null; done
+    mkdir -p tmp/screens/{{THEME}}
+    for id in $(grep -ho 'pub const [A-Z_]*: &str = "[a-z-]*"' app/src/screens*.rs | sed 's/.*"\(.*\)"/\1/'); do target/debug/mykrut --screen $id --screen-theme {{THEME}} --png tmp/screens/{{THEME}}/$id.png 2>/dev/null; done
 
 # the only check needed after a change
 [group('fix')]

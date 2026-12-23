@@ -4,7 +4,7 @@ use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{Align, Style, TextAlign, Token, tokens::color},
     shell::WindowIcon,
-    widgets::{button, column, dialog, muted, row, title},
+    widgets::{button, column, dialog, muted, title},
 };
 
 use crate::{
@@ -58,10 +58,9 @@ impl FileManager {
             n.layout.align_items = Align::Center;
             n
         });
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [button(cx, "dialog-cancel", tr("Close"))
                 .primary()
                 .on_press(Msg::DialogCancel)],

@@ -4,6 +4,14 @@ pub const APP_ICON: &[u8] = include_bytes!("../assets/icons/color/mykrut.svg");
 // Generated list: mono icons as "m-<name>", colored as "c-<name>".
 pub const FILES: &[(&str, &[u8])] = &[
     ("m-terminal", include_bytes!("../assets/icons/terminal.svg")),
+    ("m-copy-path", include_bytes!("../assets/icons/copy-path.svg")),
+    ("m-select-invert", include_bytes!("../assets/icons/select-invert.svg")),
+    ("m-panel-left", include_bytes!("../assets/icons/panel-left.svg")),
+    ("m-panel-right", include_bytes!("../assets/icons/panel-right.svg")),
+    ("m-folder-tree", include_bytes!("../assets/icons/folder-tree.svg")),
+    ("m-zoom-reset", include_bytes!("../assets/icons/zoom-reset.svg")),
+    ("m-location", include_bytes!("../assets/icons/location.svg")),
+    ("m-transfers", include_bytes!("../assets/icons/transfers.svg")),
     ("m-link", include_bytes!("../assets/icons/link.svg")),
     ("m-tab-new", include_bytes!("../assets/icons/tab-new.svg")),
     ("m-window-new", include_bytes!("../assets/icons/window-new.svg")),

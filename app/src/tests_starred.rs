@@ -55,6 +55,14 @@ fn a_starred_file_has_an_emblem_follows_a_rename_and_is_listed_under_starred_unt
     let listed: Vec<_> = h.app().tab().entries().map(|e| e.path.clone()).collect();
     assert_eq!(listed, [dir.join("b.txt")]);
     assert_eq!(h.text("collection-title").as_deref(), Some("Starred files"));
+    assert_eq!(h.app().tab().title(), "Starred");
+    h.click("crumb-collection").unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().tab().len(),
+        1,
+        "a refresh reads the starred files, not the folder left behind"
+    );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
 
     pick(&mut h, 0, Action::Star);

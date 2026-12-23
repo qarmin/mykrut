@@ -4,7 +4,7 @@ use std::process::Command;
 
 use zelazo::{
     app::{Element, Space, ViewCx},
-    widgets::{button, column, dialog, error_text, muted, row},
+    widgets::{button, column, dialog, error_text, muted},
 };
 
 use crate::{
@@ -165,10 +165,9 @@ impl FileManager {
             }
         };
         let scanning = matches!(state, NetworkState::Scanning);
-        body.push(row(
+        body.push(crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "network-refresh", tr("Search again"))
                     .secondary()

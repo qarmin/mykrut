@@ -392,10 +392,9 @@ impl FileManager {
         } else {
             body.extend(content);
         }
-        body.push(row(
+        body.push(crate::dialogs::footer(
             cx,
             "props-buttons",
-            Space::Sm,
             [button(cx, "props-close", tr("Close"))
                 .primary()
                 .on_press(Msg::CloseProperties)],

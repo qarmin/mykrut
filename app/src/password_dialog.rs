@@ -2,8 +2,8 @@
 //! field with "Show password", a wrong password said in the danger color, the button named for the action.
 
 use zelazo::{
-    app::{Element, Space, ViewCx},
-    widgets::{ElementExt, button, checkbox, dialog, error_text, muted, row, text_input},
+    app::{Element, ViewCx},
+    widgets::{ElementExt, button, checkbox, dialog, error_text, muted, text_input},
 };
 
 use crate::{
@@ -59,10 +59,9 @@ impl FileManager {
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let show = checkbox(cx, SHOW_KEY, tr("Show password"), self.password_shown).on_toggle(Msg::ShowPassword);
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()

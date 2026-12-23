@@ -6,11 +6,11 @@ use std::{
 };
 
 use zelazo::{
-    app::{Element, Key, Space, Task, ViewCx},
+    app::{Element, Key, Task, ViewCx},
     ir::{Dimension, LayoutStyle, Size},
     raster::SharedAssets,
     scene::Rgba8Image,
-    widgets::{button, column, dialog_with_width, label, muted},
+    widgets::{button, dialog_with_width, label, muted},
 };
 
 use crate::{
@@ -185,7 +185,7 @@ impl FileManager {
             "preview",
             &name,
             720.0,
-            [column(cx, "preview-col", Space::Md, [body, close])],
+            [body, crate::dialogs::footer(cx, "preview-buttons", [close])],
         );
         backdrop.on_key(|key, _| match key {
             Key::Escape | Key::Space => Some(Msg::ClosePreview),

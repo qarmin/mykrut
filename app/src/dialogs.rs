@@ -1,5 +1,6 @@
 use zelazo::{
     app::{Element, Key, Space, Task, ViewCx},
+    ir::Justify,
     widgets::{ElementExt, button, dialog, muted, row, text_input},
 };
 
@@ -8,6 +9,7 @@ use crate::{
     i18n::{tr, trf, trn},
     model::{Dialog, FileManager, Msg},
     password_dialog::PasswordKind,
+    view::fill,
 };
 
 /// The text field of the one-line dialogs (rename, new folder, pattern, ...).
@@ -18,6 +20,14 @@ const PATTERN_HINT: &str =
 /// Escape anywhere inside the modal sends `msg`.
 pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
+}
+
+/// The buttons at the bottom of a dialog, at its end like in GTK, the one that does what the dialog asks last.
+pub(crate) fn footer(cx: &ViewCx, key: &str, buttons: impl IntoIterator<Item = Element<Msg>>) -> Element<Msg> {
+    row(cx, key, Space::Sm, buttons).map_node(|mut n| {
+        n.layout.justify = Justify::End;
+        n
+    })
 }
 
 /// Longest name in bytes that Linux file systems take.
@@ -103,10 +113,9 @@ impl FileManager {
         } else {
             ok_button.primary()
         };
-        let buttons = row(
+        let buttons = footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
@@ -205,25 +214,28 @@ impl FileManager {
             Dialog::RenameBookmark(_) => tr("Rename bookmark"),
             _ => tr("Rename"),
         };
-        let label = match dialog_kind {
-            Dialog::SelectPattern => tr("Pattern"),
-            _ => tr("Name"),
+        let (label, action) = match dialog_kind {
+            Dialog::SelectPattern => (tr("Pattern"), tr("Select")),
+            Dialog::Compress(_) => (tr("Name"), tr("Compress")),
+            Dialog::NewFolder | Dialog::NewFolderWith(_) | Dialog::NewFile | Dialog::NewFromTemplate(_) => {
+                (tr("Name"), tr("Create"))
+            }
+            _ => (tr("Name"), tr("Rename")),
         };
         let field = text_input(cx, NAME_FIELD, label, self.dialog_text.clone())
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
-        let buttons = row(
+        let buttons = footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::DialogCancel),
                 {
                     let blocked = self.name_hint(dialog_kind).is_some_and(NameHint::blocks);
-                    let ok = button(cx, "dialog-ok", tr("OK")).primary().disabled(blocked);
+                    let ok = button(cx, "dialog-ok", action).primary().disabled(blocked);
                     if blocked {
                         ok.build()
                     } else {
@@ -248,14 +260,14 @@ impl FileManager {
             .build()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
-        let buttons = row(
+        let buttons = footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-forget", tr("Forget"))
                     .danger()
                     .on_press(Msg::RemoveServer(uri.to_owned())),
+                fill(Element::container("dialog-buttons-gap")),
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
                     .on_press(Msg::DialogCancel),

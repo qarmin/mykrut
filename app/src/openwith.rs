@@ -4,7 +4,7 @@ use tracing::warn;
 use zelazo::{
     app::{Element, Key, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
-    widgets::{ElementExt, button, checkbox, dialog, muted, row, text_input, virtual_list},
+    widgets::{ElementExt, button, checkbox, dialog, muted, text_input, virtual_list},
 };
 
 use crate::{
@@ -313,10 +313,9 @@ impl FileManager {
         )
         .on_toggle(Msg::OpenWithDefault);
         let can_run = state.chosen.is_some() || !state.command.trim().is_empty();
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "ow-buttons",
-            Space::Sm,
             [
                 button(cx, "ow-cancel", tr("Cancel"))
                     .ghost()

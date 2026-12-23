@@ -17,6 +17,7 @@ use crate::{
     model::{FileManager, Msg},
     screens,
     show_request::{PROPERTIES_OPTION, SELECT_OPTION, ShowKind, ShowRequest},
+    theme_mode::ThemeMode,
 };
 
 /// What desktop notifications name as their sender.
@@ -24,7 +25,7 @@ const NOTIFICATION_NAME: &str = "mykrut";
 /// Matches the name of `data/mykrut.desktop`, which Wayland desktops take the window icon from.
 const APP_ID: &str = "mykrut";
 
-pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
   PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) work too
   --select      select the paths in their folders instead of opening the folders among them
   --properties  the same, and show their properties
@@ -33,6 +34,7 @@ pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--wi
   --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
   --control SOCKET   the same protocol on a Unix socket, driving the window
   --screen ID   show a named state of the application (implies --mock); an unknown id lists them
+  --screen-theme NAME   show that state in the dark, light or system theme
   --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
   --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
   --choose MODE   pick a file, files, a folder or a name to save under for another program: prints the chosen paths, one per line, and exits with an error when cancelled
@@ -78,6 +80,7 @@ fn start_directory(request: &ShowRequest) -> PathBuf {
 
 struct Options {
     screen: Option<String>,
+    screen_theme: Option<ThemeMode>,
     choose: Option<ChooseMode>,
     save_name: Option<String>,
     filter: Option<String>,
@@ -130,6 +133,9 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
             id: id.clone(),
             catalog: screens::catalog(),
         })?;
+        if let Some(theme) = options.screen_theme {
+            harness.send(Msg::SetThemeMode(theme));
+        }
         screen.show(&mut harness, dir);
     }
     Ok(harness)
@@ -140,6 +146,7 @@ pub fn run() -> Result<()> {
     let mut common = Common::default();
     let mut options = Options {
         screen: None,
+        screen_theme: None,
         choose: None,
         save_name: None,
         filter: None,
@@ -153,6 +160,10 @@ pub fn run() -> Result<()> {
             "--mock" => continue,
             "--screen" => {
                 options.screen = Some(value("--screen", &mut args)?);
+                continue;
+            }
+            "--screen-theme" => {
+                options.screen_theme = Some(value("--screen-theme", &mut args)?);
                 continue;
             }
             "--choose" => {

@@ -169,7 +169,7 @@ impl FileManager {
                 .secondary()
                 .on_press(Msg::TransferPause(id)),
                 button(cx, key("cancel"), tr("Cancel"))
-                    .danger()
+                    .secondary()
                     .on_press(Msg::TransferCancel(id)),
             ],
         );
@@ -241,8 +241,9 @@ impl FileManager {
             [
                 choice("conflict-replace-all", replace_all, Conflict::Overwrite, true),
                 choice("conflict-skip-all", tr("Skip all"), Conflict::Skip, true),
+                fill(Element::container("conflict-gap")),
                 button(cx, "conflict-cancel", tr("Cancel"))
-                    .danger()
+                    .ghost()
                     .on_press(Msg::TransferCancel(transfer.id)),
             ],
         );

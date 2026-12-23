@@ -16,7 +16,7 @@ Linux file manager in Rust on the zelazo GUI framework with imagia for all image
 - `cargo clippy --all-targets` must be clean (the workspace lints forbid indexing and slicing that can panic, `unwrap` outside tests).
 - Benchmarks are ignored tests in `app/src/perf.rs`, run with `cargo test --release -p mykrut large_directory -- --ignored --nocapture`.
 - The git history at commit `5d99965` has the old Slint implementation, the behavior reference for features not ported yet.
-- `app/src/screens.rs` is the registry of named states: `mykrut --screen ID --png FILE [--tree FILE]` (implies `--mock`, no window), `just shot ID`, `just shots`. A new UI state gets an id there; `tests_screens.rs` checks every id for diagnostics and unnamed clickable nodes and runs the explorer and a pose sweep on some.
+- `app/src/screens.rs` is the registry of named states: `mykrut --screen ID --png FILE [--tree FILE]` (implies `--mock`, no window), `just shot ID [light]`, `just shots [light]`. A new UI state gets an id there; `tests_screens.rs` checks every id for diagnostics and unnamed clickable nodes and runs the explorer and a pose sweep on some.
 - `tests_golden.rs` compares a text summary of every screen with `app/tests/golden/<id>.tree`; after an intended UI change run `UPDATE_GOLDEN=1 cargo test -p mykrut golden`, read the diff with `git diff app/tests/golden` and look at `just shot ID`.
 - Mock mode (`--mock`, `just run-mock`) accepts `--latency MS` and `--fail-rate P` (`mock_chaos.rs`): delay and failure of listings and file operations, so loading and error states can be seen. It never touches real data (see `mock.rs` and `tests/mock_mode.rs`).
 

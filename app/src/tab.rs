@@ -13,7 +13,7 @@ use crate::{
     i18n::{tr, trf, trn},
     listing::{self, Sort},
     model::Msg,
-    search::Search,
+    search::{Collection, Search},
     selection::Selection,
 };
 
@@ -176,7 +176,15 @@ impl Tab {
         tab
     }
 
+    /// The list of files from several folders shown instead of the folder.
+    pub fn collection(&self) -> Option<Collection> {
+        self.search.as_ref()?.collection.as_ref().map(|c| c.kind)
+    }
+
     pub fn title(&self) -> String {
+        if let Some(list) = self.collection() {
+            return list.place().to_owned();
+        }
         self.current
             .file_name()
             .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned())
@@ -464,11 +472,21 @@ impl Tab {
         }
         let folders = self.folders;
         let files = self.len() - folders;
-        let mut text = format!("{}, {}", count_folders(folders), count_files(files));
+        let mut text = count_contents(folders, files);
         if let Some(summary) = self.selection_summary() {
             let _ = write!(text, " | {summary}");
         }
         text
+    }
+}
+
+/// "2 folders, 5 files", leaving out what there is none of.
+pub fn count_contents(folders: usize, files: usize) -> String {
+    match (folders, files) {
+        (0, 0) => count_items(0),
+        (0, files) => count_files(files),
+        (folders, 0) => count_folders(folders),
+        (folders, files) => format!("{}, {}", count_folders(folders), count_files(files)),
     }
 }
 

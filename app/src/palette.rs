@@ -17,6 +17,8 @@ pub const BAR: &str = "color.bar";
 /// Every other row of the file list, so a line can be followed across the columns; the rows between are `ROW`.
 pub const ROW_ALT: &str = "color.row_alt";
 pub const ROW: &str = "color.row";
+/// Between two panes: quiet until the pointer is on it and it can be dragged.
+pub const DIVIDER: &str = "color.divider";
 /// The corners of the narrow bars of the zoom strip.
 pub const STROKE_RADIUS: &str = "radius.stroke";
 const STROKE_RADIUS_PX: f32 = 2.0;
@@ -53,6 +55,7 @@ struct Palette {
     text_muted: Color,
     border: Color,
     border_hover: Color,
+    divider: Color,
     accent: Color,
     scroll_bar: Color,
     scroll_bar_idle: Color,
@@ -76,6 +79,7 @@ const DARK: Palette = Palette {
     text_muted: Color::rgb(0xb0, 0xb0, 0xb0),
     border: Color::rgb(0x4c, 0x4c, 0x4c),
     border_hover: Color::rgb(0x6a, 0x6a, 0x6a),
+    divider: Color::rgb(0x3e, 0x3e, 0x3e),
     accent: Color::rgb(0x4a, 0x93, 0xe8),
     scroll_bar: Color::rgb(0x90, 0x90, 0x90),
     scroll_bar_idle: Color::rgb(0x68, 0x68, 0x68),
@@ -99,6 +103,7 @@ const LIGHT: Palette = Palette {
     text_muted: Color::rgb(0x55, 0x55, 0x55),
     border: Color::rgb(0xd0, 0xd0, 0xd0),
     border_hover: Color::rgb(0xac, 0xac, 0xac),
+    divider: Color::rgb(0xe2, 0xe2, 0xe2),
     accent: Color::rgb(0x2a, 0x72, 0xc8),
     scroll_bar: Color::rgb(0x80, 0x80, 0x80),
     scroll_bar_idle: Color::rgb(0xb4, 0xb4, 0xb4),
@@ -148,6 +153,9 @@ pub fn apply(theme: Theme, dark: bool) -> Theme {
     set(color::TEXT_SELECTED, "", palette.text);
     set(color::BORDER, "", palette.border);
     set(color::BORDER, HOVER, palette.border_hover);
+    set(DIVIDER, "", palette.divider);
+    set(DIVIDER, HOVER, palette.border_hover);
+    set(DIVIDER, PRESSED, palette.accent);
     set(SCROLL_BAR, "", palette.scroll_bar);
     set(SCROLL_BAR_IDLE, "", palette.scroll_bar_idle);
     theme
@@ -162,6 +170,17 @@ pub fn surface<Msg>(element: Element<Msg>, fill: &'static str, padding: Edges<f3
     element.map_node(|mut node| {
         node.layout.padding = padding;
         node.style.fill = Some(Token::new(fill));
+        node
+    })
+}
+
+/// `split` (a zelazo split view keyed `key`) with its divider in mykrut's color instead of that of a border.
+pub fn quiet_divider<Msg>(split: Element<Msg>, key: &str) -> Element<Msg> {
+    let divider = zelazo::ir::NodeKey::joined(key, "-divider");
+    split.map_node(|mut node| {
+        for child in node.children.iter_mut().filter(|child| child.key == divider) {
+            child.style.fill = Some(Token::new(DIVIDER));
+        }
         node
     })
 }

@@ -116,6 +116,9 @@ impl FileManager {
                 }
             }
             Msg::Refresh => {
+                if let Some(list) = self.collection() {
+                    return self.refresh_collection(list);
+                }
                 self.trash_full = crate::places::trash_has_items();
                 let current = self.tab().current.clone();
                 self.watch_dirty.remove(&current);

@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use zelazo::{
-    app::{Element, Space, Task, ViewCx},
-    widgets::{button, dialog, muted, row},
+    app::{Element, Task, ViewCx},
+    widgets::{button, dialog, muted},
 };
 
 use crate::{
@@ -109,10 +109,9 @@ impl FileManager {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let text = format!("\"{name}\" is an executable text file. Run it, or show its contents?");
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()

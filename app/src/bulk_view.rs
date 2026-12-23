@@ -4,7 +4,7 @@ use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size},
     widgets::{
-        ElementExt, button, checkbox, dialog_with_width, error_text, label, muted, radio_group, row, tabs, text_input,
+        ElementExt, button, checkbox, dialog_with_width, error_text, label, muted, radio_group, tabs, text_input,
         virtual_list,
     },
 };
@@ -159,10 +159,9 @@ impl FileManager {
             Some(Err(e)) => body.push(error_text("bulk-error", e.clone())),
             None => {}
         }
-        body.push(row(
+        body.push(crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()

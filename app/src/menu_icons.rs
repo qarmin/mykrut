@@ -124,9 +124,9 @@ impl Action {
             Self::Tab(command, _) => return command.icon(),
             Self::Drop(pick) => pick.icon(),
             Self::Group(group) => group.icon(),
-            Self::CopyPath
-            | Self::InvertSelection
-            | Self::SortBy(_)
+            Self::CopyPath => "copy-path",
+            Self::InvertSelection => "select-invert",
+            Self::SortBy(_)
             | Self::Paint(_)
             | Self::ToggleColumn(_)
             | Self::DefaultColumns
@@ -184,8 +184,8 @@ impl DropPick {
 }
 
 impl Command {
-    pub(crate) fn icon(self) -> Option<&'static str> {
-        Some(match self {
+    pub(crate) fn icon(self) -> &'static str {
+        match self {
             Self::NewWindow => "window-new",
             Self::NewTab => "tab-new",
             Self::NewFolder => "folder-new",
@@ -194,7 +194,7 @@ impl Command {
             Self::Properties | Self::About => "properties",
             Self::CloseTab => "close",
             Self::Quit => "quit",
-            Self::Undo => "undo",
+            Self::Undo | Self::ReopenTab => "undo",
             Self::Redo => "redo",
             Self::Cut => "cut",
             Self::Copy => "copy",
@@ -225,16 +225,15 @@ impl Command {
             Self::AddBookmark => "bookmark",
             Self::Bookmark(_) => "folder",
             Self::KeyboardShortcuts => "keyboard",
-            Self::ReopenTab
-            | Self::CopyPath
-            | Self::InvertSelection
-            | Self::DetailsPane
-            | Self::Sidebar
-            | Self::FolderTree
-            | Self::ZoomReset
-            | Self::Location
-            | Self::Transfers => return None,
-        })
+            Self::CopyPath => "copy-path",
+            Self::InvertSelection => "select-invert",
+            Self::DetailsPane => "panel-right",
+            Self::Sidebar => "panel-left",
+            Self::FolderTree => "folder-tree",
+            Self::ZoomReset => "zoom-reset",
+            Self::Location => "location",
+            Self::Transfers => "transfers",
+        }
     }
 }
 

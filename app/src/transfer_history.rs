@@ -69,10 +69,9 @@ impl FileManager {
                 .map(|(i, done)| history_row(cx, i, done));
             vec![column(cx, "history-list", Space::Md, rows)]
         };
-        body.push(row(
+        body.push(crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "history-clear", tr("Clear"))
                     .ghost()

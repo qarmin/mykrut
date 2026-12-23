@@ -195,5 +195,9 @@ fn boxed(key: &str, page: Element<Msg>) -> Element<Msg> {
             overflow_x: Overflow::Clip,
             ..LayoutStyle::default()
         })
+        .style(Style {
+            fill: Some(Token::new(color::SURFACE)),
+            ..Style::default()
+        })
         .child(page)
 }

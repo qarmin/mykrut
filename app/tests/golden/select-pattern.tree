@@ -326,5 +326,5 @@ dialog-pattern-hint Label "" "Wildcards * and ?, classes such as [0-9]; several 
 dialog-buttons Group "" ""
 dialog-cancel Button "Cancel" ""
 dialog-cancel-label Label "" "Cancel"
-dialog-ok Button "OK" ""
-dialog-ok-label Label "" "OK"
+dialog-ok Button "Select" ""
+dialog-ok-label Label "" "Select"

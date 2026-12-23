@@ -186,7 +186,7 @@ t0-placeholder-help Label "" "Type a name or choose a filter; subfolders are sea
 status-rule Separator "" ""
 status-bar Group "" ""
 status-left Group "" ""
-status Label "" "0 folders, 0 files"
+status Label "" "0 items"
 status-right Group "" ""
 status-delete-cancel Group "" ""
 status-undo Group "" ""

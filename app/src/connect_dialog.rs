@@ -4,7 +4,7 @@
 
 use zelazo::{
     app::{Element, Space, ViewCx},
-    widgets::{ElementExt, button, dialog, muted, row, row_wrap, text_input},
+    widgets::{ElementExt, button, dialog, muted, row_wrap, text_input},
 };
 
 use crate::{
@@ -97,10 +97,9 @@ impl FileManager {
             None if crate::remote::is_remote_uri(&self.dialog_text) => String::new(),
             None => tr("Start the address with a protocol, such as sftp:// or smb://").to_owned(),
         };
-        let buttons = row(
+        let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",
-            Space::Sm,
             [
                 button(cx, "dialog-cancel", tr("Cancel"))
                     .ghost()
