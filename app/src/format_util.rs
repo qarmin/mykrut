@@ -151,9 +151,32 @@ pub fn display_name(name: &str) -> std::borrow::Cow<'_, str> {
     }
 }
 
+/// `name` on one line of at most `max` characters: what is left out is in the middle, so the extension stays.
+pub fn short_name(name: &str, max: usize) -> String {
+    const GAP: &str = "...";
+    let name = display_name(name);
+    let count = name.chars().count();
+    if count <= max {
+        return name.into_owned();
+    }
+    let kept = max.saturating_sub(GAP.len());
+    let end = kept / 3;
+    let head = name.chars().take(kept - end);
+    head.chain(GAP.chars()).chain(name.chars().skip(count - end)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_long_name_is_cut_in_the_middle() {
+        assert_eq!(short_name("notes.txt", 9), "notes.txt");
+        assert_eq!(short_name("a\nb", 9), "a\u{FFFD}b");
+        let short = short_name("zażółć gęślą jaźń.txt", 15);
+        assert_eq!(short, "zażółć g....txt");
+        assert_eq!(short.chars().count(), 15);
+    }
 
     #[test]
     fn durations_keep_the_two_largest_units() {

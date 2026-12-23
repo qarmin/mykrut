@@ -3,11 +3,14 @@
 use std::{fmt::Write as _, path::Path};
 
 use crate::{
+    format_util::short_name,
     i18n::{trf, trn},
     tab::Tab,
 };
 
 const COUNTED_FOLDERS: usize = 20;
+/// Characters of the name of the selected item, so its size after it is always seen.
+const NAME_CHARS: usize = 50;
 
 impl Tab {
     /// What is selected, files apart from folders; folders also say how many items they hold, for up to
@@ -26,7 +29,7 @@ impl Tab {
         });
         let name = |path: &Path| {
             path.file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+                .map_or_else(String::new, |n| short_name(&n.to_string_lossy(), NAME_CHARS))
         };
         let selected = |what: &str| trf("{what} selected", &[("what", what)]);
         let text = match (self.selected.single(), dirs, files) {
