@@ -91,7 +91,7 @@ pub fn load() -> BookmarkStore {
     match toml::from_str(&text) {
         Ok(store) => store,
         Err(err) => {
-            warn!(?err, "malformed bookmarks.toml — starting empty");
+            warn!(?err, "malformed bookmarks.toml, starting empty");
             BookmarkStore::default()
         }
     }

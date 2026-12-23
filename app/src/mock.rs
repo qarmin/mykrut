@@ -18,6 +18,8 @@ use crate::devices::{Device, DeviceIcon, DeviceKind};
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 /// Options that never run on real data.
+/// A settings file the sandbox starts with, for what only a second start shows (a window closed maximized).
+const SETTINGS_ENV: &str = "MYKRUT_MOCK_SETTINGS";
 const MOCKED_OPTIONS: [&str; 3] = ["--mock", "--screen", "--film"];
 
 pub fn is_mock() -> bool {
@@ -67,6 +69,9 @@ pub fn enter() -> std::io::Result<PathBuf> {
     }
     if let Err(e) = populate(&root, &home) {
         warn!(error = %e, "mock sample tree incomplete");
+    }
+    if let Some(settings) = std::env::var_os(SETTINGS_ENV) {
+        crate::settings::seed(Path::new(&settings))?;
     }
     if let Some(dir) = huge {
         let link = crate::mock_images::link_into(&dir, &home.join("Pictures"));

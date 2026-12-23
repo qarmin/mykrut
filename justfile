@@ -93,7 +93,7 @@ check:
 test:
     scripts/timed.sh test cargo test --workspace -- --nocapture
 
-# opens the application (mock mode) in real windows under Xvfb and weston and checks where its bars are; pictures in tmp/screens/real_window
+# opens the application (mock mode) in real windows under mutter, weston and Xvfb and checks where its bars are; pictures in tmp/screens/real_window
 [group('test')]
 real-window:
     cargo build --bin mykrut

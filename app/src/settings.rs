@@ -3,7 +3,7 @@
 //! Lives at `$XDG_CONFIG_HOME/fm/data/settings.toml`. Missing / malformed file
 //! is treated as "use defaults" - we never panic on user data.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
@@ -166,7 +166,7 @@ fn default_thumb_mem_budget_mb() -> u32 {
 }
 
 fn default_thumb_size() -> u8 {
-    2 // X-Large (512px) — matches the previous hard-coded value
+    2 // X-Large (512px), matches the previous hard-coded value
 }
 
 pub const DEFAULT_GRID_PX: u32 = 128;
@@ -280,6 +280,15 @@ fn settings_path() -> Option<PathBuf> {
     Some(dir.join("settings.toml"))
 }
 
+/// Puts a copy of `file` where the settings are read from.
+pub fn seed(file: &Path) -> std::io::Result<()> {
+    let Some(target) = settings_path() else { return Ok(()) };
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    std::fs::copy(file, target).map(drop)
+}
+
 pub fn load() -> PersistedSettings {
     let Some(path) = settings_path() else {
         return PersistedSettings::default();
@@ -295,7 +304,7 @@ pub fn load() -> PersistedSettings {
             s
         }
         Err(err) => {
-            warn!(?err, "malformed settings.toml — using defaults");
+            warn!(?err, "malformed settings.toml, using defaults");
             PersistedSettings::default()
         }
     }
