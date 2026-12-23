@@ -30,7 +30,7 @@ const INDENT_PX: f32 = 18.0;
 const ITEM_ICON_PX: u32 = 18;
 const FACTS_ICON_PX: u32 = 96;
 const FACT_NAME_WIDTH: f32 = 110.0;
-const BODY_KEY: &str = "preview-body";
+const BODY_KEY: &str = "preview-shown";
 
 fn picture(key: &str, ready: &Ready, room: (f32, f32)) -> Element<Msg> {
     let scale = (room.0 / ready.width as f32).min(room.1 / ready.height as f32).min(1.0);
