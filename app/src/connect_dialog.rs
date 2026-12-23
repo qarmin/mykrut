@@ -8,7 +8,8 @@ use zelazo::{
 };
 
 use crate::{
-    dialogs::{NAME_FIELD, dismissable},
+    dialog_fit::dismissable,
+    dialogs::NAME_FIELD,
     i18n::{tr, trf},
     model::{FileManager, Msg},
     text_fields::FieldMenu,

@@ -131,7 +131,7 @@ impl FileManager {
                 confirm,
             ],
         );
-        dialog_with_width(
+        crate::dialog_fit::fitted(dialog_with_width(
             cx,
             "pick",
             &title,
@@ -140,7 +140,7 @@ impl FileManager {
                 .into_iter()
                 .chain(Self::new_folder_field(cx, pick))
                 .chain([browser, note, buttons]),
-        )
+        ))
         .on_key(|key, modifiers| {
             matches!(key, Key::Escape | Key::Up | Key::Down | Key::Backspace)
                 .then_some(Msg::Pick(PickMsg::Key(key, modifiers)))

@@ -9,7 +9,7 @@ use zelazo::{
 
 use crate::{
     default_app::{self, DesktopApp},
-    dialogs::dismissable,
+    dialog_fit::dismissable,
     i18n::tr,
     model::{FileManager, Msg},
     text_fields::FieldMenu,

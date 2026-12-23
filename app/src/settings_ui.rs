@@ -1,7 +1,7 @@
 use mykrut_core::ThumbSize;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Dimension, FlexDirection, LayoutStyle, Size, Style, Token, tokens::typography},
+    ir::{Style, Token, tokens::typography},
     theme::Theme,
     widgets::{
         DropdownState, button, checkbox, dialog_with_width, dropdown, label, muted, radio_group, row, slider, tabs,
@@ -12,7 +12,7 @@ use crate::{
     behavior::Typing,
     columns::Column,
     date_format::DateFormat,
-    dialogs::dismissable,
+    dialog_fit::dismissable,
     dir_counts::Reach,
     grid_caption::GridCaption,
     i18n::{LanguageChoice, tr},
@@ -39,7 +39,7 @@ const THUMB_SIZES: [ThumbSize; 4] = [
 ];
 
 /// Height of the tallest page, so the dialog does not change size when another tab is chosen.
-const PAGE_MIN_HEIGHT: f32 = 330.0;
+const PAGE_HEIGHT: f32 = 440.0;
 /// Wide enough for four tabs and the shortcuts list with its names, keys and buttons in one row.
 const DIALOG_WIDTH: f32 = 600.0;
 /// Wide enough for the longest caption name in every language.
@@ -177,17 +177,7 @@ impl FileManager {
             SettingsPage::Behavior => self.behavior_page(cx),
             SettingsPage::Shortcuts => self.shortcuts_page(cx),
         };
-        let content = Element::container("set-page")
-            .layout(LayoutStyle {
-                direction: FlexDirection::Column,
-                gap: cx.space(Space::Md),
-                min_size: Size {
-                    width: Dimension::Auto,
-                    height: Dimension::Px(PAGE_MIN_HEIGHT),
-                },
-                ..LayoutStyle::default()
-            })
-            .with_children(page);
+        let content = crate::dialog_fit::page(cx, "set-page", PAGE_HEIGHT, page);
         let selected = SettingsPage::ALL
             .iter()
             .position(|p| *p == self.settings_page)
@@ -197,7 +187,7 @@ impl FileManager {
                 Msg::SettingsPage(SettingsPage::ALL.get(i).copied().unwrap_or_default())
             });
         let body = [
-            pages,
+            crate::dialog_fit::page_scrolls(pages),
             crate::dialogs::footer(
                 cx,
                 "set-buttons",

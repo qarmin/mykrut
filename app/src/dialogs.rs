@@ -1,11 +1,12 @@
 use zelazo::{
-    app::{Element, Key, Space, Task, ViewCx},
+    app::{Element, Space, Task, ViewCx},
     ir::Justify,
     widgets::{ElementExt, button, dialog, muted, row, text_input},
 };
 
 use crate::{
     archive::ArchiveFormat,
+    dialog_fit::dismissable,
     i18n::{tr, trf, trn},
     model::{Dialog, FileManager, Msg},
     password_dialog::PasswordKind,
@@ -17,11 +18,6 @@ use crate::{
 pub(crate) const NAME_FIELD: &str = "dialog-name";
 const PATTERN_HINT: &str =
     "Wildcards * and ?, classes such as [0-9]; several patterns separated by ; (case is ignored)";
-
-/// Escape anywhere inside the modal sends `msg`.
-pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
-    backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
-}
 
 /// The buttons at the bottom of a dialog, at its end like in GTK, the one that does what the dialog asks last; those that
 /// do not fit (long words of a translation) go to a second line.

@@ -12,7 +12,7 @@ use zelazo::{
 use crate::{
     bulk::{BulkMode, BulkMsg, PATTERN_HELP, TextCase},
     bulk_facts::Part,
-    dialogs::dismissable,
+    dialog_fit::dismissable,
     i18n::{tr, trn},
     icons,
     model::{FileManager, Msg},

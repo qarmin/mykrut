@@ -173,11 +173,13 @@ impl FileManager {
                     .on_press(Msg::ClosePreview),
             ],
         );
-        dialog_with_width(cx, "preview", &name, DIALOG_WIDTH, [body, footer]).on_key(|key, _| match key {
-            Key::Escape | Key::Space => Some(Msg::ClosePreview),
-            Key::Left | Key::Up => Some(Msg::StepPreview(true)),
-            Key::Right | Key::Down => Some(Msg::StepPreview(false)),
-            _ => None,
-        })
+        crate::dialog_fit::fitted(dialog_with_width(cx, "preview", &name, DIALOG_WIDTH, [body, footer])).on_key(
+            |key, _| match key {
+                Key::Escape | Key::Space => Some(Msg::ClosePreview),
+                Key::Left | Key::Up => Some(Msg::StepPreview(true)),
+                Key::Right | Key::Down => Some(Msg::StepPreview(false)),
+                _ => None,
+            },
+        )
     }
 }

@@ -33,6 +33,7 @@ mod deleting;
 mod details_pane;
 mod device_error;
 mod devices;
+mod dialog_fit;
 mod dialog_start;
 mod dialogs;
 mod dir_counts;
@@ -248,6 +249,8 @@ mod tests_columns;
 mod tests_counts;
 #[cfg(test)]
 mod tests_details;
+#[cfg(test)]
+mod tests_dialogs;
 #[cfg(test)]
 mod tests_drag_out;
 #[cfg(test)]

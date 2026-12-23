@@ -9,7 +9,7 @@ use zelazo::{
 
 use crate::{
     connect_recent::server_row,
-    dialogs::dismissable,
+    dialog_fit::dismissable,
     gvfs::decoded,
     i18n::{tr, trf},
     model::{FileManager, Msg},

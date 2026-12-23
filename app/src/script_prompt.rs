@@ -9,7 +9,7 @@ use zelazo::{
 };
 
 use crate::{
-    dialogs::dismissable,
+    dialog_fit::dismissable,
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
     spawn::Runnable,

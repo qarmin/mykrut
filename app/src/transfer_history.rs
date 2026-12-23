@@ -82,7 +82,7 @@ impl FileManager {
                     .on_press(Msg::DialogCancel),
             ],
         ));
-        crate::dialogs::dismissable(dialog(cx, "dialog", tr("Finished transfers"), body), Msg::DialogCancel)
+        crate::dialog_fit::dismissable(dialog(cx, "dialog", tr("Finished transfers"), body), Msg::DialogCancel)
     }
 
     /// Opens the folder a finished transfer wrote into, its first item selected.

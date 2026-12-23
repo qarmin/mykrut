@@ -14,7 +14,7 @@ use crate::{
 };
 
 const LIST_KEY: &str = "set-keys";
-const LIST_HEIGHT: f32 = 292.0;
+const LIST_HEIGHT: f32 = 404.0;
 const KEYS_WIDTH: f32 = 130.0;
 const NO_KEYS: &str = "-";
 

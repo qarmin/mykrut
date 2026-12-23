@@ -3,7 +3,7 @@
 use mykrut_core::checksum::Algorithm;
 use zelazo::{
     app::{Element, Space, ViewCx},
-    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
+    ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
     widgets::{
         ElementExt, button, checkbox, column, dialog_with_width, label, muted, progress_bar, radio_group, row, tabs,
         text_input, virtual_list,
@@ -21,7 +21,7 @@ use crate::{
 
 const DIALOG_WIDTH: f32 = 520.0;
 /// Every tab gets the height of the tallest usual one, so the dialog does not jump when switching.
-const PAGE_MIN_HEIGHT: f32 = 300.0;
+const PAGE_HEIGHT: f32 = 380.0;
 const NAME_WIDTH: f32 = 100.0;
 const APP_ROW_HEIGHT: f32 = 28.0;
 const APP_LIST_HEIGHT: f32 = 196.0;
@@ -371,22 +371,13 @@ impl FileManager {
         };
         let mut body = Vec::new();
         if pages.len() > 1 {
-            let panel = Element::container("props-page")
-                .layout(LayoutStyle {
-                    direction: FlexDirection::Column,
-                    gap: cx.space(Space::Md),
-                    min_size: Size {
-                        width: Dimension::Auto,
-                        height: Dimension::Px(PAGE_MIN_HEIGHT),
-                    },
-                    ..LayoutStyle::default()
-                })
-                .with_children(content);
+            let panel = crate::dialog_fit::page(cx, "props-page", PAGE_HEIGHT, content);
             let selected = pages.iter().position(|p| *p == page).unwrap_or(0);
             let labels: Vec<&str> = pages.iter().map(|p| p.label()).collect();
-            body.push(tabs(cx, "props-pages", labels, selected).on_select(panel, move |i| {
+            let tabs = tabs(cx, "props-pages", labels, selected).on_select(panel, move |i| {
                 Msg::Props(PropsMsg::Page(pages.get(i).copied().unwrap_or_default()))
-            }));
+            });
+            body.push(crate::dialog_fit::page_scrolls(tabs));
         } else {
             body.extend(content);
         }
@@ -397,7 +388,7 @@ impl FileManager {
                 .primary()
                 .on_press(Msg::CloseProperties)],
         ));
-        crate::dialogs::dismissable(
+        crate::dialog_fit::dismissable(
             dialog_with_width(cx, "properties", &props.title, DIALOG_WIDTH, body),
             Msg::CloseProperties,
         )

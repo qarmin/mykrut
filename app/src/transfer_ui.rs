@@ -247,7 +247,7 @@ impl FileManager {
                     .on_press(Msg::TransferCancel(transfer.id)),
             ],
         );
-        crate::dialogs::dismissable(
+        crate::dialog_fit::dismissable(
             dialog(
                 cx,
                 "transfer",

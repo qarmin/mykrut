@@ -65,7 +65,7 @@ impl FileManager {
                 .primary()
                 .on_press(Msg::DialogCancel)],
         );
-        crate::dialogs::dismissable(
+        crate::dialog_fit::dismissable(
             dialog(cx, "dialog", tr("About mykrut"), vec![facts, buttons]),
             Msg::DialogCancel,
         )

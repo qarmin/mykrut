@@ -1,0 +1,108 @@
+//! Dialogs stay inside the window with their title and buttons in sight, however low it is.
+
+use zelazo::{ir::Role, layout::Rect, test::Harness};
+
+use crate::{
+    model::{FileManager, Msg},
+    screens,
+    settings_ui::SettingsPage,
+    tests::harness,
+    tests_screens::sandbox,
+};
+
+const WINDOWS: [(u32, u32); 4] = [(1100, 700), (900, 450), (760, 380), (620, 600)];
+const TOLERANCE: f32 = 0.51;
+
+fn dialog_keys(h: &mut Harness<FileManager>) -> Vec<String> {
+    h.tree()
+        .unwrap()
+        .nodes
+        .into_iter()
+        .filter(|node| node.role == Role::Dialog)
+        .map(|node| node.key.as_str().to_owned())
+        .collect()
+}
+
+fn inside(inner: Rect, outer: Rect) -> bool {
+    inner.x >= outer.x - TOLERANCE
+        && inner.y >= outer.y - TOLERANCE
+        && inner.x + inner.width <= outer.x + outer.width + TOLERANCE
+        && inner.y + inner.height <= outer.y + outer.height + TOLERANCE
+}
+
+/// The title and the row of buttons, the first and the last thing of a dialog.
+fn ends(h: &mut Harness<FileManager>, dialog: &str) -> Vec<String> {
+    let nodes = h.tree().unwrap().nodes;
+    let parent = nodes.iter().find(|node| node.key.as_str() == dialog).unwrap();
+    let children: Vec<&str> = nodes
+        .iter()
+        .filter(|node| {
+            node.path
+                .strip_prefix(&parent.path)
+                .is_some_and(|rest| rest.matches('/').count() == 1)
+        })
+        .map(|node| node.key.as_str())
+        .collect();
+    [children.first(), children.last()]
+        .into_iter()
+        .flatten()
+        .map(|key| (*key).to_owned())
+        .collect()
+}
+
+#[test]
+fn every_dialog_fits_a_low_window_with_its_title_and_buttons() {
+    let (root, home) = sandbox("dialogs-fit");
+    let mut problems = Vec::new();
+    let mut seen = 0;
+    for screen in screens::all() {
+        let mut h = harness(&home);
+        screen.show(&mut h, &home);
+        for (width, height) in WINDOWS {
+            h.resize(width, height);
+            h.settle();
+            let window = Rect {
+                x: 0.0,
+                y: 0.0,
+                width: width as f32,
+                height: height as f32,
+            };
+            for dialog in dialog_keys(&mut h) {
+                seen += 1;
+                let card = h.rect(dialog.as_str()).unwrap();
+                if !inside(card, window) {
+                    problems.push(format!("{} {width}x{height}: {card:?}", screen.id));
+                }
+                for part in ends(&mut h, &dialog) {
+                    let rect = h.rect(part.as_str()).unwrap();
+                    if !inside(rect, card) {
+                        problems.push(format!("{} {width}x{height}: {part} {rect:?} in {card:?}", screen.id));
+                    }
+                }
+                let found = h.diagnostics().unwrap();
+                if !found.is_empty() {
+                    problems.push(format!("{} {width}x{height}: {found:?}", screen.id));
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(seen > 100, "only {seen} dialogs");
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn the_settings_keep_their_size_on_every_page() {
+    let (root, home) = sandbox("settings-size");
+    let mut h = harness(&home);
+    h.resize(1100, 700);
+    h.send(Msg::OpenSettings);
+    let mut cards = Vec::new();
+    for page in SettingsPage::ALL {
+        h.send(Msg::SettingsPage(page));
+        h.settle();
+        cards.push(h.rect("settings-dialog").unwrap());
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(cards.windows(2).all(|pair| pair[0] == pair[1]), "{cards:?}");
+}
