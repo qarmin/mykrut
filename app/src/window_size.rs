@@ -15,8 +15,9 @@ pub type Seen = Arc<Mutex<Option<(u32, u32)>>>;
 
 impl FileManager {
     pub(crate) fn note_window_size(&self, cx: &ViewCx) {
-        if let Some(size) = cx.size("root") {
-            let seen = (size.width.round() as u32, size.height.round() as u32);
+        let (width, height) = cx.window_size();
+        if width > 0.0 && height > 0.0 {
+            let seen = (width.round() as u32, height.round() as u32);
             *self.window_seen.lock().unwrap_or_else(PoisonError::into_inner) = Some(seen);
         }
     }

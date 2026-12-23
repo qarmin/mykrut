@@ -100,11 +100,12 @@ impl FileManager {
             };
             surface(element, BAR, padding)
         };
-        let mut root = Element::container("root")
-            .layout(LayoutStyle {
-                direction: FlexDirection::Column,
-                ..LayoutStyle::default()
-            })
+        let column = Element::container("root").layout(LayoutStyle {
+            direction: FlexDirection::Column,
+            ..LayoutStyle::default()
+        });
+        // without a height of its own it would get that of its content inside zelazo's window frame
+        let mut root = fill(column)
             .style(Style {
                 fill: Some(Token::new(color::BACKGROUND)),
                 ..Style::default()

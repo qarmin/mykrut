@@ -254,6 +254,8 @@ mod tests_golden;
 #[cfg(test)]
 mod tests_grid;
 #[cfg(test)]
+mod tests_layout;
+#[cfg(test)]
 mod tests_more;
 #[cfg(test)]
 mod tests_pinned;

@@ -1,0 +1,238 @@
+//! The parts of the window fill it exactly, whatever its size, scale and frame: the status bar is the lowest thing with
+//! nothing below it, the sidebar ends where the status bar starts and scrolls on its own, and switching between the
+//! places and the tree moves nothing around it.
+
+use zelazo::{app::WindowFrame, layout::Rect, test::Harness};
+
+use crate::{
+    model::{FileManager, Msg},
+    places::SIDEBAR_KEY,
+    screens,
+    side_tree::{SidebarMode, TREE_KEY, TreeMsg},
+    tests::{harness, harness_with, wait_for},
+    tests_screens::sandbox,
+};
+
+type H = Harness<FileManager>;
+
+/// Rounding of the layout to whole pixels, at a scale where a unit is less than one.
+const TOLERANCE: f32 = 0.51;
+const TOOLBAR: &str = "toolbar";
+const STATUS_BAR: &str = "status-bar";
+const STATUS_RULE: &str = "status-rule";
+/// "Connect to server...", the last entry without devices.
+const LAST_PLACE: &str = "place-1499";
+const TITLE_BAR: &str = "window-frame-title";
+
+const NO_FRAME: WindowFrame = WindowFrame {
+    own_decorations: false,
+    maximized: false,
+};
+const OWN_FRAME: WindowFrame = WindowFrame {
+    own_decorations: true,
+    maximized: false,
+};
+const OWN_FRAME_MAXIMIZED: WindowFrame = WindowFrame {
+    own_decorations: true,
+    maximized: true,
+};
+const FRAMES: [WindowFrame; 3] = [NO_FRAME, OWN_FRAME, OWN_FRAME_MAXIMIZED];
+
+/// Window sizes in pixels with their scale: usual, tall, short, narrow, wide, and big screens with big text.
+const WINDOWS: [(u32, u32, f32); 8] = [
+    (1100, 700, 1.0),
+    (1100, 1400, 1.0),
+    (1000, 450, 1.0),
+    (640, 700, 1.0),
+    (2560, 1000, 1.0),
+    (1375, 875, 1.25),
+    (2200, 1400, 2.0),
+    (800, 1800, 1.25),
+];
+/// For every screen of the registry, where the whole matrix would take minutes.
+const FEW_POSES: [((u32, u32, f32), WindowFrame); 3] = [
+    ((1100, 700, 1.0), NO_FRAME),
+    ((1000, 450, 1.0), OWN_FRAME),
+    ((1375, 1500, 1.25), OWN_FRAME_MAXIMIZED),
+];
+const WHOLE_MATRIX: [&str; 5] = [
+    screens::id::LIST,
+    screens::id::GRID,
+    screens::id::SPLIT,
+    screens::id::SIDE_TREE,
+    screens::id::DEVICES,
+];
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() <= TOLERANCE
+}
+
+fn bottom(rect: Rect) -> f32 {
+    rect.y + rect.height
+}
+
+fn place(h: &mut H, (width, height, scale): (u32, u32, f32), frame: WindowFrame) {
+    h.set_scale(scale);
+    h.resize(width, height);
+    h.set_window_frame(frame);
+    h.settle();
+}
+
+/// What is wrong with the frame around the files, empty when the window is filled as it should be.
+fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
+    let (width, height) = (width as f32 / scale, height as f32 / scale);
+    let status = h.rect(STATUS_BAR).unwrap();
+    let mut out = Vec::new();
+    if !close(bottom(status), height) {
+        out.push(format!("status bar ends at {} of {height}", bottom(status)));
+    }
+    if !close(status.width, width) {
+        out.push(format!("status bar is {} wide of {width}", status.width));
+    }
+    let rule = h.rect(STATUS_RULE).unwrap();
+    if !close(bottom(rule), status.y) {
+        out.push(format!(
+            "line above the status bar ends at {}, not {}",
+            bottom(rule),
+            status.y
+        ));
+    }
+    if let Ok(sidebar) = h.rect(SIDEBAR_KEY)
+        && bottom(sidebar) > rule.y + TOLERANCE
+    {
+        out.push(format!(
+            "sidebar ends at {}, the status bar starts at {}",
+            bottom(sidebar),
+            rule.y
+        ));
+    }
+    out
+}
+
+fn frame_parts(h: &mut H) -> Vec<(&'static str, Rect)> {
+    [TITLE_BAR, "menu-bar", "tabs", TOOLBAR, SIDEBAR_KEY, STATUS_BAR]
+        .into_iter()
+        .filter_map(|key| h.rect(key).ok().map(|rect| (key, rect)))
+        .collect()
+}
+
+#[test]
+fn the_status_bar_is_the_lowest_thing_of_every_window() {
+    let (root, home) = sandbox("layout");
+    let mut problems = Vec::new();
+    for screen in screens::all() {
+        let mut h = harness(&home);
+        screen.show(&mut h, &home);
+        let poses: Vec<_> = if WHOLE_MATRIX.contains(&screen.id) {
+            WINDOWS
+                .iter()
+                .flat_map(|&window| FRAMES.map(|frame| (window, frame)))
+                .collect()
+        } else {
+            FEW_POSES.to_vec()
+        };
+        for (window, frame) in poses {
+            place(&mut h, window, frame);
+            for fault in faults(&mut h, window) {
+                problems.push(format!("{} {window:?} {frame:?}: {fault}", screen.id));
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(
+        problems.is_empty(),
+        "{} faults\n{}",
+        problems.len(),
+        problems.join("\n")
+    );
+}
+
+#[test]
+fn switching_between_places_and_tree_moves_nothing_around_the_sidebar() {
+    let (root, home) = sandbox("layout-modes");
+    let mut h = harness(&home);
+    let mut problems = Vec::new();
+    for window in WINDOWS {
+        for frame in FRAMES {
+            place(&mut h, window, frame);
+            let mut before = None;
+            for mode in [SidebarMode::Places, SidebarMode::Tree, SidebarMode::Places] {
+                h.send(Msg::Tree(TreeMsg::Mode(mode)));
+                h.settle();
+                assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+                let parts = frame_parts(&mut h);
+                let before = before.get_or_insert_with(|| parts.clone());
+                if *before != parts {
+                    problems.push(format!("{window:?} {frame:?} {mode:?}: {before:?} became {parts:?}"));
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&root);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+fn scroll_room(h: &mut H, key: &str) -> f32 {
+    let tree = h.tree().unwrap();
+    let node = tree.nodes.iter().find(|node| node.key.as_str() == key).unwrap();
+    node.scroll.as_ref().map_or(0.0, |scroll| scroll.max_y)
+}
+
+#[test]
+fn a_sidebar_with_more_than_fits_scrolls_to_its_last_entry_in_both_modes() {
+    let (root, home) = sandbox("layout-scroll");
+    for i in 0..60 {
+        std::fs::create_dir_all(home.join(format!("folder-{i:02}"))).unwrap();
+    }
+    let tree_root = home.clone();
+    let mut h = harness_with(&home, move |app| {
+        for i in 0..30 {
+            app.bookmarks
+                .upsert(&format!("mark {i}"), &tree_root.join(format!("folder-{i:02}")));
+        }
+        app.side_tree.set_roots(vec![("Root".to_owned(), tree_root)]);
+    });
+    for window in WINDOWS {
+        for frame in FRAMES {
+            place(&mut h, window, frame);
+            h.send(Msg::Tree(TreeMsg::Mode(SidebarMode::Places)));
+            h.settle();
+            assert!(scroll_room(&mut h, SIDEBAR_KEY) > 0.0, "places, {window:?} {frame:?}");
+            h.scroll(SIDEBAR_KEY, 0.0, 10_000.0).unwrap();
+            h.settle();
+            let (last, sidebar) = (h.rect(LAST_PLACE).unwrap(), h.rect(SIDEBAR_KEY).unwrap());
+            assert!(
+                bottom(last) <= bottom(sidebar),
+                "{last:?} is below {sidebar:?}, {window:?} {frame:?}"
+            );
+
+            h.send(Msg::Tree(TreeMsg::Mode(SidebarMode::Tree)));
+            wait_for(&mut h, "tree listed", |app| app.side_tree.pending() == 0);
+            h.settle();
+            assert!(scroll_room(&mut h, TREE_KEY) > 0.0, "tree, {window:?} {frame:?}");
+            let (tree, sidebar) = (h.rect(TREE_KEY).unwrap(), h.rect(SIDEBAR_KEY).unwrap());
+            assert!(
+                bottom(tree) <= bottom(sidebar),
+                "{tree:?} is below {sidebar:?}, {window:?} {frame:?}"
+            );
+            assert!(
+                tree.y >= bottom(h.rect("sidebar-modes").unwrap()),
+                "the mode buttons stay in sight"
+            );
+            assert_eq!(faults(&mut h, window), Vec::<String>::new(), "{window:?} {frame:?}");
+        }
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+/// With the size of the content alone the window would get shorter by its title bar at every start.
+#[test]
+fn the_saved_window_size_includes_the_title_bar() {
+    let (root, home) = sandbox("layout-size");
+    let mut h = harness(&home);
+    place(&mut h, (1200, 800, 1.0), OWN_FRAME);
+    h.rect(STATUS_BAR).unwrap();
+    h.send(Msg::WindowSizeTick);
+    assert_eq!(h.app().saved_window, (1200, 800));
+    std::fs::remove_dir_all(&root).unwrap();
+}
