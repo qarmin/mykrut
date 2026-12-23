@@ -245,12 +245,7 @@ impl FileManager {
                     return Element::container(format!("ow-empty-{row}"));
                 };
                 let selected = state.chosen == Some(i);
-                let mut label = app.name.clone();
-                if state.default_id.as_deref() == Some(app.id.as_str()) {
-                    label.push_str(" (default)");
-                } else if app.recommended {
-                    label.push_str(" (recommended)");
-                }
+                let label = app.listed_name(state.default_id.as_deref());
                 let fill = if selected { color::SELECTION } else { color::SURFACE };
                 Element::new(format!("ow-row-{row}"), Role::ListItem)
                     .named(app.name.clone())

@@ -85,18 +85,29 @@ pub struct SideTree {
     followed: Option<(PathBuf, u64, bool)>,
 }
 
+fn standard_roots() -> Vec<(String, PathBuf)> {
+    let home = dirs::home_dir().map(|home| (tr("Home").to_owned(), home));
+    let root = (tr("File System").to_owned(), crate::places::fs_root());
+    home.into_iter().chain([root]).collect()
+}
+
 impl SideTree {
     pub fn new(mode: SidebarMode) -> Self {
-        let mut roots = Vec::new();
-        if let Some(home) = dirs::home_dir() {
-            roots.push((tr("Home").to_owned(), home));
-        }
-        roots.push((tr("File System").to_owned(), crate::places::fs_root()));
         Self {
             mode,
-            roots,
+            roots: standard_roots(),
             ..Self::default()
         }
+    }
+
+    /// Names Home and File System in the language set now.
+    pub(crate) fn translate_roots(&mut self, hidden: bool) {
+        for (name, path) in standard_roots() {
+            if let Some(root) = self.roots.iter_mut().find(|root| root.1 == path) {
+                root.0 = name;
+            }
+        }
+        self.flatten(hidden);
     }
 
     /// Other roots than Home and File System, for the screens and tests that must not list the real disk.

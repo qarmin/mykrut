@@ -152,6 +152,7 @@ impl FileManager {
                 self.language = *choice;
                 crate::i18n::set_language(choice.resolve());
                 self.places = crate::places::standard_places();
+                self.side_tree.translate_roots(self.show_hidden);
                 self.persist();
             }
             Msg::SetColumn(column, visible) => {

@@ -25,6 +25,20 @@ pub struct DesktopApp {
     pub icon: Option<String>,
 }
 
+impl DesktopApp {
+    /// The name in a list of applications, marked when it is the default one or declares the type of the file.
+    pub fn listed_name(&self, default_id: Option<&str>) -> String {
+        let name = [("name", self.name.as_str())];
+        if default_id == Some(self.id.as_str()) {
+            crate::i18n::trf("{name} (default)", &name)
+        } else if self.recommended {
+            crate::i18n::trf("{name} (recommended)", &name)
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
 struct DesktopEntry {
     name: String,
     exec: String,

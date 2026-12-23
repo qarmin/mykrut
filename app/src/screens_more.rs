@@ -10,6 +10,7 @@ use crate::{
     bulk::{BulkMode, BulkMsg, TextCase},
     columns::Column,
     folder_pick::PickMsg,
+    i18n::tr,
     menu::Group,
     model::{FileManager, Msg},
     props_tabs::{PropsMsg, PropsPage},
@@ -31,8 +32,8 @@ fn side_tree(h: &mut Harness<FileManager>, home: &std::path::Path) {
     with_selection(h, home, &[]);
     let root = home.ancestors().nth(2).unwrap_or(home).to_path_buf();
     h.send(Msg::Preview(Preview::SidebarTree(vec![
-        ("Home".to_owned(), home.to_path_buf()),
-        ("File System".to_owned(), root),
+        (tr("Home").to_owned(), home.to_path_buf()),
+        (tr("File System").to_owned(), root),
     ])));
     h.wait_until(WAIT, |app| app.side_tree.pending() == 0);
     let pictures = h.app().side_tree.row_of(&home.join("Pictures"));

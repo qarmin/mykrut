@@ -1,10 +1,13 @@
 use std::fs;
 
-use zelazo::app::{Key, Modifiers};
+use zelazo::{
+    app::{Key, Modifiers},
+    test::Harness,
+};
 
 use crate::{
     i18n::{Language, LanguageChoice},
-    model::Msg,
+    model::{FileManager, Msg},
     tests::{fixture, harness},
 };
 
@@ -26,6 +29,15 @@ fn picking_polish_in_the_settings_translates_menus_and_places_at_once() {
     h.settle();
     assert_eq!(h.text("menubar-2").as_deref(), Some("Widok"));
     assert_eq!(h.text("place-0").as_deref(), Some("Katalog domowy"));
+    let roots = |h: &Harness<FileManager>| {
+        h.app()
+            .side_tree
+            .rows()
+            .iter()
+            .map(|row| row.label.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(roots(&h), ["Katalog domowy", "System plików"]);
     h.send(Msg::OpenMenu(320.0, 180.0, Some(0)));
     h.settle();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
@@ -36,6 +48,7 @@ fn picking_polish_in_the_settings_translates_menus_and_places_at_once() {
     h.settle();
     assert_eq!(h.text("menubar-2").as_deref(), Some("View"));
     assert_eq!(h.text("place-0").as_deref(), Some("Home"));
+    assert_eq!(roots(&h), ["Home", "File System"]);
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -163,4 +176,23 @@ fn search_filters_and_reasons_of_failed_devices_are_translated() {
     for (error, polish) in errors.iter().zip(polish) {
         assert_ne!(error.text(), polish);
     }
+}
+
+#[test]
+fn applications_and_new_links_are_named_in_polish() {
+    crate::i18n::set_language(Language::Polish);
+    let app = crate::default_app::DesktopApp {
+        id: "viewer.desktop".to_owned(),
+        name: "Viewer".to_owned(),
+        exec: "viewer %f".to_owned(),
+        recommended: true,
+        icon: None,
+    };
+    assert_eq!(app.listed_name(Some("other.desktop")), "Viewer (polecana)");
+    assert_eq!(app.listed_name(Some(&app.id)), "Viewer (domyślna)");
+
+    let dir = fixture("i18n-link");
+    let made = crate::make_link::make_links(&[dir.join("a.txt")], &dir).unwrap();
+    assert_eq!(made, [dir.join("Dowiązanie do a.txt")]);
+    fs::remove_dir_all(&dir).unwrap();
 }

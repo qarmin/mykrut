@@ -23,7 +23,7 @@ pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, Strin
         let Some(name) = target.file_name() else {
             continue;
         };
-        let mut link_name = std::ffi::OsString::from(LINK_PREFIX);
+        let mut link_name = std::ffi::OsString::from(crate::i18n::tr(LINK_PREFIX));
         link_name.push(name);
         let link = mykrut_core::unique_destination(dir, link_name);
         std::os::unix::fs::symlink(link_target(target, dir), &link).map_err(|e| crate::errors::io_at(&link, &e))?;

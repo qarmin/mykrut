@@ -204,7 +204,7 @@ impl FileManager {
     }
 
     fn open_with_page(cx: &ViewCx, file: &FileFacts, apps: &Apps) -> Vec<Element<Msg>> {
-        let mime = file.mime.as_deref().unwrap_or("an unknown type");
+        let mime = file.mime.as_deref().unwrap_or_else(|| tr("an unknown type"));
         let list = virtual_list(cx, "props-apps", tr("Applications"), apps.list.len(), APP_ROW_HEIGHT)
             .height(APP_LIST_HEIGHT)
             .build(|i| {
@@ -212,12 +212,7 @@ impl FileManager {
                     return Element::container(format!("props-app-empty-{i}"));
                 };
                 let selected = apps.chosen == Some(i);
-                let mut text = app.name.clone();
-                if apps.default_id.as_deref() == Some(app.id.as_str()) {
-                    text.push_str(" (default)");
-                } else if app.recommended {
-                    text.push_str(" (recommended)");
-                }
+                let text = app.listed_name(apps.default_id.as_deref());
                 let fill = if selected { color::SELECTION } else { color::SURFACE };
                 Element::new(format!("props-app-{i}"), Role::ListItem)
                     .named(app.name.clone())
