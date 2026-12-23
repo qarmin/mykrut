@@ -267,7 +267,7 @@ impl FileManager {
             None => icons::for_entry(
                 format!("{pre}cell-{index}-icon"),
                 entry,
-                (size * 6 / 10).max(16),
+                (size * 3 / 4).max(16),
                 starred,
             ),
         };
@@ -277,7 +277,7 @@ impl FileManager {
                 height: Dimension::Px(size as f32),
             },
             justify: Justify::Center,
-            align_items: Align::Center,
+            align_items: if cells.compact { Align::Center } else { Align::End },
             shrink: 0.0,
             ..LayoutStyle::default()
         });
