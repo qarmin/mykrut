@@ -15,6 +15,7 @@ use crate::{
     icons,
     model::{FileManager, Msg},
     nav::Nav,
+    palette::{BAR, SIDEBAR, surface},
     tab::ViewMode,
 };
 
@@ -116,28 +117,37 @@ impl FileManager {
         } else {
             self.files_and_details(cx)
         };
+        let (xs, sm) = (cx.space(Space::Xs), cx.space(Space::Sm));
+        let bar = |element: Element<Msg>, bottom: f32| {
+            let padding = Edges {
+                top: xs,
+                bottom,
+                left: sm,
+                right: sm,
+            };
+            surface(element, BAR, padding)
+        };
         let mut root = Element::container("root")
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
-                gap: cx.space(Space::Xs),
-                padding: Edges::all(cx.space(Space::Sm)),
                 ..LayoutStyle::default()
             })
             .style(Style {
                 fill: Some(Token::new(color::BACKGROUND)),
                 ..Style::default()
             })
-            .with_children(self.show_menu_bar.then(|| self.menu_bar(cx)))
-            .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
-            .with_children([self.toolbar(cx), separator("toolbar-rule")])
+            .with_children(self.show_menu_bar.then(|| bar(self.menu_bar(cx), 0.0)))
+            .with_children((self.tabs.len() > 1).then(|| bar(self.tab_strip(cx), 0.0)))
+            .with_children([bar(self.toolbar(cx), xs), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
                 zelazo::widgets::error_text("root-warning", tr("Running as root: changes affect the whole system"))
             }))
-            .with_children(self.tab().search.is_some().then(|| self.search_bar(cx)))
+            .with_children(self.tab().search.is_some().then(|| bar(self.search_bar(cx), xs)))
             .child(fill(body))
-            .with_children(self.transfer_panel(cx))
-            .with_children(self.chooser_bar(cx))
-            .child(self.status_bar(cx))
+            .with_children(self.transfer_panel(cx).map(|panel| bar(panel, xs)))
+            .with_children(self.chooser_bar(cx).map(|chooser| bar(chooser, xs)))
+            .child(separator("status-rule"))
+            .child(surface(self.status_bar(cx), SIDEBAR, Edges::symmetric(xs, sm)))
             .on_shortcut(move |key, modifiers| {
                 if key == Key::Tab && !modifiers.ctrl {
                     return (in_path && !modifiers.shift).then_some(Msg::CompletePath);

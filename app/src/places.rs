@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Dimension, Overflow, TextAlign},
+    ir::{Dimension, Edges, Overflow, TextAlign},
     widgets::{button, column, muted, progress_bar, row, with_tooltip},
 };
 
@@ -11,6 +11,7 @@ use crate::{
     i18n::tr,
     icons,
     model::{FileManager, Msg},
+    palette::SIDEBAR,
     search::Collection,
     view::{fill, fixed},
 };
@@ -188,7 +189,8 @@ impl FileManager {
         let collection = self.collection();
         if self.side_tree.mode == crate::side_tree::SidebarMode::Tree {
             let items = vec![self.sidebar_modes(cx), self.tree_sidebar(cx)];
-            return column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
+            let sidebar = column(cx, SIDEBAR_KEY, Space::Xs, items);
+            return crate::palette::surface(sidebar, SIDEBAR, Edges::all(cx.space(Space::Sm))).map_node(|mut node| {
                 node.layout.size = fixed(self.sidebar_px).size;
                 node.layout.size.height = Dimension::Percent(100.0);
                 node.layout.shrink = 0.0;
@@ -333,7 +335,8 @@ impl FileManager {
             }
             items.extend(shown.map(|(i, d)| self.device_item(cx, i, d, current)));
         }
-        column(cx, SIDEBAR_KEY, Space::Xs, items).map_node(|mut node| {
+        let sidebar = column(cx, SIDEBAR_KEY, Space::Xs, items);
+        crate::palette::surface(sidebar, SIDEBAR, Edges::all(cx.space(Space::Sm))).map_node(|mut node| {
             node.layout.size = fixed(self.sidebar_px).size;
             node.layout.size.height = Dimension::Percent(100.0);
             node.layout.shrink = 0.0;

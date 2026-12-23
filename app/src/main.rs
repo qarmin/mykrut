@@ -68,6 +68,7 @@ mod nav;
 mod network;
 mod notice;
 mod openwith;
+mod palette;
 mod pane_bar;
 mod password_dialog;
 mod paste_text;

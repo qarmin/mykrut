@@ -78,9 +78,9 @@ pub fn thumb_size_from_index(index: u8) -> ThumbSize {
 pub const LIST_TYPE: &str = "type.list";
 const LIST_TYPE_KEY: &str = "list";
 
-/// The built-in theme plus the list text token: the body text scaled by `list_scale`, everything else unchanged.
+/// The theme in mykrut's colors plus the list text token: the body text scaled by `list_scale`, everything else unchanged.
 pub fn theme_for(dark: bool, list_scale: f32) -> Theme {
-    let mut theme = if dark { Theme::dark() } else { Theme::light() };
+    let mut theme = crate::palette::apply(if dark { Theme::dark() } else { Theme::light() }, dark);
     if let Some(body) = theme.typography.get("body").cloned() {
         let mut list = body;
         list.size = (list.size * list_scale).round();

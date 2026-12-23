@@ -251,8 +251,7 @@ impl FileManager {
                 button("view", tab.mode.icon(), tr("Toggle grid view"), true, Msg::ToggleView),
             ],
         );
-        let bar = bar.map_node(|mut n| {
-            n.layout.padding = Edges::symmetric(2.0, 2.0);
+        let bar = crate::palette::surface(bar, crate::palette::BAR, Edges::symmetric(2.0, 2.0)).map_node(|mut n| {
             n.layout.overflow_x = Overflow::Clip;
             n
         });

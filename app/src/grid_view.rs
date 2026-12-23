@@ -3,7 +3,8 @@ use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{
         Align, Dimension, Edges, FlexDirection, Justify, LayoutStyle, Overflow, Role, Size, State, Style, TextAlign,
-        TextOverflow, Token, tokens::color,
+        TextOverflow, Token,
+        tokens::{color, radius},
     },
     widgets::virtual_list,
 };
@@ -324,8 +325,9 @@ impl FileManager {
                     TextOverflow::EllipsisAfter(NAME_LINES)
                 }),
         );
+        // a selected node takes the `-selected` variant of its fill, which follows the desktop's accent color
         let base = if selected {
-            color::SELECTION
+            color::SURFACE
         } else if tab.cursor == Some(index) {
             color::SURFACE_VARIANT
         } else {
@@ -333,6 +335,7 @@ impl FileManager {
         };
         let mut style = Style {
             fill: Some(Token::new(base)),
+            radius: Some(Token::new(radius::MD)),
             ..Style::default()
         };
         if entry.is_dir() && self.drop_target == Some((ti, index)) {

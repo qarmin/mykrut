@@ -38,6 +38,8 @@ const EXPANDER_OPEN_ICON: &str = "expander-open";
 const EXPANDER_CLOSED_ICON: &str = "expander-closed";
 /// The star header is only 40 px wide: room for the star and the sort arrow.
 const STAR_HEADER_PAD: f32 = 2.0;
+/// Room above and below the column titles.
+const HEADER_PAD: f32 = 2.0;
 
 /// Files dragged in from another application are copied into the current folder.
 pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
@@ -211,7 +213,8 @@ impl FileManager {
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
         let header = header
             .map_node(|mut n| {
-                n.layout.padding = Edges::symmetric(0.0, 9.0);
+                n.layout.padding = Edges::symmetric(HEADER_PAD, 9.0);
+                n.style.fill = Some(Token::new(crate::palette::BAR));
                 n.layout.overflow_x = Overflow::Clip;
                 n
             })
@@ -259,7 +262,7 @@ impl FileManager {
 
     pub(crate) fn trash_bar(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         let can_restore = !self.tab_at(ti).selected.is_empty();
-        row(
+        let bar = row(
             cx,
             "trash-bar",
             Space::Sm,
@@ -274,7 +277,9 @@ impl FileManager {
                     .danger()
                     .on_press(Msg::EmptyTrash),
             ],
-        )
+        );
+        let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
+        crate::palette::surface(bar, crate::palette::BAR, padding)
     }
 
     fn file_row(&self, cx: &ViewCx, ti: usize, index: usize) -> Element<Msg> {
@@ -330,12 +335,15 @@ impl FileManager {
                 },
                 ..LayoutStyle::default()
             });
+        // a selected node takes the `-selected` variant of its fill, which follows the desktop's accent color
         let base = if selected {
-            zelazo::ir::tokens::color::SELECTION
+            zelazo::ir::tokens::color::SURFACE
         } else if tab.cursor == Some(index) {
             zelazo::ir::tokens::color::SURFACE_VARIANT
+        } else if index % 2 == 1 {
+            crate::palette::ROW_ALT
         } else {
-            zelazo::ir::tokens::color::SURFACE
+            crate::palette::ROW
         };
         let landing = entry.is_dir() && self.drop_target == Some((ti, index));
         element = element.style(Style {
