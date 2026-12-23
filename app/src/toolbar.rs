@@ -27,6 +27,37 @@ const VIEWS: [(ViewMode, &str, &str); 3] = [
     (ViewMode::Compact, "view-as-compact", "Compact"),
 ];
 
+/// Least width of the location that still names the current folder.
+const LOCATION_ROOM: f32 = 200.0;
+/// A tool button with the gap after it.
+const TOOL_ROOM: f32 = 36.0;
+
+/// What a narrow window gives up so that the location stays readable and the settings in reach: first the editing
+/// buttons, which the menus have too, then all but the navigation, the view modes and the settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Tools {
+    Essential,
+    NoEditing,
+    All,
+}
+
+impl Tools {
+    fn count(self) -> u8 {
+        match self {
+            Self::Essential => 8,
+            Self::NoEditing => 11,
+            Self::All => 15,
+        }
+    }
+
+    fn for_width(width: f32) -> Self {
+        [Self::All, Self::NoEditing]
+            .into_iter()
+            .find(|tools| f32::from(tools.count()) * TOOL_ROOM + LOCATION_ROOM <= width)
+            .unwrap_or(Self::Essential)
+    }
+}
+
 impl FileManager {
     pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
@@ -88,6 +119,22 @@ impl FileManager {
             self.show_hidden,
             Msg::ShowHidden(!self.show_hidden),
         );
+        let split = Self::toggle_button(
+            cx,
+            "split-btn",
+            "view-dual",
+            tr("Split view (F3)"),
+            self.split.is_some(),
+            Msg::ToggleSplit,
+        );
+        let editing = [
+            tool("copy", "copy", tr("Copy"), has_selection, Msg::Copy),
+            tool("cut", "cut", tr("Cut"), has_selection, Msg::Cut),
+            tool("paste", "paste", tr("Paste"), true, Msg::Paste),
+            tool("trash", "trash", tr("Move to trash"), has_selection, Msg::TrashSelected),
+        ];
+        let tools = Tools::for_width(cx.window_size().0);
+        let at_least = |least: Tools, button: Element<Msg>| (tools >= least).then_some(button);
         let buttons = [
             self.step_button(cx, self.active, "", Direction::Back, |msg| msg),
             self.step_button(cx, self.active, "", Direction::Forward, |msg| msg),
@@ -101,27 +148,27 @@ impl FileManager {
                 dirs::home_dir(),
                 |msg| msg,
             ),
-            tool("refresh", "refresh", tr("Refresh"), true, Msg::Refresh),
-            fill(location),
         ]
         .into_iter()
+        .chain(at_least(
+            Tools::NoEditing,
+            tool("refresh", "refresh", tr("Refresh"), true, Msg::Refresh),
+        ))
+        .chain([fill(location)])
         .chain(views)
-        .chain([
-            Self::toggle_button(
-                cx,
-                "split-btn",
-                "view-dual",
-                tr("Split view (F3)"),
-                self.split.is_some(),
-                Msg::ToggleSplit,
-            ),
-            hidden,
-            tool("copy", "copy", tr("Copy"), has_selection, Msg::Copy),
-            tool("cut", "cut", tr("Cut"), has_selection, Msg::Cut),
-            tool("paste", "paste", tr("Paste"), true, Msg::Paste),
-            tool("trash", "trash", tr("Move to trash"), has_selection, Msg::TrashSelected),
-            tool("settings", "settings", tr("Settings (Ctrl+,)"), true, Msg::OpenSettings),
-        ]);
+        .chain(
+            [split, hidden]
+                .into_iter()
+                .filter_map(|b| at_least(Tools::NoEditing, b)),
+        )
+        .chain(editing.into_iter().filter_map(|b| at_least(Tools::All, b)))
+        .chain([tool(
+            "settings",
+            "settings",
+            tr("Settings (Ctrl+,)"),
+            true,
+            Msg::OpenSettings,
+        )]);
         row(cx, "toolbar", Space::Xs, buttons)
     }
 }

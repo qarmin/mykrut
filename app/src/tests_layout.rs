@@ -335,3 +335,24 @@ fn tabs_and_split_views_change_only_the_files_area() {
     }
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn a_narrow_window_keeps_the_current_folder_and_the_settings_in_the_toolbar() {
+    let (root, home) = sandbox("narrow");
+    let folder = home.join("Documents");
+    let current = format!("crumb-{}", folder.components().count() - 1);
+    for width in [480_u32, 560, 640, 760, 900] {
+        let mut h = harness(&folder);
+        place(&mut h, (width, 600, 1.0), NO_FRAME);
+        let settings = h.rect("settings").unwrap();
+        assert!(settings.x + settings.width <= width as f32, "{width}: {settings:?}");
+        let (strip, crumb) = (h.rect("crumb-strip").unwrap(), h.rect(current.as_str()).unwrap());
+        assert!(
+            crumb.x >= strip.x && crumb.x + crumb.width <= strip.x + strip.width + TOLERANCE,
+            "{width}: {crumb:?} in {strip:?}"
+        );
+        let problems = h.diagnostics().unwrap();
+        assert!(problems.is_empty(), "{width}: {problems:?}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
