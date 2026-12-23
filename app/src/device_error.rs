@@ -38,6 +38,7 @@ pub enum DeviceError {
     ConnectionRefused,
     TimedOut,
     MountedWithoutFolder,
+    AlreadyMounted,
     Other(String),
 }
 
@@ -77,6 +78,7 @@ impl DeviceError {
             Self::ConnectionRefused => "The server refused the connection",
             Self::TimedOut => "The disk or server did not answer in time",
             Self::MountedWithoutFolder => "The device was mounted, but its folder was not found",
+            Self::AlreadyMounted => "It is already mounted",
             Self::Other(text) => return text.clone(),
         };
         tr(known).to_owned()
@@ -158,7 +160,7 @@ fn from_udisks_name(name: &str) -> Option<DeviceError> {
 /// text is then shown as it came.
 fn from_words(text: &str) -> Option<DeviceError> {
     let text = text.to_lowercase();
-    let known: [(&[&str], DeviceError); 7] = [
+    let known: [(&[&str], DeviceError); 8] = [
         (&["is busy", "resource busy"], DeviceError::Busy(Vec::new())),
         (
             &[
@@ -178,6 +180,7 @@ fn from_words(text: &str) -> Option<DeviceError> {
             ],
             DeviceError::HostUnreachable,
         ),
+        (&["already mounted"], DeviceError::AlreadyMounted),
         (&["connection refused"], DeviceError::ConnectionRefused),
         (&["timed out"], DeviceError::TimedOut),
         (&["location is not supported"], DeviceError::NoBackend),

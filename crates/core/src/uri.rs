@@ -18,6 +18,35 @@ pub fn file_uri(path: &Path) -> String {
     uri
 }
 
+/// The raw bytes behind the `%XX` escapes of `text`; an escape that is not one stays as it is.
+pub fn percent_decode(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&byte) = bytes.get(i) {
+        let escaped = match (
+            byte,
+            bytes.get(i + 1).copied().map(hex),
+            bytes.get(i + 2).copied().map(hex),
+        ) {
+            (b'%', Some(Some(high)), Some(Some(low))) => Some((high << 4) | low),
+            _ => None,
+        };
+        out.push(escaped.unwrap_or(byte));
+        i += if escaped.is_some() { 3 } else { 1 };
+    }
+    out
+}
+
+fn hex(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

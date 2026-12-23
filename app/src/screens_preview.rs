@@ -5,7 +5,7 @@ use mykrut_core::Op;
 use crate::{
     archive_jobs::{ArchiveJob, ArchiveWork},
     model::{Dialog, FileManager},
-    network::{NetworkHost, NetworkState},
+    network::NetworkState,
     transfer::{ProgressView, Transfer},
 };
 
@@ -17,7 +17,7 @@ pub enum Preview {
     Transfer(ProgressView),
     /// An archive on its way: what is done with it, its name and the finished percentage.
     Archive(ArchiveWork, String, u8),
-    Network(Vec<NetworkHost>),
+    Network(NetworkState),
     /// Finished transfers as if they had run.
     History(Vec<crate::transfer::Finished>),
     /// The icon style without saving it, so the screens rendered after this one keep the saved style.
@@ -75,7 +75,7 @@ impl FileManager {
                 self.undo_stack.push(crate::undo::UndoOp::Rename { from, to });
                 self.undo_offer = true;
             }
-            Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
+            Preview::Network(state) => self.dialog = Some(Dialog::Network(state)),
             Preview::Deleting(removed) => self.deleting = Some(crate::deleting::Deleting::preview(removed)),
             Preview::Chooser(mode) => self.chooser = Some(crate::chooser::Chooser::new(mode)),
             Preview::Archive(work, label, done) => {

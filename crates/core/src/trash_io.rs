@@ -165,39 +165,9 @@ fn parse_local_timestamp(stamp: &str) -> Option<SystemTime> {
         .map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s))
 }
 
-#[expect(
-    clippy::indexing_slicing,
-    reason = "every access is bounds-checked: `bytes[i]` by the `while i < len` guard, \
-              `bytes[i + 1]`/`bytes[i + 2]` by the `i + 2 < len` check"
-)]
-/// Decodes to raw bytes: a file name need not be UTF-8, and a lossy conversion would restore to another path.
+/// The path in a `.trashinfo` file; a name need not be UTF-8, and a lossy conversion would restore to another path.
 fn url_decode(s: &str) -> PathBuf {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            let hi = hex(bytes[i + 1]);
-            let lo = hex(bytes[i + 2]);
-            if let (Some(h), Some(l)) = (hi, lo) {
-                out.push((h << 4) | l);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(bytes[i]);
-        i += 1;
-    }
-    PathBuf::from(std::ffi::OsString::from_vec(out))
-}
-
-fn hex(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
-    }
+    PathBuf::from(std::ffi::OsString::from_vec(crate::uri::percent_decode(s)))
 }
 
 /// Permanently delete every item currently in the trash. Returns how many

@@ -196,6 +196,47 @@ fn the_network_dialog_lists_the_announced_servers() {
 }
 
 #[test]
+fn a_server_without_a_named_share_leads_to_the_list_of_its_shares() {
+    use crate::{
+        network::{NetworkHost, NetworkState},
+        screens_preview::Preview,
+    };
+    let dir = fixture("shares");
+    let mut h = harness(&dir);
+    h.send(Msg::RemoteMountDone {
+        uri: "smb://no-such-server.invalid/".into(),
+        anonymous: true,
+        result: Ok(()),
+    });
+    wait_for(&mut h, "the answer of gio", |app| {
+        matches!(app.dialog, Some(Dialog::Network(NetworkState::Failed(_))))
+    });
+    let shares = NetworkState::Shares {
+        server: "nas".into(),
+        shares: vec![NetworkHost {
+            name: "public".into(),
+            uri: "smb://nas/public".into(),
+        }],
+    };
+    h.send(Msg::SharesListed(shares.clone()));
+    h.settle();
+    assert!(
+        h.rect("network-host-0").is_err(),
+        "an answer nobody waits for any more is dropped"
+    );
+    h.send(Msg::Preview(Preview::Network(NetworkState::ReadingShares)));
+    h.send(Msg::SharesListed(shares));
+    h.settle();
+    assert_eq!(h.text("network-host-0-name").as_deref(), Some("public"));
+    assert_eq!(
+        h.text("network-help").as_deref(),
+        Some("Shared folders of nas. Click one to open it.")
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_folder_reopens_in_the_view_last_chosen_in_it() {
     use crate::tab::ViewMode;
 

@@ -14,7 +14,6 @@ pub use crate::screens_preview::Preview;
 use crate::{
     menu::{Action, Group},
     model::{FileManager, Msg},
-    network::NetworkHost,
     settings_ui::SettingsPage,
     transfer::ProgressView,
 };
@@ -49,7 +48,6 @@ pub mod id {
     pub const BULK_RENAME: &str = "bulk-rename";
     pub const COMPRESS: &str = "compress";
     pub const PASSWORD: &str = "password";
-    pub const NETWORK: &str = "network";
     pub const UNLOCK: &str = "unlock";
     pub const PROPERTIES: &str = "properties";
     pub const SETTINGS: &str = "settings";
@@ -421,23 +419,6 @@ const BASE: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["notes.txt"]);
             h.send(Msg::StartCompress);
-        },
-    },
-    Screen {
-        id: id::NETWORK,
-        about: "the network dialog with announced servers",
-        build: |h, home| {
-            documents(h, home);
-            h.send(Msg::Preview(Preview::Network(vec![
-                NetworkHost {
-                    name: "Media server (smb)".to_owned(),
-                    uri: "smb://media.local/".to_owned(),
-                },
-                NetworkHost {
-                    name: "Raspberry Pi (sftp)".to_owned(),
-                    uri: "sftp://pi.local/".to_owned(),
-                },
-            ])));
         },
     },
     Screen {

@@ -7,7 +7,9 @@ use crate::{
     folder_pick::PickMsg,
     menu::Group,
     model::Msg,
+    network::{NetworkHost, NetworkState},
     screens::{Screen, go, with_selection},
+    screens_preview::Preview,
 };
 
 pub mod id {
@@ -18,6 +20,8 @@ pub mod id {
     pub const FOLDER_COLOR_MENU: &str = "folder-color-menu";
     pub const FOLDER_PICTURES: &str = "folder-pictures";
     pub const FOLDER_PICTURE_PICK: &str = "folder-picture-pick";
+    pub const NETWORK: &str = "network";
+    pub const NETWORK_SHARES: &str = "network-shares";
     pub const DROP_CRUMB: &str = "drop-crumb";
 }
 
@@ -32,6 +36,16 @@ fn colored_home(h: &mut zelazo::test::Harness<crate::model::FileManager>, home: 
         crate::screens::select(h, &[name]);
         h.send(Msg::PaintFolders(Some(color)));
     }
+}
+
+fn hosts(named: &[(&str, &str)]) -> Vec<NetworkHost> {
+    named
+        .iter()
+        .map(|(name, uri)| NetworkHost {
+            name: (*name).to_owned(),
+            uri: (*uri).to_owned(),
+        })
+        .collect()
 }
 
 /// Goes to the folder of `picture` in the open picture chooser and chooses it there, with its sample drawn.
@@ -155,6 +169,32 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
             go(h, &home.join("Documents/projects"));
             h.send(Msg::Up);
             h.wait_until(crate::screens::WAIT, |app| !app.tab().loading);
+        },
+    },
+    Screen {
+        id: id::NETWORK,
+        about: "the network dialog with announced servers",
+        build: |h, home| {
+            go(h, &home.join("Documents"));
+            h.send(Msg::Preview(Preview::Network(NetworkState::Found(hosts(&[
+                ("Media server (smb)", "smb://media.local/"),
+                ("Raspberry Pi (sftp)", "sftp://pi.local/"),
+            ])))));
+        },
+    },
+    Screen {
+        id: id::NETWORK_SHARES,
+        about: "the shared folders of a server that was picked without naming one",
+        build: |h, home| {
+            go(h, &home.join("Documents"));
+            h.send(Msg::Preview(Preview::Network(NetworkState::Shares {
+                server: "media.local".to_owned(),
+                shares: hosts(&[
+                    ("Films", "smb://media.local/Films"),
+                    ("My Music", "smb://media.local/My%20Music"),
+                    ("public", "smb://media.local/public"),
+                ]),
+            })));
         },
     },
 ];

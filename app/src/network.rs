@@ -10,7 +10,7 @@ use zelazo::{
 use crate::{
     connect_recent::server_row,
     dialogs::dismissable,
-    i18n::tr,
+    i18n::{tr, trf},
     model::{FileManager, Msg},
 };
 
@@ -18,6 +18,7 @@ const AVAHI_BROWSE: &str = "avahi-browse";
 const FIELD_SEPARATOR: char = ';';
 const RESOLVED_LINE: &str = "=";
 const IPV4: &str = "IPv4";
+const SHARE_ICON: &str = "folder";
 const MIN_FIELDS: usize = 9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,6 +67,23 @@ pub enum NetworkState {
     Scanning,
     Found(Vec<NetworkHost>),
     Failed(String),
+    ReadingShares,
+    Shares { server: String, shares: Vec<NetworkHost> },
+}
+
+fn host_rows(cx: &ViewCx, hosts: &[NetworkHost], icon: fn(&str) -> &'static str) -> Element<Msg> {
+    let rows = hosts.iter().enumerate().map(|(i, host)| {
+        let uri = host.uri.clone();
+        server_row(
+            cx,
+            &format!("network-host-{i}"),
+            (&host.name, &host.uri),
+            icon(&host.uri),
+            false,
+            move |_| Msg::NetworkOpen(uri.clone()),
+        )
+    });
+    column(cx, "network-hosts", Space::Xs, rows)
 }
 
 /// Avahi escapes a byte it cannot print in a service name as `\DDD` with the decimal value.
@@ -128,7 +146,7 @@ pub fn scan() -> Result<Vec<NetworkHost>, String> {
         .output()
         .map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound => tr("avahi-browse is not installed (package avahi-utils)").to_owned(),
-            _ => crate::i18n::trf(
+            _ => trf(
                 "Could not start {app}: {error}",
                 &[("app", "avahi-browse"), ("error", &crate::errors::io(&e))],
             ),
@@ -147,32 +165,39 @@ impl FileManager {
             NetworkState::Found(hosts) if hosts.is_empty() => {
                 vec![muted("network-note", tr("No servers announced on this network."))]
             }
-            NetworkState::Found(hosts) => {
-                let rows = hosts.iter().enumerate().map(|(i, host)| {
-                    let uri = host.uri.clone();
-                    server_row(
-                        cx,
-                        &format!("network-host-{i}"),
-                        (&host.name, &host.uri),
-                        false,
-                        move |_| Msg::NetworkOpen(uri.clone()),
-                    )
-                });
-                vec![
-                    muted(
-                        "network-help",
-                        tr("Servers announced on this network. Click one to connect."),
-                    ),
-                    column(cx, "network-hosts", Space::Xs, rows),
-                ]
+            NetworkState::Found(hosts) => vec![
+                muted(
+                    "network-help",
+                    tr("Servers announced on this network. Click one to connect."),
+                ),
+                host_rows(cx, hosts, crate::servers::scheme_icon),
+            ],
+            NetworkState::ReadingShares => vec![muted("network-note", tr("Reading the shared folders..."))],
+            NetworkState::Shares { server, shares } if shares.is_empty() => {
+                vec![muted(
+                    "network-note",
+                    trf("{server} shares no folders with you.", &[("server", server)]),
+                )]
             }
+            NetworkState::Shares { server, shares } => vec![
+                muted(
+                    "network-help",
+                    trf(
+                        "Shared folders of {server}. Click one to open it.",
+                        &[("server", server)],
+                    ),
+                ),
+                host_rows(cx, shares, |_| SHARE_ICON),
+            ],
         };
-        let scanning = matches!(state, NetworkState::Scanning);
+        let scanning = matches!(state, NetworkState::Scanning | NetworkState::ReadingShares);
+        let in_a_server = matches!(state, NetworkState::Shares { .. } | NetworkState::ReadingShares);
+        let search = if in_a_server { "All servers" } else { "Search again" };
         body.push(crate::dialogs::footer(
             cx,
             "dialog-buttons",
             [
-                button(cx, "network-refresh", tr("Search again"))
+                button(cx, "network-refresh", tr(search))
                     .secondary()
                     .disabled(scanning)
                     .on_press(Msg::StartNetwork),

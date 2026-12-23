@@ -12,6 +12,7 @@ use zelazo::app::Task;
 
 use crate::{
     device_error::DeviceError,
+    gvfs::{MountName, decoded},
     i18n::tr,
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
@@ -20,6 +21,8 @@ use crate::{
 const REMOTE_SCHEMES: [&str; 8] = [
     "ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://",
 ];
+
+const SMB: &str = "smb";
 
 pub fn is_remote_uri(text: &str) -> bool {
     let text = text.trim();
@@ -32,16 +35,22 @@ pub fn names_a_server(text: &str) -> bool {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct ParsedUri {
+pub(crate) struct ParsedUri {
     scheme: String,
     host: String,
     /// The first path segment of an smb URI.
-    share: Option<String>,
+    pub(crate) share: Option<String>,
     /// The path below the mount root, without a leading slash.
     subpath: Option<String>,
 }
 
-fn parse_uri(uri: &str) -> Option<ParsedUri> {
+impl ParsedUri {
+    pub(crate) fn is_smb(&self) -> bool {
+        self.scheme == SMB
+    }
+}
+
+pub(crate) fn parse_uri(uri: &str) -> Option<ParsedUri> {
     let (scheme, rest) = uri.trim().split_once("://")?;
     let scheme = scheme.to_lowercase();
     let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -50,8 +59,8 @@ fn parse_uri(uri: &str) -> Option<ParsedUri> {
     if host.is_empty() {
         return None;
     }
-    let non_empty = |s: &str| (!s.is_empty()).then(|| s.to_owned());
-    let (share, subpath) = if scheme == "smb" {
+    let non_empty = |s: &str| (!s.is_empty()).then(|| decoded(s));
+    let (share, subpath) = if scheme == SMB {
         let (share, sub) = path.split_once('/').unwrap_or((path, ""));
         (non_empty(share), non_empty(sub))
     } else {
@@ -68,26 +77,16 @@ fn parse_uri(uri: &str) -> Option<ParsedUri> {
 /// The FUSE folder of an already mounted `uri` below `root`, including the sub-path of the URI.
 pub(crate) fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
     let parsed = parse_uri(uri)?;
-    let host_key = match parsed.scheme.as_str() {
-        "smb" => format!("server={}", parsed.host.to_lowercase()),
-        _ => format!("host={}", parsed.host.to_lowercase()),
-    };
-    for entry in std::fs::read_dir(root).ok()?.flatten() {
-        let name = entry.file_name().to_string_lossy().to_lowercase();
-        let share_matches = parsed
-            .share
-            .as_ref()
-            .is_none_or(|s| name.contains(&format!("share={}", s.to_lowercase())));
-        if name.contains(&host_key) && share_matches {
-            return Some(
-                parsed
-                    .subpath
-                    .as_deref()
-                    .map_or_else(|| entry.path(), |sub| entry.path().join(sub)),
-            );
-        }
-    }
-    None
+    let host_key = if parsed.is_smb() { "server" } else { "host" };
+    let mounted = std::fs::read_dir(root).ok()?.flatten().find(|entry| {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let mount = MountName::parse(&name);
+        mount.is(host_key, &parsed.host) && parsed.share.as_ref().is_none_or(|share| mount.is("share", share))
+    })?;
+    Some(match &parsed.subpath {
+        Some(sub) => mounted.path().join(sub),
+        None => mounted.path(),
+    })
 }
 
 pub(crate) fn resolve_mounted(uri: &str) -> Option<PathBuf> {
@@ -126,7 +125,10 @@ pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), DeviceE
     if out.status.success() {
         Ok(())
     } else {
-        Err(DeviceError::from_gio(&String::from_utf8_lossy(&out.stderr), uri))
+        match DeviceError::from_gio(&String::from_utf8_lossy(&out.stderr), uri) {
+            DeviceError::AlreadyMounted => Ok(()),
+            e => Err(e),
+        }
     }
 }
 
@@ -163,7 +165,8 @@ impl FileManager {
     pub(crate) fn apply_remote(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::RemoteOpen(uri) => {
-                if let Some(local) = resolve_mounted(&uri) {
+                let whole_server = crate::shares::names_only_a_server(&uri);
+                if let Some(local) = resolve_mounted(&uri).filter(|_| !whole_server) {
                     return self.tab_mut().navigate(local, true);
                 }
                 self.tab_mut().editing_path = false;
@@ -179,6 +182,10 @@ impl FileManager {
                     self.save_servers();
                 }
                 match (result, resolve_mounted(&uri)) {
+                    (Ok(()), _) if crate::shares::names_only_a_server(&uri) => {
+                        self.start_dialog(Dialog::Network(NetworkState::ReadingShares), String::new());
+                        return crate::shares::task(uri);
+                    }
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
                     (Ok(()), None) => {
                         self.error = Some(crate::i18n::trf(
@@ -210,11 +217,22 @@ impl FileManager {
                 });
             }
             Msg::NetworkScanned(result) => {
-                if matches!(self.dialog, Some(Dialog::Network(_))) {
+                let awaited = !matches!(
+                    self.dialog,
+                    Some(Dialog::Network(
+                        NetworkState::ReadingShares | NetworkState::Shares { .. }
+                    ))
+                );
+                if awaited && matches!(self.dialog, Some(Dialog::Network(_))) {
                     self.dialog = Some(Dialog::Network(match result {
                         Ok(hosts) => NetworkState::Found(hosts),
                         Err(why) => NetworkState::Failed(why),
                     }));
+                }
+            }
+            Msg::SharesListed(state) => {
+                if matches!(self.dialog, Some(Dialog::Network(NetworkState::ReadingShares))) {
+                    self.dialog = Some(Dialog::Network(state));
                 }
             }
             Msg::NetworkOpen(uri) => {
@@ -289,6 +307,16 @@ mod tests {
             Some(root.join("smb-share:server=NAS,share=public"))
         );
         assert_eq!(resolve_mounted_in(&root, "smb://nas/other"), None);
+        assert_eq!(
+            resolve_mounted_in(&root, "smb://nas/pub"),
+            None,
+            "the start of a share's name is another share"
+        );
+        let spaced = root.join("smb-share:server=nas,share=my%20music");
+        std::fs::create_dir_all(&spaced).unwrap();
+        for typed in ["smb://nas/My%20Music/new", "smb://nas/my music/new"] {
+            assert_eq!(resolve_mounted_in(&root, typed), Some(spaced.join("new")));
+        }
         assert_eq!(resolve_mounted_in(&root, "sftp://elsewhere/"), None);
         std::fs::remove_dir_all(&root).unwrap();
     }

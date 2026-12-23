@@ -10,6 +10,7 @@ use zelazo::app::{Inbox, Task};
 
 use crate::{
     device_error::DeviceError,
+    gvfs::MountName,
     model::{Dialog, FileManager, Msg},
     udisks,
 };
@@ -69,30 +70,20 @@ pub struct Device {
 
 /// "`mtp:host=Pixel_7`" or "smb-share:server=nas,share=pub": a mount made by gvfs (phones, network shares).
 fn gvfs_name(dir_name: &str) -> String {
-    let (scheme, params) = dir_name.split_once(':').unwrap_or((dir_name, ""));
-    let param = |key: &str| {
-        params
-            .split(',')
-            .find_map(|p| p.strip_prefix(key)?.strip_prefix('='))
-            .map(|v| v.replace('_', " "))
+    let mount = MountName::parse(dir_name);
+    let field = |key: &str| mount.field(key).unwrap_or_default().to_owned();
+    let host = || {
+        mount
+            .field("host")
+            .or_else(|| mount.field("server"))
+            .unwrap_or(dir_name)
     };
-    match scheme {
-        "smb-share" => format!(
-            "{} on {}",
-            param("share").unwrap_or_default(),
-            param("server").unwrap_or_default()
-        ),
-        phone if PHONE_SCHEMES.contains(&phone) => format!(
-            "{} ({})",
-            param("host").unwrap_or_else(|| dir_name.to_owned()),
-            scheme.to_uppercase()
-        ),
-        other => format!(
-            "{} ({other})",
-            param("host")
-                .or_else(|| param("server"))
-                .unwrap_or_else(|| dir_name.to_owned())
-        ),
+    match mount.kind {
+        "smb-share" => format!("{} on {}", field("share"), field("server")),
+        phone if PHONE_SCHEMES.contains(&phone) => {
+            format!("{} ({})", host().replace('_', " "), phone.to_uppercase())
+        }
+        other => format!("{} ({other})", host()),
     }
 }
 
@@ -105,13 +96,12 @@ fn gvfs_mounts(root: &Path) -> Vec<Device> {
         .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         .map(|entry| {
             let dir_name = entry.file_name().to_string_lossy().into_owned();
-            let scheme = dir_name.split_once(':').map_or(dir_name.as_str(), |(s, _)| s);
             Device {
                 device: format!("gvfs:{}", entry.path().display()),
                 name: gvfs_name(&dir_name),
                 mount: Some(entry.path()),
                 kind: DeviceKind::Network,
-                icon: if PHONE_SCHEMES.contains(&scheme) {
+                icon: if PHONE_SCHEMES.contains(&MountName::parse(&dir_name).kind) {
                     DeviceIcon::Phone
                 } else {
                     DeviceIcon::Server
@@ -426,6 +416,10 @@ mod tests {
     fn gvfs_directories_get_readable_names() {
         assert_eq!(gvfs_name("mtp:host=Google_Pixel_7"), "Google Pixel 7 (MTP)");
         assert_eq!(gvfs_name("smb-share:server=nas,share=public"), "public on nas");
+        assert_eq!(
+            gvfs_name("smb-share:server=nas,share=my_big%20files"),
+            "my_big files on nas"
+        );
         assert_eq!(gvfs_name("sftp:host=10.0.0.5,user=me"), "10.0.0.5 (sftp)");
         assert_eq!(gvfs_name("weird"), "weird (weird)");
     }

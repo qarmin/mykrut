@@ -561,6 +561,11 @@
 "Original name" = "Obecna nazwa"
 
 # Network dialog (network.rs)
+"All servers" = "Wszystkie serwery"
+"Reading the shared folders..." = "Odczytywanie udostępnionych katalogów..."
+"{server} shares no folders with you." = "{server} nie udostępnia ci żadnych katalogów."
+"Shared folders of {server}. Click one to open it." = "Katalogi udostępnione przez {server}. Kliknij jeden, aby go otworzyć."
+"It is already mounted" = "To jest już zamontowane"
 "Search again" = "Szukaj ponownie"
 "Servers announced on this network. Click one to connect." = "Serwery ogłaszane w tej sieci. Kliknij jeden, aby się połączyć."
 

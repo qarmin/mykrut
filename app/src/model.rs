@@ -403,6 +403,7 @@ impl FileManager {
             | Msg::StartConnect
             | Msg::StartNetwork
             | Msg::NetworkScanned(_)
+            | Msg::SharesListed(_)
             | Msg::NetworkOpen(_)
             | Msg::RemoveServer(_)
             | Msg::EditServer(_)

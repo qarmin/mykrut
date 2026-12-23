@@ -110,6 +110,8 @@ pub enum Msg {
     /// The "Network" entry of the sidebar: look for announced servers.
     StartNetwork,
     NetworkScanned(Result<Vec<crate::network::NetworkHost>, String>),
+    /// What the server at a Samba address shares, or why it could not be asked.
+    SharesListed(crate::network::NetworkState),
     NetworkOpen(String),
     /// Dragged files came onto (`true`) or left the "New bookmark" row of the sidebar.
     BookmarkSlotHover(bool),

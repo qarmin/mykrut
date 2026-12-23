@@ -23,11 +23,12 @@ fn row_key(index: usize) -> String {
     format!("connect-recent-{index}")
 }
 
-/// A row of a server: its scheme's icon, a name and the address under it; `on_down` gets the click count of a press.
+/// A row of a server or of a folder on it: an icon, a name and the address under it; `on_down` gets the click count of a press.
 pub(crate) fn server_row(
     cx: &ViewCx,
     key: &str,
     (name, uri): (&str, &str),
+    icon: &'static str,
     chosen: bool,
     on_down: impl Fn(u8) -> Msg + Send + Sync + 'static,
 ) -> Element<Msg> {
@@ -61,11 +62,7 @@ pub(crate) fn server_row(
             fill: Some(Token::new(fill)),
             ..Style::default()
         })
-        .child(crate::icons::themed(
-            format!("{key}-icon"),
-            crate::servers::scheme_icon(uri),
-            ICON,
-        ))
+        .child(crate::icons::themed(format!("{key}-icon"), icon, ICON))
         .child(texts)
         .on_pointer_down(move |p| on_down(p.clicks))
 }
@@ -76,6 +73,7 @@ fn recent_row(cx: &ViewCx, index: usize, server: &ServerEntry, chosen: bool) -> 
         cx,
         &row_key(index),
         (&server.name, &server.uri),
+        crate::servers::scheme_icon(&server.uri),
         chosen,
         move |clicks| {
             if clicks >= 2 {
