@@ -142,7 +142,10 @@ fn sample_devices(dir: &std::path::Path) -> Vec<crate::devices::Device> {
             name: "Stick".into(),
             mount: Some(dir.to_path_buf()),
             size: 8_000_000,
-            used_fraction: Some(40),
+            space: Some(mykrut_core::disk_space::DiskSpace {
+                free: 4_800_000,
+                total: 8_000_000,
+            }),
             can_eject: true,
             ..Device::default()
         },

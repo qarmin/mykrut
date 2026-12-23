@@ -5,7 +5,7 @@ use mykrut_core::{FileEntry, disk_space::DiskSpace};
 use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{Align, Dimension, FlexDirection, LayoutStyle, Size},
-    widgets::{column, label, muted, progress_bar, row},
+    widgets::{column, label, muted, row, with_tooltip},
 };
 
 use crate::{
@@ -31,15 +31,6 @@ fn summary(entry: &FileEntry) -> String {
     }
 }
 
-fn used_fraction(disk: DiskSpace) -> f32 {
-    if disk.total == 0 {
-        return 0.0;
-    }
-    #[expect(clippy::cast_precision_loss, reason = "a fraction for a bar")]
-    let fraction = 1.0 - disk.free as f32 / disk.total as f32;
-    fraction.clamp(0.0, 1.0)
-}
-
 impl FileManager {
     pub(crate) fn props_header(&self, cx: &ViewCx, entry: &FileEntry) -> Element<Msg> {
         let frame = Element::container(format!("{HEADER_KEY}-picture"))
@@ -54,6 +45,10 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .child(self.entry_picture(HEADER_KEY, entry, ICON, PICTURE));
+        let name_key = format!("{HEADER_KEY}-name");
+        let name = entry.name().to_owned();
+        // a name without spaces has nowhere to break, so it is cut to one line and whole in the tooltip
+        let name = with_tooltip(cx, &name_key, label(&name_key, name.clone()).ellipsis_middle(), name);
         let text = Element::container(format!("{HEADER_KEY}-text"))
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
@@ -67,10 +62,7 @@ impl FileManager {
                 gap: cx.space(Space::Xs),
                 ..LayoutStyle::default()
             })
-            .with_children([
-                label(&format!("{HEADER_KEY}-name"), entry.name().to_owned()),
-                muted(&format!("{HEADER_KEY}-kind"), summary(entry)),
-            ]);
+            .with_children([name, muted(&format!("{HEADER_KEY}-kind"), summary(entry))]);
         let rename = self.props_row().map(|_| {
             zelazo::widgets::button(cx, format!("{HEADER_KEY}-rename"), tr("Rename..."))
                 .ghost()
@@ -92,18 +84,7 @@ pub fn free_space(cx: &ViewCx, disk: DiskSpace) -> Element<Msg> {
         Space::Xs,
         [
             crate::props_view::line(cx, FREE_LINE, tr("Free space"), &text),
-            progress_bar(&format!("{FREE_LINE}-usage"), tr("Used space"), used_fraction(disk)),
+            crate::usage_bar::usage_strip(&format!("{FREE_LINE}-usage"), disk),
         ],
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use mykrut_core::disk_space::DiskSpace;
-
-    #[test]
-    fn the_used_fraction_is_what_is_not_free() {
-        assert!((super::used_fraction(DiskSpace { free: 25, total: 100 }) - 0.75).abs() < 1e-6);
-        assert!(super::used_fraction(DiskSpace { free: 0, total: 0 }).abs() < 1e-6);
-    }
 }

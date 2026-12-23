@@ -54,6 +54,12 @@ impl FileManager {
                 };
                 self.set_active(next);
             }
+            Msg::TabWheel(scale) => {
+                let notches = self.tab_wheel.turn(scale);
+                for _ in 0..notches.unsigned_abs() {
+                    let _ = self.apply_tabs(Msg::CycleTab(notches < 0));
+                }
+            }
             Msg::ToggleSplit => return self.toggle_split(),
             _ => {}
         }

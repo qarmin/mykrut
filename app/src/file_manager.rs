@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use mykrut_core::disk_space::DiskSpace;
 use zelazo::app::Inbox;
 
 use crate::{
@@ -17,7 +18,7 @@ use crate::{
 
 pub struct FileManager {
     pub places: Vec<Place>,
-    pub root_usage: Option<f32>,
+    pub root_space: Option<DiskSpace>,
     pub tabs: Vec<Tab>,
     pub active: usize,
     pub next_tab_id: u64,
@@ -94,6 +95,9 @@ pub struct FileManager {
     pub dir_counts: crate::dir_counts::DirCounts,
     pub item_size: u32,
     pub row_px: f32,
+    /// The wheel over the zoom strokes and over the tab strip.
+    pub zoom_wheel: crate::wheel::Wheel,
+    pub tab_wheel: crate::wheel::Wheel,
     pub row_exact: f32,
     pub themed_text_size: u32,
     pub item_exact: f32,

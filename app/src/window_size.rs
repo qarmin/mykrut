@@ -43,6 +43,7 @@ impl FileManager {
             }
         }
         self.trash_full = crate::places::trash_has_items();
+        self.root_space = crate::places::root_space();
         Task::timer("window-size", TICK, Msg::WindowSizeTick)
     }
 }

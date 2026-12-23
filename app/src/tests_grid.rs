@@ -299,18 +299,6 @@ fn many_small_zoom_steps_add_up() {
 }
 
 #[test]
-fn the_status_bar_slider_sets_the_zoom() {
-    let dir = grid_fixture("zoom-slider", 6);
-    let mut h = harness(&dir);
-    h.send(Msg::SetZoom(40.0));
-    assert_eq!(h.app().row_px, 40.0);
-    h.settle();
-    h.rect("zoom").unwrap();
-    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn a_toolbar_button_shows_its_tooltip_after_a_rest() {
     let dir = grid_fixture("tooltip", 2);
     let mut h = harness(&dir);

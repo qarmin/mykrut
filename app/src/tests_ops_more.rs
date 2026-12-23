@@ -214,14 +214,18 @@ fn scrolling_over_the_tab_strip_cycles_the_tabs() {
     let (dir, _dest) = dir_with_dest("tab_scroll");
     let mut h = harness(&dir);
     h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    assert_eq!(h.app().active, 2);
+    let strip = h.rect("tab-strip").unwrap();
+    assert!(h.wheel_zooms_at(strip.x + 10.0, strip.y + strip.height / 2.0));
+    let notch_up = 0.1_f32.exp2();
+    h.pinch("tab-strip", notch_up).unwrap();
     h.settle();
     assert_eq!(h.app().active, 1);
-    h.scroll("tab-strip", 0.0, -40.0).unwrap();
+    h.pinch("tab-strip", 1.0 / notch_up).unwrap();
     h.settle();
-    assert_eq!(h.app().active, 0);
-    h.scroll("tab-strip", 0.0, 40.0).unwrap();
-    h.settle();
-    assert_eq!(h.app().active, 1);
+    assert_eq!(h.app().active, 2);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }

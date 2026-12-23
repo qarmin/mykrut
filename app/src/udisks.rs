@@ -131,7 +131,7 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
         name,
         mount,
         size,
-        used_fraction: None,
+        space: None,
         kind: if removable {
             DeviceKind::Removable
         } else {

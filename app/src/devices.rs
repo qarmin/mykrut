@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use mykrut_core::disk_space;
+use mykrut_core::disk_space::{self, DiskSpace};
 use tracing::{info, warn};
 use zelazo::app::{Inbox, Task};
 
@@ -56,7 +56,7 @@ pub struct Device {
     pub name: String,
     pub mount: Option<PathBuf>,
     pub size: u64,
-    pub used_fraction: Option<u32>,
+    pub space: Option<DiskSpace>,
     pub kind: DeviceKind,
     pub icon: DeviceIcon,
     pub can_eject: bool,
@@ -123,15 +123,9 @@ fn gvfs_mounts(root: &Path) -> Vec<Device> {
     found
 }
 
-pub fn used_fraction(mount: &Path) -> Option<u32> {
-    disk_space::query(mount)
-        .filter(|s| s.total > 0)
-        .map(|s| (100 - (u128::from(s.free) * 100 / u128::from(s.total)).min(100)) as u32)
-}
-
 fn with_usage(mut devices: Vec<Device>) -> Vec<Device> {
     for d in &mut devices {
-        d.used_fraction = d.mount.as_deref().and_then(used_fraction);
+        d.space = d.mount.as_deref().and_then(disk_space::query).filter(|s| s.total > 0);
     }
     devices
 }

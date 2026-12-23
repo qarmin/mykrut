@@ -1,13 +1,25 @@
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use mykrut_core::{FileEntry, disk_space::DiskSpace, local_fs::Streamed};
 use tracing::warn;
 use zelazo::app::Task;
 
 use crate::{
+    devices::Device,
     listing::{Sort, SortKey},
     model::{Dialog, FileManager, Msg},
 };
+
+/// The usage strip of the device `folder` is on follows the listing of that folder.
+fn update_usage(devices: &mut [Device], folder: &Path, space: DiskSpace) {
+    let holder = devices
+        .iter_mut()
+        .filter(|d| d.space.is_some() && d.mount.as_deref().is_some_and(|m| folder.starts_with(m)))
+        .max_by_key(|d| d.mount.as_deref().map(|m| m.components().count()));
+    if let Some(device) = holder {
+        device.space = Some(space);
+    }
+}
 
 impl FileManager {
     fn is_bookmarked(&self, path: &std::path::Path) -> bool {
@@ -70,6 +82,9 @@ impl FileManager {
         let was_partial = std::mem::take(&mut target.partial);
         target.loading = false;
         target.free_space = free_space;
+        if let Some(space) = free_space {
+            update_usage(&mut self.devices, &target.current, space);
+        }
         match result {
             Ok(listed) => {
                 target.error = None;

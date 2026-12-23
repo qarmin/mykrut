@@ -3,13 +3,10 @@ use zelazo::{
     ir::{
         Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token, tokens::color,
     },
-    widgets::{
-        ElementExt, Split, button, checkbox, muted, row, separator, slider, split_view, text_input, with_tooltip,
-    },
+    widgets::{ElementExt, Split, button, checkbox, row, separator, split_view, text_input, with_tooltip},
 };
 
 use crate::{
-    format_util::human_size,
     grid_view::grid_key,
     i18n::tr,
     icons,
@@ -22,7 +19,6 @@ use crate::{
 pub const ROW_HEIGHT: f32 = 28.0;
 pub const ROW_HEIGHT_RANGE: (f32, f32) = (20.0, 56.0);
 pub const ITEM_SIZE_RANGE: (f32, f32) = (64.0, 256.0);
-const ZOOM_SLIDER_WIDTH: f32 = 120.0;
 pub fn files_key(ti: usize) -> String {
     format!("files-{ti}")
 }
@@ -103,6 +99,7 @@ impl FileManager {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
         let in_tree = cx.focused().is_some_and(|f| f.key == crate::side_tree::TREE_KEY);
+        let in_zoom = cx.focused().is_some_and(|f| f.key == crate::zoom_strip::STRIP);
         let nav = self.nav_geometry(cx);
         let body = if self.show_sidebar {
             split_view(
@@ -160,6 +157,9 @@ impl FileManager {
                     return None;
                 }
                 if typing && matches!(key, Key::Up | Key::Down | Key::PageUp | Key::PageDown) {
+                    return None;
+                }
+                if in_zoom && crate::zoom_strip::takes(key) && !modifiers.ctrl && !modifiers.alt {
                     return None;
                 }
                 let tree_key = matches!(
@@ -383,7 +383,8 @@ impl FileManager {
                 node.role = Role::TabList;
                 node
             })
-            .on_scroll(|_, y| Msg::CycleTab(y > 0.0))
+            .on_pinch(|pinch| Msg::TabWheel(pinch.scale))
+            .wheel_zooms()
     }
 
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
@@ -452,58 +453,6 @@ impl FileManager {
                 hidden,
             ],
         )
-    }
-
-    fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {
-        let free = self.tab().free_space.map_or_else(String::new, |d| {
-            crate::i18n::trf(
-                "{free} free of {total}",
-                &[("free", &human_size(d.free)), ("total", &human_size(d.total))],
-            )
-        });
-        let free = muted("status-free", free);
-        row(
-            cx,
-            "status-bar",
-            Space::Md,
-            [
-                fill(muted("status", self.status()).ellipsis()),
-                self.cancel_delete_button(cx),
-                self.undo_offer_button(cx),
-                self.history_button(cx),
-                free,
-                self.zoom_slider(cx),
-            ],
-        )
-    }
-
-    /// Opens the finished transfers; an empty slot until the first one finished.
-    fn history_button(&self, cx: &ViewCx) -> Element<Msg> {
-        if self.transfer_history.is_empty() {
-            return Element::container("status-history");
-        }
-        button(
-            cx,
-            "status-history",
-            crate::i18n::trf(
-                "Transfers ({count})",
-                &[("count", &self.transfer_history.len().to_string())],
-            ),
-        )
-        .ghost()
-        .on_press(Msg::ShowTransferHistory)
-    }
-
-    fn zoom_slider(&self, cx: &ViewCx) -> Element<Msg> {
-        let (value, range, name) = match self.tab().mode {
-            ViewMode::List | ViewMode::Compact => (self.row_px, ROW_HEIGHT_RANGE, tr("Row height")),
-            ViewMode::Grid => (self.item_size as f32, ITEM_SIZE_RANGE, tr("Item size")),
-        };
-        let slider = slider("zoom", name, f64::from(value), f64::from(range.0)..=f64::from(range.1))
-            .step(1.0)
-            .width(ZOOM_SLIDER_WIDTH)
-            .on_change(|v| Msg::SetZoom(v as f32));
-        with_tooltip(cx, "zoom", slider, format!("{name} (Ctrl+wheel)"))
     }
 }
 

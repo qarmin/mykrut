@@ -32,6 +32,7 @@ fn is_volatile(key: &str, text: &str) -> bool {
     let birth = key.contains("-row-") && key.ends_with(crate::columns::Column::Created.key());
     date || birth
         || key == "status-free"
+        || key == "root-usage-text"
         || key.ends_with("-usage")
         || key.strip_suffix("-value") == Some(crate::props_header::FREE_LINE)
 }

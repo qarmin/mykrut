@@ -17,6 +17,9 @@ pub const BAR: &str = "color.bar";
 /// Every other row of the file list, so a line can be followed across the columns; the rows between are `ROW`.
 pub const ROW_ALT: &str = "color.row_alt";
 pub const ROW: &str = "color.row";
+/// The corners of the narrow bars of the zoom strip.
+pub const STROKE_RADIUS: &str = "radius.stroke";
+const STROKE_RADIUS_PX: f32 = 2.0;
 
 const SCROLL_BAR: &str = "scroll_bar";
 const SCROLL_BAR_IDLE: &str = "scroll_bar_idle";
@@ -147,6 +150,9 @@ pub fn apply(theme: Theme, dark: bool) -> Theme {
     set(color::BORDER, HOVER, palette.border_hover);
     set(SCROLL_BAR, "", palette.scroll_bar);
     set(SCROLL_BAR_IDLE, "", palette.scroll_bar_idle);
+    theme
+        .radius
+        .insert(short_name(STROKE_RADIUS).to_owned(), STROKE_RADIUS_PX);
     theme.space.insert(SCROLL_BAR_HOVER.to_owned(), SCROLL_BAR_HOVER_PX);
     theme
 }

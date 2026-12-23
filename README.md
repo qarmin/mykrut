@@ -16,7 +16,7 @@ Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing)
 
 - Tabs with per-tab history, and a two-pane split view (F3) with a draggable divider; Shift+F5 / Shift+F6 copy or move the selection into the other pane
 - List view (toggleable columns) and grid view with asynchronous imagia thumbnails under a memory budget
-- Places sidebar with bookmarks and a devices section (lsblk + udisksctl, usage bars, mount and unmount)
+- Places sidebar with bookmarks and a devices section (UDisks2 and gvfs, usage strips, mount, unmount, eject)
 - Copy, cut, paste running side by side in a progress panel (speed, time left, pause, cancel) with conflict resolution, trash view with restore, permanent delete, rename, new file/folder, bulk rename with template patterns, undo/redo
 - Archives - extract here, compress to zip/7z/tar
 - Recursive search by name or contents with type, date and size filters, recently used files, select by pattern, properties (with deep directory size counting), open with (installed applications, default application)

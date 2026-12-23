@@ -110,6 +110,7 @@ mod side_tree_menu;
 mod spawn;
 mod spring;
 mod starred;
+mod status_bar;
 mod streaming;
 mod tab;
 mod tab_menu;
@@ -125,12 +126,15 @@ mod trash_view;
 mod type_ahead;
 mod udisks;
 mod undo;
+mod usage_bar;
 mod user_actions_ui;
 mod view;
 mod wallpaper;
 mod watcher;
+mod wheel;
 mod window_size;
 mod zoom;
+mod zoom_strip;
 
 #[cfg(test)]
 mod tests;
@@ -238,6 +242,8 @@ mod tests_udisks;
 mod tests_udisks_crypt;
 #[cfg(test)]
 mod tests_watch;
+#[cfg(test)]
+mod tests_zoom_strip;
 
 #[cfg(test)]
 mod perf;

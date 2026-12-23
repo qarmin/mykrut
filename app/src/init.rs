@@ -31,7 +31,7 @@ impl FileManager {
         first.mode = folder_views.get(&first.current).copied().unwrap_or(default_view);
         let mut app = Self {
             places: standard_places(),
-            root_usage: crate::devices::used_fraction(std::path::Path::new("/")).map(|p| p as f32 / 100.0),
+            root_space: crate::places::root_space(),
             tabs: vec![first],
             active: 0,
             next_tab_id: 1,
@@ -91,6 +91,8 @@ impl FileManager {
                 .with_reach(crate::dir_counts::Reach::from_index(persisted.thumbnails)),
             dir_counts: crate::dir_counts::DirCounts::new(crate::dir_counts::Reach::from_index(persisted.count_items)),
             item_size: persisted.grid_px.clamp(64, 256),
+            zoom_wheel: crate::wheel::Wheel::default(),
+            tab_wheel: crate::wheel::Wheel::default(),
             row_px: persisted
                 .list_row_px
                 .clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1)

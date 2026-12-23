@@ -250,6 +250,7 @@ impl FileManager {
             | Msg::SelectTab(_)
             | Msg::MoveTab { .. }
             | Msg::CycleTab(_)
+            | Msg::TabWheel(_)
             | Msg::ToggleSplit => return self.apply_tabs(msg),
             Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
             Msg::HistoryMenu(x, y, direction) => self.open_history_menu(x, y, direction),
@@ -305,6 +306,7 @@ impl FileManager {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();
             }
+            Msg::ZoomWheel(scale) => self.turn_zoom_wheel(scale),
             Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.apply_zoom(&msg),
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
                 return self.apply_undo(msg);

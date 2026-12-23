@@ -302,3 +302,23 @@ fn rename_in_properties_closes_them_and_opens_the_rename_popover_of_that_item() 
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_long_name_without_spaces_stays_inside_the_properties_dialog() {
+    let dir = fixture("props-long-name");
+    fs::write(dir.join(format!("{}.txt", "x".repeat(200))), b"x").unwrap();
+    let mut h = harness(&dir);
+    let index = h
+        .app()
+        .tab()
+        .entries()
+        .position(|e| e.name().starts_with("xxx"))
+        .unwrap();
+    h.click(format!("t0-row-{index}").as_str()).unwrap();
+    h.send(Msg::ShowProperties);
+    h.settle();
+    let (name, dialog) = (h.rect("props-header-name").unwrap(), h.rect("properties").unwrap());
+    assert!(name.x + name.width <= dialog.x + dialog.width);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

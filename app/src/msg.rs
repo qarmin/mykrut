@@ -193,6 +193,8 @@ pub enum Msg {
     ReopenTab,
     SelectTab(usize),
     CycleTab(bool),
+    /// The wheel over the tab strip, as a scale.
+    TabWheel(f32),
     /// A drag step that needs no reaction; a node only gets its drop when the drag has a handler.
     Nop,
     MoveTab {
@@ -248,6 +250,8 @@ pub enum Msg {
     Zoom(i32),
     ZoomBy(f32),
     SetZoom(f32),
+    /// The wheel over the zoom strokes, as a scale.
+    ZoomWheel(f32),
     BookmarkMenu(f32, f32, std::path::PathBuf),
     /// Entries removed so far by the running permanent delete.
     DeleteProgress(u64),

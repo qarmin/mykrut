@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 
+use mykrut_core::disk_space::DiskSpace;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Dimension, Edges, Overflow, TextAlign},
-    widgets::{button, column, muted, progress_bar, row, with_tooltip},
+    widgets::{button, column, muted, row, with_tooltip},
 };
 
 use crate::{
@@ -90,6 +91,10 @@ pub fn fs_root() -> PathBuf {
     crate::mock::root().map_or_else(|| PathBuf::from("/"), PathBuf::from)
 }
 
+pub fn root_space() -> Option<DiskSpace> {
+    mykrut_core::disk_space::query(&fs_root()).filter(|s| s.total > 0)
+}
+
 /// The sidebar column, with the places or the folder tree.
 pub const SIDEBAR_KEY: &str = "places";
 
@@ -138,6 +143,10 @@ impl FileManager {
     fn device_item(&self, cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
         let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
         let main = Self::place_button(cx, 2000 + i, &d.name, d.icon.name(), active, Msg::OpenDevice(i), None);
+        let main = match d.space {
+            Some(space) => crate::usage_bar::with_usage(main, &format!("device-{i}-usage"), space),
+            None => main,
+        };
         let main = match &d.mount {
             Some(mount) => place_tip(cx, 2000 + i, self.drop_spot(main, mount), mount),
             None => with_tooltip(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),
@@ -173,15 +182,7 @@ impl FileManager {
                 Msg::EjectDevice(i),
             ));
         }
-        let mut items = vec![row(cx, &format!("device-{i}"), Space::Xs, line)];
-        if let Some(percent) = d.used_fraction {
-            items.push(progress_bar(
-                &format!("device-{i}-usage"),
-                tr("Used space"),
-                percent as f32 / 100.0,
-            ));
-        }
-        column(cx, &format!("device-{i}-box"), Space::Xs, items)
+        row(cx, &format!("device-{i}"), Space::Xs, line)
     }
 
     pub(crate) fn sidebar(&self, cx: &ViewCx) -> Element<Msg> {
@@ -199,6 +200,7 @@ impl FileManager {
             });
         }
         let mut items: Vec<Element<Msg>> = vec![self.sidebar_modes(cx)];
+        let root = fs_root();
         for (i, p) in self.places.iter().enumerate() {
             let place = Self::place_button(
                 cx,
@@ -213,6 +215,10 @@ impl FileManager {
                 Msg::Go(p.path.clone()),
                 (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
             );
+            let place = match self.root_space {
+                Some(space) if p.path == root => crate::usage_bar::with_usage(place, "root-usage", space),
+                _ => place,
+            };
             let place = self.drop_spot(place, &p.path);
             // the trash folder's real path says nothing to the user
             items.push(if p.icon == TRASH_ICON {
@@ -247,9 +253,6 @@ impl FileManager {
                         None,
                     ));
                 }
-            }
-            if let (Some(fraction), true) = (self.root_usage, p.path == std::path::Path::new("/")) {
-                items.push(progress_bar("root-usage", tr("Used space"), fraction));
             }
         }
         let dragging_folders = self.dragging_folders();

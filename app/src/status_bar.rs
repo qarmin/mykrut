@@ -1,0 +1,77 @@
+//! The bottom line of the window: free disk space at the left, what is shown or selected in the middle, at the right
+//! the buttons that come and go and the zoom strokes.
+
+use zelazo::{
+    app::{Element, Space, ViewCx},
+    ir::{Dimension, Justify},
+    widgets::{button, muted, row},
+};
+
+use crate::{
+    format_util::human_size,
+    model::{FileManager, Msg},
+};
+
+const NO_BREAK_SPACE: &str = "\u{a0}";
+
+/// An end of the status bar: both take the same share of what the middle leaves, so the middle stays centered.
+fn end(element: Element<Msg>, justify: Justify) -> Element<Msg> {
+    element.map_node(|mut node| {
+        node.layout.grow = 1.0;
+        node.layout.basis = Dimension::Px(0.0);
+        node.layout.justify = justify;
+        node
+    })
+}
+
+impl FileManager {
+    pub(crate) fn status_bar(&self, cx: &ViewCx) -> Element<Msg> {
+        let free = self.tab().free_space.map_or_else(String::new, |d| {
+            crate::i18n::trf(
+                "{free} free of {total}",
+                &[("free", &human_size(d.free)), ("total", &human_size(d.total))],
+            )
+        });
+        let status = Element::text("status", self.status()).ellipsis().map_node(|mut node| {
+            node.layout.min_size.width = Dimension::Px(0.0);
+            node
+        });
+        // without breaks the text keeps its whole width when a long status takes the rest of the line
+        let free = free.replace(' ', NO_BREAK_SPACE);
+        let left = row(cx, "status-left", Space::Md, [muted("status-free", free)]);
+        let right = row(
+            cx,
+            "status-right",
+            Space::Md,
+            [
+                self.cancel_delete_button(cx),
+                self.undo_offer_button(cx),
+                self.history_button(cx),
+                self.zoom_strip(cx),
+            ],
+        );
+        row(
+            cx,
+            "status-bar",
+            Space::Md,
+            [end(left, Justify::Start), status, end(right, Justify::End)],
+        )
+    }
+
+    /// Opens the finished transfers; an empty slot until the first one finished.
+    fn history_button(&self, cx: &ViewCx) -> Element<Msg> {
+        if self.transfer_history.is_empty() {
+            return Element::container("status-history");
+        }
+        button(
+            cx,
+            "status-history",
+            crate::i18n::trf(
+                "Transfers ({count})",
+                &[("count", &self.transfer_history.len().to_string())],
+            ),
+        )
+        .ghost()
+        .on_press(Msg::ShowTransferHistory)
+    }
+}

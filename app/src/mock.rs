@@ -10,6 +10,7 @@ use std::{
 };
 
 use imagia::{ColorType, Image};
+use mykrut_core::disk_space::DiskSpace;
 use tracing::warn;
 
 use crate::devices::{Device, DeviceIcon, DeviceKind};
@@ -113,12 +114,15 @@ pub fn vault() -> Device {
 
 pub fn devices() -> Vec<Device> {
     let Some(root) = root() else { return Vec::new() };
-    let mounted = |dir: &str, name: &str, size: u64, used: u32| Device {
+    let mounted = |dir: &str, name: &str, size: u64, used_percent: u64| Device {
         device: format!("mock:{dir}"),
         name: name.to_owned(),
         mount: Some(root.join("media").join(dir)),
         size,
-        used_fraction: Some(used),
+        space: Some(DiskSpace {
+            free: size / 100 * (100 - used_percent),
+            total: size,
+        }),
         can_eject: true,
         ..Device::default()
     };
@@ -126,7 +130,7 @@ pub fn devices() -> Vec<Device> {
         mounted("USB_STICK", "USB_STICK (mock)", 16_000_000_000, 40),
         Device {
             icon: DeviceIcon::Phone,
-            ..mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 71)
+            ..mounted("Phone", "Mock Phone (MTP)", 128_000_000_000, 93)
         },
         Device {
             device: "mock:Backup".to_owned(),
