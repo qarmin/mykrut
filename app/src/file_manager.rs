@@ -120,7 +120,8 @@ pub struct FileManager {
     /// The list of grid captions in the settings is open.
     pub caption_menu: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
-    pub starred: crate::starred::StarredStore,
+    pub starred: crate::path_set::PathSet,
+    pub pinned: crate::path_set::PathSet,
     pub folder_colors: crate::folder_color::FolderColors,
     pub folder_pictures: crate::folder_picture::FolderPictures,
     pub servers: crate::servers::ServerStore,

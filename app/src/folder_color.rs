@@ -212,6 +212,7 @@ impl FileManager {
     pub(crate) fn marks(&self, path: &Path) -> Marks<'_> {
         Marks {
             starred: self.starred.contains(path),
+            pinned: self.pinned.contains(path),
             look: self.folder_look(path),
         }
     }

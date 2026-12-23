@@ -302,7 +302,7 @@ pub struct Look<'a> {
 /// painted over.
 pub fn folder<Msg>(key: impl Into<String>, name: &str, look: Look<'_>, size: u32) -> Element<Msg> {
     if let Some(picture) = look.picture {
-        return crate::thumb_art::squared(&key.into(), picture, size, false);
+        return crate::thumb_art::squared(&key.into(), picture, size, Marks::default());
     }
     let Some(color) = look.color else {
         return themed(key, name, size);
@@ -338,6 +338,9 @@ pub fn colored_source(name: &str, size: u32) -> String {
 /// The emblem of a starred item, also the icon of the Starred place.
 const STARRED_EMBLEM: &str = "starred";
 
+/// The emblem of an item pinned to the top of its folder.
+const PINNED_EMBLEM: &str = "pinned";
+
 /// What an image node names a monochrome icon with; it is drawn in the foreground of the node.
 pub fn mono_source(name: &str, size: u32) -> String {
     SvgSource::new(format!("m-{name}"), size, size).to_string()
@@ -364,12 +367,13 @@ const MIN_EMBLEM: u32 = 8;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Corner {
+    TopLeft,
     TopRight,
     BottomRight,
 }
 
 fn emblem<Msg>(key: String, name: &str, side: u32, corner: Corner) -> Element<Msg> {
-    let top = corner == Corner::TopRight;
+    let (top, left) = (corner != Corner::BottomRight, corner == Corner::TopLeft);
     themed(key, name, side).layout(LayoutStyle {
         size: Size {
             width: Dimension::Px(side as f32),
@@ -378,9 +382,9 @@ fn emblem<Msg>(key: String, name: &str, side: u32, corner: Corner) -> Element<Ms
         position: Position::Absolute,
         inset: Edges {
             top: top.then_some(0.0),
-            right: Some(0.0),
+            right: (!left).then_some(0.0),
             bottom: (!top).then_some(0.0),
-            left: None,
+            left: left.then_some(0.0),
         },
         ..LayoutStyle::default()
     })
@@ -391,18 +395,24 @@ pub fn star_over<Msg>(key: impl Into<String>, art: u32) -> Element<Msg> {
     emblem(key.into(), STARRED_EMBLEM, (art / 4).max(MIN_EMBLEM), Corner::TopRight)
 }
 
+/// The pin of a pinned item over a picture, top left.
+pub fn pin_over<Msg>(key: impl Into<String>, art: u32) -> Element<Msg> {
+    emblem(key.into(), PINNED_EMBLEM, (art / 4).max(MIN_EMBLEM), Corner::TopLeft)
+}
+
 /// What the user marked an item with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Marks<'a> {
     pub starred: bool,
+    pub pinned: bool,
     pub look: Look<'a>,
 }
 
 /// The icon of `entry`, with the look given to it (folders only), with emblems: an arrow for a symbolic link (bottom
-/// right), a star for a starred item (top right).
+/// right), a star for a starred item (top right), a pin for a pinned one (top left).
 pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, marks: Marks<'_>) -> Element<Msg> {
     let key = key.into();
-    let Marks { starred, look } = marks;
+    let Marks { starred, pinned, look } = marks;
     let icon = match style() {
         _ if entry.is_dir() && look != Look::default() => folder(key.clone(), icon_for_entry(entry), look, size),
         IconStyle::System => match system().entry(entry) {
@@ -411,7 +421,7 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, mark
         },
         _ => themed(key.clone(), icon_for_entry(entry), size),
     };
-    if !entry.is_symlink && !starred {
+    if !entry.is_symlink && !starred && !pinned {
         return icon;
     }
     let badge = (size / 2).max(MIN_EMBLEM);
@@ -426,6 +436,9 @@ pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, mark
     }
     if starred {
         children.push(emblem(format!("{key}-star"), STARRED_EMBLEM, badge, Corner::TopRight));
+    }
+    if pinned {
+        children.push(emblem(format!("{key}-pin"), PINNED_EMBLEM, badge, Corner::TopLeft));
     }
     Element::container(format!("{key}-linkbox"))
         .layout(fixed_square(size))

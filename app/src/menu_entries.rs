@@ -23,6 +23,8 @@ pub(crate) struct ItemContext {
     pub columns: [bool; crate::columns::COUNT],
     /// Every selected item is starred.
     pub starred: bool,
+    /// Every selected item is pinned to the top of its folder.
+    pub pinned: bool,
     /// The color all the folders of the menu share, `None` when they differ.
     pub color: Option<Option<FolderColor>>,
 }
@@ -49,6 +51,8 @@ pub enum Action {
     FolderProperties,
     AddBookmark,
     Star,
+    /// Pins the selection above the rest of its folder, or unpins it (Nemo).
+    Pin,
     /// Gives the folders this color, or their default look back.
     Paint(Option<FolderColor>),
     /// Chooses a picture as the icon of the folders.
@@ -198,6 +202,7 @@ impl Action {
             sort,
             columns,
             starred,
+            pinned,
             color,
         } = *ctx;
         match self {
@@ -233,6 +238,7 @@ impl Action {
             Self::FolderProperties => MenuItem::new(tr("Properties")).divided(),
             Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
             Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
+            Self::Pin => MenuItem::new(if pinned { tr("Unpin") } else { tr("Pin to top") }),
             Self::Paint(paint) => {
                 let label = tr(paint.map_or("Default icon", FolderColor::label));
                 let item = MenuItem::new(if color == Some(paint) {
@@ -341,8 +347,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, Duplicate, EmptyTrash,
         Extract, ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow,
-        Open, OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, PasteLinks, Properties, Refresh,
-        Rename, Restore, SelectAll, SelectMatching, Star, Trash,
+        Open, OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, PasteLinks, Pin, Properties,
+        Refresh, Rename, Restore, SelectAll, SelectMatching, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -370,6 +376,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             PasteInto,
             AddBookmark,
             Star,
+            Pin,
             Action::Group(Group::FolderIcon),
             NewFolderWith,
             OpenInTerminal,

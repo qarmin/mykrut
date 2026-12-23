@@ -207,9 +207,10 @@ impl FileManager {
         self.redo_stack.clear();
     }
 
-    /// Keeps what is stored by path (stars, folder icons) with the items the step moved.
+    /// Keeps what is stored by path (stars, pins, folder icons) with the items the step moved.
     fn follow_paths(&mut self, op: &UndoOp, undone: bool) {
         self.follow_stars(op, undone);
+        self.follow_pins(op, undone);
         self.follow_colors(op, undone);
         self.follow_pictures(op, undone);
     }

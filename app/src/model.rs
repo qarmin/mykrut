@@ -418,6 +418,7 @@ impl FileManager {
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::Star(star) => return self.apply_star(star),
+            Msg::Pin(pin) => return self.pin_selected(pin),
             Msg::PaintFolders(color) => return self.paint_folders(&self.selected_folders(), color),
             Msg::FolderPictureRead(picture, ready) => self.folder_picture_read(picture, ready),
             Msg::StarPath(path, star) => return self.star_paths(&[path], star),

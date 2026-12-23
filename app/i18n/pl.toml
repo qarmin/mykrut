@@ -90,6 +90,8 @@
 "Add to bookmarks" = "Dodaj do zakładek"
 "Star" = "Oznacz gwiazdką"
 "Unstar" = "Usuń gwiazdkę"
+"Pin to top" = "Przypnij na górze"
+"Unpin" = "Odepnij"
 "Folder icon" = "Ikona katalogu"
 "Default icon" = "Domyślna"
 "Icon of {name}" = "Ikona katalogu {name}"
@@ -461,6 +463,7 @@
 "Connecting to {server}..." = "Łączenie z {server}..."
 "Mounted, but no folder found for {uri}" = "Zamontowano, ale nie znaleziono katalogu dla {uri}"
 "Could not save the folder colors: {error}" = "Nie udało się zapisać kolorów katalogów: {error}"
+"Could not save the pinned items: {error}" = "Nie udało się zapisać przypiętych elementów: {error}"
 "Could not save the starred files: {error}" = "Nie udało się zapisać plików z gwiazdką: {error}"
 
 "Image" = "Obraz"
@@ -584,6 +587,8 @@
 "Rename {n} item" = ["Zmień nazwę {n} elementu", "Zmień nazwy {n} elementów", "Zmień nazwy {n} elementów"]
 "Starred {n} item" = ["Oznaczono gwiazdką {n} element", "Oznaczono gwiazdką {n} elementy", "Oznaczono gwiazdką {n} elementów"]
 "Unstarred {n} item" = ["Usunięto gwiazdkę z {n} elementu", "Usunięto gwiazdkę z {n} elementów", "Usunięto gwiazdkę z {n} elementów"]
+"Pinned {n} item to the top" = ["Przypięto na górze {n} element", "Przypięto na górze {n} elementy", "Przypięto na górze {n} elementów"]
+"Unpinned {n} item" = ["Odpięto {n} element", "Odpięto {n} elementy", "Odpięto {n} elementów"]
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]

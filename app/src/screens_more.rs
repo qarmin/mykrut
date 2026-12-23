@@ -69,12 +69,22 @@ pub const MORE: &[Screen] = &[
     },
     Screen {
         id: id::GRID_STARRED,
-        about: "the grid of pictures with two selected thumbnails starred, the star drawn over their top right corner",
+        about: "the grid of pictures with two thumbnails starred, the star drawn over their top right corner, one of them also pinned",
         build: |h, home| {
             crate::screens::photos(h, home);
             crate::screens::select(h, &["img_001.png", "img_003.png"]);
             h.send(Msg::Star(true));
+            crate::screens::select(h, &["img_003.png"]);
+            h.send(Msg::Pin(true));
             crate::screens::select(h, &[]);
+        },
+    },
+    Screen {
+        id: id::PINNED,
+        about: "a text file and a folder of Documents pinned to the top of the list, above the other folders",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt", "projects"]);
+            h.send(Msg::Pin(true));
         },
     },
     Screen {

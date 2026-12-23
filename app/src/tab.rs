@@ -306,16 +306,17 @@ impl Tab {
         }
     }
 
+    /// `shown` with what only this tab knows; pins count in a plain folder only, results and the trash keep their order.
+    fn own_shown(&self, shown: &listing::Shown) -> listing::Shown {
+        listing::Shown {
+            origins: (self.sort.key == listing::SortKey::Origin).then(|| Arc::clone(&self.origins)),
+            pinned: shown.pinned.clone().filter(|_| self.can_expand()),
+            ..shown.clone()
+        }
+    }
+
     pub fn rebuild(&mut self, shown: &listing::Shown) {
-        self.order = if self.sort.key == listing::SortKey::Origin {
-            let shown = listing::Shown {
-                origins: Some(Arc::clone(&self.origins)),
-                ..shown.clone()
-            };
-            listing::arrange(&self.all, &shown, self.sort.key, self.sort.descending)
-        } else {
-            listing::arrange(&self.all, shown, self.sort.key, self.sort.descending)
-        };
+        self.order = listing::arrange(&self.all, &self.own_shown(shown), self.sort.key, self.sort.descending);
         if !self.expanded.is_empty() {
             self.order = crate::expand::nest(&self.order, &self.all, &self.current, &self.expanded);
         }
@@ -348,12 +349,13 @@ impl Tab {
         }
         let entry_at = |row: Option<usize>, order: &[u32]| row.and_then(|r| order.get(r).copied());
         let (cursor, anchor) = (entry_at(self.cursor, &self.order), entry_at(self.anchor, &self.order));
+        let own = self.own_shown(shown);
         self.order = listing::merge_tail(
             &self.all,
             &mut self.folded,
             &self.order,
             from,
-            shown,
+            &own,
             self.sort.key,
             self.sort.descending,
         );

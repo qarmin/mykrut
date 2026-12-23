@@ -80,8 +80,10 @@ mod palette;
 mod pane_bar;
 mod password_dialog;
 mod paste_text;
+mod path_set;
 mod path_suggest;
 mod phones;
+mod pinned;
 mod place_drop;
 mod placeholder;
 mod places;
@@ -241,6 +243,8 @@ mod tests_golden;
 mod tests_grid;
 #[cfg(test)]
 mod tests_more;
+#[cfg(test)]
+mod tests_pinned;
 #[cfg(test)]
 mod tests_screens;
 #[cfg(test)]

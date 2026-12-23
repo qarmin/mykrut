@@ -59,7 +59,8 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     app.side_tree.mode = crate::side_tree::SidebarMode::Places;
     // an explorer run on the settings may have bound keys in this thread's shortcuts.toml
     app.keymap = crate::keymap::Keymap::default();
-    app.starred = crate::starred::StarredStore::default();
+    app.starred = crate::path_set::PathSet::default();
+    app.pinned = crate::path_set::PathSet::default();
     app.folder_colors = crate::folder_color::FolderColors::default();
     app.folder_pictures = crate::folder_picture::FolderPictures::default();
     app.show_details = false;

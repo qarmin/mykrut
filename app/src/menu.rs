@@ -60,6 +60,7 @@ impl FileManager {
                 sort: self.tab().sort,
                 columns: self.columns,
                 starred: folder.as_ref().is_some_and(|folder| self.starred.contains(folder)),
+                pinned: false,
                 color,
             },
             _ => ItemContext {
@@ -71,6 +72,7 @@ impl FileManager {
                 sort: self.tab().sort,
                 columns: self.columns,
                 starred: self.selection_starred(),
+                pinned: self.selection_pinned(),
                 color,
             },
         };
@@ -222,7 +224,7 @@ impl FileManager {
             actions.splice(at..at, entries);
         }
         if row.is_some() && self.tab().search.is_some() {
-            actions.retain(|a| !matches!(a, Action::NewFolderWith | Action::Duplicate));
+            actions.retain(|a| !matches!(a, Action::NewFolderWith | Action::Duplicate | Action::Pin));
             actions.insert(1, Action::OpenLocation);
         }
         if row.is_some() && image {
@@ -363,6 +365,7 @@ impl FileManager {
             }
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::Star => self.apply(Msg::Star(!self.selection_starred())),
+            Action::Pin => self.apply(Msg::Pin(!self.selection_pinned())),
             Action::Paint(color) => self.apply(Msg::PaintFolders(color)),
             Action::FolderPicture => self.apply(Msg::Pick(PickMsg::StartPicture(self.selected_folders()))),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
@@ -426,6 +429,7 @@ mod tests {
             sort: Sort::default(),
             columns: [false; crate::columns::COUNT],
             starred: false,
+            pinned: false,
             color: None,
         };
         let menu = MenuState {

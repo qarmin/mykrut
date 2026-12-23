@@ -262,7 +262,7 @@ impl FileManager {
             self.thumbs.ready(&entry.path).or(marks.look.picture)
         };
         let art: Element<Msg> = match thumb {
-            Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, marks.starred),
+            Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, marks),
             None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, marks),
             None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 3 / 4).max(16), marks),
         };

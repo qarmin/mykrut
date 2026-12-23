@@ -135,6 +135,8 @@ pub struct Shown {
     pub folders_first: bool,
     /// The starred paths, read only when sorting by [`SortKey::Starred`].
     pub starred: Option<Arc<HashSet<PathBuf>>>,
+    /// The items listed above all others whatever the order; only a plain folder listing has them.
+    pub pinned: Option<Arc<HashSet<PathBuf>>>,
     /// Trashed item -> its original path, read only when sorting by [`SortKey::Origin`]; an item missing from it is
     /// placed by its own folder (search results).
     pub origins: Option<Arc<HashMap<PathBuf, PathBuf>>>,
@@ -150,6 +152,7 @@ struct Keyed<'a> {
     entry: &'a FileEntry,
     folded: &'a str,
     starred: bool,
+    pinned: bool,
     /// Only for a folder when sorting by [`SortKey::Size`].
     items: Option<u32>,
     /// The readable type name (the MIME type without one), only when sorting by [`SortKey::Kind`].
@@ -168,12 +171,14 @@ fn keyed<'a>(all: &'a [FileEntry], folded: &'a [Box<str>], shown: &Shown, key: S
     let starred = shown.starred.as_deref().filter(|_| key == SortKey::Starred);
     let origins = shown.origins.as_deref().filter(|_| key == SortKey::Origin);
     let items = shown.folder_items.as_deref().filter(|_| key == SortKey::Size);
+    let pinned = shown.pinned.as_deref().filter(|set| !set.is_empty());
     all.par_iter()
         .zip(folded.par_iter())
         .map(|(entry, folded)| Keyed {
             entry,
             folded,
             starred: starred.is_some_and(|set| set.contains(&entry.path)),
+            pinned: pinned.is_some_and(|set| set.contains(&entry.path)),
             items: items
                 .filter(|_| entry.is_dir())
                 .and_then(|map| map.get(&entry.path).copied()),
@@ -191,6 +196,10 @@ fn keyed<'a>(all: &'a [FileEntry], folded: &'a [Box<str>], shown: &Shown, key: S
 
 fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: bool) -> Ordering {
     let (a, b) = (x.entry, y.entry);
+    let pins = y.pinned.cmp(&x.pinned);
+    if pins != Ordering::Equal {
+        return pins;
+    }
     if folders_first {
         let dirs = b.is_dir().cmp(&a.is_dir());
         if dirs != Ordering::Equal {
@@ -233,7 +242,7 @@ fn compare(x: &Keyed, y: &Keyed, folders_first: bool, key: SortKey, descending: 
         .then_with(|| a.path.cmp(&b.path))
 }
 
-/// Indices into `all` of the entries to show: directories first (unless mixed), then by the key, ties by natural name
+/// Indices into `all` of the entries to show: pinned ones first, then directories first (unless mixed), then by the key, ties by natural name
 /// order.
 pub fn arrange(all: &[FileEntry], shown: &Shown, key: SortKey, descending: bool) -> Vec<u32> {
     let folded = folded_names(all);
@@ -333,6 +342,7 @@ mod tests {
         hidden: true,
         folders_first: true,
         starred: None,
+        pinned: None,
         origins: None,
         folder_items: None,
         only: None,
@@ -341,6 +351,7 @@ mod tests {
         hidden: false,
         folders_first: true,
         starred: None,
+        pinned: None,
         origins: None,
         folder_items: None,
         only: None,
@@ -349,6 +360,7 @@ mod tests {
         hidden: true,
         folders_first: false,
         starred: None,
+        pinned: None,
         origins: None,
         folder_items: None,
         only: None,
@@ -462,6 +474,23 @@ mod tests {
             names_of(&v, &arrange(&v, &shown, SortKey::Starred, true)),
             ["d", "a", "b", "c"]
         );
+    }
+
+    #[test]
+    fn pinned_items_stay_above_folders_and_files_in_either_direction() {
+        let v = vec![
+            entry("a", false, 1),
+            entry("b", true, 1),
+            entry("c", false, 1),
+            entry("d", false, 1),
+        ];
+        let shown = Shown {
+            pinned: Some(Arc::new(HashSet::from([PathBuf::from("c"), PathBuf::from("d")]))),
+            ..ALL
+        };
+        let sorted = |descending| arrange(&v, &shown, SortKey::Name, descending);
+        assert_eq!(names_of(&v, &sorted(false)), ["c", "d", "b", "a"]);
+        assert_eq!(names_of(&v, &sorted(true)), ["d", "c", "b", "a"]);
     }
 
     #[test]

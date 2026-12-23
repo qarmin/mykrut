@@ -76,6 +76,7 @@ impl FileManager {
             hidden: self.show_hidden,
             folders_first: self.behavior.folders_first,
             starred: Some(std::sync::Arc::new(self.starred.paths().into_iter().collect())),
+            pinned: Some(std::sync::Arc::new(self.pinned.paths().into_iter().collect())),
             origins: None,
             folder_items: Some(self.dir_counts.known()),
             only: self.chooser.as_ref().and_then(|c| c.filter.clone()),

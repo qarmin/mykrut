@@ -85,6 +85,7 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         screens::id::BULK_REPLACE,
         screens::id::LIST_COLUMNS,
         screens::id::NEW_FOLDER_WITH,
+        screens::id::PINNED,
         screens::id::DETAILS_PANE,
         crate::screens_edit::id::GRID_CAPTIONS,
         crate::screens_empty::id::SEARCH_NONE,

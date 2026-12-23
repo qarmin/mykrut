@@ -291,7 +291,7 @@ impl FileManager {
             .and_then(|picture| self.folder_pictures.read.get(&picture)?.as_ref());
         let side = Dimension::Px(SAMPLE_PX as f32);
         Some(match ready {
-            Some(ready) => crate::thumb_art::squared("pick-sample", ready, SAMPLE_PX, false),
+            Some(ready) => crate::thumb_art::squared("pick-sample", ready, SAMPLE_PX, crate::icons::Marks::default()),
             None => Element::container("pick-sample-empty")
                 .layout(LayoutStyle {
                     size: Size {

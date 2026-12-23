@@ -107,6 +107,7 @@ impl Action {
             Self::Properties | Self::FolderProperties => "properties",
             Self::AddBookmark => "bookmark",
             Self::Star => "starred",
+            Self::Pin => "pinned",
             Self::Extract | Self::ExtractTo => "extract",
             Self::Compress => "archive",
             Self::OpenTerminal | Self::OpenInTerminal => "terminal",

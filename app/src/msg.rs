@@ -398,6 +398,8 @@ pub enum Msg {
     ShowStarred,
     /// Stars (`true`) or unstars the selected items.
     Star(bool),
+    /// Pins (`true`) the selected items above the rest of their folder, or unpins them.
+    Pin(bool),
     /// Gives the selected folders a color, or their default look back.
     PaintFolders(Option<crate::folder_color::FolderColor>),
     /// The pixels of a picture chosen as a folder's icon, `None` when it cannot be read.
