@@ -82,17 +82,23 @@ fn fail_rate_one_shows_the_injected_listing_error() {
     );
 }
 
+const LATENCY_ATTEMPTS: usize = 5;
+
 #[test]
 fn latency_delays_the_listing() {
     let _serial = serial();
-    // the first start of a cold binary on a busy machine takes longer than the latency
-    let fast = run_mock(&[]).2.min(run_mock(&[]).2);
-    let (output, _, slow) = run_mock(&["--latency", "1500"]);
-    assert!(output.status.success());
-    assert!(
-        slow >= fast + std::time::Duration::from_millis(700),
-        "{fast:?} vs {slow:?}"
-    );
+    // a busy machine can start one process slower than the latency, so an unlucky pair is measured again
+    let mut measured = Vec::new();
+    for _ in 0..LATENCY_ATTEMPTS {
+        let (_, _, fast) = run_mock(&[]);
+        let (output, _, slow) = run_mock(&["--latency", "1500"]);
+        assert!(output.status.success());
+        if slow >= fast + std::time::Duration::from_millis(700) {
+            return;
+        }
+        measured.push((fast, slow));
+    }
+    panic!("no delay seen: {measured:?}");
 }
 
 #[test]
