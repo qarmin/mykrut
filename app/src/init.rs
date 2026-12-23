@@ -92,7 +92,8 @@ impl FileManager {
             next_transfer_id: 0,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)
                 .with_size(thumb_size_from_index(persisted.thumb_size))
-                .with_reach(crate::dir_counts::Reach::from_index(persisted.thumbnails)),
+                .with_reach(crate::dir_counts::Reach::from_index(persisted.thumbnails))
+                .with_limit(crate::thumb_limit::ThumbLimit::from_index(persisted.thumbnail_limit)),
             dir_counts: crate::dir_counts::DirCounts::new(crate::dir_counts::Reach::from_index(persisted.count_items)),
             item_size: persisted.grid_px.clamp(64, 256),
             zoom_wheel: crate::wheel::Wheel::default(),

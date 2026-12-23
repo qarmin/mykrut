@@ -8,6 +8,7 @@ use crate::{
     model::Msg,
     tab::ViewMode,
     tests::{fixture, harness, wait_for},
+    thumb_limit::ThumbLimit,
 };
 
 pub(crate) fn write_png(path: &Path, w: u32, h: u32, rgb: [u8; 3]) {
@@ -105,6 +106,35 @@ fn thumbnails_set_to_never_leave_the_icons_and_all_brings_them_back() {
             == 3
     });
     h.send(Msg::SetThumbnails(Reach::LocalOnly));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn files_above_the_size_limit_keep_their_icons_until_any_size_is_chosen() {
+    let dir = grid_fixture("grid-limit", 2);
+    let big = dir.join("img001.png");
+    // trailing zeros after the end of a PNG are ignored, so the big file still has a picture
+    fs::File::options()
+        .write(true)
+        .open(&big)
+        .unwrap()
+        .set_len(10_000_001)
+        .unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::OpenSettings);
+    h.click("set-pages-tab-2").unwrap();
+    h.click("set-thumb-limit-1").unwrap();
+    assert_eq!(h.app().thumbs.limit, ThumbLimit::Mb10);
+    assert_eq!(crate::settings::load().thumbnail_limit, ThumbLimit::Mb10.index());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::CloseSettings);
+    h.send(Msg::ToggleView);
+    wait_for(&mut h, "the small picture", |app| {
+        app.thumbs.ready(&dir.join("img000.png")).is_some() && app.thumbs.in_flight() == 0
+    });
+    assert!(h.app().thumbs.ready(&big).is_none());
+    h.send(Msg::SetThumbLimit(ThumbLimit::Unlimited));
+    wait_for(&mut h, "the big picture", |app| app.thumbs.ready(&big).is_some());
     fs::remove_dir_all(&dir).unwrap();
 }
 

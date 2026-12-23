@@ -82,6 +82,9 @@ pub struct PersistedSettings {
     /// Which folders get thumbnails, `Reach` index like `count_items`.
     #[serde(default)]
     pub thumbnails: u8,
+    /// The largest file that gets a thumbnail, `ThumbLimit` index: 0=any size, 1=10 MB, 2=100 MB, 3=1 GB.
+    #[serde(default)]
+    pub thumbnail_limit: u8,
     #[serde(default = "default_window_size")]
     pub window_size: (u32, u32),
     /// The window was maximized when it was last closed; `window_size` stays the size it returns to.
@@ -224,6 +227,7 @@ impl Default for PersistedSettings {
             date_format: 0,
             count_items: 0,
             thumbnails: 0,
+            thumbnail_limit: 0,
             window_size: default_window_size(),
             window_maximized: false,
             sidebar_width: default_sidebar_width(),

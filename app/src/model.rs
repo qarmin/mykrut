@@ -345,6 +345,7 @@ impl FileManager {
             | Msg::SetThemeMode(_)
             | Msg::SetSystemAccent(_)
             | Msg::SetThumbSize(_)
+            | Msg::SetThumbLimit(_)
             | Msg::SetItemSize(_)
             | Msg::SetColumn(..)
             | Msg::SetIconStyle(_)

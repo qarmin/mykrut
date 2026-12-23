@@ -10,6 +10,7 @@ use crate::{
     dir_counts::Reach,
     model::Msg,
     tab::{Tab, ViewMode},
+    thumb_limit::ThumbLimit,
 };
 
 /// Longest side of the pixels kept in memory; the on-disk cache may be larger.
@@ -44,6 +45,7 @@ pub struct Thumbs {
     pub size: ThumbSize,
     /// Which folders get thumbnails: those on local file systems, all, or none.
     pub reach: Reach,
+    pub limit: ThumbLimit,
     /// Folder -> on a network file system, so `statfs` runs once per folder and not on every message.
     network: HashMap<PathBuf, bool>,
 }
@@ -52,7 +54,7 @@ fn asset_name(path: &Path) -> String {
     format!("thumb:{}", path.display())
 }
 
-fn wants_thumbnail(entry: &FileEntry) -> bool {
+fn has_thumbnail(entry: &FileEntry) -> bool {
     if entry.is_dir() {
         return false;
     }
@@ -78,6 +80,7 @@ impl Thumbs {
             in_flight: 0,
             size: ThumbSize::Normal,
             reach: Reach::default(),
+            limit: ThumbLimit::default(),
             network: HashMap::new(),
         }
     }
@@ -108,6 +111,15 @@ impl Thumbs {
     pub fn with_reach(mut self, reach: Reach) -> Self {
         self.reach = reach;
         self
+    }
+
+    pub fn with_limit(mut self, limit: ThumbLimit) -> Self {
+        self.limit = limit;
+        self
+    }
+
+    fn wants(&self, entry: &FileEntry) -> bool {
+        self.limit.allows(entry) && has_thumbnail(entry)
     }
 
     pub fn ready(&self, path: &Path) -> Option<&Ready> {
@@ -156,11 +168,11 @@ impl Thumbs {
         }
         self.evict(&visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
         let mut jobs = Vec::new();
-        for entry in visible_first.into_iter().chain(margins).filter(|e| wants_thumbnail(e)) {
+        for entry in visible_first.into_iter().chain(margins) {
             if self.in_flight >= MAX_IN_FLIGHT {
                 break;
             }
-            if self.slots.contains_key(&entry.path) {
+            if !self.wants(entry) || self.slots.contains_key(&entry.path) {
                 continue;
             }
             self.slots.insert(entry.path.clone(), Slot::Loading);
@@ -172,7 +184,7 @@ impl Thumbs {
 
     /// Starts loading the thumbnail of one entry outside the grid (the details pane) when it has none yet.
     pub fn want(&mut self, entry: &FileEntry) -> Task<Msg> {
-        if !wants_thumbnail(entry) || self.in_flight >= MAX_IN_FLIGHT || self.slots.contains_key(&entry.path) {
+        if !self.wants(entry) || self.in_flight >= MAX_IN_FLIGHT || self.slots.contains_key(&entry.path) {
             return Task::none();
         }
         if !entry.path.parent().is_some_and(|folder| self.reaches(folder)) {

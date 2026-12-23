@@ -142,6 +142,7 @@ mod tab_select;
 mod tab_strip;
 mod theme_mode;
 mod thumb_art;
+mod thumb_limit;
 mod thumbs;
 mod toolbar;
 mod transfer;

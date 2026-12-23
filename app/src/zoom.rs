@@ -115,6 +115,7 @@ impl FileManager {
         settings.date_format = self.behavior.date_format.index();
         settings.count_items = self.dir_counts.mode.index();
         settings.thumbnails = self.thumbs.reach.index();
+        settings.thumbnail_limit = self.thumbs.limit.index();
         settings.col_widths = self.col_widths.to_vec();
         settings.col_order = crate::column_order::saved_order(&self.column_order);
         settings.sidebar_width = self.sidebar_px.round() as u32;

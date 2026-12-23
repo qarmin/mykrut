@@ -20,6 +20,7 @@ use crate::{
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
     theme_mode::ThemeMode,
+    thumb_limit::ThumbLimit,
 };
 
 /// The title of a group of settings, in the strong type so the options under it read as its children.
@@ -121,6 +122,12 @@ impl FileManager {
             Msg::SetThumbSize(index) => {
                 self.thumb_size_index = *index;
                 self.thumbs.size = thumb_size_from_index(*index);
+                self.thumbs.clear();
+                self.persist();
+                return self.pump_thumbnails();
+            }
+            Msg::SetThumbLimit(limit) => {
+                self.thumbs.limit = *limit;
                 self.thumbs.clear();
                 self.persist();
                 return self.pump_thumbnails();
@@ -404,6 +411,16 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetThumbnails(Reach::ALL.get(i).copied().unwrap_or_default())),
+            section_title("set-thumb-limit-title", tr("Largest file with a thumbnail")),
+            radio_group(
+                cx,
+                "set-thumb-limit",
+                tr("Largest file with a thumbnail"),
+                ThumbLimit::ALL.map(ThumbLimit::label),
+                ThumbLimit::ALL.iter().position(|l| *l == self.thumbs.limit),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetThumbLimit(ThumbLimit::ALL.get(i).copied().unwrap_or_default())),
         ]
     }
 }

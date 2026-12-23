@@ -271,6 +271,7 @@ pub enum Msg {
     },
     SetCountItems(crate::dir_counts::Reach),
     SetThumbnails(crate::dir_counts::Reach),
+    SetThumbLimit(crate::thumb_limit::ThumbLimit),
     Zoom(i32),
     ZoomBy(f32),
     SetZoom(f32),
