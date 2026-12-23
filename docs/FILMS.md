@@ -9,7 +9,7 @@ Short films of mykrut made without a window from the scripts in `app/films`: a p
 ## Scripts
 
 - `tour.toml` presentation of the application.
-- `toolbar.toml` toolbar, path bar and sidebar; `menus.toml` every menu; `dialogs.toml` dialogs and settings; `files.toml` selecting, sorting, zoom, copying, undo; `places.toml` tabs, tree, search, recent, starred, trash; `light.toml` a short walk in the light theme.
+- `toolbar.toml` toolbar, path bar and sidebar; `menus.toml` every menu; `dialogs.toml` dialogs and settings; `files.toml` selecting, sorting, zoom, copying, undo; `places.toml` tabs, tree, search, recent, starred, trash; `settings.toml` every control of the settings; `controls.toml` what the others pass by (conflicts, archives, servers, open with, panes, previews, the file chooser); `light.toml` a short walk in the light theme.
 
 One step per line in the `step = [...]` array. A step has `at_ms` or, only here, `after_ms`: so long after the step above it began, which lets steps be added in the middle. A typed text lasts 70 ms a letter, a wheel turn 300 ms and a drag 600 ms; the next step must not begin earlier.
 
