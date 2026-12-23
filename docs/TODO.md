@@ -9,11 +9,8 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Selecting, dragging and moving around
 
-- The first Shift+click or Shift+arrow in a folder, and the first after inverting, sets no anchor, so the range is one item short (tab_select.rs).
 - Files dropped from another program always go into the active pane, not into the pane or folder under the pointer (`DropFiles` carries no place).
 - The scroll position goes over to the next folder, because the list key is that of the tab, and is lost when another tab is shown and left again (list_view.rs, scroll_goal.rs). To look at on the screen; each tab and history step should keep its own.
-- Typing a name goes on in the folder just opened: "do", Enter, "p" looks for "dop" (`navigate` does not end the typing).
-- In the icon view Up in the first row jumps to the first item and Down in the last row to the last one.
 - Changing the view in one folder also changes folders and panes never set, and a reload can switch the other pane or a background tab to it (`default_view`, streaming.rs). Read the view when a folder is opened, never on a reload, and take a fixed default from the settings.
 - In a split view only Size and Modified are drawn even on a wide window while the header menu ticks more; Ctrl+Tab and the wheel over the tabs switch only between the panes; closing a pane's tab can show a third tab (columns.rs, tab_mgmt.rs).
 - Expanded folders: a reload drops the selection inside them, changes by other programs do not show (only the tab's folder is watched), and in the icon view the children stay mixed in with no way to fold them.
@@ -23,7 +20,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Menus, dialogs and shortcuts
 
-- "Open terminal here", "Open as root" and "Open in new window" of the empty-space menu act on the folder still selected, not on the one shown; a right click on empty space should clear the selection (menu.rs `open_menu`).
 - "Open with..." on a folder does nothing (openwith.rs); offer the applications of `inode/directory` or leave it out.
 - "Paste into folder" is missing for files copied in another program or window, since the item menu asks only mykrut's own clipboard; "Paste" beside it on a folder is one entry too many (menu.rs).
 - The same folder has different menus as a place, bookmark, tree row, crumb and device (a bookmark has no terminal, copy path or properties, a tree row no cut, copy, rename or trash). One base list for a folder.

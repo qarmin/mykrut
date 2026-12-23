@@ -309,6 +309,8 @@ mod tests_search;
 #[cfg(test)]
 mod tests_select;
 #[cfg(test)]
+mod tests_selecting;
+#[cfg(test)]
 mod tests_session;
 #[cfg(test)]
 mod tests_show;

@@ -12,9 +12,9 @@ impl Tab {
         let Some((path, bytes)) = self.entry(row).map(|e| (e.path.clone(), Picked::of(e))) else {
             return;
         };
-        self.cursor = Some(row);
+        let before = self.cursor.replace(row);
         if modifiers.shift {
-            let anchor = self.anchor.unwrap_or(row);
+            let anchor = *self.anchor.get_or_insert(before.unwrap_or(row));
             let (lo, hi) = (anchor.min(row), anchor.max(row));
             if !modifiers.ctrl {
                 self.selected.clear();
@@ -82,7 +82,9 @@ impl Tab {
         Some(match (step, self.cursor) {
             (Step::First | Step::Down | Step::PageDown(_) | Step::Right, None) | (Step::First, _) => 0,
             (Step::Last | Step::Up | Step::PageUp(_) | Step::Left, None) | (Step::Last, _) => last,
-            (Step::Up, Some(row)) => row.saturating_sub(cols),
+            (Step::Up, Some(row)) => row.checked_sub(cols).unwrap_or(row),
+            // over a gap of a shorter last grid row the last item is the nearest; in the last row there is nothing below
+            (Step::Down, Some(row)) if row / cols == last / cols => row,
             (Step::Down, Some(row)) => (row + cols).min(last),
             (Step::Left, Some(row)) => row.saturating_sub(1),
             (Step::Right, Some(row)) => (row + 1).min(last),

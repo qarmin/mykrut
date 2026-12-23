@@ -320,6 +320,7 @@ impl Tab {
         self.origins = Arc::default();
         self.anchor = None;
         self.cursor = None;
+        self.type_ahead = None;
         self.error = None;
         // else Ctrl+A and Delete while the folder loads would take the files of the one just left
         self.clear_listing();

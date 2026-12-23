@@ -166,6 +166,10 @@ impl FileManager {
         if let (Some(row), true) = (row, outside) {
             self.tab_mut().select_row(row, Modifiers::NONE);
         }
+        if row.is_none() {
+            // the entries of this menu are about the folder shown, not about what was selected in it
+            self.tab_mut().selected.clear();
+        }
         let selected = self.tab().selected_entries();
         let default_app = match (selected.as_slice(), row) {
             ([entry], Some(_)) if !entry.is_dir() => crate::default_app::default_app_name(&entry.path),
