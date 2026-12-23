@@ -280,7 +280,7 @@ impl FileManager {
             self.breadcrumbs(cx, ti, &pre)
         };
         let button = |name: &str, icon: &str, tip: &str, enabled: bool, msg: Msg| {
-            Self::icon_button(
+            self.icon_button(
                 cx,
                 &format!("{pre}{name}"),
                 icon,

@@ -7,7 +7,7 @@ use zelazo::{
         Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Position, Role, Size, State, Style, Token,
         tokens::{color, radius, typography},
     },
-    widgets::{row, with_tooltip},
+    widgets::row,
 };
 
 use crate::{
@@ -220,7 +220,7 @@ impl FileManager {
             .style(tab_style(false, front))
             .child(icons::mono::<Msg>(format!("{NEW_TAB_BUTTON}-icon"), "add", 16))
             .on_press(Msg::NewTab);
-        items.push(with_tooltip(cx, NEW_TAB_BUTTON, plus, tr("New tab").to_owned()));
+        items.push(self.hint(cx, NEW_TAB_BUTTON, plus, tr("New tab")));
         let (xs, sm) = (cx.space(Space::Xs), cx.space(Space::Sm));
         let strip = row(cx, "tab-strip", Space::Xs, items)
             .map_node(|mut node| {

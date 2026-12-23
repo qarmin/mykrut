@@ -6,7 +6,6 @@ use zelazo::{
         Align, Dimension, FlexDirection, Justify, LayoutStyle, Role, Size, State, Style, Token, Value,
         tokens::{color, radius},
     },
-    widgets::with_tooltip,
 };
 
 use crate::{
@@ -123,7 +122,7 @@ impl FileManager {
             .on_pinch(|pinch| Msg::ZoomWheel(pinch.scale))
             .wheel_zooms()
             .with_children((0..STEPS).map(|step| bar(step, levels, step == lit)));
-        with_tooltip(cx, STRIP, strip, format!("{name} (Ctrl+wheel)"))
+        self.hint(cx, STRIP, strip, format!("{name} (Ctrl+wheel)"))
     }
 }
 

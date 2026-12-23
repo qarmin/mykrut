@@ -136,6 +136,11 @@ fn a_bookmark_shows_its_folder_on_hover() {
     let home = dirs::home_dir();
     let expected = crate::location_column::home_text(&dir.join("sub"), home.as_deref());
     assert_eq!(h.text("place-1000-tooltip-text"), Some(expected));
+    h.send(crate::model::Msg::StartNewFolder);
+    h.settle();
+    assert_eq!(h.text("place-1000-tooltip-text"), None, "a dialog is over it");
+    h.send(crate::model::Msg::DialogCancel);
+    h.settle();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

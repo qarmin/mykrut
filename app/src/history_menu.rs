@@ -127,7 +127,7 @@ impl FileManager {
             Direction::Back => ("back", tr("Back"), Msg::Back),
             Direction::Forward => ("forward", tr("Forward"), Msg::Forward),
         };
-        let button = Self::icon_button(cx, &format!("{pre}{name}"), name, tip, nearest.is_some(), wrap(msg));
+        let button = self.icon_button(cx, &format!("{pre}{name}"), name, tip, nearest.is_some(), wrap(msg));
         let Some(nearest) = nearest else {
             return button;
         };

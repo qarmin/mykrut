@@ -4,7 +4,7 @@ use mykrut_core::disk_space::DiskSpace;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{Dimension, Edges, Node, Overflow, TextAlign, Token, tokens::typography},
-    widgets::{button, column, muted, row, with_tooltip},
+    widgets::{button, column, muted, row},
 };
 
 use crate::{
@@ -20,13 +20,6 @@ use crate::{
 
 /// Keeps the eject buttons and usage bars clear of the scroll bar drawn over the right edge.
 const SCROLL_BAR_ROOM: f32 = zelazo::layout::SCROLL_BAR + 6.0;
-
-/// Sidebar entry `index` showing where it leads on hover: a long label is cut, and two bookmarks may share a name.
-fn place_tip(cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Element<Msg> {
-    let home = dirs::home_dir();
-    let text = crate::location_column::home_text(path, home.as_deref());
-    with_tooltip(cx, &format!("place-{index}"), entry, text)
-}
 
 /// A place is as high as a row of the file list, so the names on both sides of the divider keep one rhythm.
 pub const ENTRY_HEIGHT: f32 = crate::view::ROW_HEIGHT;
@@ -146,6 +139,13 @@ impl<'a> From<&'a str> for PlaceIcon<'a> {
 }
 
 impl FileManager {
+    /// Sidebar entry `index` showing where it leads on hover: a long label is cut, and two bookmarks may share a name.
+    fn place_tip(&self, cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Element<Msg> {
+        let home = dirs::home_dir();
+        let text = crate::location_column::home_text(path, home.as_deref());
+        self.hint(cx, &format!("place-{index}"), entry, text)
+    }
+
     fn place_button<'a>(
         cx: &ViewCx,
         index: usize,
@@ -198,13 +198,13 @@ impl FileManager {
             None => main,
         };
         let main = match &d.mount {
-            Some(mount) => place_tip(cx, 2000 + i, self.drop_spot(main, mount), mount),
-            None => with_tooltip(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),
+            Some(mount) => self.place_tip(cx, 2000 + i, self.drop_spot(main, mount), mount),
+            None => self.hint(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),
         };
         let mut line = vec![fill(main)];
         if let Some(command) = DeviceCommand::main(d) {
             let (key, icon) = command.button();
-            line.push(Self::icon_button(
+            line.push(self.icon_button(
                 cx,
                 &format!("{key}-{i}"),
                 icon,
@@ -265,7 +265,7 @@ impl FileManager {
             items.push(if p.icon == TRASH_ICON {
                 place
             } else {
-                place_tip(cx, i, place, &p.path)
+                self.place_tip(cx, i, place, &p.path)
             });
             if i == 0 {
                 for (key, name, icon, kind, msg) in [
@@ -320,12 +320,7 @@ impl FileManager {
                 );
                 let bookmark = crate::place_drop::landing_border(bookmark, menu_open);
                 let bookmark = self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path));
-                items.push(place_tip(
-                    cx,
-                    crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i,
-                    bookmark,
-                    &path,
-                ));
+                items.push(self.place_tip(cx, crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i, bookmark, &path));
             }
         }
         items.push(section_title(cx, "servers-title", tr("Servers")));
@@ -342,12 +337,7 @@ impl FileManager {
                 Some(side),
             );
             let entry = crate::place_drop::landing_border(entry, menu_open);
-            items.push(with_tooltip(
-                cx,
-                &format!("place-{}", 1500 + i),
-                entry,
-                server.uri.clone(),
-            ));
+            items.push(self.hint(cx, &format!("place-{}", 1500 + i), entry, server.uri.clone()));
         }
         items.push(Self::place_button(
             cx,

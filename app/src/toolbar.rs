@@ -5,7 +5,7 @@ use std::path::Path;
 use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{CheckState, Token, tokens::color},
-    widgets::{ElementExt, button, row, text_input, with_tooltip},
+    widgets::{ElementExt, button, row, text_input},
 };
 
 use crate::{
@@ -59,18 +59,26 @@ impl Tools {
 }
 
 impl FileManager {
-    pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
+    pub(crate) fn icon_button(
+        &self,
+        cx: &ViewCx,
+        key: &str,
+        icon: &str,
+        tip: &str,
+        enabled: bool,
+        msg: Msg,
+    ) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
         let node = button(cx, key, tip.to_owned())
             .ghost()
             .disabled(!enabled)
             .icon_only::<Msg>(glyph);
         let node = if enabled { node.on_press(msg) } else { node };
-        with_tooltip(cx, key, node, tip.to_owned())
+        self.hint(cx, key, node, tip)
     }
 
     /// A button that stays filled while what it stands for is on.
-    fn toggle_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, on: bool, msg: Msg) -> Element<Msg> {
+    fn toggle_button(&self, cx: &ViewCx, key: &str, icon: &str, tip: &str, on: bool, msg: Msg) -> Element<Msg> {
         let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
         let node = button(cx, key, tip.to_owned())
             .ghost()
@@ -84,7 +92,7 @@ impl FileManager {
                 node
             })
             .on_press(msg);
-        with_tooltip(cx, key, node, tip.to_owned())
+        self.hint(cx, key, node, tip)
     }
 
     pub(crate) fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
@@ -105,13 +113,13 @@ impl FileManager {
         };
         let has_selection = !self.tab().selected.is_empty();
         let tool = |key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg| {
-            Self::icon_button(cx, key, icon, tip, enabled, msg)
+            self.icon_button(cx, key, icon, tip, enabled, msg)
         };
         let mode = self.tab().mode;
         let views = VIEWS.map(|(view, key, label)| {
-            Self::toggle_button(cx, key, view.icon(), tr(label), view == mode, Msg::SetViewMode(view))
+            self.toggle_button(cx, key, view.icon(), tr(label), view == mode, Msg::SetViewMode(view))
         });
-        let hidden = Self::toggle_button(
+        let hidden = self.toggle_button(
             cx,
             "hidden",
             "eye",
@@ -119,7 +127,7 @@ impl FileManager {
             self.show_hidden,
             Msg::ShowHidden(!self.show_hidden),
         );
-        let split = Self::toggle_button(
+        let split = self.toggle_button(
             cx,
             "split-btn",
             "view-dual",

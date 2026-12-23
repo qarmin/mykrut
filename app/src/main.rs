@@ -62,6 +62,7 @@ mod grid_view;
 mod gvfs;
 mod held_files;
 mod hidden_list;
+mod hint;
 mod history_menu;
 mod i18n;
 mod icon_files;
