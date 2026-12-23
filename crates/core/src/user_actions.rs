@@ -8,6 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
+pub(crate) use self::exec::words_beside;
 use self::{
     conditions::{Condition, Place},
     exec::Tokens,
@@ -336,7 +337,7 @@ fn dependency_met(dependency: &str) -> bool {
     }
 }
 
-fn on_path(program: &str) -> bool {
+pub(crate) fn on_path(program: &str) -> bool {
     if program.contains('/') {
         return Path::new(program).exists();
     }
@@ -344,7 +345,7 @@ fn on_path(program: &str) -> bool {
 }
 
 /// The keys of one `[name]` section of an INI file; a repeated key keeps its first value.
-fn section(text: &str, name: &str) -> Option<HashMap<String, String>> {
+pub(crate) fn section(text: &str, name: &str) -> Option<HashMap<String, String>> {
     let mut inside = false;
     let mut found = false;
     let mut keys = HashMap::new();

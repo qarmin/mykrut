@@ -57,7 +57,11 @@ fn wants_thumbnail(entry: &FileEntry) -> bool {
         return false;
     }
     let mime = entry.mime.unwrap_or_default();
-    mime.starts_with("image/") || mime.starts_with("video/") || mime.starts_with("audio/") || mime == "application/pdf"
+    mime.starts_with("image/")
+        || mime.starts_with("video/")
+        || mime.starts_with("audio/")
+        || mime == "application/pdf"
+        || mykrut_core::thumbnails::has_thumbnailer(mime)
 }
 
 impl Thumbs {

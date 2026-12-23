@@ -18,6 +18,9 @@ impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::load();
         crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
+        // the programs installed here must not change what the tests see
+        #[cfg(not(test))]
+        mykrut_core::thumbnails::use_thumbnailers(crate::mock::is_mock());
         let language = crate::i18n::LanguageChoice::from_setting(persisted.language);
         crate::i18n::set_language(language.resolve());
         let inbox = Inbox::new();

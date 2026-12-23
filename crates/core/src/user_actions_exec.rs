@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use super::{Quote, file_name};
-use crate::scripts::file_uri;
+use crate::uri::file_uri;
 
 /// Programs whose `-c` argument is a script, in which a file name must not act as code.
 const SHELLS: [&str; 6] = ["sh", "bash", "dash", "zsh", "ksh", "fish"];
@@ -227,7 +227,7 @@ pub(super) fn program_beside(line: &str, beside: &Path) -> (String, Option<PathB
 }
 
 /// A command line without tokens, as `Conditions` has it.
-pub(super) fn words_beside(line: &str, beside: &Path) -> Vec<String> {
+pub fn words_beside(line: &str, beside: &Path) -> Vec<String> {
     let (line, program) = program_beside(line, beside);
     let tokens = Tokens {
         selected: Vec::new(),

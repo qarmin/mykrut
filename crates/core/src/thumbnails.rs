@@ -25,8 +25,11 @@ use md5::{Digest, Md5};
 use thiserror::Error;
 use tracing::{debug, warn};
 
+use crate::uri::file_uri;
+
 mod cache_file;
 mod display;
+mod external;
 mod media;
 #[cfg(test)]
 mod tests;
@@ -34,6 +37,7 @@ mod tests;
 use cache_file::write_png;
 pub use cache_file::{Origin, is_cache_fresh};
 pub use display::display_thumbnail;
+pub use external::{has_thumbnailer, use_thumbnailers};
 pub use media::{generate_audio, generate_pdf, generate_video, render_pdf_page, video_frame};
 
 #[derive(Debug, Error)]
@@ -43,6 +47,11 @@ pub enum ThumbnailError {
     #[error("{tool} exit status {status}")]
     ToolFailed {
         tool: &'static str,
+        status: std::process::ExitStatus,
+    },
+    #[error("{program} made no thumbnail: {status}")]
+    Thumbnailer {
+        program: String,
         status: std::process::ExitStatus,
     },
     #[error("{0} not installed")]
@@ -150,10 +159,6 @@ pub fn is_in_thumbnail_cache(path: &Path) -> bool {
     p.starts_with(&root)
 }
 
-pub fn file_uri(path: &Path) -> String {
-    format!("file://{}", path.display())
-}
-
 pub fn md5_hex(s: &str) -> String {
     let mut h = Md5::new();
     h.update(s.as_bytes());
@@ -257,7 +262,7 @@ pub(crate) fn image_thumbnail(src: &Path, size: ThumbSize) -> Result<Made> {
     })
 }
 
-/// Dispatch thumbnail generation by extension/MIME.
+/// Dispatch thumbnail generation by extension/MIME; an installed thumbnailer makes what mykrut cannot make itself.
 /// On any failure marks the file in the freedesktop fail-cache.
 pub fn generate_or_fail(src: &Path, size: ThumbSize, app_name: &str) -> Option<PathBuf> {
     // The file is itself a cached thumbnail: show it as-is rather than
@@ -271,7 +276,14 @@ pub fn generate_or_fail(src: &Path, size: ThumbSize, app_name: &str) -> Option<P
         Kind::Pdf => generate_pdf(src, size),
         Kind::Video => generate_video(src, size),
         Kind::Audio => generate_audio(src, size),
-        Kind::Other => return None,
+        Kind::Other => external::generate(src, size, app_name)?,
+    };
+    let result = match result {
+        Err(err) if classify(src) != Kind::Other => {
+            warn!(?err, src = %src.display(), "thumbnail generation failed, trying an installed thumbnailer");
+            external::generate(src, size, app_name).unwrap_or(Err(err))
+        }
+        result => result,
     };
     match result {
         Ok(p) => Some(p),

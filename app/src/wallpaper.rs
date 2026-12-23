@@ -2,9 +2,9 @@
 //! xfconf-query, plasma-apply-wallpaperimage or the cosmic-bg config file after `XDG_CURRENT_DESKTOP`). Refused in
 //! mock mode.
 
-use std::{fmt::Write, os::unix::ffi::OsStrExt, path::Path, process::Command};
+use std::{path::Path, process::Command};
 
-use mykrut_core::FileEntry;
+use mykrut_core::{FileEntry, file_uri};
 
 use crate::i18n::tr;
 
@@ -77,19 +77,6 @@ impl Desktop {
 /// True for a single file of a type a desktop takes as its wallpaper.
 pub fn suits(entry: &FileEntry) -> bool {
     !entry.is_dir() && entry.mime.is_some_and(|mime| WALLPAPER_MIMES.contains(&mime))
-}
-
-/// A `file://` URI with every byte outside the unreserved set and `/` percent-encoded, as gsettings keys want it.
-pub fn file_uri(path: &Path) -> String {
-    let mut uri = String::from("file://");
-    for &byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
-            uri.push(char::from(byte));
-        } else {
-            let _ = write!(uri, "%{byte:02X}");
-        }
-    }
-    uri
 }
 
 /// The commands that set `picture` on a desktop whose setting is a fixed key (all but XFCE, see [`xfce_commands`]).

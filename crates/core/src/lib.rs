@@ -30,6 +30,7 @@ pub mod trash_cans;
 pub mod trash_io;
 pub mod types;
 pub mod uid_map;
+pub mod uri;
 pub mod user_actions;
 
 #[cfg(test)]
@@ -53,3 +54,4 @@ pub use pattern::NamePattern;
 pub use rate::RateMeter;
 pub use thumbnails::{ThumbSize, display_thumbnail, generate_image as generate_thumbnail, generate_or_fail};
 pub use types::{FileEntry, FileType, Location, Permissions};
+pub use uri::file_uri;

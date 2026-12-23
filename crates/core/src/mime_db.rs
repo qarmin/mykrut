@@ -35,7 +35,8 @@ fn load() -> Globs {
     globs
 }
 
-fn data_dirs() -> Vec<PathBuf> {
+/// The XDG data directories, that of the user first.
+pub(crate) fn data_dirs() -> Vec<PathBuf> {
     let home = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| dirs::home_dir().map(|home| home.join(".local/share")));

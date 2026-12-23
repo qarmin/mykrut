@@ -6,7 +6,9 @@ use std::path::Path;
 use imagia::{Image, ops::Filter};
 use tracing::warn;
 
-use super::{Kind, Made, ThumbSize, classify, generate_or_fail, image_thumbnail, is_in_thumbnail_cache, mark_failed};
+use super::{
+    Kind, Made, ThumbSize, classify, external, generate_or_fail, image_thumbnail, is_in_thumbnail_cache, mark_failed,
+};
 
 /// The thumbnail of `src` (made with [`generate_or_fail`] rules: freedesktop cache of `size`, fail marks under
 /// `app_name`) as pixels at most `max_px` on either side. A picture whose thumbnail is made now is fitted from the
@@ -24,6 +26,9 @@ pub fn display_thumbnail(src: &Path, size: ThumbSize, app_name: &str, max_px: u3
             .ok(),
         Err(err) => {
             warn!(?err, src = %src.display(), "thumbnail generation failed");
+            if let Some(Ok(path)) = external::generate(src, size, app_name) {
+                return decode_fitted(&path, max_px);
+            }
             let _ = mark_failed(src, app_name);
             None
         }

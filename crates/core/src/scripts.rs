@@ -8,6 +8,8 @@ use std::{
     process::{Command, Stdio},
 };
 
+use crate::uri::file_uri;
+
 const ANY_EXECUTE_BIT: u32 = 0o111;
 
 /// Environment variables with the selection as newline-terminated paths, by the file managers that read them.
@@ -66,20 +68,6 @@ pub fn command(script: &Path, selected: &[PathBuf], current: &Path) -> Command {
         command.env(var, file_uri(current));
     }
     command
-}
-
-/// A `file://` URI with every byte outside the unreserved set and `/` percent-encoded.
-pub(crate) fn file_uri(path: &Path) -> String {
-    use std::os::unix::ffi::OsStrExt;
-    let mut uri = String::from("file://");
-    for &byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/-._~".contains(&byte) {
-            uri.push(char::from(byte));
-        } else {
-            let _ = write!(uri, "%{byte:02X}");
-        }
-    }
-    uri
 }
 
 #[cfg(test)]
