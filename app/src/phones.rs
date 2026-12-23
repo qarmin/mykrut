@@ -9,8 +9,8 @@ use std::{
 use tracing::warn;
 
 use crate::{
+    device_error::DeviceError,
     devices::{Device, DeviceIcon, DeviceKind, PHONE_SCHEMES, gvfs_dir},
-    i18n::tr,
 };
 
 const VOLUME_HEADER: &str = "Volume(";
@@ -92,10 +92,9 @@ pub fn volume_uri(device: &Device) -> Option<&str> {
     device.device.strip_prefix(VOLUME_PREFIX)
 }
 
-pub fn mount(uri: &str) -> Result<PathBuf, String> {
+pub fn mount(uri: &str) -> Result<PathBuf, DeviceError> {
     crate::remote::gio_mount(uri, None)?;
-    crate::remote::resolve_mounted(uri)
-        .ok_or_else(|| tr("The device was mounted, but its folder was not found").to_owned())
+    crate::remote::resolve_mounted(uri).ok_or(DeviceError::MountedWithoutFolder)
 }
 
 #[cfg(test)]

@@ -383,9 +383,56 @@ fn an_encrypted_volume_is_unlocked_and_mounted_and_a_wrong_passphrase_is_recogni
         let client = connect(&address).await;
         let vault = "/org/freedesktop/UDisks2/block_devices/sdc1";
         let wrong = udisks::unlock_and_mount(&client, vault, "nope").await.unwrap_err();
-        assert_eq!(wrong, udisks::WRONG_PASSPHRASE);
+        assert_eq!(wrong, crate::device_error::DeviceError::WrongPassphrase);
         let path = udisks::unlock_and_mount(&client, vault, "open sesame").await.unwrap();
         assert_eq!(path, std::path::PathBuf::from("/run/media/user/My Stick"));
+    })
+    .unwrap();
+}
+
+struct BusyFilesystem;
+
+#[interface(name = "org.freedesktop.UDisks2.Filesystem")]
+impl BusyFilesystem {
+    fn unmount(&self, _options: HashMap<String, OwnedVariant>) -> Result<(), FakeError> {
+        Err(FakeError::DeviceBusy(
+            "Error unmounting /dev/sdb1: target is busy".to_owned(),
+        ))
+    }
+
+    fn mount(&self, _options: HashMap<String, OwnedVariant>) -> Result<String, FakeError> {
+        Err(FakeError::NotAuthorizedDismissed("Not authorized".to_owned()))
+    }
+}
+
+#[derive(Debug, zbus::DBusError)]
+#[zbus(prefix = "org.freedesktop.UDisks2.Error")]
+enum FakeError {
+    #[zbus(error)]
+    Zbus(zbus::Error),
+    DeviceBusy(String),
+    NotAuthorizedDismissed(String),
+}
+
+#[test]
+fn refusals_of_udisks_are_told_apart_by_the_name_of_the_error() {
+    use crate::device_error::DeviceError;
+    let Some((_bus, address)) = start_bus() else {
+        return;
+    };
+    udisks::block_on(async move {
+        let _service = zbus::connection::Builder::address(address.as_str())
+            .name("org.freedesktop.UDisks2")
+            .serve_at(BLOCK, BusyFilesystem)
+            .build()
+            .await
+            .unwrap();
+        let client = connect(&address).await;
+        assert_eq!(
+            udisks::unmount(&client, BLOCK).await.unwrap_err(),
+            DeviceError::Busy(Vec::new())
+        );
+        assert_eq!(udisks::mount(&client, BLOCK).await.unwrap_err(), DeviceError::Dismissed);
     })
     .unwrap();
 }

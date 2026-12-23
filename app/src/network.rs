@@ -127,14 +127,14 @@ pub fn scan() -> Result<Vec<NetworkHost>, String> {
         .args(["-a", "-t", "-p", "-r"])
         .output()
         .map_err(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => "avahi-browse is not installed (package avahi-utils)".to_owned(),
+            std::io::ErrorKind::NotFound => tr("avahi-browse is not installed (package avahi-utils)").to_owned(),
             _ => crate::i18n::trf(
                 "Could not start {app}: {error}",
                 &[("app", "avahi-browse"), ("error", &crate::errors::io(&e))],
             ),
         })?;
     if !output.status.success() {
-        return Err("avahi-browse failed, is the avahi daemon running?".to_owned());
+        return Err(tr("avahi-browse failed, is the avahi daemon running?").to_owned());
     }
     Ok(parse_hosts(&String::from_utf8_lossy(&output.stdout)))
 }

@@ -9,6 +9,7 @@ use tracing::{info, warn};
 use zelazo::app::{Inbox, Task};
 
 use crate::{
+    device_error::DeviceError,
     model::{Dialog, FileManager, Msg},
     udisks,
 };
@@ -143,7 +144,7 @@ fn list_devices() -> Vec<Device> {
     let mut devices = match listed {
         Ok(found) => with_usage(found),
         Err(e) => {
-            warn!(error = %e, "no UDisks2, block devices are not listed");
+            warn!(error = ?e, "no UDisks2, block devices are not listed");
             Vec::new()
         }
     };
@@ -192,7 +193,7 @@ fn start_watching(inbox: Inbox<Msg>) {
                     udisks::watch(&connection, &|| notify(&inbox)).await
                 });
                 if let Err(e) = watched.and_then(|r| r) {
-                    warn!(error = %e, "UDisks2 is not available or its watch ended");
+                    warn!(error = ?e, "UDisks2 is not available or its watch ended");
                 }
                 std::thread::sleep(udisks::RECONNECT);
             }
@@ -202,30 +203,26 @@ fn start_watching(inbox: Inbox<Msg>) {
     }
 }
 
-fn gio_unmount(path: &str) -> Result<(), String> {
+fn gio_unmount(path: &str) -> Result<(), DeviceError> {
     let out = Command::new("gio")
         .args(["mount", "-u", path])
         .output()
-        .map_err(|e| format!("cannot run gio: {e}"))?;
+        .map_err(|e| DeviceError::from_gio_start(&e))?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+        Err(DeviceError::from_gio(&String::from_utf8_lossy(&out.stderr), path))
     }
 }
 
-fn mock_refused<T>() -> Result<T, String> {
-    Err("MOCK mode: mounting devices is disabled".to_owned())
-}
-
-fn mount_device(device: &Device) -> Result<PathBuf, String> {
+fn mount_device(device: &Device) -> Result<PathBuf, DeviceError> {
     if crate::mock::is_mock() {
-        return mock_refused();
+        return Err(DeviceError::MockMode);
     }
     if let Some(uri) = crate::phones::volume_uri(device) {
         return crate::phones::mount(uri);
     }
-    let block = device.object.as_deref().ok_or("not a block device")?;
+    let block = device.object.as_deref().ok_or(DeviceError::NotADevice)?;
     udisks::block_on(async { udisks::mount(&udisks::system_connection().await?, block).await })?
 }
 
@@ -235,60 +232,73 @@ pub fn is_disk_image(path: &std::path::Path) -> bool {
         .is_some_and(|e| ["iso", "img"].iter().any(|x| e.eq_ignore_ascii_case(x)))
 }
 
-fn mount_image(path: &std::path::Path) -> Result<PathBuf, String> {
+fn mount_image(path: &std::path::Path) -> Result<PathBuf, DeviceError> {
     if crate::mock::is_mock() {
-        return mock_refused();
+        return Err(DeviceError::MockMode);
     }
     udisks::block_on(async { udisks::mount_image(&udisks::system_connection().await?, path).await })?
 }
 
-fn unlock_device(device: &Device, passphrase: &str) -> Result<PathBuf, String> {
+fn unlock_device(device: &Device, passphrase: &str) -> Result<PathBuf, DeviceError> {
     if crate::mock::is_mock() {
-        return mock_refused();
+        return Err(DeviceError::MockMode);
     }
-    let block = device.object.as_deref().ok_or("not a block device")?;
+    let block = device.object.as_deref().ok_or(DeviceError::NotADevice)?;
     udisks::block_on(async { udisks::unlock_and_mount(&udisks::system_connection().await?, block, passphrase).await })?
 }
 
-fn unmount_device(device: &Device) -> Result<(), String> {
+fn unmount_device(device: &Device) -> Result<(), DeviceError> {
     if crate::mock::is_mock() {
-        return mock_refused();
+        return Err(DeviceError::MockMode);
     }
     match (&device.object, device.device.strip_prefix("gvfs:")) {
         (Some(_), _) => {
             udisks::block_on(async { udisks::unmount_and_lock(&udisks::system_connection().await?, device).await })?
         }
         (None, Some(path)) => gio_unmount(path),
-        (None, None) => Err("not a mounted device".to_owned()),
+        (None, None) => Err(DeviceError::NotADevice),
     }
 }
 
 /// Unmounts every filesystem of the drive (`siblings`), then ejects or powers it off.
-fn eject_device(device: &Device, siblings: &[Device]) -> Result<(), String> {
+fn eject_device(device: &Device, siblings: &[Device]) -> Result<(), DeviceError> {
     if crate::mock::is_mock() {
-        return mock_refused();
+        return Err(DeviceError::MockMode);
     }
-    let drive = device.drive.as_deref().ok_or("not a removable drive")?;
+    let drive = device.drive.as_deref().ok_or(DeviceError::NotADevice)?;
     udisks::block_on(async {
         let connection = udisks::system_connection().await?;
         for sibling in siblings.iter().filter(|d| {
             d.drive == device.drive && d.object.is_some() && (d.mount.is_some() || d.crypto_backing.is_some())
         }) {
-            udisks::unmount_and_lock(&connection, sibling).await?;
+            udisks::unmount_and_lock(&connection, sibling)
+                .await
+                .map_err(|e| e.naming_programs(sibling.mount.as_deref()))?;
         }
         udisks::eject(&connection, drive).await
     })?
 }
 
 impl FileManager {
+    /// Sends every tab inside one of the unmounted folders home, as Nemo and Nautilus do.
+    fn leave_folders(&mut self, gone: &[PathBuf]) -> Task<Msg> {
+        let inside = |path: &Path| gone.iter().any(|mount| path.starts_with(mount));
+        let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
+        Task::batch(self.tabs.iter_mut().filter(|tab| inside(&tab.current)).map(|tab| {
+            tab.back.retain(|path| !inside(path));
+            tab.forward.clear();
+            tab.navigate(home.clone(), false)
+        }))
+    }
+
     pub(crate) fn unlock_task(&self, index: usize, password: String) -> Task<Msg> {
         let Some(device) = self.devices.get(index).cloned() else {
             return Task::none();
         };
         Task::run(move || match unlock_device(&device, &password) {
             Ok(path) => Msg::DeviceMounted(Some(path)),
-            Err(e) if e == udisks::WRONG_PASSPHRASE => Msg::UnlockNeedsPassword { index, retry: true },
-            Err(e) => Msg::Finished(Err(e)),
+            Err(DeviceError::WrongPassphrase) => Msg::UnlockNeedsPassword { index, retry: true },
+            Err(e) => Msg::Finished(Err(e.text())),
         })
     }
 
@@ -302,7 +312,19 @@ impl FileManager {
                 return Task::run(|| Msg::DevicesListed(list_devices()));
             }
             Msg::DevicesChanged => return Task::timer("devices", DEBOUNCE, Msg::DevicesTick),
-            Msg::DevicesListed(devices) => self.devices = devices,
+            Msg::DevicesListed(devices) => {
+                let gone: Vec<PathBuf> = std::mem::replace(&mut self.devices, devices)
+                    .into_iter()
+                    .filter_map(|old| old.mount)
+                    .filter(|mount| !self.devices.iter().any(|d| d.mount.as_ref() == Some(mount)) && !mount.is_dir())
+                    .collect();
+                return self.leave_folders(&gone);
+            }
+            Msg::DeviceReleased { mounts, note } => {
+                self.status_note = Some(note);
+                self.error = None;
+                return self.leave_folders(&mounts);
+            }
             Msg::OpenDevice(index) => {
                 let Some(device) = self.devices.get(index).cloned() else {
                     return Task::none();
@@ -318,7 +340,7 @@ impl FileManager {
                 self.status_note = Some(crate::i18n::trf("Mounting {device}...", &[("device", &device.name)]));
                 return Task::run(move || match mount_device(&device) {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
-                    Err(e) => Msg::Finished(Err(e)),
+                    Err(e) => Msg::Finished(Err(e.text())),
                 });
             }
             Msg::MountDevice(index) => {
@@ -329,7 +351,8 @@ impl FileManager {
                 return Task::run(move || {
                     Msg::Finished(
                         mount_device(&device)
-                            .map(|_| crate::i18n::trf("Mounted {device}", &[("device", &device.name)])),
+                            .map(|_| crate::i18n::trf("Mounted {device}", &[("device", &device.name)]))
+                            .map_err(|e| e.text()),
                     )
                 });
             }
@@ -340,7 +363,7 @@ impl FileManager {
                 };
                 return Task::run(move || match mount_image(&image) {
                     Ok(path) => Msg::DeviceMounted(Some(path)),
-                    Err(e) => Msg::Finished(Err(e)),
+                    Err(e) => Msg::Finished(Err(e.text())),
                 });
             }
             Msg::UnlockNeedsPassword { index, retry } => {
@@ -358,15 +381,18 @@ impl FileManager {
                     return Task::none();
                 };
                 return Task::run(move || match unmount_device(&device) {
-                    Ok(()) => Msg::Finished(Ok(crate::i18n::trf(
-                        if device.mount.is_some() {
-                            "Unmounted {device}"
-                        } else {
-                            "Locked {device}"
-                        },
-                        &[("device", &device.name)],
-                    ))),
-                    Err(e) => Msg::Finished(Err(e)),
+                    Ok(()) => Msg::DeviceReleased {
+                        note: crate::i18n::trf(
+                            if device.mount.is_some() {
+                                "Unmounted {device}"
+                            } else {
+                                "Locked {device}"
+                            },
+                            &[("device", &device.name)],
+                        ),
+                        mounts: device.mount.into_iter().collect(),
+                    },
+                    Err(e) => Msg::Finished(Err(e.naming_programs(device.mount.as_deref()).text())),
                 });
             }
             Msg::EjectDevice(index) => {
@@ -375,11 +401,15 @@ impl FileManager {
                 };
                 let siblings = self.devices.clone();
                 return Task::run(move || match eject_device(&device, &siblings) {
-                    Ok(()) => Msg::Finished(Ok(crate::i18n::trf(
-                        "{device} can be removed",
-                        &[("device", &device.name)],
-                    ))),
-                    Err(e) => Msg::Finished(Err(e)),
+                    Ok(()) => Msg::DeviceReleased {
+                        note: crate::i18n::trf("{device} can be removed", &[("device", &device.name)]),
+                        mounts: siblings
+                            .into_iter()
+                            .filter(|d| d.drive == device.drive)
+                            .filter_map(|d| d.mount)
+                            .collect(),
+                    },
+                    Err(e) => Msg::Finished(Err(e.text())),
                 });
             }
             _ => {}

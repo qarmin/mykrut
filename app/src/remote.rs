@@ -11,6 +11,7 @@ use tracing::warn;
 use zelazo::app::Task;
 
 use crate::{
+    device_error::DeviceError,
     i18n::tr,
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
@@ -19,8 +20,6 @@ use crate::{
 const REMOTE_SCHEMES: [&str; 8] = [
     "ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://",
 ];
-
-const GIO_MISSING: &str = "`gio` not found: install gvfs to browse network shares";
 
 pub fn is_remote_uri(text: &str) -> bool {
     let text = text.trim();
@@ -98,9 +97,11 @@ pub(crate) fn resolve_mounted(uri: &str) -> Option<PathBuf> {
 }
 
 /// Anonymous (`gio mount -a`) without a password, otherwise the password goes to the prompt on stdin.
-pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String> {
+pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), DeviceError> {
     if crate::mock::is_mock() {
-        return Err(tr("MOCK mode: remote locations are disabled").to_owned());
+        return Err(DeviceError::Other(
+            tr("MOCK mode: remote locations are disabled").to_owned(),
+        ));
     }
     let mut command = Command::new("gio");
     command.arg("mount");
@@ -117,21 +118,15 @@ pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), String>
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                GIO_MISSING.to_owned()
-            } else {
-                format!("gio: {e}")
-            }
-        })?;
+        .map_err(|e| DeviceError::from_gio_start(&e))?;
     if let (Some(password), Some(mut stdin)) = (password, child.stdin.take()) {
         let _ = stdin.write_all(format!("{password}\n\n").as_bytes());
     }
-    let out = child.wait_with_output().map_err(|e| format!("gio: {e}"))?;
+    let out = child.wait_with_output().map_err(|e| DeviceError::from_gio_start(&e))?;
     if out.status.success() {
         Ok(())
     } else {
-        Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+        Err(DeviceError::from_gio(&String::from_utf8_lossy(&out.stderr), uri))
     }
 }
 
@@ -191,12 +186,15 @@ impl FileManager {
                             &[("uri", &uri)],
                         ));
                     }
-                    (Err(e), _) if e == GIO_MISSING => self.error = Some(e),
+                    (Err(e), _) if e.is_about_connection() => {
+                        let server = display_authority(&uri);
+                        self.error = Some(format!("{server}: {}", e.text()));
+                    }
                     (Err(_), _) if anonymous => {
                         self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new());
                     }
                     (Err(e), _) => {
-                        self.error = Some(e);
+                        self.error = Some(e.text());
                         self.start_dialog(Dialog::RemotePassword { uri, retry: true }, String::new());
                     }
                 }

@@ -140,3 +140,65 @@ fn a_saved_server_is_forgotten_from_its_menu() {
     assert!(h.app().servers.entries.is_empty());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn tabs_inside_an_unmounted_disk_go_home_and_the_others_stay() {
+    let dir = fixture("released");
+    let home = dirs::home_dir().unwrap();
+    let mut h = harness(&dir);
+    let mount = dir.join("sub");
+    h.send(Msg::DevicesListed(vec![stick(&mount)]));
+    h.send(Msg::OpenInBackgroundTab(mount.clone()));
+    h.settle();
+    assert_eq!(h.app().tabs[1].current, mount);
+    h.send(Msg::DeviceReleased {
+        mounts: vec![mount],
+        note: "Unmounted Stick".into(),
+    });
+    h.settle();
+    let app = h.app();
+    assert_eq!((&app.tabs[0].current, &app.tabs[1].current), (&dir, &home));
+    assert!(app.tabs[1].back.is_empty(), "Back does not lead to the unmounted disk");
+    assert!(app.status().contains("Unmounted Stick"));
+}
+
+#[test]
+fn a_disk_pulled_out_sends_its_tab_home_but_a_mount_folder_that_stays_does_not() {
+    let dir = fixture("pulled-out");
+    let mount = dir.join("sub");
+    let mut h = harness(&mount);
+    h.send(Msg::DevicesListed(vec![stick(&mount)]));
+    h.send(Msg::DevicesListed(Vec::new()));
+    h.settle();
+    assert_eq!(h.app().tab().current, mount, "the folder itself is still there");
+    h.send(Msg::DevicesListed(vec![stick(&mount)]));
+    std::fs::remove_dir_all(&mount).unwrap();
+    h.send(Msg::DevicesListed(Vec::new()));
+    h.settle();
+    assert_eq!(h.app().tab().current, dirs::home_dir().unwrap());
+}
+
+#[test]
+fn a_password_is_asked_for_only_when_the_server_answered() {
+    use crate::{device_error::DeviceError, model::Dialog};
+    let dir = fixture("server-gone");
+    let mut h = harness(&dir);
+    let done = |why| Msg::RemoteMountDone {
+        uri: "sftp://no-such-server/".into(),
+        anonymous: true,
+        result: Err(why),
+    };
+    h.send(done(DeviceError::HostUnknown));
+    h.settle();
+    assert_eq!(h.app().dialog, None);
+    assert_eq!(
+        h.app().error.as_deref(),
+        Some("no-such-server: There is no server with this name")
+    );
+    h.send(done(DeviceError::Other("Permission denied".into())));
+    h.settle();
+    assert!(matches!(
+        h.app().dialog,
+        Some(Dialog::RemotePassword { retry: false, .. })
+    ));
+}

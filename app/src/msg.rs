@@ -228,6 +228,11 @@ pub enum Msg {
     MountDevice(usize),
     UnmountDevice(usize),
     DeviceMounted(Option<PathBuf>),
+    /// Unmounted or ejected: the folders that are gone and what to tell the user.
+    DeviceReleased {
+        mounts: Vec<PathBuf>,
+        note: String,
+    },
     MountImage,
     UnlockNeedsPassword {
         index: usize,
@@ -362,7 +367,7 @@ pub enum Msg {
     RemoteMountDone {
         uri: String,
         anonymous: bool,
-        result: Result<(), String>,
+        result: Result<(), crate::device_error::DeviceError>,
     },
     SetIconStyle(crate::icons::IconStyle),
     SetLanguage(crate::i18n::LanguageChoice),

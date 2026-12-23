@@ -81,7 +81,7 @@ impl ShowService {
                 match served {
                     Ok(Ok(())) => {}
                     Ok(Err(e)) => warn!(error = %e, "cannot answer Show in folder"),
-                    Err(e) => warn!(error = %e, "cannot answer Show in folder"),
+                    Err(e) => warn!(error = ?e, "cannot answer Show in folder"),
                 }
             });
         if let Err(e) = spawned {

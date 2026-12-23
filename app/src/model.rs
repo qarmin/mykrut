@@ -397,6 +397,7 @@ impl FileManager {
             | Msg::UnmountDevice(_)
             | Msg::MountImage
             | Msg::UnlockNeedsPassword { .. }
+            | Msg::DeviceReleased { .. }
             | Msg::DeviceMounted(_) => return self.apply_devices(msg),
             Msg::RemoteOpen(_)
             | Msg::StartConnect
