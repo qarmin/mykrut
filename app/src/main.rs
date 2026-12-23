@@ -105,6 +105,7 @@ mod session;
 mod settings;
 mod settings_ui;
 mod shortcuts_ui;
+mod side_menu;
 mod side_tree;
 mod side_tree_menu;
 mod spawn;
@@ -232,6 +233,8 @@ mod tests_search;
 mod tests_select;
 #[cfg(test)]
 mod tests_session;
+#[cfg(test)]
+mod tests_side_menu;
 #[cfg(test)]
 mod tests_spring;
 #[cfg(test)]

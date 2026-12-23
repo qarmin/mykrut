@@ -212,6 +212,7 @@ pub enum Msg {
     EjectDevice(usize),
     DevicesListed(Vec<crate::devices::Device>),
     OpenDevice(usize),
+    MountDevice(usize),
     UnmountDevice(usize),
     DeviceMounted(Option<PathBuf>),
     MountImage,
@@ -252,7 +253,7 @@ pub enum Msg {
     SetZoom(f32),
     /// The wheel over the zoom strokes, as a scale.
     ZoomWheel(f32),
-    BookmarkMenu(f32, f32, std::path::PathBuf),
+    SideMenu(f32, f32, crate::side_menu::SideEntry),
     /// Entries removed so far by the running permanent delete.
     DeleteProgress(u64),
     CancelDelete,
@@ -461,8 +462,8 @@ pub struct MenuState {
     pub at: (f32, f32),
     pub actions: Vec<Action>,
     pub default_app: Option<String>,
-    /// The bookmark a sidebar menu was opened on.
-    pub bookmark: Option<std::path::PathBuf>,
+    /// The sidebar entry the menu was opened on; its entries act on it instead of the selection.
+    pub side: Option<crate::side_menu::SideEntry>,
     /// The folder of the sidebar tree row a menu was opened on; its entries act on it instead of the selection.
     pub folder: Option<std::path::PathBuf>,
     /// Every selected item is an archive; worked out when the menu opens, which needs the entries (MIME types).

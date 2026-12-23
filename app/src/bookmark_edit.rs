@@ -7,15 +7,15 @@ use zelazo::app::Task;
 
 use crate::{
     menu::Action,
-    model::{Dialog, FileManager, MenuState, Msg},
+    model::{Dialog, FileManager, Msg},
 };
 
 impl FileManager {
-    pub(crate) fn bookmark_menu(&mut self, x: f32, y: f32, path: PathBuf) {
+    pub(crate) fn bookmark_actions(&self, path: &Path) -> Vec<Action> {
         let key = path.display().to_string();
         let entries = &self.bookmarks.entries;
         let at = entries.iter().position(|e| e.path == key);
-        let mut actions = vec![Action::RenameBookmark];
+        let mut actions = vec![Action::Open, Action::NewTab, Action::NewWindow, Action::RenameBookmark];
         if at.is_some_and(|i| i > 0) {
             actions.push(Action::MoveBookmarkUp);
         }
@@ -23,12 +23,7 @@ impl FileManager {
             actions.push(Action::MoveBookmarkDown);
         }
         actions.push(Action::RemoveBookmark);
-        self.menu = Some(MenuState {
-            at: (x, y),
-            actions,
-            bookmark: Some(path),
-            ..MenuState::default()
-        });
+        actions
     }
 
     pub(crate) fn bookmark_action(&mut self, action: Action, path: PathBuf) -> Task<Msg> {
@@ -49,7 +44,8 @@ impl FileManager {
             {
                 self.save_bookmarks();
             }
-            _ => {}
+            Action::MoveBookmarkUp | Action::MoveBookmarkDown => {}
+            _ => return self.folder_action(action, path),
         }
         Task::none()
     }

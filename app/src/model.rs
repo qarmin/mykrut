@@ -163,7 +163,7 @@ impl FileManager {
                 return self.probe_clipboard();
             }
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
-            Msg::BookmarkMenu(x, y, path) => self.bookmark_menu(x, y, path),
+            Msg::SideMenu(x, y, entry) => self.open_side_menu((x, y), entry),
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
             Msg::WindowFocused(focused) => self.window_focus(focused),
@@ -365,6 +365,7 @@ impl FileManager {
             | Msg::EjectDevice(_)
             | Msg::DevicesListed(_)
             | Msg::OpenDevice(_)
+            | Msg::MountDevice(_)
             | Msg::UnmountDevice(_)
             | Msg::MountImage
             | Msg::UnlockNeedsPassword { .. }

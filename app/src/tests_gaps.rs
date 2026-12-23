@@ -168,17 +168,6 @@ fn the_background_menu_sorts_and_the_grid_has_no_sort_bar() {
 }
 
 #[test]
-fn right_clicking_the_trash_entry_asks_to_empty_the_trash() {
-    let dir = fixture("trash-entry");
-    let mut h = harness(&dir);
-    let trash = h.app().places.iter().position(|p| p.icon == "trash").unwrap();
-    h.context_click(format!("place-{trash}").as_str()).unwrap();
-    h.settle();
-    assert!(matches!(h.app().dialog, Some(Dialog::ConfirmEmptyTrash)));
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
 fn the_network_dialog_lists_the_announced_servers() {
     use crate::network::{NetworkHost, NetworkState};
     let dir = fixture("network");

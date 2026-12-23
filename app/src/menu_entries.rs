@@ -85,6 +85,10 @@ pub enum Action {
     OtherApplication,
     /// Shows the scripts folder, at the end of the Scripts submenu (Nautilus "Open Scripts Folder").
     OpenScriptsFolder,
+    /// The menu of a saved server in the sidebar.
+    Server(crate::side_menu::ServerCommand),
+    /// The menu of a device in the sidebar.
+    Device(crate::side_menu::DeviceCommand),
     /// A command of the menu of the tab at this index.
     Tab(crate::tab_menu::TabCommand, u16),
     /// The folder this many steps back or forward, from the menu of the Back or Forward button.
@@ -221,7 +225,7 @@ impl Action {
             Self::MountImage => MenuItem::new(tr("Mount disk image")),
             Self::SetWallpaper => MenuItem::new(tr("Set as wallpaper")),
             Self::OpenLocation => MenuItem::new(tr("Open item location")).disabled(!single),
-            Self::RenameBookmark => MenuItem::new(tr("Rename...")),
+            Self::RenameBookmark => MenuItem::new(tr("Rename...")).divided(),
             Self::MoveBookmarkUp => MenuItem::new(tr("Move up")),
             Self::MoveBookmarkDown => MenuItem::new(tr("Move down")),
             Self::RemoveBookmark => MenuItem::new(tr("Remove bookmark")).divided().destructive(),
@@ -272,6 +276,8 @@ impl Action {
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
             Self::Tab(command, _) => command.item(),
+            Self::Server(command) => command.item(),
+            Self::Device(command) => command.item(),
             Self::History(_, steps) => menu
                 .history
                 .get(usize::from(steps).saturating_sub(1))

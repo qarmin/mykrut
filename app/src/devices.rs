@@ -321,6 +321,18 @@ impl FileManager {
                     Err(e) => Msg::Finished(Err(e)),
                 });
             }
+            Msg::MountDevice(index) => {
+                let Some(device) = self.devices.get(index).cloned() else {
+                    return Task::none();
+                };
+                self.status_note = Some(crate::i18n::trf("Mounting {device}...", &[("device", &device.name)]));
+                return Task::run(move || {
+                    Msg::Finished(
+                        mount_device(&device)
+                            .map(|_| crate::i18n::trf("Mounted {device}", &[("device", &device.name)])),
+                    )
+                });
+            }
             Msg::MountImage => {
                 let image = match self.tab().selected_entries().as_slice() {
                     [only] if is_disk_image(&only.path) => only.path.clone(),
@@ -363,7 +375,10 @@ impl FileManager {
                 };
                 let siblings = self.devices.clone();
                 return Task::run(move || match eject_device(&device, &siblings) {
-                    Ok(()) => Msg::Finished(Ok(format!("{} can be removed", device.name))),
+                    Ok(()) => Msg::Finished(Ok(crate::i18n::trf(
+                        "{device} can be removed",
+                        &[("device", &device.name)],
+                    ))),
                     Err(e) => Msg::Finished(Err(e)),
                 });
             }

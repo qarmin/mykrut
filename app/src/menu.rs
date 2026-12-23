@@ -47,17 +47,17 @@ impl FileManager {
         let can_paste = self.can_paste();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
-        let ctx = match &menu.folder {
-            Some(folder) => ItemContext {
+        let ctx = match (&menu.folder, &menu.side) {
+            (folder, side) if folder.is_some() || side.is_some() => ItemContext {
                 can_paste,
                 single: true,
                 all_archives: false,
                 folders: 1,
                 sort: self.tab().sort,
                 columns: self.columns,
-                starred: self.starred.contains(folder),
+                starred: folder.as_ref().is_some_and(|folder| self.starred.contains(folder)),
             },
-            None => ItemContext {
+            _ => ItemContext {
                 can_paste,
                 single: selection.len() == 1,
                 all_archives: menu.all_archives,
@@ -108,18 +108,17 @@ impl FileManager {
         let Some(action) = Self::entry_at(&menu, path) else {
             return Task::none();
         };
+        if let Some(entry) = menu.side {
+            return self.side_action(action, entry);
+        }
         if let Some(folder) = menu.folder {
             return self.folder_action(action, folder);
         }
         if let Action::Drop(pick) = action {
             return self.drop_picked(pick, menu.dropped);
         }
-        match (action, menu.bookmark) {
-            (
-                Action::RemoveBookmark | Action::RenameBookmark | Action::MoveBookmarkUp | Action::MoveBookmarkDown,
-                Some(path),
-            ) => self.bookmark_action(action, path),
-            (Action::NewFromTemplate(i), _) => match menu.templates.into_iter().nth(usize::from(i)) {
+        match action {
+            Action::NewFromTemplate(i) => match menu.templates.into_iter().nth(usize::from(i)) {
                 Some(template) => {
                     let name = template
                         .file_name()
@@ -128,19 +127,19 @@ impl FileManager {
                 }
                 None => Task::none(),
             },
-            (Action::RunUserAction(i), _) => {
+            Action::RunUserAction(i) => {
                 if let Some(offered) = menu.user_actions.get(usize::from(i)) {
                     self.run_user_action(offered);
                 }
                 Task::none()
             }
-            (Action::OpenWithApp(i), _) => {
+            Action::OpenWithApp(i) => {
                 if let Some(app) = menu.apps.get(usize::from(i)) {
                     self.open_with_app(app);
                 }
                 Task::none()
             }
-            (Action::RunScript(i), _) => {
+            Action::RunScript(i) => {
                 if let Some(script) = menu.scripts.scripts.get(usize::from(i)) {
                     self.run_script(script);
                 }
@@ -244,7 +243,7 @@ impl FileManager {
             at: (x, y),
             actions,
             default_app,
-            bookmark: None,
+            side: None,
             folder: None,
             all_archives,
             templates,
@@ -391,6 +390,8 @@ impl FileManager {
             | Action::RunUserAction(_)
             | Action::OpenWithApp(_)
             | Action::Drop(_)
+            | Action::Server(_)
+            | Action::Device(_)
             | Action::Group(_) => Task::none(),
             Action::Tab(command, index) => self.tab_command(command, usize::from(index)),
             Action::History(direction, steps) => self.history_picked(direction, steps),
@@ -417,7 +418,7 @@ mod tests {
             at: (0.0, 0.0),
             actions: vec![action],
             default_app: default_app.map(str::to_owned),
-            bookmark: None,
+            side: None,
             folder: None,
             all_archives: false,
             templates,

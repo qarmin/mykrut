@@ -22,6 +22,7 @@ fn properties_page(h: &mut Harness<FileManager>, home: &std::path::Path, page: P
     h.send(Msg::Props(PropsMsg::Page(page)));
 }
 
+const DEVICE_MENU_AT: (f32, f32) = (60.0, 370.0);
 const BOOKMARK_MENU_AT: (f32, f32) = (48.0, 545.0);
 
 /// The folder tree over the sandbox, revealing Documents, with the Pictures folder expanded too.
@@ -331,8 +332,26 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::DEVICE_MENU,
+        about: "the menu of a mounted USB stick in the sidebar: open, unmount, eject, properties",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let devices = crate::mock::devices();
+            let Some(entry) = devices
+                .first()
+                .map(|d| crate::side_menu::SideEntry::Device(d.device.clone()))
+            else {
+                return;
+            };
+            h.send(Msg::DevicesListed(devices));
+            h.settle();
+            let _ = h.scroll(crate::places::SIDEBAR_KEY, 0.0, 1000.0);
+            h.send(Msg::SideMenu(DEVICE_MENU_AT.0, DEVICE_MENU_AT.1, entry));
+        },
+    },
+    Screen {
         id: id::BOOKMARK_MENU,
-        about: "the menu of the middle bookmark in the sidebar: rename, move up, move down, remove",
+        about: "the menu of the middle bookmark in the sidebar: open, rename, move up, move down, remove",
         build: |h, home| {
             with_selection(h, home, &[]);
             let Some(path) = h
@@ -346,7 +365,11 @@ pub const MORE: &[Screen] = &[
             };
             // Beside the "Photos set" entry of the sidebar at 1100x700; asking the harness for its rectangle first
             // leaves the menu out of the rendered frame (zelazo-test, noted in PARALLEL_AGENTS.md).
-            h.send(Msg::BookmarkMenu(BOOKMARK_MENU_AT.0, BOOKMARK_MENU_AT.1, path));
+            h.send(Msg::SideMenu(
+                BOOKMARK_MENU_AT.0,
+                BOOKMARK_MENU_AT.1,
+                crate::side_menu::SideEntry::Bookmark(path),
+            ));
         },
     },
     Screen {
@@ -363,8 +386,8 @@ pub const MORE: &[Screen] = &[
             else {
                 return;
             };
-            h.send(Msg::BookmarkMenu(20.0, 500.0, path));
-            h.send(Msg::MenuPick(0));
+            h.send(Msg::SideMenu(20.0, 500.0, crate::side_menu::SideEntry::Bookmark(path)));
+            h.send(Msg::MenuPick(3));
         },
     },
     Screen {

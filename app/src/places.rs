@@ -14,6 +14,7 @@ use crate::{
     model::{FileManager, Msg},
     palette::SIDEBAR,
     search::Collection,
+    side_menu::{DeviceCommand, SideEntry},
     view::{fill, fixed},
 };
 
@@ -98,12 +99,6 @@ pub fn root_space() -> Option<DiskSpace> {
 /// The sidebar column, with the places or the folder tree.
 pub const SIDEBAR_KEY: &str = "places";
 
-/// What a right click on a sidebar entry does.
-enum PlaceMenu {
-    Msg(Msg),
-    Bookmark(PathBuf),
-}
-
 /// One click must not flood the desktop with windows.
 const MAX_NEW_WINDOWS: usize = 8;
 
@@ -115,7 +110,7 @@ impl FileManager {
         icon: &str,
         active: bool,
         press: Msg,
-        context: Option<PlaceMenu>,
+        context: Option<SideEntry>,
     ) -> Element<Msg> {
         let key = format!("place-{index}");
         let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start).ellipsis();
@@ -132,17 +127,25 @@ impl FileManager {
             None => b,
         };
         match context {
-            Some(PlaceMenu::Msg(msg)) => b.on_context_menu(move |_| msg.clone()),
-            Some(PlaceMenu::Bookmark(path)) => {
-                b.on_context_menu(move |p| Msg::BookmarkMenu(p.window_x, p.window_y, path.clone()))
-            }
+            Some(entry) => b.on_context_menu(move |p| Msg::SideMenu(p.window_x, p.window_y, entry.clone())),
             None => b,
         }
     }
 
     fn device_item(&self, cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
         let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
-        let main = Self::place_button(cx, 2000 + i, &d.name, d.icon.name(), active, Msg::OpenDevice(i), None);
+        let entry = SideEntry::Device(d.device.clone());
+        let menu_open = self.side_menu_open(&entry);
+        let main = Self::place_button(
+            cx,
+            2000 + i,
+            &d.name,
+            d.icon.name(),
+            active,
+            Msg::OpenDevice(i),
+            Some(entry),
+        );
+        let main = crate::place_drop::landing_border(main, menu_open);
         let main = match d.space {
             Some(space) => crate::usage_bar::with_usage(main, &format!("device-{i}-usage"), space),
             None => main,
@@ -152,34 +155,15 @@ impl FileManager {
             None => with_tooltip(cx, &format!("place-{}", 2000 + i), main, d.name.clone()),
         };
         let mut line = vec![fill(main)];
-        if d.mount.is_some() {
+        if let Some(command) = DeviceCommand::main(d) {
+            let (key, icon) = command.button();
             line.push(Self::icon_button(
                 cx,
-                &format!("unmount-{i}"),
-                "close",
-                tr("Unmount"),
+                &format!("{key}-{i}"),
+                icon,
+                tr(command.label()),
                 true,
-                Msg::UnmountDevice(i),
-            ));
-        }
-        if d.mount.is_none() && d.crypto_backing.is_some() {
-            line.push(Self::icon_button(
-                cx,
-                &format!("lock-{i}"),
-                "lock",
-                tr("Lock"),
-                true,
-                Msg::UnmountDevice(i),
-            ));
-        }
-        if d.can_eject {
-            line.push(Self::icon_button(
-                cx,
-                &format!("eject-{i}"),
-                "eject",
-                tr("Eject"),
-                true,
-                Msg::EjectDevice(i),
+                command.message(i),
             ));
         }
         row(cx, &format!("device-{i}"), Space::Xs, line)
@@ -202,6 +186,12 @@ impl FileManager {
         let mut items: Vec<Element<Msg>> = vec![self.sidebar_modes(cx)];
         let root = fs_root();
         for (i, p) in self.places.iter().enumerate() {
+            let entry = if p.icon == TRASH_ICON {
+                SideEntry::Trash(p.path.clone())
+            } else {
+                SideEntry::Place(p.path.clone())
+            };
+            let menu_open = self.side_menu_open(&entry);
             let place = Self::place_button(
                 cx,
                 i,
@@ -213,8 +203,9 @@ impl FileManager {
                 },
                 &p.path == current && collection.is_none(),
                 Msg::Go(p.path.clone()),
-                (p.icon == TRASH_ICON).then_some(PlaceMenu::Msg(Msg::EmptyTrash)),
+                Some(entry),
             );
+            let place = crate::place_drop::landing_border(place, menu_open);
             let place = match self.root_space {
                 Some(space) if p.path == root => crate::usage_bar::with_usage(place, "root-usage", space),
                 _ => place,
@@ -263,6 +254,8 @@ impl FileManager {
             }
             for (i, b) in self.bookmarks.entries.iter().enumerate() {
                 let path = PathBuf::from(&b.path);
+                let entry = SideEntry::Bookmark(path.clone());
+                let menu_open = self.side_menu_open(&entry);
                 let bookmark = Self::place_button(
                     cx,
                     crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i,
@@ -270,9 +263,8 @@ impl FileManager {
                     "folder",
                     &path == current,
                     Msg::Go(path.clone()),
-                    Some(PlaceMenu::Bookmark(path.clone())),
+                    Some(entry),
                 );
-                let menu_open = self.menu.as_ref().is_some_and(|m| m.bookmark.as_ref() == Some(&path));
                 let bookmark = crate::place_drop::landing_border(bookmark, menu_open);
                 let bookmark = self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path));
                 items.push(place_tip(
@@ -285,6 +277,8 @@ impl FileManager {
         }
         items.push(muted("servers-title", tr("Servers")));
         for (i, server) in self.servers.entries.iter().enumerate() {
+            let side = SideEntry::Server(server.uri.clone());
+            let menu_open = self.side_menu_open(&side);
             let entry = Self::place_button(
                 cx,
                 1500 + i,
@@ -292,8 +286,9 @@ impl FileManager {
                 crate::servers::scheme_icon(&server.uri),
                 false,
                 Msg::RemoteOpen(server.uri.clone()),
-                Some(PlaceMenu::Msg(Msg::EditServer(server.uri.clone()))),
+                Some(side),
             );
+            let entry = crate::place_drop::landing_border(entry, menu_open);
             items.push(with_tooltip(
                 cx,
                 &format!("place-{}", 1500 + i),

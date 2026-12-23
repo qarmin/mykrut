@@ -170,7 +170,6 @@ fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
     h.click("place-2000").unwrap();
     h.settle();
     assert_eq!(h.app().tab().current, dir);
-    h.rect("unmount-0").unwrap();
     h.rect("eject-0").unwrap();
     h.rect("device-0-usage").unwrap();
     h.save_png(std::path::Path::new("../tmp/devices.png")).unwrap();
