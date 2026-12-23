@@ -147,6 +147,9 @@ pub struct FileManager {
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
     pub devices_watched: bool,
+    pub show_service: Option<crate::show_service::ShowService>,
+    /// The bus started this window for a request that is on its way: it is answered here.
+    pub awaits_request: bool,
     /// The trash holds something: the sidebar shows the full trash icon.
     pub trash_full: bool,
     pub window_seen: crate::window_size::Seen,

@@ -55,7 +55,9 @@ rustup target add x86_64-unknown-linux-gnu
 just binaries   # output: binaries/linux_mykrut
 ```
 
-To get mykrut into the application menu with its icon, install the binary (`cargo install --path app`) and run `just install-desktop` (desktop entry and icon under `~/.local/share`).
+`mykrut [PATH...]` opens folders in tabs and selects files in their folder (`file://` URIs work too); `--select` selects folders as well and `--properties` shows the properties of the paths.
+
+To get mykrut into the application menu with its icon, install the binary (`cargo install --path app`) and run `just install-desktop` (desktop entry and icon under `~/.local/share`). `just install-show-in-folder` makes it answer "Show in folder" of browsers and other programs even when it is not running.
 
 ## License
 

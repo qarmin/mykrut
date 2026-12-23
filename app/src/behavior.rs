@@ -23,6 +23,8 @@ pub struct Behavior {
     pub grid_caption: crate::grid_caption::GridCaption,
     pub date_format: crate::date_format::DateFormat,
     pub restore_tabs: bool,
+    /// Answers "Show in folder" of other programs.
+    pub answer_show: bool,
 }
 
 /// What a letter typed in a folder does: jump to a matching name (Nemo, cosmic-files) or start a search (Nautilus).
@@ -63,6 +65,7 @@ impl Behavior {
             grid_caption: crate::grid_caption::GridCaption::from_index(settings.grid_caption),
             date_format: crate::date_format::DateFormat::from_index(settings.date_format),
             restore_tabs: settings.restore_tabs,
+            answer_show: settings.answer_show,
         }
     }
 }
@@ -119,6 +122,11 @@ impl FileManager {
                 self.persist();
             }
             Msg::SetRestoreTabs(on) => self.set_restore_tabs(on),
+            Msg::SetAnswerShow(on) => {
+                self.behavior.answer_show = on;
+                self.persist();
+                self.start_show_service();
+            }
             Msg::RestoreSession => return self.restore_session(),
             Msg::SetSingleClick(on) => {
                 self.behavior.single_click = on;

@@ -140,6 +140,13 @@ install-desktop:
     install -Dm644 data/mykrut.desktop ~/.local/share/applications/mykrut.desktop
     install -Dm644 app/assets/icons/color/mykrut.svg ~/.local/share/icons/hicolor/scalable/apps/mykrut.svg
 
+# Makes mykrut the one the session bus starts for "Show in folder" of other programs, for the current user, before the file manager of the desktop.
+# Undo: rm ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service
+[group('release')]
+install-show-in-folder:
+    mkdir -p ~/.local/share/dbus-1/services
+    sed "s|@BIN@|$(command -v mykrut)|" data/org.freedesktop.FileManager1.service > ~/.local/share/dbus-1/services/org.freedesktop.FileManager1.service
+
 ## dependencies / install
 
 [group('setup')]

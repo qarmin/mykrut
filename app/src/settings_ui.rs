@@ -358,6 +358,13 @@ impl FileManager {
                 self.behavior.restore_tabs,
             )
             .on_toggle(Msg::SetRestoreTabs),
+            checkbox(
+                cx,
+                "set-answer-show",
+                tr("Answer \"Show in folder\" of other programs"),
+                self.behavior.answer_show,
+            )
+            .on_toggle(Msg::SetAnswerShow),
             section_title("set-scripts-title", tr("Executable text files")),
             scripts,
             section_title("set-typing-title", tr("Typing in a folder")),

@@ -2,6 +2,7 @@
 //! executables. Every entry point refuses in mock mode.
 
 use std::{
+    ffi::OsStr,
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -106,19 +107,37 @@ pub fn open_as_root(dir: &Path) {
 
 #[cfg(test)]
 thread_local! {
-    /// Folders `open_window` would have opened: tests never start a process.
+    /// What `open_window` and `open_window_for` would have opened: tests never start a process.
     pub static OPENED_WINDOWS: std::cell::RefCell<Vec<PathBuf>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Opens `dir` in a new window, a separate process of this program (shared state goes through the settings files and
 /// the system clipboard). False when it could not start or in mock mode.
 pub fn open_window(dir: &Path) -> bool {
+    new_window(&[dir.as_os_str()])
+}
+
+/// Opens a new window that shows `request`.
+pub fn open_window_for(request: &crate::show_request::ShowRequest) -> bool {
+    // an address of another program must not be read as an option
+    let targets = request.targets.iter().filter(|t| !t.starts_with('-'));
+    let args: Vec<&OsStr> = request
+        .kind
+        .option()
+        .into_iter()
+        .chain(targets.map(String::as_str))
+        .map(OsStr::new)
+        .collect();
+    new_window(&args)
+}
+
+fn new_window(args: &[&OsStr]) -> bool {
     if refuse_in_mock("opening a new window") {
         return false;
     }
     #[cfg(test)]
     {
-        OPENED_WINDOWS.with(|opened| opened.borrow_mut().push(dir.to_path_buf()));
+        OPENED_WINDOWS.with(|opened| opened.borrow_mut().extend(args.iter().map(PathBuf::from)));
         true
     }
     #[cfg(not(test))]
@@ -128,14 +147,14 @@ pub fn open_window(dir: &Path) -> bool {
             return false;
         };
         match Command::new(sanitize_exe(exe))
-            .arg(dir)
+            .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .spawn()
         {
             Ok(_) => {
-                info!(dir = %dir.display(), "new window started");
+                info!(?args, "new window started");
                 true
             }
             Err(e) => {

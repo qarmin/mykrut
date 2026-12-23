@@ -44,6 +44,13 @@ pub enum Msg {
     },
     /// Folders in the list view get an expander.
     SetExpandable(bool),
+    SetAnswerShow(bool),
+    /// Show what the command line named.
+    Show(crate::show_request::ShowRequest),
+    /// Another program asked over D-Bus to show something.
+    ShowAsked(crate::show_request::ShowRequest),
+    /// The window is up: answer the requests of other programs, if the setting says so.
+    StartShowService,
     ListedChunk {
         tab: u64,
         token: u64,

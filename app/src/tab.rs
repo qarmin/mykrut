@@ -100,7 +100,7 @@ pub struct Tab {
     /// How this folder is ordered: its own choice, else the default.
     pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
-    pub locate: Option<PathBuf>,
+    pub locate: Vec<PathBuf>,
     /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
     pub visible: std::ops::Range<usize>,
     pub loading: bool,
@@ -152,7 +152,7 @@ impl Tab {
             reveal: 0,
             edge_scroll: None,
             sort: Sort::default(),
-            locate: None,
+            locate: Vec::new(),
             visible: 0..0,
             loading: false,
             partial: false,
@@ -242,7 +242,9 @@ impl Tab {
             .strip_prefix(&path)
             .ok()
             .and_then(|inside| inside.components().next())
-            .map(|first| path.join(first));
+            .map(|first| path.join(first))
+            .into_iter()
+            .collect();
         if record_history && path != self.current {
             self.back.push(std::mem::replace(&mut self.current, path));
             self.forward.clear();

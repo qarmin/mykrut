@@ -66,7 +66,7 @@ impl FileManager {
             &[],
         ));
         self.record(op);
-        self.tab_mut().locate = Some(folder);
+        self.tab_mut().locate = vec![folder];
         self.reload_all()
     }
 }

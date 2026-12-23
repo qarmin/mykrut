@@ -96,7 +96,7 @@ impl FileManager {
         };
         self.dialog = None;
         let task = self.tab_mut().navigate(folder, true);
-        self.tab_mut().locate = Some(first);
+        self.tab_mut().locate = vec![first];
         task
     }
 }

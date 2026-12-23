@@ -61,6 +61,9 @@ pub struct PersistedSettings {
     pub folders_first: bool,
     #[serde(default)]
     pub expandable_folders: bool,
+    /// Answer "Show in folder" of other programs over D-Bus (`org.freedesktop.FileManager1`).
+    #[serde(default = "default_true")]
+    pub answer_show: bool,
     /// What opening an executable text file does, `ScriptAction` index: 0=ask, 1=run, 2=open as text.
     #[serde(default)]
     pub executable_scripts: u8,
@@ -211,6 +214,7 @@ impl Default for PersistedSettings {
             single_click: false,
             folders_first: true,
             expandable_folders: false,
+            answer_show: true,
             executable_scripts: 0,
             typing: 0,
             grid_caption: 0,

@@ -18,6 +18,7 @@ Only open work. Remove an item when it is done. The previous Slint implementatio
 - Sidebar folder tree (side_tree.rs): the drop targets over the rows follow the scroll of the last frame (a wheel turned during a drag lags one frame); an unlisted folder always shows an expander until it is opened; the listing of an expanded folder is refreshed only when the active folder is that folder and reloads.
 - Starred files (starred.rs): stars do not follow renames or moves made outside mykrut (a starred path that disappeared is just not listed).
 - Application icon and desktop entry (`app/assets/icons/color/mykrut.svg`, `data/mykrut.desktop`, `just install-desktop`, window icon through `WindowOptions::icon`, app id `mykrut`): not tried on a real desktop (X11 taskbar icon, a Wayland compositor matching the window to the desktop entry).
+- "Show in folder" (show_service.rs) is tested on a private dbus-daemon only; not tried with a real browser, nor `just install-show-in-folder` with a real session bus.
 - Set as wallpaper (wallpaper.rs): only the commands and the COSMIC entry text are tested (no desktop here); not tried on a real GNOME, Cinnamon, MATE, XFCE, KDE or COSMIC session (COSMIC: `~/.config/cosmic/com.system76.CosmicBackground/v1/all` gets its `source` line replaced, `same-on-all` set to true; check that cosmic-bg picks it up live).
 - Sort by Size keeps folders in name order; Nautilus orders them by their item count (dir_counts.rs has the counts, but they arrive after the listing, so the order would shift while counting).
 

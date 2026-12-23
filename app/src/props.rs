@@ -290,7 +290,7 @@ impl FileManager {
                     return Task::none();
                 };
                 let task = self.tab_mut().navigate(folder, true);
-                self.tab_mut().locate = Some(path);
+                self.tab_mut().locate = vec![path];
                 return task;
             }
             Msg::PropsRename => {

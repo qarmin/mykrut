@@ -40,14 +40,23 @@ impl Tab {
         }
     }
 
-    /// Selects the row of the path a navigation asked to locate, if the listing has it.
+    /// Selects the rows of the paths a navigation asked to locate that the listing has, and scrolls to the first.
     pub fn select_located(&mut self) {
-        let Some(path) = self.locate.take() else {
+        let wanted = std::mem::take(&mut self.locate);
+        if wanted.is_empty() {
             return;
-        };
-        let row = self.entries().position(|e| e.path == path);
-        if let Some(row) = row {
-            self.select_row_keyboard(row, false);
+        }
+        let found: Vec<(usize, PathBuf, Picked)> = self
+            .entries()
+            .enumerate()
+            .filter(|(_, e)| wanted.contains(&e.path))
+            .map(|(row, e)| (row, e.path.clone(), Picked::of(e)))
+            .collect();
+        if let Some((first, ..)) = found.first() {
+            self.select_row_keyboard(*first, false);
+        }
+        for (_, path, picked) in found {
+            self.selected.insert(path, picked);
         }
     }
 

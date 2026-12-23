@@ -16,6 +16,7 @@ use crate::{
     icons, mock_chaos,
     model::{FileManager, Msg},
     screens,
+    show_request::{PROPERTIES_OPTION, SELECT_OPTION, ShowKind, ShowRequest},
 };
 
 /// What desktop notifications name as their sender.
@@ -23,8 +24,11 @@ const NOTIFICATION_NAME: &str = "mykrut";
 /// Matches the name of `data/mykrut.desktop`, which Wayland desktops take the window icon from.
 const APP_ID: &str = "mykrut";
 
-pub const USAGE: &str = "usage: mykrut [DIR] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
-  DIR           folder to open (default: home)
+pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+  PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) work too
+  --select      select the paths in their folders instead of opening the folders among them
+  --properties  the same, and show their properties
+  --dbus-service   started by the session bus as org.freedesktop.FileManager1: the first request is shown in this window
   --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
   --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
   --control SOCKET   the same protocol on a Unix socket, driving the window
@@ -61,9 +65,13 @@ pub enum AppError {
 
 pub type Result<T> = std::result::Result<T, AppError>;
 
-fn start_directory(path: Option<PathBuf>) -> PathBuf {
-    path.filter(|p| p.is_dir())
-        .and_then(|p| p.canonicalize().ok())
+/// The first folder asked for, so the window starts there, else the home folder.
+fn start_directory(request: &ShowRequest) -> PathBuf {
+    request
+        .places()
+        .into_iter()
+        .next()
+        .map(|place| place.folder)
         .or_else(dirs::home_dir)
         .unwrap_or_else(|| PathBuf::from("/"))
 }
@@ -73,6 +81,9 @@ struct Options {
     choose: Option<ChooseMode>,
     save_name: Option<String>,
     filter: Option<String>,
+    show: ShowRequest,
+    /// Started by the session bus, for a request that follows.
+    service: bool,
 }
 
 fn value<T: std::str::FromStr>(name: &'static str, args: &mut impl Iterator<Item = String>) -> Result<T> {
@@ -108,7 +119,11 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
         .size(width, height)
         .listen(&inbox)
         .assets(icons::assets(shared));
-    harness.send(Msg::Refresh);
+    harness.send(if options.show.is_empty() {
+        Msg::Refresh
+    } else {
+        Msg::Show(options.show.clone())
+    });
     harness.settle();
     if let Some(id) = &options.screen {
         let screen = screens::find(id).ok_or_else(|| AppError::UnknownScreen {
@@ -123,12 +138,13 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
 #[expect(clippy::print_stdout, reason = "a command line tool prints its result")]
 pub fn run() -> Result<()> {
     let mut common = Common::default();
-    let mut dir = None;
     let mut options = Options {
         screen: None,
         choose: None,
         save_name: None,
         filter: None,
+        show: ShowRequest::default(),
+        service: false,
     };
     let (mut latency, mut fail_rate) = (0_u64, 0.0_f64);
     let mut args = std::env::args().skip(1);
@@ -151,6 +167,18 @@ pub fn run() -> Result<()> {
                 options.filter = Some(value("--choose-filter", &mut args)?);
                 continue;
             }
+            SELECT_OPTION => {
+                options.show.kind = ShowKind::Select;
+                continue;
+            }
+            PROPERTIES_OPTION => {
+                options.show.kind = ShowKind::Properties;
+                continue;
+            }
+            "--dbus-service" => {
+                options.service = true;
+                continue;
+            }
             "--latency" => {
                 latency = value("--latency", &mut args)?;
                 continue;
@@ -166,7 +194,7 @@ pub fn run() -> Result<()> {
                 return Err(AppError::UnknownOption { arg });
             }
         } else {
-            dir = Some(PathBuf::from(arg));
+            options.show.targets.push(arg);
         }
     }
     if common.help {
@@ -174,12 +202,13 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
     mock_chaos::configure(latency, fail_rate);
-    let named_folder = dir.is_some();
-    let dir = start_directory(dir);
+    let dir = start_directory(&options.show);
     match common.mode()? {
         Mode::Window { control, debug_overlay } => {
             let mut app = FileManager::new(dir);
             app.chooser = chooser(&options)?;
+            app.awaits_request = options.service;
+            let show = options.show;
             let chosen = app.chooser.as_ref().map(|c| c.chosen.clone());
             let saving = options.choose == Some(ChooseMode::Save);
             let title = match (crate::mock::is_mock(), app.is_root) {
@@ -206,11 +235,12 @@ pub fn run() -> Result<()> {
                 harness = harness.size(window.0, window.1).assets(icons::assets(shared));
                 harness.runtime_mut().listen(&inbox);
                 harness.runtime_mut().send(Msg::ApplyTheme);
-                harness.runtime_mut().send(if named_folder {
-                    Msg::Refresh
-                } else {
+                harness.runtime_mut().send(if show.is_empty() {
                     Msg::RestoreSession
+                } else {
+                    Msg::Show(show)
                 });
+                harness.runtime_mut().send(Msg::StartShowService);
                 harness.runtime_mut().send(Msg::DevicesTick);
                 harness.runtime_mut().send(Msg::WindowSizeTick);
                 if saving {

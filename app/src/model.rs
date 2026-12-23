@@ -98,7 +98,7 @@ impl FileManager {
                     return Task::none();
                 };
                 let task = self.tab_mut().navigate(folder, true);
-                self.tab_mut().locate = Some(path);
+                self.tab_mut().locate = vec![path];
                 return task;
             }
             Msg::Back => return self.tab_mut().go_back(),
@@ -162,6 +162,9 @@ impl FileManager {
                 self.open_menu(x, y, row);
                 return self.probe_clipboard();
             }
+            Msg::Show(request) => return self.show(&request),
+            Msg::ShowAsked(request) => return self.answer_show(&request),
+            Msg::StartShowService => self.start_show_service(),
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
             Msg::SideMenu(x, y, entry) => self.open_side_menu((x, y), entry),
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
@@ -336,6 +339,7 @@ impl FileManager {
             | Msg::SetFoldersFirst(_)
             | Msg::SetTyping(_)
             | Msg::SetExpandable(_)
+            | Msg::SetAnswerShow(_)
             | Msg::SetGridCaption(_)
             | Msg::GridCaptionMenu(_)
             | Msg::SetDateFormat(_)
