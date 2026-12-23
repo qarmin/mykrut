@@ -26,7 +26,7 @@ const ROW_HEIGHT: f32 = 28.0;
 const LIST_HEIGHT: f32 = 280.0;
 const ICON_SIZE: u32 = 18;
 pub(crate) const NEW_NAME_KEY: &str = "pick-new-name";
-const BOOKMARK_ICON: &str = "folder";
+const FOLDER_ICON: &str = "folder";
 const DEVICE_ICON: &str = "disk-removable";
 
 /// A shortcut of the places column.
@@ -52,7 +52,7 @@ impl FileManager {
         let bookmarks = self.bookmarks.entries.iter().map(|b| Target {
             name: &b.name,
             path: PathBuf::from(&b.path),
-            icon: BOOKMARK_ICON,
+            icon: FOLDER_ICON,
         });
         let devices = self.devices.iter().filter_map(|d| {
             d.mount.as_ref().map(|mount| Target {
@@ -96,7 +96,7 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .child(self.pick_places(cx, &pick.dir))
-            .child(Self::pick_list(cx, pick));
+            .child(self.pick_list(cx, pick));
         let blocked = pick.blocked();
         let note = match (&pick.error, blocked) {
             (Some(error), _) => error.clone(),
@@ -179,8 +179,13 @@ impl FileManager {
             } else {
                 pick.ghost()
             };
-            pick.with_icon(icons::themed(format!("{key}-icon"), target.icon, ICON_SIZE))
-                .on_press(Msg::Pick(PickMsg::Go(target.path)))
+            pick.with_icon(icons::folder(
+                format!("{key}-icon"),
+                target.icon,
+                self.folder_colors.get(&target.path),
+                ICON_SIZE,
+            ))
+            .on_press(Msg::Pick(PickMsg::Go(target.path)))
         });
         Element::container("pick-places")
             .layout(LayoutStyle {
@@ -197,7 +202,7 @@ impl FileManager {
             .with_children(buttons)
     }
 
-    fn pick_list(cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {
+    fn pick_list(&self, cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {
         let reveal_y = pick
             .chosen
             .map_or(0.0, |i| f64::from(ROW_HEIGHT) * i as f64 - f64::from(LIST_HEIGHT) / 2.0);
@@ -230,7 +235,12 @@ impl FileManager {
                         fill: Some(Token::new(fill)),
                         ..Style::default()
                     })
-                    .child(icons::themed(format!("pick-row-icon-{i}"), "folder", ICON_SIZE))
+                    .child(icons::folder(
+                        format!("pick-row-icon-{i}"),
+                        FOLDER_ICON,
+                        self.folder_colors.get(&pick.dir.join(name)),
+                        ICON_SIZE,
+                    ))
                     .child(Element::text(format!("pick-label-{i}"), name.clone()))
                     .on_pointer_down(move |p| {
                         Msg::Pick(if p.clicks >= 2 {

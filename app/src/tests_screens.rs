@@ -109,6 +109,21 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
     assert!(Path::new("/").exists());
 }
 
+/// A hovered menu entry with a submenu opens it, and the submenu is drawn beside the entry it belongs to: the sweep
+/// takes that for the entry painting outside its place.
+fn opened_submenu(problem: &str) -> bool {
+    problem.split_once(' ').is_some_and(|(key, fault)| {
+        key.strip_prefix("context-menu-item-").is_some_and(|index| {
+            fault.contains("paints_outside")
+                && (fault.contains(&format!("\"by\":\"context-menu-menu-{index}\""))
+                    || fault.contains(&format!("\"by\":\"{key}-")))
+                && !["label", "icon", "shortcut"]
+                    .iter()
+                    .any(|own| fault.contains(&format!("\"by\":\"{key}-{own}\"")))
+        })
+    })
+}
+
 #[test]
 fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
     let (root, home) = sandbox("poses");
@@ -158,7 +173,8 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
                 ..PoseSweep::default()
             })
             .unwrap();
-        assert!(report.problems().is_empty(), "{id}: {:#?}", report.problems());
+        let problems: Vec<String> = report.problems().into_iter().filter(|p| !opened_submenu(p)).collect();
+        assert!(problems.is_empty(), "{id}: {problems:#?}");
     }
     set_jail(None);
     let _ = std::fs::remove_dir_all(&root);

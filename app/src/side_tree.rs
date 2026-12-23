@@ -365,8 +365,8 @@ impl FileManager {
             .reveal_selected(tree.reveal)
             .build_icons(
                 |index, _| {
-                    let name = tree.path_of(index).map_or(FOLDER_ICON, |path| self.place_icon(path));
-                    let icon = crate::icons::themed(format!("{TREE_KEY}-icon-{index}"), name, TREE_ICON);
+                    let folder = tree.path_of(index).unwrap_or(Path::new(""));
+                    let icon = self.folder_icon(format!("{TREE_KEY}-icon-{index}"), folder, TREE_ICON);
                     // the tree puts no gap between the icon and the label
                     Some(
                         Element::container(format!("{TREE_KEY}-iconbox-{index}"))

@@ -121,6 +121,7 @@ pub struct FileManager {
     pub caption_menu: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
     pub starred: crate::starred::StarredStore,
+    pub folder_colors: crate::folder_color::FolderColors,
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
     pub preview: Option<crate::preview::Preview>,

@@ -49,6 +49,7 @@ impl FileManager {
         let can_paste_links = self.can_paste_links();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
+        let color = self.menu_color();
         let ctx = match (&menu.folder, &menu.side) {
             (folder, side) if folder.is_some() || side.is_some() => ItemContext {
                 can_paste,
@@ -59,6 +60,7 @@ impl FileManager {
                 sort: self.tab().sort,
                 columns: self.columns,
                 starred: folder.as_ref().is_some_and(|folder| self.starred.contains(folder)),
+                color,
             },
             _ => ItemContext {
                 can_paste,
@@ -69,6 +71,7 @@ impl FileManager {
                 sort: self.tab().sort,
                 columns: self.columns,
                 starred: self.selection_starred(),
+                color,
             },
         };
         let items: Vec<MenuItem> = menu.actions.iter().map(|a| a.entry(&ctx, menu)).collect();
@@ -178,6 +181,7 @@ impl FileManager {
             Action::Paste if row.is_some() => self.clipboard.is_some(),
             Action::PasteInto => self.clipboard.is_some() && single_folder,
             Action::NewTab | Action::NewWindow if row.is_some() => all_folders,
+            Action::Group(Group::FolderColor) => all_folders,
             Action::OpenInTerminal => single_folder,
             _ => true,
         });
@@ -359,6 +363,7 @@ impl FileManager {
             }
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::Star => self.apply(Msg::Star(!self.selection_starred())),
+            Action::Paint(color) => self.apply(Msg::PaintFolders(color)),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
             Action::NewWindow => self.apply(Msg::OpenInNewWindow),
             Action::Extract => self.apply(Msg::Extract),
@@ -420,6 +425,7 @@ mod tests {
             sort: Sort::default(),
             columns: [false; crate::columns::COUNT],
             starred: false,
+            color: None,
         };
         let menu = MenuState {
             at: (0.0, 0.0),

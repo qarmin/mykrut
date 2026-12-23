@@ -397,6 +397,8 @@ pub enum Msg {
     ShowStarred,
     /// Stars (`true`) or unstars the selected items.
     Star(bool),
+    /// Gives the selected folders a color, or their default look back.
+    PaintFolders(Option<crate::folder_color::FolderColor>),
     /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),

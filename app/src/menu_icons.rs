@@ -9,11 +9,14 @@ use zelazo::{
 
 use crate::{
     drop_op::DropPick,
+    folder_color::FolderColor,
     menu_bar_ui::Command,
     menu_entries::{Action, Group},
     side_menu::ServerCommand,
     tab_menu::TabCommand,
 };
+
+const FOLDER: &str = "folder";
 
 /// The side the menus of zelazo draw an icon at.
 const ICON_PX: u32 = 16;
@@ -49,6 +52,14 @@ fn tint(node: &mut Node, ink: &'static str) {
     }
     for child in &mut node.children {
         tint(child, ink);
+    }
+}
+
+/// A colored folder, not tinted like the other icons: it shows the color the entry gives.
+pub fn folder_sample(color: Option<FolderColor>) -> String {
+    match color {
+        Some(color) => crate::icons::painted_source(FOLDER, color, ICON_PX),
+        None => crate::icons::colored_source(FOLDER, ICON_PX),
     }
 }
 
@@ -95,6 +106,7 @@ impl Action {
             Self::CopyPath
             | Self::InvertSelection
             | Self::SortBy(_)
+            | Self::Paint(_)
             | Self::ToggleColumn(_)
             | Self::DefaultColumns
             | Self::NewFromTemplate(_)
@@ -112,7 +124,7 @@ impl Group {
             Self::SortBy => "sort",
             Self::NewDocument => "file-new",
             Self::Scripts => "executable",
-            Self::ScriptFolder(_) => "folder",
+            Self::FolderColor | Self::ScriptFolder(_) => FOLDER,
         }
     }
 }

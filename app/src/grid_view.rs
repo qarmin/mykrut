@@ -242,7 +242,7 @@ impl FileManager {
             return Element::container(format!("{pre}cell-empty-{index}"));
         };
         let selected = tab.selected.contains(&entry.path);
-        let starred = self.starred.contains(&entry.path);
+        let marks = self.marks(&entry.path);
         let cut = self.clipboard.is_cut(&entry.path);
         let cols = self.grid_columns(cx, ti);
         let slot = Self::slot_for(cx, ti, cols, cells);
@@ -262,14 +262,9 @@ impl FileManager {
             self.thumbs.ready(&entry.path)
         };
         let art: Element<Msg> = match thumb {
-            Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, starred),
-            None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, starred),
-            None => icons::for_entry(
-                format!("{pre}cell-{index}-icon"),
-                entry,
-                (size * 3 / 4).max(16),
-                starred,
-            ),
+            Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, marks.starred),
+            None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, marks),
+            None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 3 / 4).max(16), marks),
         };
         let frame = Element::container(format!("{pre}cell-{index}-art")).layout(LayoutStyle {
             size: Size {

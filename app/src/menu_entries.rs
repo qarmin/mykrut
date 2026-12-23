@@ -3,6 +3,7 @@
 use zelazo::widgets::MenuItem;
 
 use crate::{
+    folder_color::FolderColor,
     i18n::{tr, trf},
     listing::{Sort, SortKey},
     menu_icons::with_icon,
@@ -22,6 +23,8 @@ pub(crate) struct ItemContext {
     pub columns: [bool; crate::columns::COUNT],
     /// Every selected item is starred.
     pub starred: bool,
+    /// The color all the folders of the menu share, `None` when they differ.
+    pub color: Option<Option<FolderColor>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +49,8 @@ pub enum Action {
     FolderProperties,
     AddBookmark,
     Star,
+    /// Gives the folders this color, or their default look back.
+    Paint(Option<FolderColor>),
     NewTab,
     NewWindow,
     BulkRename,
@@ -110,6 +115,8 @@ pub enum Group {
     SortBy,
     /// One entry per template of the templates folder (Nautilus "New Document").
     NewDocument,
+    /// The colors a folder can get (Nemo on Linux Mint).
+    FolderColor,
     Scripts,
     /// A subfolder of the scripts folder: the folder at this index of `MenuState::scripts.folders`.
     ScriptFolder(u8),
@@ -123,6 +130,11 @@ impl Group {
                 .chain([Action::OtherApplication])
                 .collect(),
             Self::SortBy => SortKey::MENU.map(Action::SortBy).to_vec(),
+            Self::FolderColor => [None]
+                .into_iter()
+                .chain(FolderColor::ALL.map(Some))
+                .map(Action::Paint)
+                .collect(),
             Self::NewDocument => (0..menu.templates.len())
                 .map(|i| Action::NewFromTemplate(i as u8))
                 .collect(),
@@ -150,6 +162,7 @@ impl Group {
             Self::OpenWith => tr("Open with").to_owned(),
             Self::SortBy => tr("Sort by").to_owned(),
             Self::NewDocument => tr("New document").to_owned(),
+            Self::FolderColor => tr("Folder color").to_owned(),
             Self::Scripts => tr("Scripts").to_owned(),
             Self::ScriptFolder(index) => menu
                 .scripts
@@ -182,6 +195,7 @@ impl Action {
             sort,
             columns,
             starred,
+            color,
         } = *ctx;
         match self {
             Self::Open => MenuItem::new(default_app.map_or_else(
@@ -213,6 +227,15 @@ impl Action {
             Self::FolderProperties => MenuItem::new(tr("Properties")).divided(),
             Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
             Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
+            Self::Paint(paint) => {
+                let label = tr(paint.map_or("Default color", FolderColor::label));
+                let item = MenuItem::new(if color == Some(paint) {
+                    trf("{color} (current)", &[("color", label)])
+                } else {
+                    label.to_owned()
+                });
+                item.icon(crate::menu_icons::folder_sample(paint))
+            }
             Self::NewTab => MenuItem::new(if folders > 1 {
                 tr("Open in new tabs")
             } else {
@@ -287,7 +310,7 @@ impl Action {
                 let item = MenuItem::new(group.label(menu)).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),
-                    Group::NewDocument | Group::OpenWith | Group::ScriptFolder(_) => item,
+                    Group::NewDocument | Group::OpenWith | Group::FolderColor | Group::ScriptFolder(_) => item,
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
@@ -338,6 +361,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             PasteInto,
             AddBookmark,
             Star,
+            Action::Group(Group::FolderColor),
             NewFolderWith,
             OpenInTerminal,
             Properties,

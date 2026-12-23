@@ -412,10 +412,10 @@ impl FileManager {
     /// The thumbnail of an image, PDF or video when it is ready (like Nautilus and Nemo lists), else the icon.
     fn row_art(&self, pre: &str, index: usize, entry: &FileEntry, zoom: f32) -> Element<Msg> {
         let size = (ICON as f32 * zoom).round() as u32;
-        let starred = self.starred.contains(&entry.path);
+        let marks = self.marks(&entry.path);
         match self.thumbs.ready(&entry.path) {
-            Some(ready) => thumb_art::squared(&format!("{pre}row-{index}"), ready, size, starred),
-            None => icons::for_entry(format!("{pre}row-{index}-icon"), entry, size, starred),
+            Some(ready) => thumb_art::squared(&format!("{pre}row-{index}"), ready, size, marks.starred),
+            None => icons::for_entry(format!("{pre}row-{index}-icon"), entry, size, marks),
         }
     }
 

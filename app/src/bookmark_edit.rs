@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use zelazo::app::Task;
 
 use crate::{
-    menu::Action,
+    menu::{Action, Group},
     model::{Dialog, FileManager, Msg},
 };
 
@@ -22,7 +22,7 @@ impl FileManager {
         if at.is_some_and(|i| i + 1 < entries.len()) {
             actions.push(Action::MoveBookmarkDown);
         }
-        actions.push(Action::RemoveBookmark);
+        actions.extend([Action::Group(Group::FolderColor), Action::RemoveBookmark]);
         actions
     }
 

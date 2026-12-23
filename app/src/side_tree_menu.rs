@@ -10,7 +10,7 @@ use zelazo::{
 
 use crate::{
     i18n::tr,
-    menu::Action,
+    menu::{Action, Group},
     model::{FileManager, MenuState, Msg},
     side_tree::{TREE_KEY, TreeMsg},
 };
@@ -19,7 +19,7 @@ const BOX_KEY: &str = "side-tree-box";
 const DROP_KEY: &str = "side-tree-drop";
 
 /// The entries of a tree row's menu; they act on the row's folder, not on the selection in the files pane.
-const FOLDER_ACTIONS: [Action; 9] = [
+const FOLDER_ACTIONS: [Action; 10] = [
     Action::Open,
     Action::NewTab,
     Action::NewWindow,
@@ -27,6 +27,7 @@ const FOLDER_ACTIONS: [Action; 9] = [
     Action::OpenInTerminal,
     Action::AddBookmark,
     Action::Star,
+    Action::Group(Group::FolderColor),
     Action::CopyPath,
     Action::Properties,
 ];
@@ -174,6 +175,7 @@ impl FileManager {
                 let star = !self.starred.contains(&path);
                 return self.star_paths(&[path], star);
             }
+            Action::Paint(color) => return self.paint_folders(&[path], color),
             Action::CopyPath => return Task::copy_to_clipboard(path.display().to_string()),
             Action::Properties => self.show_properties_of(&path),
             _ => {}

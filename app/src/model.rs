@@ -403,6 +403,7 @@ impl FileManager {
             Msg::Tree(msg) => return self.apply_tree(msg),
             Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::Star(star) => return self.apply_star(star),
+            Msg::PaintFolders(color) => return self.paint_folders(&self.selected_folders(), color),
             Msg::StarPath(path, star) => return self.star_paths(&[path], star),
             Msg::DetailsMedia { path, rows } => self.details_media.probed(&path, rows),
             Msg::Keys(msg) => return self.apply_keys(msg),

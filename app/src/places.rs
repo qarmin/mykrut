@@ -102,17 +102,30 @@ pub const SIDEBAR_KEY: &str = "places";
 /// One click must not flood the desktop with windows.
 const MAX_NEW_WINDOWS: usize = 8;
 
+/// The icon of a sidebar entry; only folders have a color.
+struct PlaceIcon<'a> {
+    name: &'a str,
+    color: Option<crate::folder_color::FolderColor>,
+}
+
+impl<'a> From<&'a str> for PlaceIcon<'a> {
+    fn from(name: &'a str) -> Self {
+        Self { name, color: None }
+    }
+}
+
 impl FileManager {
-    fn place_button(
+    fn place_button<'a>(
         cx: &ViewCx,
         index: usize,
         name: &str,
-        icon: &str,
+        icon: impl Into<PlaceIcon<'a>>,
         active: bool,
         press: Msg,
         context: Option<SideEntry>,
     ) -> Element<Msg> {
         let key = format!("place-{index}");
+        let icon = icon.into();
         let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start).ellipsis();
         b = if active { b.secondary() } else { b.ghost() };
         let middle = match &press {
@@ -120,7 +133,7 @@ impl FileManager {
             _ => None,
         };
         let b = b
-            .with_icon(icons::themed(format!("{key}-icon"), icon, 18))
+            .with_icon(icons::folder(format!("{key}-icon"), icon.name, icon.color, 18))
             .on_press(press);
         let b = match middle {
             Some(msg) => b.on_middle_press(move |_| msg.clone()),
@@ -196,10 +209,13 @@ impl FileManager {
                 cx,
                 i,
                 &p.name,
-                if p.icon == TRASH_ICON && self.trash_full {
-                    TRASH_FULL_ICON
-                } else {
-                    p.icon
+                PlaceIcon {
+                    name: if p.icon == TRASH_ICON && self.trash_full {
+                        TRASH_FULL_ICON
+                    } else {
+                        p.icon
+                    },
+                    color: self.folder_colors.get(&p.path),
                 },
                 &p.path == current && collection.is_none(),
                 Msg::Go(p.path.clone()),
@@ -260,7 +276,10 @@ impl FileManager {
                     cx,
                     crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i,
                     &b.name,
-                    "folder",
+                    PlaceIcon {
+                        name: "folder",
+                        color: self.folder_colors.get(&path),
+                    },
                     &path == current,
                     Msg::Go(path.clone()),
                     Some(entry),

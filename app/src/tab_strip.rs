@@ -163,7 +163,7 @@ impl FileManager {
             })
             .style(style)
             .with_children(marks.into_iter().flatten())
-            .child(icons::themed(format!("{key}-icon"), self.place_icon(&tab.current), 16))
+            .child(self.folder_icon(format!("{key}-icon"), &tab.current, 16))
             .child(title)
             .child(close)
             .on_press(Msg::SelectTab(i))

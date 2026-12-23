@@ -35,6 +35,7 @@ mod drop_op;
 mod expand;
 mod file_actions;
 mod file_manager;
+mod folder_color;
 mod folder_merge;
 mod folder_pick;
 mod folder_pick_view;
@@ -156,6 +157,8 @@ mod tests_clipboard;
 mod tests_empty;
 #[cfg(test)]
 mod tests_expand;
+#[cfg(test)]
+mod tests_folder_color;
 #[cfg(test)]
 mod tests_folder_with;
 #[cfg(test)]

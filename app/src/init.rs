@@ -112,6 +112,7 @@ impl FileManager {
             caption_menu: false,
             bookmarks: crate::bookmarks::load(),
             starred: crate::starred::load(),
+            folder_colors: crate::folder_color::load(),
             servers: crate::servers::load(),
             properties: None,
             preview: None,

@@ -60,6 +60,7 @@ pub(crate) fn harness_with(dir: &std::path::Path, adjust: impl FnOnce(&mut FileM
     // an explorer run on the settings may have bound keys in this thread's shortcuts.toml
     app.keymap = crate::keymap::Keymap::default();
     app.starred = crate::starred::StarredStore::default();
+    app.folder_colors = crate::folder_color::FolderColors::default();
     app.show_details = false;
     // tests reload when they mean to; the watcher tests turn it on
     app.auto_refresh = false;

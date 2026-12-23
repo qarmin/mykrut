@@ -36,6 +36,7 @@ State of the local zelazo checkout (branch `update`) and the local imagia checko
 ### Harness and testing
 
 - **`sweep_poses` with the `Pressed` pose changes the application state**: after a sweep the `breadcrumbs` node disappeared, because pressing a path navigates and is not undone (the documentation says "taking each pose back"). mykrut sweeps only `Hovered` and `Focused`.
+- **`sweep_poses` reports a submenu as a fault of its entry**: hovering an entry of a `nested_menu` with children opens the submenu, whose nodes are inside the entry, so the sweep lists every one of them as `paints_outside`. Minimal example: a `nested_menu` with one `MenuItem::new("a").submenu([MenuItem::new("b")])` and a sweep of `Hovered`. mykrut filters them in `tests_screens.rs` (`opened_submenu`). Status: to report; the sweep could leave out nodes on another layer.
 - **The explorer presses Delete and Backspace on focused nodes**, so an application on real files needs a "jail" (here `cfg(test)` in `Tab::navigate`); `Element::destructive` does not cover shortcuts on the root. This pattern should be described in the explorer documentation.
 - **Timers in the harness**: `Task::timer` and `after` do not fire in `settle()`, `h.advance(ms)` is needed; worth adding to the GUIDE next to the description of `settle`.
 - **`press_down(Selector::Point)` does not set the previous pointer position** (see item 9), so the first `drag_to` has `dx = dy = 0`.

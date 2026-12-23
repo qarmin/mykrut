@@ -231,10 +231,8 @@ impl FileManager {
             .drag_paths
             .first()
             .and_then(|path| tab.entries().find(|e| &e.path == path));
-        let icon = first.map(|entry| {
-            let starred = self.starred.contains(&entry.path);
-            crate::icons::for_entry("drag-ghost-icon", entry, GHOST_ICON, starred)
-        });
+        let icon =
+            first.map(|entry| crate::icons::for_entry("drag-ghost-icon", entry, GHOST_ICON, self.marks(&entry.path)));
         let text = match (self.drag_paths.as_slice(), first) {
             ([_], Some(entry)) => self
                 .drag_op

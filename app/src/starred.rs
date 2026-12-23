@@ -50,20 +50,12 @@ impl StarredStore {
         }
     }
 
-    /// Follows a rename or move of a starred file or of a folder holding starred files.
-    pub fn moved(&mut self, from: &Path, to: &Path) -> bool {
+    /// Follows starred files an operation renamed or moved, themselves or with a folder around them.
+    pub fn follow(&mut self, op: &UndoOp, undone: bool) -> bool {
         let mut changed = false;
         for stored in &mut self.paths {
-            let Ok(inside) = Path::new(stored.as_str()).strip_prefix(from) else {
-                continue;
-            };
-            // Path::join("") would add a trailing slash.
-            let new = if inside.as_os_str().is_empty() {
-                to.to_path_buf()
-            } else {
-                to.join(inside)
-            };
-            if let Some(new) = new.to_str() {
+            let new = op.relocated(Path::new(stored.as_str()), undone);
+            if let Some(new) = new.as_deref().and_then(Path::to_str) {
                 *stored = new.to_owned();
                 changed = true;
             }
@@ -141,32 +133,12 @@ impl FileManager {
 
     /// Keeps the stars of items an operation renamed or moved (`undone`: the operation was reversed).
     pub(crate) fn follow_stars(&mut self, op: &UndoOp, undone: bool) {
-        if self.starred.paths.is_empty() || !follow(&mut self.starred, op, undone) {
+        if !self.starred.follow(op, undone) {
             return;
         }
         if let Err(e) = save(&self.starred) {
             tracing::warn!(error = %e, "could not save the starred files");
         }
-    }
-}
-
-fn follow(store: &mut StarredStore, op: &UndoOp, undone: bool) -> bool {
-    let step = |store: &mut StarredStore, from: &Path, to: &Path| {
-        if undone {
-            store.moved(to, from)
-        } else {
-            store.moved(from, to)
-        }
-    };
-    match op {
-        UndoOp::Rename { from, to } => step(store, from, to),
-        UndoOp::Move { pairs } => pairs
-            .iter()
-            .fold(false, |changed, (from, to)| step(store, from, to) | changed),
-        UndoOp::Batch(ops) => ops
-            .iter()
-            .fold(false, |changed, op| follow(store, op, undone) | changed),
-        UndoOp::Create { .. } | UndoOp::Trash { .. } | UndoOp::Copy { .. } => false,
     }
 }
 
@@ -196,8 +168,36 @@ mod tests {
             ],
             true,
         );
-        assert!(store.moved(Path::new("/x/dir"), Path::new("/y/new")));
-        let moved = store.paths.clone();
-        assert_eq!(moved, ["/y/new/f", "/x/dirt", "/y/new"]);
+        let op = UndoOp::Rename {
+            from: "/x/dir".into(),
+            to: "/y/new".into(),
+        };
+        assert!(store.follow(&op, false));
+        assert_eq!(store.paths, ["/y/new/f", "/x/dirt", "/y/new"]);
+        assert!(store.follow(&op, true));
+        assert_eq!(store.paths, ["/x/dir/f", "/x/dirt", "/x/dir"]);
+    }
+
+    #[test]
+    fn a_renumbering_bulk_rename_moves_each_star_once_and_a_chain_of_steps_all_the_way() {
+        let rename = |from: &str, to: &str| UndoOp::Rename {
+            from: from.into(),
+            to: to.into(),
+        };
+        let mut store = StarredStore::default();
+        store.set(&["/1".into()], true);
+        store.follow(&UndoOp::Batch(vec![rename("/1", "/2"), rename("/2", "/3")]), false);
+        assert_eq!(store.paths, ["/2"]);
+
+        let chain = UndoOp::Batch(vec![
+            UndoOp::Move {
+                pairs: vec![("/2".into(), "/dir/2".into())],
+            },
+            rename("/dir", "/new"),
+        ]);
+        store.follow(&chain, false);
+        assert_eq!(store.paths, ["/new/2"]);
+        store.follow(&chain, true);
+        assert_eq!(store.paths, ["/2"]);
     }
 }

@@ -116,6 +116,36 @@ impl UndoOp {
         }
     }
 
+    /// Where the step took `path`, itself or inside a folder it renamed or moved (`undone`: where undoing it did).
+    pub fn relocated(&self, path: &Path, undone: bool) -> Option<PathBuf> {
+        let step = |from: &Path, to: &Path| {
+            let (from, to) = if undone { (to, from) } else { (from, to) };
+            let inside = path.strip_prefix(from).ok()?;
+            // Path::join("") would add a trailing slash.
+            Some(if inside.as_os_str().is_empty() {
+                to.to_path_buf()
+            } else {
+                to.join(inside)
+            })
+        };
+        match self {
+            Self::Rename { from, to } => step(from, to),
+            Self::Move { pairs } => pairs.iter().find_map(|(from, to)| step(from, to)),
+            // a bulk rename happens at once: in 1 -> 2, 2 -> 3 the first file does not end up as 3
+            Self::Batch(ops) if rename_pairs(ops).is_some() => ops.iter().find_map(|op| op.relocated(path, undone)),
+            Self::Batch(ops) => {
+                let follow =
+                    |at: Option<PathBuf>, op: &Self| op.relocated(at.as_deref().unwrap_or(path), undone).or(at);
+                if undone {
+                    ops.iter().rev().fold(None, follow)
+                } else {
+                    ops.iter().fold(None, follow)
+                }
+            }
+            Self::Create { .. } | Self::Trash { .. } | Self::Copy { .. } => None,
+        }
+    }
+
     pub fn undo(&self) -> Result<(), String> {
         match self {
             Self::Rename { from, to } => rename_path(to, from),
@@ -172,9 +202,15 @@ impl FileManager {
     }
 
     pub(crate) fn record(&mut self, op: UndoOp) {
-        self.follow_stars(&op, false);
+        self.follow_paths(&op, false);
         self.undo_stack.push(op);
         self.redo_stack.clear();
+    }
+
+    /// Keeps what is stored by path (stars, folder colors) with the items the step moved.
+    fn follow_paths(&mut self, op: &UndoOp, undone: bool) {
+        self.follow_stars(op, undone);
+        self.follow_colors(op, undone);
     }
 
     pub(crate) fn apply_undo(&mut self, msg: Msg) -> Task<Msg> {
@@ -224,12 +260,12 @@ impl FileManager {
                         }
                     }
                     None if undone => {
-                        self.follow_stars(&op, true);
+                        self.follow_paths(&op, true);
                         self.status_note = Some(tr("Undone").to_owned());
                         self.redo_stack.push(op);
                     }
                     None => {
-                        self.follow_stars(&op, false);
+                        self.follow_paths(&op, false);
                         self.status_note = Some(tr("Redone").to_owned());
                         self.undo_stack.push(op);
                     }

@@ -24,7 +24,6 @@ const PICTURE: u32 = 160;
 /// Icons are drawn smaller than a thumbnail, as in the grid.
 const ICON: u32 = 96;
 const NAME_WIDTH: f32 = 82.0;
-const FOLDER_ICON: &str = "folder";
 /// The fact naming the owner, which golden trees mask (it is whoever runs the tests).
 pub const OWNER_FACT: &str = "details-owner";
 
@@ -110,7 +109,7 @@ impl FileManager {
         match (single_selected(tab), tab.selected.len()) {
             (Some(entry), _) => self.single_details(cx, tab, entry, &mut items),
             (None, 0) => {
-                items.push(picture_frame(icons::themed("details-icon", FOLDER_ICON, ICON)));
+                items.push(picture_frame(self.folder_icon("details-icon", &tab.current, ICON)));
                 items.push(title(tab.title()));
                 let folders = tab.entries().filter(|e| e.is_dir()).count();
                 let files = tab.len() - folders;
@@ -252,9 +251,8 @@ impl FileManager {
     /// The thumbnail of `entry` when one is ready, fitted into a `picture` square, else its icon at `icon` px; keys
     /// `{prefix}-thumb` / `{prefix}-icon`.
     pub(crate) fn entry_picture(&self, prefix: &str, entry: &FileEntry, icon: u32, picture: u32) -> Element<Msg> {
-        let starred = self.starred.contains(&entry.path);
         let Some(ready) = self.thumbs.ready(&entry.path) else {
-            return icons::for_entry(format!("{prefix}-icon"), entry, icon, starred);
+            return icons::for_entry(format!("{prefix}-icon"), entry, icon, self.marks(&entry.path));
         };
         let scale = (picture as f32 / ready.width as f32).min(picture as f32 / ready.height as f32);
         let (w, h) = (
