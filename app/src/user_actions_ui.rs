@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use mykrut_core::user_actions::{self, Target, UserAction};
+use mykrut_core::user_actions::{self, Scene, Target, UserAction};
 
-use crate::model::FileManager;
+use crate::{devices::DeviceKind, model::FileManager};
 
 const OWN_ACTIONS_SUBDIR: &str = "mykrut/actions";
 /// A menu with more entries than this would not fit the window.
@@ -48,12 +48,25 @@ impl FileManager {
                 mime: e.mime,
             })
             .collect();
-        user_actions::load(&self.action_dirs)
+        let removable: Vec<PathBuf> = self
+            .devices
+            .iter()
+            .filter(|device| device.kind == DeviceKind::Removable)
+            .filter_map(|device| device.mount.clone())
+            .collect();
+        let desktop = dirs::desktop_dir();
+        let scene = Scene {
+            selected: &targets,
+            current: &self.tab().current,
+            desktop: desktop.as_deref(),
+            removable: &removable,
+        };
+        user_actions::load(&self.action_dirs, Some(crate::i18n::current().code()))
             .into_iter()
-            .filter(|a| a.applies(&targets))
+            .filter(|a| a.applies(&scene))
             .take(MAX_USER_ACTIONS)
             .map(|action| Offered {
-                label: action.label(&targets),
+                label: action.label(&scene),
                 paths: entries.iter().map(|e| e.path.clone()).collect(),
                 action,
             })
@@ -64,7 +77,13 @@ impl FileManager {
         let started = offered
             .action
             .command(&offered.paths, &self.tab().current)
-            .is_some_and(|command| crate::spawn::run_command(command, &offered.label));
+            .is_some_and(|command| {
+                if offered.action.terminal {
+                    crate::spawn::run_command_in_terminal(&command)
+                } else {
+                    crate::spawn::run_command(command, &offered.label)
+                }
+            });
         self.status_note = Some(if started {
             crate::i18n::trf("Started {app}", &[("app", &offered.label)])
         } else {

@@ -301,24 +301,44 @@ pub fn run_in_terminal(path: &Path) {
 
 #[cfg(not(test))]
 fn spawn_in_terminal(path: &Path) {
-    let cwd = path.parent().unwrap_or_else(|| Path::new("/"));
+    let mut command = Command::new(path);
+    command.current_dir(path.parent().unwrap_or_else(|| Path::new("/")));
+    run_command_in_terminal(&command);
+}
+
+/// `terminal` told to run `command` in its folder.
+fn in_terminal(terminal: &str, command: &Command) -> Command {
+    let mut wrapped = Command::new(terminal);
+    wrapped
+        .args(terminal_run_args(terminal))
+        .arg(command.get_program())
+        .args(command.get_args());
+    if let Some(folder) = command.get_current_dir() {
+        wrapped.current_dir(folder);
+    }
+    wrapped
+}
+
+/// Starts `command` inside the first terminal emulator found; false when there is none or in mock mode.
+pub fn run_command_in_terminal(command: &Command) -> bool {
+    if refuse_in_mock("running a command in a terminal") {
+        return false;
+    }
     let custom = std::env::var("TERMINAL").ok();
     for terminal in terminal_candidates(custom.as_deref()) {
-        match Command::new(&terminal)
-            .args(terminal_run_args(&terminal))
-            .arg(path)
-            .current_dir(cwd)
+        match in_terminal(&terminal, command)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
         {
-            Ok(_) => return,
+            Ok(_) => return true,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => warn!(error = %e, terminal, "terminal spawn failed"),
         }
     }
     error!("no terminal emulator found on $PATH");
+    false
 }
 
 /// Starts a user script on `selected` in `current`; a thread waits for it so it leaves no zombie behind. False when it
@@ -408,6 +428,15 @@ mod tests {
         assert_eq!(terminal_run_args("kitty"), [] as [&str; 0]);
         assert_eq!(terminal_run_args("xterm"), ["-e"]);
         assert_eq!(terminal_run_args("my-own-term"), ["-e"]);
+    }
+
+    #[test]
+    fn a_command_keeps_its_arguments_and_folder_in_a_terminal() {
+        let mut command = Command::new("htop");
+        command.args(["-u", "me too"]).current_dir("/tmp");
+        let wrapped = in_terminal("gnome-terminal", &command);
+        assert_eq!(wrapped.get_args().collect::<Vec<_>>(), ["--", "htop", "-u", "me too"]);
+        assert_eq!(wrapped.get_current_dir(), Some(Path::new("/tmp")));
     }
 
     #[test]
