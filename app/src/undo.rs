@@ -5,15 +5,13 @@ use std::{
 };
 
 use mykrut_core::{CancelFlag, Op, trash_io::restore_by_original};
-use zelazo::{
-    app::{Element, Task, ViewCx},
-    widgets::button,
-};
+use zelazo::app::{Element, Task, ViewCx};
 
 use crate::{
     errors,
     i18n::{tr, trf},
     model::{FileManager, Msg},
+    status_bar::status_button,
 };
 
 const UNDO_OFFER_TIMER: &str = "undo-offer";
@@ -197,9 +195,10 @@ impl FileManager {
     /// The status bar button of the offer; an empty slot when there is nothing to offer.
     pub(crate) fn undo_offer_button(&self, cx: &ViewCx) -> Element<Msg> {
         match self.undo_stack.last().filter(|_| self.undo_offer) {
-            Some(op) => button(cx, UNDO_OFFER_BUTTON, trf("Undo {step}", &[("step", tr(op.what()))]))
-                .ghost()
-                .on_press(Msg::Undo),
+            Some(op) => {
+                let label = trf("Undo {step}", &[("step", tr(op.what()))]);
+                status_button(cx, UNDO_OFFER_BUTTON, label, Msg::Undo)
+            }
             None => Element::container(UNDO_OFFER_BUTTON),
         }
     }

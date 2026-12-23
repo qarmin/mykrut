@@ -83,6 +83,9 @@ fn faults(h: &mut H, (width, height, scale): (u32, u32, f32)) -> Vec<String> {
     let (width, height) = (width as f32 / scale, height as f32 / scale);
     let status = h.rect(STATUS_BAR).unwrap();
     let mut out = Vec::new();
+    if !close(h.rect("status-bar").unwrap().height, crate::status_bar::HEIGHT) {
+        out.push("the status bar is higher than usual".to_owned());
+    }
     if !close(bottom(status), height) {
         out.push(format!("status bar ends at {} of {height}", bottom(status)));
     }

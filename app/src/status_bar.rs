@@ -12,6 +12,8 @@ use crate::{
     model::{FileManager, Msg},
 };
 
+/// What the line is high inside its paddings, whatever comes and goes in it.
+pub(crate) const HEIGHT: f32 = 22.0;
 const NO_BREAK_SPACE: &str = "\u{a0}";
 
 /// An end of the status bar: both take the same share of what the middle leaves, so the middle stays centered.
@@ -20,6 +22,17 @@ fn end(element: Element<Msg>, justify: Justify) -> Element<Msg> {
         node.layout.grow = 1.0;
         node.layout.basis = Dimension::Px(0.0);
         node.layout.justify = justify;
+        node
+    })
+}
+
+/// A button of the status bar: as low as its text allows, so the bar keeps its height when one appears.
+pub(crate) fn status_button(cx: &ViewCx, key: &str, label: String, pressed: Msg) -> Element<Msg> {
+    button(cx, key, label).ghost().on_press(pressed).map_node(|mut node| {
+        node.layout.size.height = Dimension::Px(HEIGHT);
+        node.layout.min_size.height = Dimension::Px(HEIGHT);
+        node.layout.padding.top = 0.0;
+        node.layout.padding.bottom = 0.0;
         node
     })
 }
@@ -56,6 +69,10 @@ impl FileManager {
             Space::Md,
             [end(left, Justify::Start), status, end(right, Justify::End)],
         )
+        .map_node(|mut node| {
+            node.layout.size.height = Dimension::Px(HEIGHT);
+            node
+        })
     }
 
     /// Opens the finished transfers; an empty slot until the first one finished.
@@ -63,15 +80,8 @@ impl FileManager {
         if self.transfer_history.is_empty() {
             return Element::container("status-history");
         }
-        button(
-            cx,
-            "status-history",
-            crate::i18n::trf(
-                "Transfers ({count})",
-                &[("count", &self.transfer_history.len().to_string())],
-            ),
-        )
-        .ghost()
-        .on_press(Msg::ShowTransferHistory)
+        let count = self.transfer_history.len().to_string();
+        let label = crate::i18n::trf("Transfers ({count})", &[("count", &count)]);
+        status_button(cx, "status-history", label, Msg::ShowTransferHistory)
     }
 }

@@ -4,14 +4,12 @@
 use std::path::PathBuf;
 
 use mykrut_core::{DeleteOutcome, copy_progress::CancelFlag, delete_with_progress};
-use zelazo::{
-    app::{Element, Task, ViewCx},
-    widgets::button,
-};
+use zelazo::app::{Element, Task, ViewCx};
 
 use crate::{
     i18n::{tr, trn},
     model::{FileManager, Msg},
+    status_bar::status_button,
 };
 
 pub const CANCEL_DELETE_BUTTON: &str = "status-delete-cancel";
@@ -127,9 +125,7 @@ impl FileManager {
     /// Cancel for a running permanent delete; an empty slot otherwise.
     pub(crate) fn cancel_delete_button(&self, cx: &ViewCx) -> Element<Msg> {
         match self.deleting {
-            Some(_) => button(cx, CANCEL_DELETE_BUTTON, tr("Cancel"))
-                .ghost()
-                .on_press(Msg::CancelDelete),
+            Some(_) => status_button(cx, CANCEL_DELETE_BUTTON, tr("Cancel").to_owned(), Msg::CancelDelete),
             None => Element::container(CANCEL_DELETE_BUTTON),
         }
     }
