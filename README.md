@@ -61,7 +61,7 @@ To get mykrut into the application menu with its icon, install the binary (`carg
 
 ## License
 
-GPL-3.0-only - see [LICENSE](LICENSE)
+MIT - see [LICENSE](LICENSE)
 
 ---
 
