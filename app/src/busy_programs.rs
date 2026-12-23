@@ -51,7 +51,9 @@ mod tests {
             child.kill().unwrap();
             child.wait().unwrap();
         }
-        assert_eq!(by_folder, ["sleep"]);
-        assert_eq!(by_file, ["sleep"]);
+        // a parallel test that starts a program holds our open file for a moment too, between fork and exec
+        for found in [by_folder, by_file] {
+            assert!(found.iter().any(|name| name == "sleep"), "{found:?}");
+        }
     }
 }

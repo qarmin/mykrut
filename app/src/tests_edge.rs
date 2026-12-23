@@ -268,10 +268,13 @@ fn emptying_the_trash_asks_first() {
     h.send(Msg::EmptyTrash);
     h.click("dialog-ok").unwrap();
     wait_for(&mut h, "emptied", |_| !trash.join("a.txt").exists());
-    h.send(Msg::Refresh);
-    h.settle();
-    // other tests may trash something meanwhile, so only agreement with the disk is checked
-    assert_eq!(h.app().trash_full, crate::places::trash_has_items());
+    // other tests may trash something between the refresh and the check, so only agreement at some time is asked for
+    let agrees = (0..100).any(|_| {
+        h.send(Msg::Refresh);
+        h.settle();
+        h.app().trash_full == crate::places::trash_has_items()
+    });
+    assert!(agrees);
     fs::remove_dir_all(&dir).unwrap();
 }
 
