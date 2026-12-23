@@ -17,11 +17,11 @@ const ALMOST_FULL: f32 = 0.9;
 const STRIP_HEIGHT: f32 = 4.0;
 const CAPTION_GAP: f32 = 2.0;
 /// Room for the strip and its caption below the name of a sidebar entry.
-const BELOW_NAME: f32 = 24.0;
+const BELOW_NAME: f32 = 27.0;
 const BOTTOM: f32 = 5.0;
 /// Where the names of the sidebar entries start: the padding of the button, its icon and the gap after it.
-const NAME_LEFT: f32 = 38.0;
-const NAME_RIGHT: f32 = 10.0;
+const NAME_LEFT: f32 = 36.0;
+const NAME_RIGHT: f32 = 8.0;
 
 pub fn used_fraction(disk: DiskSpace) -> f32 {
     if disk.total == 0 {

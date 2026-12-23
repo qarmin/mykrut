@@ -8,7 +8,7 @@ use std::{
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Edges, LayoutStyle},
+    ir::{Edges, LayoutStyle, Node, Role, Token, tokens::radius},
     widgets::{TreeInput, TreeRow, button, row, tree_view},
 };
 
@@ -63,7 +63,8 @@ pub const TREE_KEY: &str = "side-tree";
 /// Width a row keeps for the disclosure mark and the start of its label when the indent shrinks.
 const MARK_AND_LABEL: f32 = 76.0;
 const MIN_INDENT: f32 = 2.0;
-const TREE_ICON: u32 = 16;
+const TREE_ICON: u32 = crate::places::PLACE_ICON;
+pub const TREE_ROW: f32 = crate::places::ENTRY_HEIGHT;
 const FOLDER_ICON: &str = "folder";
 const MODES_KEY: &str = "sidebar-modes";
 /// Height of the tree before the first frame measured the sidebar: enough rows for a tall window.
@@ -274,6 +275,24 @@ fn list_subfolders(path: &Path) -> Option<Vec<Child>> {
     Some(children)
 }
 
+/// `tree` without its frame, its rows clear on the sidebar like the places; the current folder keeps its fill.
+fn on_the_sidebar(tree: Element<Msg>) -> Element<Msg> {
+    fn clear_rows(node: &mut Node) {
+        if node.role == Role::TreeItem {
+            node.style.fill = Some(crate::palette::sidebar_entry_fill(node.state.selected));
+            node.style.radius = Some(Token::new(radius::SM));
+        } else {
+            node.children.iter_mut().for_each(clear_rows);
+        }
+    }
+    tree.map_node(|mut node| {
+        node.style.fill = None;
+        node.style.border = None;
+        node.children.iter_mut().for_each(clear_rows);
+        node
+    })
+}
+
 impl FileManager {
     /// Called after every message: keeps the tree on the active folder.
     pub(crate) fn follow_tree(&mut self) -> Task<Msg> {
@@ -366,7 +385,7 @@ impl FileManager {
         let tree = &self.side_tree;
         let gap = cx.space(Space::Xs);
         let height = match (cx.size(crate::view::BODY_KEY), cx.size(MODES_KEY)) {
-            (Some(all), Some(modes)) => (all.height - modes.height - gap).max(cx.controls().tree_row),
+            (Some(all), Some(modes)) => (all.height - modes.height - gap).max(TREE_ROW),
             _ => FALLBACK_HEIGHT,
         };
         let deepest = tree.rows.iter().map(|row| row.depth).max().unwrap_or(0).max(1) as f32;
@@ -374,6 +393,7 @@ impl FileManager {
         let room = (self.sidebar_px - MARK_AND_LABEL).max(0.0) / deepest;
         let indent = cx.controls().tree_indent.min(room).max(MIN_INDENT);
         let view = tree_view(cx, TREE_KEY, tr("Folders"), tree.rows(), height)
+            .row_height(TREE_ROW)
             .indent(indent)
             .selected(tree.selected_row())
             .reveal_selected(tree.reveal)
@@ -398,6 +418,6 @@ impl FileManager {
             );
         // Filling the column keeps the frame right before the sidebar's height was measured; `height` then only
         // decides how many rows are built.
-        self.tree_with_targets(cx, view)
+        self.tree_with_targets(cx, on_the_sidebar(view))
     }
 }

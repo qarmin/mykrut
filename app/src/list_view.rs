@@ -23,7 +23,7 @@ use crate::{
 };
 
 pub(crate) const GRAB_WIDTH: f32 = 6.0;
-const ICON: u32 = 20;
+const ICON: u32 = 22;
 const SORT_ARROW: u32 = 14;
 const SORT_UP_ICON: &str = "sort-up";
 const SORT_DOWN_ICON: &str = "sort-down";

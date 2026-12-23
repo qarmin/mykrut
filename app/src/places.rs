@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use mykrut_core::disk_space::DiskSpace;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Dimension, Edges, Overflow, TextAlign},
+    ir::{Dimension, Edges, Node, Overflow, TextAlign, Token, tokens::typography},
     widgets::{button, column, muted, row, with_tooltip},
 };
 
@@ -12,7 +12,7 @@ use crate::{
     i18n::tr,
     icons,
     model::{FileManager, Msg},
-    palette::SIDEBAR,
+    palette::{SIDEBAR, sidebar_entry_fill},
     search::Collection,
     side_menu::{DeviceCommand, SideEntry},
     view::{fill, fixed},
@@ -26,6 +26,34 @@ fn place_tip(cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Ele
     let home = dirs::home_dir();
     let text = crate::location_column::home_text(path, home.as_deref());
     with_tooltip(cx, &format!("place-{index}"), entry, text)
+}
+
+/// A place is as high as a row of the file list, so the names on both sides of the divider keep one rhythm.
+pub const ENTRY_HEIGHT: f32 = crate::view::ROW_HEIGHT;
+const ENTRY_PADDING_Y: f32 = 3.0;
+const ENTRY_GAP: f32 = 2.0;
+const TITLE_TOP: f32 = 8.0;
+pub const PLACE_ICON: u32 = 20;
+
+/// `node` (a button) in the look of a place.
+pub fn as_entry(cx: &ViewCx, mut node: Node, active: bool) -> Node {
+    node.state.selected = active;
+    node.style.fill = Some(sidebar_entry_fill(active));
+    node.layout.min_size.height = Dimension::Px(ENTRY_HEIGHT);
+    node.layout.padding = Edges::symmetric(ENTRY_PADDING_Y, cx.space(Space::Sm));
+    node
+}
+
+/// The heading of a group of places, over the icons of the group.
+fn section_title(cx: &ViewCx, key: &str, title: &str) -> Element<Msg> {
+    muted(key, title.to_owned()).map_node(|mut node| {
+        node.style.typography = Some(Token::new(typography::CAPTION));
+        node.layout.padding = Edges {
+            top: TITLE_TOP,
+            ..Edges::symmetric(ENTRY_GAP, cx.space(Space::Sm))
+        };
+        node
+    })
 }
 
 const TRASH_ICON: &str = "trash";
@@ -129,15 +157,18 @@ impl FileManager {
     ) -> Element<Msg> {
         let key = format!("place-{index}");
         let icon = icon.into();
-        let mut b = button(cx, &key, name.to_owned()).align(TextAlign::Start).ellipsis();
-        b = if active { b.secondary() } else { b.ghost() };
+        let b = button(cx, &key, name.to_owned())
+            .align(TextAlign::Start)
+            .ellipsis()
+            .ghost();
         let middle = match &press {
             Msg::Go(path) => Some(Msg::OpenInBackgroundTab(path.clone())),
             _ => None,
         };
         let b = b
-            .with_icon(icons::folder(format!("{key}-icon"), icon.name, icon.look, 18))
-            .on_press(press);
+            .with_icon(icons::folder(format!("{key}-icon"), icon.name, icon.look, PLACE_ICON))
+            .on_press(press)
+            .map_node(|node| as_entry(cx, node, active));
         let b = match middle {
             Some(msg) => b.on_middle_press(move |_| msg.clone()),
             None => b,
@@ -267,7 +298,7 @@ impl FileManager {
         }
         let dragging_folders = self.dragging_folders();
         if !self.bookmarks.entries.is_empty() || dragging_folders {
-            items.push(muted("bookmarks-title", tr("Bookmarks")));
+            items.push(section_title(cx, "bookmarks-title", tr("Bookmarks")));
             if dragging_folders {
                 items.push(self.new_bookmark_slot(cx));
             }
@@ -297,7 +328,7 @@ impl FileManager {
                 ));
             }
         }
-        items.push(muted("servers-title", tr("Servers")));
+        items.push(section_title(cx, "servers-title", tr("Servers")));
         for (i, server) in self.servers.entries.iter().enumerate() {
             let side = SideEntry::Server(server.uri.clone());
             let menu_open = self.side_menu_open(&side);
@@ -351,7 +382,7 @@ impl FileManager {
                 .filter(|(_, d)| kinds.contains(&d.kind))
                 .peekable();
             if shown.peek().is_some() {
-                items.push(muted(title_key, title));
+                items.push(section_title(cx, title_key, title));
             }
             items.extend(shown.map(|(i, d)| self.device_item(cx, i, d, current)));
         }
@@ -362,6 +393,7 @@ impl FileManager {
             node.layout.shrink = 0.0;
             node.layout.overflow_y = Overflow::Scroll;
             node.layout.padding.right = SCROLL_BAR_ROOM;
+            node.layout.gap = ENTRY_GAP;
             node
         })
     }

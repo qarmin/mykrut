@@ -44,8 +44,13 @@ impl FileManager {
         let slot = zelazo::widgets::button(cx, NEW_BOOKMARK_KEY, tr("New bookmark"))
             .ghost()
             .align(zelazo::ir::TextAlign::Start)
-            .with_icon(crate::icons::themed(format!("{NEW_BOOKMARK_KEY}-icon"), "folder", 18))
-            .on_press(Msg::Nop);
+            .with_icon(crate::icons::themed(
+                format!("{NEW_BOOKMARK_KEY}-icon"),
+                "folder",
+                crate::places::PLACE_ICON,
+            ))
+            .on_press(Msg::Nop)
+            .map_node(|node| crate::places::as_entry(cx, node, false));
         landing_border(slot, self.drop_bookmark).on_hover(Msg::BookmarkSlotHover)
     }
 

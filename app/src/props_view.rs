@@ -214,7 +214,7 @@ impl FileManager {
                 };
                 let selected = apps.chosen == Some(i);
                 let text = app.listed_name(apps.default_id.as_deref());
-                let fill = if selected { color::SELECTION } else { color::SURFACE };
+                let fill = if selected { color::SELECTION } else { color::GHOST };
                 Element::new(format!("props-app-{i}"), Role::ListItem)
                     .named(app.name.clone())
                     .state(State {

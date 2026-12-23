@@ -229,7 +229,7 @@ impl FileManager {
                     return Element::container(format!("pick-empty-{i}"));
                 };
                 let selected = pick.chosen == Some(i);
-                let fill = if selected { color::SELECTION } else { color::SURFACE };
+                let fill = if selected { color::SELECTION } else { color::GHOST };
                 Element::new(format!("pick-row-{i}"), Role::ListItem)
                     .named(name.to_owned())
                     .state(State {

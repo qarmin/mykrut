@@ -12,7 +12,7 @@ use crate::{
     i18n::tr,
     menu::{Action, Group},
     model::{FileManager, MenuState, Msg},
-    side_tree::{TREE_KEY, TreeMsg},
+    side_tree::{TREE_KEY, TREE_ROW, TreeMsg},
 };
 
 const BOX_KEY: &str = "side-tree-box";
@@ -41,7 +41,7 @@ fn row_at(y: f32, scroll_y: f64, row_height: f32) -> Option<usize> {
 impl FileManager {
     /// The tree with its row menu and, while files are dragged, a drop target over every visible row.
     pub(crate) fn tree_with_targets(&self, cx: &ViewCx, tree: Element<Msg>) -> Element<Msg> {
-        let row_height = cx.controls().tree_row;
+        let row_height = TREE_ROW;
         let scroll_y = cx.scroll(TREE_KEY).y;
         let tree = crate::view::fill(tree.on_context_menu(move |p| {
             Msg::Tree(TreeMsg::Menu {

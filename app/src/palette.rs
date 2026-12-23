@@ -1,5 +1,5 @@
-//! The colors of mykrut, laid over zelazo's built-in themes: neutral grays with a blue accent, taken from the first
-//! version of the application and lightened in the dark theme.
+//! The colors of mykrut, laid over zelazo's built-in themes: grays with a touch of blue under a clear blue accent, the
+//! dark ones lighter than zelazo's.
 
 use zelazo::{
     app::Element,
@@ -62,51 +62,51 @@ struct Palette {
 }
 
 const DARK: Palette = Palette {
-    window: Color::rgb(0x2b, 0x2b, 0x2b),
-    panel: Color::rgb(0x33, 0x33, 0x33),
-    sidebar: Color::rgb(0x28, 0x28, 0x28),
-    bar: Color::rgb(0x3a, 0x3a, 0x3a),
-    row_alt: Color::rgb(0x2e, 0x2e, 0x2e),
-    hover: Color::rgb(0x42, 0x42, 0x42),
-    pressed: Color::rgb(0x2c, 0x2c, 0x2c),
-    raised: Color::rgb(0x48, 0x48, 0x48),
-    raised_hover: Color::rgb(0x54, 0x54, 0x54),
-    raised_pressed: Color::rgb(0x40, 0x40, 0x40),
-    selected: Color::rgb(0x2f, 0x55, 0x8f),
-    selected_hover: Color::rgb(0x38, 0x66, 0xaa),
-    selected_pressed: Color::rgb(0x2a, 0x4a, 0x7a),
-    text: Color::rgb(0xec, 0xec, 0xec),
-    text_muted: Color::rgb(0xb0, 0xb0, 0xb0),
-    border: Color::rgb(0x4c, 0x4c, 0x4c),
-    border_hover: Color::rgb(0x6a, 0x6a, 0x6a),
-    divider: Color::rgb(0x3e, 0x3e, 0x3e),
-    accent: Color::rgb(0x4a, 0x93, 0xe8),
-    scroll_bar: Color::rgb(0x90, 0x90, 0x90),
-    scroll_bar_idle: Color::rgb(0x68, 0x68, 0x68),
+    window: Color::rgb(0x2b, 0x2e, 0x33),
+    panel: Color::rgb(0x30, 0x33, 0x38),
+    sidebar: Color::rgb(0x25, 0x28, 0x2c),
+    bar: Color::rgb(0x39, 0x3d, 0x44),
+    row_alt: Color::rgb(0x2b, 0x2e, 0x32),
+    hover: Color::rgb(0x40, 0x45, 0x4e),
+    pressed: Color::rgb(0x29, 0x2c, 0x31),
+    raised: Color::rgb(0x48, 0x4e, 0x58),
+    raised_hover: Color::rgb(0x54, 0x5b, 0x67),
+    raised_pressed: Color::rgb(0x40, 0x45, 0x4e),
+    selected: Color::rgb(0x2a, 0x5f, 0xae),
+    selected_hover: Color::rgb(0x31, 0x6a, 0xbb),
+    selected_pressed: Color::rgb(0x25, 0x53, 0x97),
+    text: Color::rgb(0xec, 0xee, 0xf1),
+    text_muted: Color::rgb(0xb1, 0xb7, 0xc0),
+    border: Color::rgb(0x4b, 0x51, 0x5b),
+    border_hover: Color::rgb(0x6a, 0x72, 0x80),
+    divider: Color::rgb(0x3c, 0x41, 0x49),
+    accent: Color::rgb(0x4f, 0x9d, 0xf8),
+    scroll_bar: Color::rgb(0x8f, 0x97, 0xa3),
+    scroll_bar_idle: Color::rgb(0x64, 0x6c, 0x78),
 };
 
 const LIGHT: Palette = Palette {
-    window: Color::rgb(0xf7, 0xf7, 0xf7),
+    window: Color::rgb(0xf6, 0xf7, 0xf9),
     panel: Color::rgb(0xff, 0xff, 0xff),
-    sidebar: Color::rgb(0xee, 0xee, 0xee),
-    bar: Color::rgb(0xf7, 0xf7, 0xf7),
-    row_alt: Color::rgb(0xf6, 0xf7, 0xf9),
-    hover: Color::rgb(0xe8, 0xee, 0xf7),
-    pressed: Color::rgb(0xdc, 0xe5, 0xf2),
-    raised: Color::rgb(0xe4, 0xe6, 0xea),
-    raised_hover: Color::rgb(0xd9, 0xdd, 0xe3),
-    raised_pressed: Color::rgb(0xcf, 0xd4, 0xdb),
-    selected: Color::rgb(0xcf, 0xe1, 0xff),
-    selected_hover: Color::rgb(0xb8, 0xd2, 0xff),
-    selected_pressed: Color::rgb(0xa8, 0xc6, 0xfa),
-    text: Color::rgb(0x1a, 0x1a, 0x1a),
-    text_muted: Color::rgb(0x55, 0x55, 0x55),
-    border: Color::rgb(0xd0, 0xd0, 0xd0),
-    border_hover: Color::rgb(0xac, 0xac, 0xac),
-    divider: Color::rgb(0xe2, 0xe2, 0xe2),
-    accent: Color::rgb(0x2a, 0x72, 0xc8),
-    scroll_bar: Color::rgb(0x80, 0x80, 0x80),
-    scroll_bar_idle: Color::rgb(0xb4, 0xb4, 0xb4),
+    sidebar: Color::rgb(0xe9, 0xed, 0xf3),
+    bar: Color::rgb(0xf8, 0xf9, 0xfb),
+    row_alt: Color::rgb(0xf4, 0xf7, 0xfb),
+    hover: Color::rgb(0xe3, 0xec, 0xf9),
+    pressed: Color::rgb(0xd6, 0xe3, 0xf5),
+    raised: Color::rgb(0xdf, 0xe4, 0xeb),
+    raised_hover: Color::rgb(0xd3, 0xda, 0xe4),
+    raised_pressed: Color::rgb(0xc8, 0xd1, 0xdd),
+    selected: Color::rgb(0xbd, 0xd7, 0xff),
+    selected_hover: Color::rgb(0xaa, 0xcc, 0xff),
+    selected_pressed: Color::rgb(0x98, 0xbf, 0xf8),
+    text: Color::rgb(0x1a, 0x1c, 0x1f),
+    text_muted: Color::rgb(0x4f, 0x56, 0x61),
+    border: Color::rgb(0xcb, 0xd2, 0xdc),
+    border_hover: Color::rgb(0xa5, 0xaf, 0xbd),
+    divider: Color::rgb(0xdd, 0xe3, 0xeb),
+    accent: Color::rgb(0x1a, 0x6f, 0xd8),
+    scroll_bar: Color::rgb(0x7b, 0x85, 0x93),
+    scroll_bar_idle: Color::rgb(0xb0, 0xb9, 0xc6),
 };
 
 /// `theme` (zelazo's dark or light one) in mykrut's colors.
@@ -163,6 +163,12 @@ pub fn apply(theme: Theme, dark: bool) -> Theme {
         .insert(short_name(STROKE_RADIUS).to_owned(), STROKE_RADIUS_PX);
     theme.space.insert(SCROLL_BAR_HOVER.to_owned(), SCROLL_BAR_HOVER_PX);
     theme
+}
+
+/// The fill of a place or a folder of the tree: clear on the sidebar, the current one like a selected file. That is
+/// `SURFACE`, whose `-selected` variants also follow the accent color of the desktop.
+pub fn sidebar_entry_fill(current: bool) -> Token {
+    Token::new(if current { color::SURFACE } else { color::GHOST })
 }
 
 /// `element` as a part of the window with a fill of its own, its content `padding` away from the edges.

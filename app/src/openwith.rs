@@ -247,7 +247,7 @@ impl FileManager {
                 };
                 let selected = state.chosen == Some(i);
                 let label = app.listed_name(state.default_id.as_deref());
-                let fill = if selected { color::SELECTION } else { color::SURFACE };
+                let fill = if selected { color::SELECTION } else { color::GHOST };
                 Element::new(format!("ow-row-{row}"), Role::ListItem)
                     .named(app.name.clone())
                     .state(State {
