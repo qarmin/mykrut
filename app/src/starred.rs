@@ -17,8 +17,8 @@ pub const FILE_NAME: &str = "starred.toml";
 impl FileManager {
     /// Whether every selected item is starred, so the menu offers to unstar them.
     pub(crate) fn selection_starred(&self) -> bool {
-        let selected = self.tab().selected_entries();
-        !selected.is_empty() && selected.iter().all(|e| self.starred.contains(&e.path))
+        let selected = &self.tab().selected;
+        !selected.is_empty() && selected.paths().all(|path| self.starred.contains(path))
     }
 
     pub(crate) fn apply_star(&mut self, star: bool) -> Task<Msg> {

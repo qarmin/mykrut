@@ -261,6 +261,7 @@ pub fn run() -> Result<()> {
                 Server::new(harness)
             })?;
             if let Some(chosen) = chosen {
+                crate::write_later::flush();
                 crate::mock::cleanup();
                 let lines = chosen_lines(&chosen).ok_or(AppError::NothingChosen)?;
                 println!("{lines}");
@@ -277,6 +278,7 @@ pub fn run() -> Result<()> {
         Mode::Explore(_) => return Err(AppError::ExploreUnsupported),
         Mode::Film(_) => return Err(AppError::FilmUnsupported),
     }
+    crate::write_later::flush();
     crate::mock::cleanup();
     Ok(())
 }

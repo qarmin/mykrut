@@ -514,3 +514,24 @@ fn remembered_server_is_renamed_or_forgotten_from_its_dialog() {
     assert_eq!(h.app().dialog, None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_selection_is_given_in_listing_order_whether_few_or_many_items_are_selected() {
+    let dir = fixture("selection-order");
+    for i in 0..30 {
+        fs::write(dir.join(format!("{i:02}.txt")), b"").unwrap();
+    }
+    let mut h = harness(&dir);
+    let names = |h: &zelazo::test::Harness<crate::model::FileManager>| -> Vec<String> {
+        let tab = h.app().tab();
+        tab.selected_entries().iter().map(|e| e.name().to_owned()).collect()
+    };
+    assert_eq!(names(&h), Vec::<String>::new());
+    crate::screens::select(&mut h, &["20.txt", "03.txt", "sub"]);
+    assert_eq!(names(&h), ["sub", "03.txt", "20.txt"]);
+    h.send(Msg::SelectAll);
+    let all: Vec<_> = h.app().tab().entries().map(|e| e.name().to_owned()).collect();
+    assert_eq!(all.len(), 32);
+    assert_eq!(names(&h), all);
+    fs::remove_dir_all(&dir).unwrap();
+}

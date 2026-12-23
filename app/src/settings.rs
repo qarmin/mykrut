@@ -284,7 +284,8 @@ pub fn load() -> PersistedSettings {
     let Some(path) = settings_path() else {
         return PersistedSettings::default();
     };
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let waiting = crate::write_later::waiting(&path).map(|text| text.to_string());
+    let Some(text) = waiting.or_else(|| std::fs::read_to_string(&path).ok()) else {
         debug!("settings file not found, using defaults");
         return PersistedSettings::default();
     };
@@ -300,16 +301,16 @@ pub fn load() -> PersistedSettings {
     }
 }
 
+/// The file is written on a worker (`write_later`); [`load`] already gives what was saved.
 pub fn save(s: &PersistedSettings) -> std::io::Result<()> {
     let Some(path) = settings_path() else {
         return Err(std::io::Error::other("no XDG config dir"));
     };
+    let text = toml::to_string_pretty(s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let text = toml::to_string_pretty(s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    crate::fs_atomic::write_atomic(&path, text.as_bytes())?;
-    debug!(path = %path.display(), "settings saved");
+    crate::write_later::write(path, text);
     Ok(())
 }
 

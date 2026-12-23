@@ -7,6 +7,7 @@ use std::{
 };
 
 use mykrut_core::{FileEntry, LocalFs, disk_space::DiskSpace};
+use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use zelazo::app::Task;
 
 use crate::{
@@ -18,6 +19,8 @@ use crate::{
     selection::Selection,
 };
 
+/// Up to so many selected items are found by comparing each entry with all of them.
+const FEW_SELECTED: usize = 8;
 pub(crate) const TYPEAHEAD_RESET: Duration = Duration::from_millis(1000);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -389,8 +392,26 @@ impl Tab {
         self.order.clear();
     }
 
+    /// In listing order. Quick also in a folder of 100 000 files, since every opened menu asks for it.
     pub fn selected_entries(&self) -> Vec<&FileEntry> {
-        self.entries().filter(|e| self.selected.contains(&e.path)).collect()
+        let wanted = self.selected.len();
+        if wanted <= FEW_SELECTED {
+            // whole strings: comparing or hashing a path goes over its components
+            let paths: Vec<_> = self.selected.paths().map(|p| p.as_os_str()).collect();
+            let found: Vec<_> = self
+                .entries()
+                .filter(|e| paths.contains(&e.path.as_os_str()))
+                .take(wanted)
+                .collect();
+            if found.len() == wanted {
+                return found;
+            }
+        }
+        self.order
+            .par_iter()
+            .filter_map(|&i| self.all.get(i as usize))
+            .filter(|e| self.selected.contains(&e.path))
+            .collect()
     }
 
     /// In listing order, so batch operations (bulk rename numbering, copies) are deterministic.
@@ -398,11 +419,7 @@ impl Tab {
         if self.selected.is_empty() {
             return Vec::new();
         }
-        let ordered: Vec<PathBuf> = self
-            .entries()
-            .filter(|e| self.selected.contains(&e.path))
-            .map(|e| e.path.clone())
-            .collect();
+        let ordered: Vec<PathBuf> = self.selected_entries().iter().map(|e| e.path.clone()).collect();
         if ordered.len() == self.selected.len() {
             ordered
         } else {

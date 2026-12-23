@@ -14,8 +14,8 @@ pub const FILE_NAME: &str = "pinned.toml";
 impl FileManager {
     /// Whether every selected item is pinned, so the menu offers to unpin them.
     pub(crate) fn selection_pinned(&self) -> bool {
-        let selected = self.tab().selected_entries();
-        !selected.is_empty() && selected.iter().all(|e| self.pinned.contains(&e.path))
+        let selected = &self.tab().selected;
+        !selected.is_empty() && selected.paths().all(|path| self.pinned.contains(path))
     }
 
     pub(crate) fn pin_selected(&mut self, pin: bool) -> Task<Msg> {

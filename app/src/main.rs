@@ -162,6 +162,7 @@ mod wallpaper;
 mod watcher;
 mod wheel;
 mod window_state;
+mod write_later;
 mod zoom;
 mod zoom_strip;
 

@@ -154,6 +154,7 @@ fn new_window(args: &[&OsStr]) -> bool {
     }
     #[cfg(not(test))]
     {
+        crate::write_later::flush();
         let Ok(exe) = std::env::current_exe() else {
             error!("cannot resolve the executable for a new window");
             return false;

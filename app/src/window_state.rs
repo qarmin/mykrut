@@ -43,6 +43,7 @@ impl FileManager {
             }
         }
         save(&settings);
+        crate::write_later::flush();
     }
 
     pub(crate) fn window_tick(&mut self) -> Task<Msg> {
