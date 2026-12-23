@@ -83,6 +83,14 @@ class Control:
     def click(self, key: str) -> None:
         self.call("input", action="click", target={"key": key})
 
+    def show_place(self, key: str) -> None:
+        """Scrolls the sidebar until the whole entry `key` is on the screen: a click on a cut one would miss it."""
+        rects = self.rects()
+        below = bottom(rects[key]) - bottom(rects["places"])
+        above = rects["places"]["y"] - rects[key]["y"]
+        if below > 0 or above > 0:
+            self.call("input", action="scroll", target={"key": "places"}, dx=0, dy=below if below > 0 else -above)
+
 
 def wait_for(what: str, ready, process: subprocess.Popen) -> None:
     end = time.monotonic() + START_TIMEOUT
@@ -116,6 +124,8 @@ def walk(name: str, control: Control, window_height, capture, shots: Path) -> in
     before = None
     for step, key in STEPS:
         if key:
+            if key.startswith("place-"):
+                control.show_place(key)
             control.click(key)
         time.sleep(0.5)
         rects = control.rects()
