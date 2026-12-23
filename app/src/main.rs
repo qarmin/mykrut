@@ -11,6 +11,7 @@ mod bookmark_drag;
 mod bookmark_edit;
 mod bookmarks;
 mod bulk;
+mod bulk_facts;
 mod bulk_view;
 mod chmod_edit;
 mod chmod_tree;

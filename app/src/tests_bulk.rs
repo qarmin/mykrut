@@ -94,3 +94,38 @@ fn nothing_to_change_keeps_the_rename_button_disabled() {
     assert!(matches!(h.app().dialog, Some(Dialog::BulkRename(_))));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_template_takes_dates_from_the_files_and_a_part_button_writes_at_the_caret() {
+    let dir = three_files("bulk-facts");
+    let long_ago = std::time::UNIX_EPOCH + std::time::Duration::from_hours(476_266);
+    for name in ["IMG_1.jpg", "IMG_2.jpg"] {
+        fs::File::options()
+            .write(true)
+            .open(dir.join(name))
+            .unwrap()
+            .set_modified(long_ago)
+            .unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.send(Msg::StartBulkRename);
+    h.send(Msg::DialogInput(" {name}{ext.}".to_owned()));
+    h.settle();
+    h.click("dialog-name").unwrap();
+    h.press_key(Key::Home, Modifiers::NONE).unwrap();
+    h.settle();
+    let date = crate::bulk_facts::Part::all()
+        .position(|part| part.token() == "{date}")
+        .unwrap();
+    h.click(format!("bulk-part-{date}").as_str()).unwrap();
+    wait_for(&mut h, "the dates", |app| matches!(app.bulk.preview, Some(Ok(_))));
+    assert_eq!(h.app().dialog_text, "{date} {name}{ext.}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click("dialog-ok").unwrap();
+    wait_for(&mut h, "rename", |app| {
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "2024-05-01 IMG_1.jpg")
+    });
+    assert!(dir.join("2024-05-01 IMG_2.jpg").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

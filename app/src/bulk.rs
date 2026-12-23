@@ -3,19 +3,25 @@
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use mykrut_core::{bulk_rename::render_batch, validate_name};
+use mykrut_core::{
+    bulk_rename::{Facts, parse, render},
+    validate_name,
+};
+use zelazo::app::Task;
 
 use crate::{
-    i18n::tr,
-    model::{Dialog, FileManager},
+    bulk_facts::{FactsOf, Part},
+    dialogs::NAME_FIELD,
+    i18n::{tr, trf},
+    model::{Dialog, FileManager, Msg},
     undo::UndoOp,
 };
 
 pub const DEFAULT_PATTERN: &str = "{name}_{3:idx}{ext.}";
-pub const PATTERN_HELP: &str =
-    "{name} name, {ext} extension, {ext.} with the dot, {idx} number, {3:idx} padded to 3 digits";
+pub const PATTERN_HELP: &str = "{3:idx} is a number padded to 3 digits, {ext.} the extension with its dot; {date} is when a photo was taken, else when the file was changed";
 
 /// How the new names are made; the tabs of the dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,6 +99,8 @@ pub enum BulkMsg {
     Replace(String),
     MatchCase(bool),
     Case(TextCase),
+    Insert(Part),
+    FactsRead(FactsOf),
 }
 
 /// The inputs of the dialog besides the template (kept in `dialog_text`) and the preview computed from them.
@@ -103,13 +111,19 @@ pub struct BulkForm {
     pub replace: String,
     pub match_case: bool,
     pub case: TextCase,
+    pub facts: Arc<FactsOf>,
+    /// Workers are reading facts; the preview waits for them.
+    pub reading: bool,
     pub preview: Option<Result<Vec<(PathBuf, PathBuf)>, String>>,
 }
 
 /// What a bulk rename does to every name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rule {
-    Template(String),
+    Template {
+        pattern: String,
+        facts: Arc<FactsOf>,
+    },
     Replace {
         find: String,
         replace: String,
@@ -121,7 +135,10 @@ pub enum Rule {
 impl BulkForm {
     pub fn rule(&self, template: &str) -> Rule {
         match self.mode {
-            BulkMode::Template => Rule::Template(template.to_owned()),
+            BulkMode::Template => Rule::Template {
+                pattern: template.to_owned(),
+                facts: Arc::clone(&self.facts),
+            },
             BulkMode::Replace => Rule::Replace {
                 find: self.find.clone(),
                 replace: self.replace.clone(),
@@ -179,7 +196,13 @@ fn change_case(name: &str, case: TextCase) -> String {
 pub fn new_names(paths: &[PathBuf], rule: &Rule) -> Vec<String> {
     let names = names_of(paths);
     match rule {
-        Rule::Template(pattern) => render_batch(pattern, &names),
+        Rule::Template { pattern, facts } => {
+            let (segments, unknown) = (parse(pattern), Facts::new());
+            let named = paths.iter().zip(&names).enumerate();
+            named
+                .map(|(i, (path, name))| render(&segments, i + 1, name, facts.get(path).unwrap_or(&unknown)))
+                .collect()
+        }
         Rule::Replace {
             find,
             replace,
@@ -213,10 +236,10 @@ pub fn plan(paths: &[PathBuf], rule: &Rule) -> Result<Vec<(PathBuf, PathBuf)>, S
         validate_name(name).map_err(|e| e.to_string())?;
         let to = from.parent().map_or_else(|| PathBuf::from(name), |p| p.join(name));
         if !seen.insert(to.clone()) {
-            return Err(format!("\"{name}\" would be used twice"));
+            return Err(trf("\"{name}\" would be used twice", &[("name", name)]));
         }
         if &to != from && !sources.contains(&to) && taken_by_another(from, &to) {
-            return Err(format!("\"{name}\" already exists"));
+            return Err(trf("\"{name}\" already exists", &[("name", name)]));
         }
         pairs.push((from.clone(), to));
     }
@@ -237,30 +260,43 @@ pub fn apply(paths: &[PathBuf], rule: &Rule) -> Result<Vec<UndoOp>, String> {
 }
 
 impl FileManager {
-    pub(crate) fn start_bulk_rename(&mut self, paths: Vec<PathBuf>) {
+    pub(crate) fn start_bulk_rename(&mut self, paths: Vec<PathBuf>) -> Task<Msg> {
         self.bulk = BulkForm::default();
         self.start_dialog(Dialog::BulkRename(paths), DEFAULT_PATTERN.to_owned());
-        self.refresh_bulk_preview();
+        // a part picked first goes in front of the extension
+        let caret = DEFAULT_PATTERN.trim_end_matches("{ext.}").chars().count();
+        Task::batch([
+            Task::focus(NAME_FIELD),
+            Task::select_text(NAME_FIELD, caret, caret),
+            self.refresh_bulk_preview(),
+        ])
     }
 
     /// The preview stats every target, so it is made when an input changes, not in every frame.
-    pub(crate) fn refresh_bulk_preview(&mut self) {
+    pub(crate) fn refresh_bulk_preview(&mut self) -> Task<Msg> {
+        if let Some(reading) = self.missing_facts() {
+            self.bulk.preview = None;
+            return reading;
+        }
         let Some(Dialog::BulkRename(paths)) = &self.dialog else {
-            return;
+            return Task::none();
         };
         let rule = self.bulk.rule(&self.dialog_text);
         self.bulk.preview = Some(plan(paths, &rule));
+        Task::none()
     }
 
-    pub(crate) fn apply_bulk(&mut self, msg: BulkMsg) {
+    pub(crate) fn apply_bulk(&mut self, msg: BulkMsg) -> Task<Msg> {
         match msg {
             BulkMsg::Mode(mode) => self.bulk.mode = mode,
             BulkMsg::Find(text) => self.bulk.find = text,
             BulkMsg::Replace(text) => self.bulk.replace = text,
             BulkMsg::MatchCase(on) => self.bulk.match_case = on,
             BulkMsg::Case(case) => self.bulk.case = case,
+            BulkMsg::Insert(part) => return Self::insert_part(part),
+            BulkMsg::FactsRead(facts) => self.add_facts(facts),
         }
-        self.refresh_bulk_preview();
+        self.refresh_bulk_preview()
     }
 }
 

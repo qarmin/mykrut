@@ -4,13 +4,14 @@ use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Role, Size},
     widgets::{
-        ElementExt, button, checkbox, dialog_with_width, error_text, label, muted, radio_group, tabs, text_input,
-        virtual_list,
+        ElementExt, button, checkbox, dialog_with_width, error_text, label, muted, radio_group, row_wrap, tabs,
+        text_input, virtual_list,
     },
 };
 
 use crate::{
     bulk::{BulkMode, BulkMsg, PATTERN_HELP, TextCase},
+    bulk_facts::Part,
     dialogs::dismissable,
     i18n::{tr, trn},
     icons,
@@ -50,11 +51,21 @@ impl FileManager {
         let form = &self.bulk;
         match form.mode {
             BulkMode::Template => vec![
-                muted("bulk-help", PATTERN_HELP),
                 text_input(cx, "dialog-name", tr("Pattern"), self.dialog_text.clone())
                     .build()
                     .on_input(Msg::DialogInput)
                     .on_submit(|_| Msg::DialogOk),
+                row_wrap(
+                    cx,
+                    "bulk-parts",
+                    Space::Xs,
+                    Part::all().enumerate().map(|(i, part)| {
+                        button(cx, format!("bulk-part-{i}"), part.label())
+                            .secondary()
+                            .on_press(Msg::Bulk(BulkMsg::Insert(part)))
+                    }),
+                ),
+                muted("bulk-help", tr(PATTERN_HELP)),
             ],
             BulkMode::Replace => vec![
                 muted("bulk-find-label", tr("Find")),
@@ -157,7 +168,7 @@ impl FileManager {
                 body.push(Self::bulk_preview(cx, pairs));
             }
             Some(Err(e)) => body.push(error_text("bulk-error", e.clone())),
-            None => {}
+            None => body.push(muted("bulk-reading", tr("Reading the files..."))),
         }
         body.push(crate::dialogs::footer(
             cx,

@@ -20,7 +20,7 @@ impl FileManager {
                 }
                 [_, _, ..] => {
                     let paths = self.tab().selected_paths();
-                    self.start_bulk_rename(paths);
+                    return self.start_bulk_rename(paths);
                 }
                 [] => {}
             },
@@ -44,7 +44,7 @@ impl FileManager {
             Msg::StartBulkRename => {
                 let paths = self.tab().selected_paths();
                 if paths.len() >= 2 {
-                    self.start_bulk_rename(paths);
+                    return self.start_bulk_rename(paths);
                 }
             }
             _ => {}

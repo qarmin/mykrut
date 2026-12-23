@@ -51,6 +51,51 @@ pub fn probe(path: &Path, mime: Option<&str>) -> MediaInfo {
     MediaInfo { kind, rows }
 }
 
+/// What a photo, a song or a video says about itself, for naming files after it.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct MediaFacts {
+    /// As written in EXIF: `2024:05:01 10:21:05`.
+    pub taken: Option<String>,
+    pub camera: Option<String>,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub track: Option<u32>,
+}
+
+pub fn facts(path: &Path) -> MediaFacts {
+    match classify(path, None) {
+        MediaKind::Image => imagia::read_file(path, EXIF_READ_LIMIT)
+            .ok()
+            .and_then(|bytes| imagia::read_exif(&bytes).ok().flatten())
+            .map_or_else(MediaFacts::default, |exif| MediaFacts {
+                taken: exif.date_time_original(),
+                camera: exif.model(),
+                ..MediaFacts::default()
+            }),
+        MediaKind::Audio | MediaKind::Video => tag_facts(path),
+        MediaKind::None => MediaFacts::default(),
+    }
+}
+
+fn tag_facts(path: &Path) -> MediaFacts {
+    use lofty::{file::TaggedFileExt, probe::Probe, tag::Accessor};
+    let Ok(tagged) = Probe::open(path).and_then(Probe::read) else {
+        return MediaFacts::default();
+    };
+    let owned = |value: Option<std::borrow::Cow<'_, str>>| value.map(std::borrow::Cow::into_owned);
+    tagged
+        .primary_tag()
+        .or_else(|| tagged.first_tag())
+        .map_or_else(MediaFacts::default, |tag| MediaFacts {
+            title: owned(tag.title()),
+            artist: owned(tag.artist()),
+            album: owned(tag.album()),
+            track: tag.track(),
+            ..MediaFacts::default()
+        })
+}
+
 fn classify(path: &Path, mime: Option<&str>) -> MediaKind {
     let from = |m: &str| {
         if m.starts_with("image/") {
@@ -240,6 +285,8 @@ mod exif_tests {
         let tagged = imagia::edit_exif(&jpeg, |exif| {
             exif.set("Make", "ACME")?;
             exif.set("LensModel", "Kit 18-55")?;
+            exif.set("Model", "Shot/1")?;
+            exif.set("DateTimeOriginal", "2024:05:01 10:21:05")?;
             exif.set("Software", "mykrut test")
         })
         .unwrap()
@@ -247,6 +294,9 @@ mod exif_tests {
         let path = crate::test_support::scratch_dir("exif").join("tagged.jpg");
         std::fs::write(&path, tagged).unwrap();
         let rows = image_rows(&path);
+        let named_after = facts(&path);
+        assert_eq!(named_after.camera.as_deref(), Some("Shot/1"));
+        assert_eq!(named_after.taken.as_deref(), Some("2024:05:01 10:21:05"));
         let _ = std::fs::remove_file(&path);
         assert!(
             rows.contains(&("Camera make".to_owned(), "ACME".to_owned())),

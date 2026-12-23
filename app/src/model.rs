@@ -234,10 +234,10 @@ impl FileManager {
             | Msg::MakeLink
             | Msg::StartCompress
             | Msg::StartBulkRename => return self.apply_start(msg),
-            Msg::Bulk(change) => self.apply_bulk(change),
+            Msg::Bulk(change) => return self.apply_bulk(change),
             Msg::DialogInput(text) => {
                 self.dialog_text = text;
-                self.refresh_bulk_preview();
+                return self.refresh_bulk_preview();
             }
             Msg::CompressFormat(format) => self.dialog_text = format.rename(&self.dialog_text),
             Msg::CompressPassword(text) => self.compress_password = text,
