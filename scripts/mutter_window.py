@@ -169,7 +169,7 @@ def pointer_case(binary: Path, shots: Path, walk: Callable) -> int:
             seat.click(times)
 
         fixed = control.rects()
-        fixed = {key: fixed[key] for key in ("menubar", "toolbar", "places", "status-bar")}
+        fixed = {key: fixed[key] for key in ("menubar", "toolbar", "sidebar", "places", "status-bar")}
         for name, key in (("tree", "sidebar-modes-1"), ("places", "sidebar-modes-0")):
             press(key, origin)
             faults = [] if shows_tree(control, name == "tree") else ["the press changed nothing"]

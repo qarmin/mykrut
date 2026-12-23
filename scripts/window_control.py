@@ -65,7 +65,7 @@ def bottom(rect: dict) -> float:
 
 def check(rects: dict, height: float, before: dict | None) -> list[str]:
     faults = []
-    status, rule, sidebar = rects["status-bar"], rects["status-rule"], rects["places"]
+    status, rule, sidebar = rects["status-bar"], rects["status-rule"], rects["sidebar"]
     if abs(bottom(status) - height) > TOLERANCE:
         faults.append(f"the status bar ends at {bottom(status)} of {height}")
     if abs(bottom(sidebar) - rule["y"]) > TOLERANCE:

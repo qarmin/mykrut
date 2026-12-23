@@ -51,7 +51,7 @@ STEPS = [
     ("split", "split-btn"),
     ("split-closed", "split-btn"),
 ]
-FIXED = ["window-frame-title", "menubar", "toolbar", "places", "status-bar"]
+FIXED = ["window-frame-title", "menubar", "toolbar", "sidebar", "places", "status-bar"]
 
 
 def walk(name: str, control: Control, window_height, capture, shots: Path) -> int:
