@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use zelazo::{app::Task, widgets::MenuItem};
 
 use crate::{
-    devices::Device,
+    devices::{Device, DeviceKind},
     i18n::tr,
     menu::Action,
     model::{FileManager, MenuState, Msg},
@@ -83,8 +83,10 @@ impl DeviceCommand {
     pub(crate) fn main(device: &Device) -> Option<Self> {
         if device.can_eject {
             Some(Self::Eject)
-        } else if device.mount.is_some() {
-            Some(Self::Unmount)
+        } else if let Some(mount) = &device.mount {
+            // a disk the system mounts at its start is not to be let go by a stray click; its menu can
+            let by_system = device.kind == DeviceKind::Internal && !crate::udisks::is_user_mount(mount);
+            (!by_system).then_some(Self::Unmount)
         } else {
             device.crypto_backing.is_some().then_some(Self::Lock)
         }

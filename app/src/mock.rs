@@ -149,6 +149,11 @@ pub fn devices() -> Vec<Device> {
             ..Device::default()
         },
         vault(),
+        Device {
+            can_eject: false,
+            kind: DeviceKind::Internal,
+            ..mounted("Projects", "Projects disk (mock)", 1_000_000_000_000, 55)
+        },
     ]
 }
 
@@ -234,6 +239,7 @@ pub(crate) fn populate(root: &Path, home: &Path) -> std::io::Result<()> {
         "media/USB_STICK",
         "media/Phone/DCIM",
         "media/Backup",
+        "media/Projects",
     ] {
         std::fs::create_dir_all(root.join(dir))?;
     }

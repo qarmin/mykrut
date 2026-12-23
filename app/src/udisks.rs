@@ -1,7 +1,11 @@
 //! `UDisks2` over the system bus: the list of filesystems from `GetManagedObjects`, mount, unmount, eject and a signal
 //! watcher that replaces polling. `list_from` is pure so the classification is tested without a bus.
 
-use std::{collections::HashMap, path::PathBuf, time::Duration};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use futures_lite::StreamExt;
 use tracing::debug;
@@ -18,9 +22,23 @@ const BLOCK: &str = "org.freedesktop.UDisks2.Block";
 const FILESYSTEM: &str = "org.freedesktop.UDisks2.Filesystem";
 const ENCRYPTED: &str = "org.freedesktop.UDisks2.Encrypted";
 const DRIVE: &str = "org.freedesktop.UDisks2.Drive";
+const LOOP: &str = "org.freedesktop.UDisks2.Loop";
+const PARTITION: &str = "org.freedesktop.UDisks2.Partition";
 const USER_MOUNTS: [&str; 3] = ["/media", "/run/media", "/mnt"];
 const MOUNT_RETRIES: usize = 15;
-const INTERNAL_ESP_LIMIT: u64 = 2 << 30;
+/// An unmounted internal partition below it is one of the system (boot, recovery), not a place for files.
+const INTERNAL_DATA_LEAST: u64 = 2 << 30;
+/// Where the boot loader and packages mount what nobody opens.
+const SYSTEM_MOUNTS: [&str; 5] = ["/boot", "/efi", "/snap", "/var/lib/snapd", "/var/snap"];
+/// Partition types nobody opens: EFI, extended boot loader, Windows recovery, EFI on an MBR disk.
+const SYSTEM_PARTITIONS: [&str; 4] = [
+    "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+    "bc13c2ff-59e6-4262-a352-b275fd6f7172",
+    "de94bba4-06d1-4d40-a16a-bfd50179d6ac",
+    "0xef",
+];
+/// File systems that span several disks, each of which `UDisks2` shows with the same id.
+const SPANNING: &str = "btrfs";
 
 pub type Props = HashMap<String, OwnedVariant>;
 pub type Interfaces = HashMap<String, Props>;
@@ -58,11 +76,45 @@ pub async fn system_connection() -> Result<Connection, DeviceError> {
     Ok(Connection::system().await?)
 }
 
-/// Classifies the managed objects into the devices the sidebar shows; internal disks mounted in system places (`/`,
-/// `/boot`, `/home`) are left out because the sidebar already has the file system root.
+/// The device was mounted by the user (or for them) and not by the system at its start.
+pub fn is_user_mount(mount: &Path) -> bool {
+    USER_MOUNTS.iter().any(|prefix| mount.starts_with(prefix))
+}
+
+/// The one place to open a file system at that is mounted at several (subvolumes, bind mounts).
+fn main_mount(mounts: &[PathBuf]) -> Option<&PathBuf> {
+    mounts
+        .iter()
+        .min_by_key(|mount| (!is_user_mount(mount), mount.components().count()))
+}
+
+/// The other disks of a file system that spans several: of each only the mounted one, or the first, is listed.
+fn is_other_part(path: &str, interfaces: &Interfaces, objects: &Objects) -> bool {
+    let id = |interfaces: &Interfaces| {
+        let block = interfaces.get(BLOCK)?;
+        (text(block, "IdType") == SPANNING)
+            .then(|| text(block, "IdUUID"))
+            .filter(|id| !id.is_empty())
+    };
+    let rank = |path: &str, interfaces: &Interfaces| {
+        let unmounted = interfaces.get(FILESYSTEM).is_none_or(|fs| mount_points(fs).is_empty());
+        (unmounted, path.to_owned())
+    };
+    let Some(own) = id(interfaces) else {
+        return false;
+    };
+    objects
+        .iter()
+        .any(|(other, parts)| id(parts).is_some_and(|id| id == own) && rank(other, parts) < rank(path, interfaces))
+}
+
+/// Classifies the managed objects into the devices the sidebar shows: every file system wherever it is mounted, and the
+/// partitions that can be mounted. The one mounted at `/` is left out, because the sidebar has it as "File System", and
+/// what only the system uses.
 pub fn list_from(objects: &Objects) -> Vec<Device> {
     let mut devices: Vec<Device> = objects
         .iter()
+        .filter(|(path, interfaces)| !is_other_part(path, interfaces, objects))
         .filter_map(|(path, interfaces)| device_of(path, interfaces, objects))
         .collect();
     devices.sort_by(|a, b| (a.kind, a.name.to_lowercase(), &a.device).cmp(&(b.kind, b.name.to_lowercase(), &b.device)));
@@ -106,22 +158,36 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
         .and_then(|i| i.get(DRIVE));
     let removable = drive.is_some_and(|d| prop::<bool>(d, "Removable").unwrap_or(false));
     let mounts = mount_points(filesystem);
-    let mount = mounts.first().cloned();
+    if mounts.iter().any(|mount| mount == Path::new("/")) {
+        return None;
+    }
+    let mount = main_mount(&mounts).cloned();
     let size = prop::<u64>(block, "Size").unwrap_or(0);
-    let system = prop::<bool>(block, "HintSystem").unwrap_or(true);
-    let user_mount = mount
-        .as_ref()
-        .is_some_and(|m| USER_MOUNTS.iter().any(|prefix| m.starts_with(prefix)));
+    let is_loop = interfaces.contains_key(LOOP);
+    let system_partition = interfaces
+        .get(PARTITION)
+        .map(|partition| text(partition, "Type").to_lowercase())
+        .is_some_and(|kind| SYSTEM_PARTITIONS.contains(&kind.as_str()));
     let shown = match &mount {
-        Some(_) => user_mount,
-        None => removable || (!system && size > INTERNAL_ESP_LIMIT),
+        Some(mount) if is_user_mount(mount) => true,
+        Some(mount) => !is_loop && !SYSTEM_MOUNTS.iter().any(|prefix| mount.starts_with(prefix)),
+        None => removable || (!is_loop && !system_partition && size >= INTERNAL_DATA_LEAST),
     };
     if !shown {
         return None;
     }
     let device = byte_string(&prop::<Vec<u8>>(block, "Device").unwrap_or_default());
     let label = text(block, "IdLabel");
-    let name = [label, text(block, "HintName"), drive.map_or_default(vendor_model)]
+    // the model names the drive, which says little about one of the partitions of an internal disk
+    let unnamed = if removable {
+        drive.map_or_default(vendor_model)
+    } else {
+        mount
+            .as_deref()
+            .and_then(Path::file_name)
+            .map_or_else(|| volume_name(size), |name| name.to_string_lossy().into_owned())
+    };
+    let name = [label, text(block, "HintName"), unnamed]
         .into_iter()
         .find(|n| !n.trim().is_empty())
         .unwrap_or_else(|| device.rsplit('/').next().unwrap_or(&device).to_owned());
@@ -146,6 +212,13 @@ fn device_of(path: &str, interfaces: &Interfaces, objects: &Objects) -> Option<D
         crypto_backing: backing,
         icon: DeviceIcon::Disk,
     })
+}
+
+fn volume_name(size: u64) -> String {
+    if size == 0 {
+        return String::new();
+    }
+    crate::i18n::trf("{size} volume", &[("size", &crate::format_util::human_size(size))])
 }
 
 fn vendor_model(drive: &Props) -> String {

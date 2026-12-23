@@ -4,8 +4,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Reported from use
 
-- Disks: a disk mounted outside `/media`, `/run/media` and `/mnt` (such as an own disk mounted at `~/Projekty` or `/data`) is missing in the sidebar, only `/` is listed: `USER_MOUNTS` in udisks.rs `device_of` drops it. List every real file system with its name, usage strip and mount point, and leave out only what the user never opens (`/boot`, the EFI partition, swap, snap and loop mounts, bind mounts and btrfs subvolumes of a disk already listed).
-- Unmounted internal partitions (a Windows or data partition) and locked internal LUKS volumes are not listed either, because UDisks marks internal drives with `HintSystem`; Nemo lists them and a click mounts them.
 - Several looks to choose from, not only dark and light: a light Nemo style (Mint-like), neon, high contrast and maybe the colors of the first version. In the way: `palette::apply(theme, dark: bool)` and `theme_for(dark, ..)` know two palettes; the choice is stored as two booleans (theme_mode.rs, settings.rs), it should be a style name plus light / dark / system; success, warning and danger colors, shadows and corner radii come from zelazo and are not part of `Palette`; selected text has no color of its own; folder shades (folder_color.rs) and the fills of `app/assets/icons/color/` are fixed; tests_colors.rs, palette.rs and `both_themes` assume two themes. zelazo has `Theme::neon()`, `Theme::high_contrast()` and `Theme::from_toml`, so a style could be a data file.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
@@ -109,6 +107,7 @@ Written, but only tested against fakes or samples, because the container has non
 - A write error that a network file system reports only when the file is closed (`close_checked` in run_state.rs): the copy must fail and a move keep its source.
 - Drag out under X11 and XWayland to a real receiver.
 - A copy onto a real FAT or exFAT mount, for names the file system refuses (`FileOpError::NameNotAllowed`).
+- The list of internal disks on a real machine (udisks.rs `list_from`): a disk mounted at a folder of the home, an unmounted Windows partition that a click mounts (UDisks2 may ask for a password), a locked internal LUKS volume, btrfs subvolumes.
 - Removable drives: eject and power-off, disk images, LUKS volumes (a fake UDisks2 service so far).
 - A phone or camera over MTP and PTP (phones.rs, sample output so far).
 - Scanning the network with avahi (network.rs) and the list of shares of a Samba server (shares.rs), sample output so far.

@@ -260,7 +260,7 @@ fn lists_mounts_unmounts_and_ejects_through_a_fake_udisks() {
 }
 
 #[test]
-fn internal_system_mounts_are_left_out_and_user_mounts_are_kept() {
+fn the_root_is_left_out_and_every_other_mount_is_kept() {
     use crate::udisks::{Interfaces, Objects, Props};
     let variant = |v: zbus::Variant<'_>| OwnedVariant::try_from(v).unwrap();
     let block = |mount: &str, system: bool| -> Interfaces {
@@ -288,10 +288,11 @@ fn internal_system_mounts_are_left_out_and_user_mounts_are_kept() {
         udisks::list_from(&objects).into_iter().map(|d| d.name).collect()
     };
     assert!(names("/", true).is_empty());
-    assert!(names("/home", true).is_empty());
+    assert!(names("/boot/efi", true).is_empty());
+    assert_eq!(names("/home", true), ["Data"]);
     assert_eq!(names("/mnt/data", true), ["Data"]);
     assert_eq!(names("", false), ["Data"]);
-    assert!(names("", true).is_empty());
+    assert_eq!(names("", true), ["Data"]);
 }
 
 #[test]

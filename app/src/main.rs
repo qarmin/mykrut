@@ -192,6 +192,8 @@ mod tests_clipboard;
 #[cfg(test)]
 mod tests_colors;
 #[cfg(test)]
+mod tests_disks;
+#[cfg(test)]
 mod tests_empty;
 #[cfg(test)]
 mod tests_expand;

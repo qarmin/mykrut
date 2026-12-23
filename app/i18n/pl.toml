@@ -459,6 +459,7 @@
 "Permissions set on {items}, {failed} could not be changed ({path}: {why})" = "Ustawiono uprawnienia: {items}, nie udało się zmienić: {failed} ({path}: {why})"
 "Permissions set to {mode}" = "Ustawiono uprawnienia {mode}"
 "Unmounted {device}" = "Odmontowano {device}"
+"{size} volume" = "Wolumin {size}"
 "Mounted {device}" = "Zamontowano {device}"
 "{device} can be removed" = "Można odłączyć {device}"
 "Mounting {device}..." = "Montowanie {device}..."
