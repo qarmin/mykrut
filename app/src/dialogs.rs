@@ -16,6 +16,8 @@ use crate::{
 
 /// The text field of the one-line dialogs (rename, new folder, pattern, ...).
 pub(crate) const NAME_FIELD: &str = "dialog-name";
+/// The password of a new archive.
+pub(crate) const COMPRESS_PASSWORD: &str = "compress-password";
 const PATTERN_HINT: &str =
     "Wildcards * and ?, classes such as [0-9]; several patterns separated by ; (case is ignored)";
 
@@ -323,23 +325,25 @@ impl FileManager {
                 pick.on_press(Msg::CompressFormat(format))
             }),
         );
-        let mut options = vec![formats];
-        if chosen.takes_password() {
-            options.push(
-                text_input(
-                    cx,
-                    "compress-password",
-                    tr("Password (optional)"),
-                    self.compress_password.clone(),
-                )
-                .masked(true)
-                .placeholder(tr("Password (optional)"))
-                .build()
-                .with_menu()
-                .on_input(Msg::CompressPassword),
-            );
-        }
-        options
+        // shown for every format, so the dialog does not move under the pointer that picks one
+        let hint = if chosen.takes_password() {
+            tr("Password (optional)")
+        } else {
+            tr("No password for this format")
+        };
+        let password = if chosen.takes_password() {
+            self.compress_password.clone()
+        } else {
+            String::new()
+        };
+        let password = text_input(cx, COMPRESS_PASSWORD, hint, password)
+            .masked(true)
+            .placeholder(hint)
+            .disabled(!chosen.takes_password())
+            .build()
+            .with_menu()
+            .on_input(Msg::CompressPassword);
+        vec![formats, password]
     }
 }
 

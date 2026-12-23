@@ -292,6 +292,7 @@
 "Save" = "Zapisz"
 "Edit server" = "Edytuj serwer"
 "Password (optional)" = "Hasło (opcjonalne)"
+"No password for this format" = "Ten format nie ma hasła"
 "Password" = "Hasło"
 "Wrong password, try again." = "Błędne hasło, spróbuj ponownie."
 "{name} is encrypted. Enter its password to extract it." = "{name} jest zaszyfrowane. Podaj hasło, aby je rozpakować."

@@ -4,6 +4,7 @@ use zelazo::app::Modifiers;
 
 use crate::{
     archive::{ArchiveFormat, ExtractError},
+    dialogs::COMPRESS_PASSWORD,
     menu::{Action, actions_for},
     model::{Dialog, Msg},
     tests::{fixture, harness, wait_for},
@@ -106,10 +107,16 @@ fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
     h.send(Msg::CompressFormat(ArchiveFormat::SevenZ));
     h.settle();
     assert_eq!(h.app().dialog_text, "a.7z");
-    h.rect("compress-password").unwrap();
+    let dialog = h.rect("dialog").unwrap();
+    h.type_text(COMPRESS_PASSWORD, "pw").unwrap();
     h.send(Msg::CompressFormat(ArchiveFormat::Tar));
     h.settle();
-    h.rect("compress-password").unwrap_err();
+    assert_eq!(h.rect("dialog").unwrap(), dialog, "the formats stay under the pointer");
+    assert_eq!(h.text(COMPRESS_PASSWORD).as_deref(), Some(""));
+    h.type_text(COMPRESS_PASSWORD, "x").unwrap_err();
+    h.send(Msg::CompressFormat(ArchiveFormat::Zip));
+    h.settle();
+    assert_eq!(h.app().compress_password, "pw", "kept for a format that takes it");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

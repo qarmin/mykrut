@@ -56,6 +56,11 @@ impl ChmodEdit {
         (current & !self.touched) | (self.mode & self.touched)
     }
 
+    /// Whether applying would change any item.
+    pub fn changes(&self) -> bool {
+        self.items.iter().any(|(_, m)| self.wanted(*m) != *m)
+    }
+
     /// Every item with the bits it gets.
     pub fn plan(&self) -> Vec<(PathBuf, u32)> {
         self.items.iter().map(|(p, m)| (p.clone(), self.wanted(*m))).collect()
@@ -106,7 +111,9 @@ mod tests {
     #[test]
     fn special_bits_survive_and_an_empty_list_has_no_editor() {
         let mut e = edit(&[0o4755]);
+        assert!(!e.changes());
         e.set(0o002, true);
+        assert!(e.changes());
         assert_eq!(e.plan().first().map(|(_, m)| *m), Some(0o4757));
         assert!(ChmodEdit::new(Vec::new()).is_none());
     }

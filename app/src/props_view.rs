@@ -198,6 +198,7 @@ impl FileManager {
                 Space::Sm,
                 [button(cx, "props-chmod", tr("Apply permissions"))
                     .secondary()
+                    .disabled(!edit.changes() && props.enclosed != Some(true))
                     .on_press(Msg::PropsApplyMode)],
             ));
         }
