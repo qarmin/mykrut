@@ -4,6 +4,7 @@ use zelazo::{
 };
 
 use crate::{
+    look::Look,
     model::Msg,
     tests::{fixture, harness},
     theme_mode::ThemeMode,
@@ -73,5 +74,34 @@ fn monochrome_icons_are_dark_on_the_light_theme() {
             tint.to_hex()
         );
     }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_style_is_picked_in_the_settings_and_kept_beside_the_theme_mode() {
+    let dir = fixture("theme-look");
+    let mut h = harness(&dir);
+    let mut seen = Vec::new();
+    h.send(Msg::OpenSettings);
+    for (index, look) in Look::ALL.into_iter().enumerate() {
+        h.click(format!("set-look-{index}").as_str()).unwrap();
+        h.settle();
+        assert_eq!(h.app().look, look);
+        assert_eq!(crate::settings::load().look, look.name());
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            h.send(Msg::SetThemeMode(mode));
+            h.settle();
+            seen.push(h.runtime().theme().color["accent"].to_hex());
+        }
+        assert!(h.diagnostics().unwrap().is_empty(), "{look:?}: {:?}", h.diagnostics());
+    }
+    let count = seen.len();
+    seen.sort();
+    seen.dedup();
+    assert_eq!(
+        seen.len(),
+        count,
+        "every style has its own accent, dark and light: {seen:?}"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
 }

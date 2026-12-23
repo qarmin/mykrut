@@ -17,6 +17,7 @@ use crate::{
     grid_caption::GridCaption,
     i18n::{LanguageChoice, tr},
     icons::IconStyle,
+    look::Look,
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
     theme_mode::ThemeMode,
@@ -79,9 +80,9 @@ pub fn thumb_size_from_index(index: u8) -> ThumbSize {
 pub const LIST_TYPE: &str = "type.list";
 const LIST_TYPE_KEY: &str = "list";
 
-/// The theme in mykrut's colors plus the list text token: the body text scaled by `list_scale`, everything else unchanged.
-pub fn theme_for(dark: bool, list_scale: f32) -> Theme {
-    let mut theme = crate::palette::apply(if dark { Theme::dark() } else { Theme::light() }, dark);
+/// The theme of a style plus the list text token: the body text scaled by `list_scale`, everything else unchanged.
+pub fn theme_for(look: Look, dark: bool, list_scale: f32) -> Theme {
+    let mut theme = crate::palette::apply(look, dark);
     if let Some(body) = theme.typography.get("body").cloned() {
         let mut list = body;
         list.size = (list.size * list_scale).round();
@@ -93,7 +94,7 @@ pub fn theme_for(dark: bool, list_scale: f32) -> Theme {
 
 #[cfg(test)]
 pub fn both_themes() -> Vec<Theme> {
-    vec![theme_for(true, 1.0), theme_for(false, 1.0)]
+    [true, false].map(|dark| theme_for(Look::Mykrut, dark, 1.0)).into()
 }
 
 impl FileManager {
@@ -113,6 +114,7 @@ impl FileManager {
                 self.settings_page = *page;
                 self.shortcut_edit.capturing = None;
             }
+            Msg::SetLook(look) => return self.set_look(*look),
             Msg::SetThemeMode(mode) => return self.set_theme_mode(*mode),
             Msg::SetSystemAccent(on) => {
                 self.system_accent = *on;
@@ -212,6 +214,15 @@ impl FileManager {
         )
         .horizontal()
         .on_select(|i| Msg::SetThemeMode(ThemeMode::ALL.get(i).copied().unwrap_or_default()));
+        let look = radio_group(
+            cx,
+            "set-look",
+            tr("Style"),
+            Look::ALL.map(Look::label),
+            Look::ALL.iter().position(|look| *look == self.look),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetLook(Look::ALL.get(i).copied().unwrap_or_default()));
         let accent = checkbox(
             cx,
             "set-accent",
@@ -243,6 +254,7 @@ impl FileManager {
             language,
             section_title("set-theme-title", tr("Theme")),
             theme,
+            look,
             accent,
             section_title("set-icons-title", tr("File icons")),
             icons,

@@ -362,6 +362,7 @@ pub enum Msg {
     SetScriptAction(crate::script_prompt::ScriptAction),
     RunScript(crate::script_prompt::ScriptChoice),
     SetThemeMode(crate::theme_mode::ThemeMode),
+    SetLook(crate::look::Look),
     SetSystemAccent(bool),
     SetThumbSize(u8),
     SetItemSize(u32),

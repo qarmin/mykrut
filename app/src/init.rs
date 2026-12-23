@@ -117,6 +117,7 @@ impl FileManager {
             undo_offer: false,
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
+            look: persisted.look.parse().unwrap_or_default(),
             follow_system_theme: persisted.follow_system_theme,
             system_accent: persisted.system_accent,
             thumb_size_index: persisted.thumb_size,

@@ -4,7 +4,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Reported from use
 
-- Several looks to choose from, not only dark and light: a light Nemo style (Mint-like), neon, high contrast and maybe the colors of the first version. In the way: `palette::apply(theme, dark: bool)` and `theme_for(dark, ..)` know two palettes; the choice is stored as two booleans (theme_mode.rs, settings.rs), it should be a style name plus light / dark / system; success, warning and danger colors, shadows and corner radii come from zelazo and are not part of `Palette`; selected text has no color of its own; folder shades (folder_color.rs) and the fills of `app/assets/icons/color/` are fixed; tests_colors.rs, palette.rs and `both_themes` assume two themes. zelazo has `Theme::neon()`, `Theme::high_contrast()` and `Theme::from_toml`, so a style could be a data file.
+- Styles (look.rs, palettes.rs): folder shades (folder_color.rs) and the colored icons are the same in every style, so the folders of the Mint style are yellow and not green.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
 ## Selecting, dragging and moving around

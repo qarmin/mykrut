@@ -1,5 +1,4 @@
-//! The colors of mykrut, laid over zelazo's built-in themes: grays with a touch of blue under a clear blue accent, the
-//! dark ones lighter than zelazo's.
+//! The colors of the styles (`palettes.rs`), laid over zelazo's built-in themes.
 
 use zelazo::{
     app::Element,
@@ -9,6 +8,8 @@ use zelazo::{
     },
     theme::{Color, Theme},
 };
+
+use crate::{look::Look, palettes::palette};
 
 /// Behind the places and the status line.
 pub const SIDEBAR: &str = "color.sidebar";
@@ -25,6 +26,7 @@ pub const DIVIDER: &str = "color.divider";
 pub const STROKE_RADIUS: &str = "radius.stroke";
 const STROKE_RADIUS_PX: f32 = 2.0;
 
+const BACKDROP: Color = Color::rgba(0, 0, 0, 0x99);
 const SCROLL_BAR: &str = "scroll_bar";
 const SCROLL_BAR_IDLE: &str = "scroll_bar_idle";
 const SCROLL_BAR_HOVER: &str = "scroll_bar_hover";
@@ -38,84 +40,47 @@ const SELECTED: &str = "-selected";
 const SELECTED_HOVER: &str = "-selected-hover";
 const SELECTED_PRESSED: &str = "-selected-pressed";
 
-struct Palette {
-    window: Color,
-    panel: Color,
-    sidebar: Color,
-    bar: Color,
-    row_alt: Color,
-    hover: Color,
-    pressed: Color,
+pub struct Palette {
+    pub window: Color,
+    pub panel: Color,
+    pub sidebar: Color,
+    pub bar: Color,
+    pub row_alt: Color,
+    pub hover: Color,
+    pub pressed: Color,
     /// Buttons with a fill and the current item of a list without the keyboard's selection.
-    raised: Color,
-    raised_hover: Color,
-    raised_pressed: Color,
-    selected: Color,
-    selected_hover: Color,
-    selected_pressed: Color,
-    text: Color,
-    text_muted: Color,
-    border: Color,
-    border_hover: Color,
-    divider: Color,
-    accent: Color,
-    scroll_bar: Color,
-    scroll_bar_idle: Color,
+    pub raised: Color,
+    pub raised_hover: Color,
+    pub raised_pressed: Color,
+    pub selected: Color,
+    pub selected_hover: Color,
+    pub selected_pressed: Color,
+    pub text: Color,
+    pub text_muted: Color,
+    pub border: Color,
+    pub border_hover: Color,
+    pub divider: Color,
+    pub accent: Color,
+    pub scroll_bar: Color,
+    pub scroll_bar_idle: Color,
 }
 
-const DARK: Palette = Palette {
-    window: Color::rgb(0x2b, 0x2e, 0x33),
-    panel: Color::rgb(0x30, 0x33, 0x38),
-    sidebar: Color::rgb(0x25, 0x28, 0x2c),
-    bar: Color::rgb(0x39, 0x3d, 0x44),
-    row_alt: Color::rgb(0x2b, 0x2e, 0x32),
-    hover: Color::rgb(0x40, 0x45, 0x4e),
-    pressed: Color::rgb(0x29, 0x2c, 0x31),
-    raised: Color::rgb(0x48, 0x4e, 0x58),
-    raised_hover: Color::rgb(0x54, 0x5b, 0x67),
-    raised_pressed: Color::rgb(0x40, 0x45, 0x4e),
-    selected: Color::rgb(0x2a, 0x5f, 0xae),
-    selected_hover: Color::rgb(0x31, 0x6a, 0xbb),
-    selected_pressed: Color::rgb(0x25, 0x53, 0x97),
-    text: Color::rgb(0xec, 0xee, 0xf1),
-    text_muted: Color::rgb(0xb1, 0xb7, 0xc0),
-    border: Color::rgb(0x4b, 0x51, 0x5b),
-    border_hover: Color::rgb(0x6a, 0x72, 0x80),
-    divider: Color::rgb(0x3c, 0x41, 0x49),
-    accent: Color::rgb(0x4f, 0x9d, 0xf8),
-    scroll_bar: Color::rgb(0x8f, 0x97, 0xa3),
-    scroll_bar_idle: Color::rgb(0x64, 0x6c, 0x78),
-};
-
-const LIGHT: Palette = Palette {
-    window: Color::rgb(0xf6, 0xf7, 0xf9),
-    panel: Color::rgb(0xff, 0xff, 0xff),
-    sidebar: Color::rgb(0xe9, 0xed, 0xf3),
-    bar: Color::rgb(0xf8, 0xf9, 0xfb),
-    row_alt: Color::rgb(0xf4, 0xf7, 0xfb),
-    hover: Color::rgb(0xe3, 0xec, 0xf9),
-    pressed: Color::rgb(0xd6, 0xe3, 0xf5),
-    raised: Color::rgb(0xdf, 0xe4, 0xeb),
-    raised_hover: Color::rgb(0xd3, 0xda, 0xe4),
-    raised_pressed: Color::rgb(0xc8, 0xd1, 0xdd),
-    selected: Color::rgb(0xbd, 0xd7, 0xff),
-    selected_hover: Color::rgb(0xaa, 0xcc, 0xff),
-    selected_pressed: Color::rgb(0x98, 0xbf, 0xf8),
-    text: Color::rgb(0x1a, 0x1c, 0x1f),
-    text_muted: Color::rgb(0x4f, 0x56, 0x61),
-    border: Color::rgb(0xcb, 0xd2, 0xdc),
-    border_hover: Color::rgb(0xa5, 0xaf, 0xbd),
-    divider: Color::rgb(0xdd, 0xe3, 0xeb),
-    accent: Color::rgb(0x1a, 0x6f, 0xd8),
-    scroll_bar: Color::rgb(0x7b, 0x85, 0x93),
-    scroll_bar_idle: Color::rgb(0xb0, 0xb9, 0xc6),
-};
-
-/// `theme` (zelazo's dark or light one) in mykrut's colors.
-pub fn apply(theme: Theme, dark: bool) -> Theme {
-    let palette = if dark { &DARK } else { &LIGHT };
+/// The theme of zelazo closest to `look`, in the colors of that style.
+pub fn apply(look: Look, dark: bool) -> Theme {
+    let palette = palette(look, dark);
+    let theme = look.base(dark);
+    let own_ring = theme.color.get(short_name(color::FOCUS_RING)).copied();
     // first, so the shades that follow the accent are derived from it and the selection below replaces the derived one
     let mut theme = theme.with_accent(palette.accent);
+    if look.keeps_focus_ring(dark)
+        && let Some(ring) = own_ring
+    {
+        theme.color.insert(short_name(color::FOCUS_RING).to_owned(), ring);
+    }
+    if dark {
+        // what a dialog dims the window with; the glow of neon and the clear shadow of high contrast are no backdrop
+        theme.color.insert(short_name(color::SHADOW).to_owned(), BACKDROP);
+    }
     let mut set = |token: &str, variant: &str, value: Color| {
         theme.color.insert(format!("{}{variant}", short_name(token)), value);
     };
@@ -206,28 +171,42 @@ mod tests {
     };
 
     use super::{BAR, ROW, ROW_ALT, SIDEBAR};
-    use crate::settings_ui::theme_for;
+    use crate::{look::Look, settings_ui::theme_for};
 
     const TEXT_CONTRAST: f64 = 4.5;
+    const MUTED_ON_SELECTED: f64 = 3.0;
 
     fn of(theme: &Theme, token: &str) -> Color {
         theme.color[short_name(token)]
     }
 
     #[test]
-    fn text_is_readable_on_every_surface_of_both_themes() {
-        for dark in [true, false] {
-            let theme = theme_for(dark, 1.0);
+    fn text_is_readable_on_every_surface_of_every_style() {
+        for (look, dark) in Look::ALL.into_iter().flat_map(|look| [(look, true), (look, false)]) {
+            let theme = theme_for(look, dark, 1.0);
             for (text, fill, least) in CONTRAST_PAIRS {
                 let contrast = of(&theme, text).contrast(of(&theme, fill));
-                assert!(contrast >= least, "dark {dark}: {text} on {fill}: {contrast:.2}");
+                assert!(
+                    contrast >= least,
+                    "{look:?}, dark {dark}: {text} on {fill}: {contrast:.2}"
+                );
+            }
+            for (text, least) in [
+                (color::ON_SURFACE, TEXT_CONTRAST),
+                (color::ON_SURFACE_MUTED, MUTED_ON_SELECTED),
+            ] {
+                let contrast = of(&theme, text).contrast(of(&theme, "surface-selected"));
+                assert!(
+                    contrast >= least,
+                    "{look:?}, dark {dark}: {text} on a selected row: {contrast:.2}"
+                );
             }
             for text in [color::ON_SURFACE, color::ON_SURFACE_MUTED] {
                 for fill in [SIDEBAR, BAR, ROW, ROW_ALT, color::BACKGROUND, "surface-hover"] {
                     let contrast = of(&theme, text).contrast(of(&theme, fill));
                     assert!(
                         contrast >= TEXT_CONTRAST,
-                        "dark {dark}: {text} on {fill}: {contrast:.2}"
+                        "{look:?}, dark {dark}: {text} on {fill}: {contrast:.2}"
                     );
                 }
             }
@@ -235,8 +214,22 @@ mod tests {
     }
 
     #[test]
+    fn high_contrast_deserves_its_name() {
+        const MUCH: f64 = 7.0;
+        for dark in [true, false] {
+            let theme = theme_for(Look::Contrast, dark, 1.0);
+            for text in [color::ON_SURFACE, color::ON_SURFACE_MUTED, color::BORDER] {
+                for fill in [SIDEBAR, BAR, ROW, ROW_ALT, color::BACKGROUND] {
+                    let contrast = of(&theme, text).contrast(of(&theme, fill));
+                    assert!(contrast >= MUCH, "dark {dark}: {text} on {fill}: {contrast:.2}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_dark_theme_is_lighter_than_the_built_in_one() {
-        let (ours, stock) = (theme_for(true, 1.0), Theme::dark());
+        let (ours, stock) = (theme_for(Look::Mykrut, true, 1.0), Theme::dark());
         for token in [color::BACKGROUND, color::SURFACE, color::SURFACE_VARIANT, color::BORDER] {
             let (ours, stock) = (of(&ours, token), of(&stock, token));
             assert!(ours.relative_luminance() > stock.relative_luminance(), "{token}");

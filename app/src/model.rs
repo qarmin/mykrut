@@ -369,6 +369,7 @@ impl FileManager {
             | Msg::CloseSettings
             | Msg::SettingsPage(_)
             | Msg::SetThemeMode(_)
+            | Msg::SetLook(_)
             | Msg::SetSystemAccent(_)
             | Msg::SetThumbSize(_)
             | Msg::SetThumbLimit(_)

@@ -117,6 +117,7 @@ pub struct FileManager {
     pub undo_offer: bool,
     pub redo_stack: Vec<UndoOp>,
     pub dark_theme: bool,
+    pub look: crate::look::Look,
     pub follow_system_theme: bool,
     pub system_accent: bool,
     /// Where "new document" templates come from (the XDG templates folder).

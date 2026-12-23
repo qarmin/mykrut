@@ -25,7 +25,7 @@ const NAME: &str = "-name";
 
 /// Nodes drawn in the color of the selection without being selected themselves.
 fn falsely_marked(h: &mut Harness<FileManager>) -> Vec<String> {
-    let theme = theme_for(h.app().dark_theme, 1.0);
+    let theme = theme_for(h.app().look, h.app().dark_theme, 1.0);
     let marks = SELECTION_FILLS.map(|name| theme.color[name].to_string());
     h.tree_painted()
         .unwrap()
@@ -94,7 +94,7 @@ fn a_selected_icon_has_a_quiet_tile_and_only_its_name_in_the_color_of_the_select
         .show(&mut h, &home);
     h.resize(1100, 700);
     h.settle();
-    let theme = theme_for(h.app().dark_theme, 1.0);
+    let theme = theme_for(h.app().look, h.app().dark_theme, 1.0);
     let selection = theme.color["surface-selected"].to_string();
     let nodes = h.tree_painted().unwrap().nodes;
     let fill = |key: &str| {
@@ -123,7 +123,7 @@ fn the_active_tab_has_the_fill_of_the_files_under_it_and_not_that_of_the_selecti
             .find(|screen| screen.id == id)
             .unwrap()
             .show(&mut h, &home);
-        let theme = theme_for(h.app().dark_theme, 1.0);
+        let theme = theme_for(h.app().look, h.app().dark_theme, 1.0);
         let nodes = h.tree_painted().unwrap().nodes;
         let active = format!("tab-{}", h.app().active);
         let tab = nodes.iter().find(|node| node.key.as_str() == active).unwrap();

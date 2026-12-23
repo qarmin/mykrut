@@ -14,6 +14,9 @@ pub struct PersistedSettings {
     /// Light or dark as the desktop prefers; `dark_theme` keeps the fixed choice for when this is turned off.
     #[serde(default)]
     pub follow_system_theme: bool,
+    /// The name of a `Look`; an unknown one means the standard style.
+    #[serde(default)]
+    pub look: String,
     /// The accent color of the desktop instead of the theme's own.
     #[serde(default)]
     pub system_accent: bool,
@@ -205,6 +208,7 @@ impl Default for PersistedSettings {
         Self {
             dark_theme: true,
             follow_system_theme: false,
+            look: String::new(),
             system_accent: false,
             view_mode: 0,
             item_size: default_item_size(),
@@ -332,6 +336,10 @@ mod tests {
         ";
         let parsed: PersistedSettings = toml::from_str(text).unwrap();
         assert!(!parsed.dark_theme);
+        assert_eq!(
+            parsed.look.parse::<crate::look::Look>().unwrap_or_default(),
+            crate::look::Look::Mykrut
+        );
         assert_eq!(parsed.view_mode, 0);
         assert_eq!(parsed.window_size, (1100, 700));
     }

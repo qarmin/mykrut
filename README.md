@@ -22,7 +22,7 @@ Implemented in the zelazo rewrite (see `docs/TODO.md` for what is still missing)
 - Recursive search by name or contents with type, date and size filters, recently used files, select by pattern, properties (with deep directory size counting), open with (installed applications, default application)
 - New documents from `~/Templates`, user scripts from `~/.local/share/mykrut/scripts` (Nautilus and Nemo scripts work), Nemo actions (`.nemo_action` files), Tab completion in the location field
 - Rubber band and file drags scroll the pane at its edge; files dropped from other applications are copied into the current folder
-- Dark and light theme, keyboard navigation with type-to-find
+- Four styles (standard, Mint-like green, neon, high contrast), each dark and light, keyboard navigation with type-to-find
 - A file chooser for scripts and program-running portal backends: `mykrut --choose file|files|folder|save [--save-name NAME] [--choose-filter "*.png; *.jpg"]` prints the chosen paths on stdout, one per line, and exits with an error when cancelled
 - Shown folders follow changes made elsewhere (inotify; a big folder reloads at most every 2 s, without flashing a partial listing), switchable in the settings
 

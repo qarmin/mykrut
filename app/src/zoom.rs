@@ -15,7 +15,7 @@ impl FileManager {
     }
 
     pub(crate) fn text_size_sum(&self) -> u32 {
-        crate::settings_ui::theme_for(self.dark_theme, self.text_scale())
+        crate::settings_ui::theme_for(self.look, self.dark_theme, self.text_scale())
             .typography
             .get("list")
             .map_or(0, |t| t.size as u32)
@@ -96,6 +96,7 @@ impl FileManager {
             .map(|(path, sort)| (path.to_string_lossy().into_owned(), sort.indexes()))
             .collect();
         settings.dark_theme = self.dark_theme;
+        self.look.name().clone_into(&mut settings.look);
         settings.follow_system_theme = self.follow_system_theme;
         settings.system_accent = self.system_accent;
         settings.thumb_size = self.thumb_size_index;

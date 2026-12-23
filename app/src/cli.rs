@@ -14,7 +14,9 @@ use zelazo::{
 
 use crate::{
     chooser::{ChooseMode, Chooser, chosen_lines},
-    film, icons, mock_chaos,
+    film, icons,
+    look::Look,
+    mock_chaos,
     model::{FileManager, Msg},
     screens,
     show_request::{PROPERTIES_OPTION, SELECT_OPTION, ShowKind, ShowRequest},
@@ -28,7 +30,7 @@ const APP_ID: &str = "mykrut";
 /// The window of a picture or a film when no size is given.
 const HEADLESS_SIZE: (u32, u32) = (1100, 700);
 
-pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light]] [--film SCRIPT [--film-out DIR] [--film-check | --film-frames [--film-at MS,MS...]]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light] [--screen-look NAME]] [--film SCRIPT [--film-out DIR] [--film-check | --film-frames [--film-at MS,MS...]]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
   PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) work too
   --select      select the paths in their folders instead of opening the folders among them
   --properties  the same, and show their properties
@@ -38,6 +40,7 @@ pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--wi
   --control SOCKET   the same protocol on a Unix socket, driving the window
   --screen ID   show a named state of the application (implies --mock); an unknown id lists them
   --screen-theme NAME   show that state in the dark, light or system theme
+  --screen-look NAME    show it in the style mykrut, mint, neon or high-contrast
   --film SCRIPT make the films of a TOML script (docs/FILMS.md; implies --mock) in tmp/films/<script>, with --film-check only try its steps, with --film-frames write pictures
   --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
   --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
@@ -85,6 +88,7 @@ fn start_directory(request: &ShowRequest) -> PathBuf {
 struct Options {
     screen: Option<String>,
     screen_theme: Option<ThemeMode>,
+    screen_look: Option<Look>,
     choose: Option<ChooseMode>,
     save_name: Option<String>,
     filter: Option<String>,
@@ -142,6 +146,9 @@ fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<Fi
             id: id.clone(),
             catalog: screens::catalog(),
         })?;
+        if let Some(look) = options.screen_look {
+            harness.send(Msg::SetLook(look));
+        }
         if let Some(theme) = options.screen_theme {
             harness.send(Msg::SetThemeMode(theme));
         }
@@ -156,6 +163,7 @@ pub fn run() -> Result<()> {
     let mut options = Options {
         screen: None,
         screen_theme: None,
+        screen_look: None,
         choose: None,
         save_name: None,
         filter: None,
@@ -173,6 +181,10 @@ pub fn run() -> Result<()> {
             }
             "--screen-theme" => {
                 options.screen_theme = Some(value("--screen-theme", &mut args)?);
+                continue;
+            }
+            "--screen-look" => {
+                options.screen_look = Some(value("--screen-look", &mut args)?);
                 continue;
             }
             "--choose" => {

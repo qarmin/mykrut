@@ -57,8 +57,10 @@ impl FileManager {
     pub(crate) fn theme_choice(&self) -> ThemeChoice {
         let scale = self.text_scale();
         let choice = match self.theme_mode() {
-            ThemeMode::System => ThemeChoice::system(theme_for(false, scale), theme_for(true, scale)),
-            mode => ThemeChoice::from(theme_for(mode == ThemeMode::Dark, scale)),
+            ThemeMode::System => {
+                ThemeChoice::system(theme_for(self.look, false, scale), theme_for(self.look, true, scale))
+            }
+            mode => ThemeChoice::from(theme_for(self.look, mode == ThemeMode::Dark, scale)),
         };
         if self.system_accent {
             choice.following_accent()
