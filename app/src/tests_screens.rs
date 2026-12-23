@@ -90,6 +90,7 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         crate::screens_edit::id::GRID_CAPTIONS,
         crate::screens_empty::id::SEARCH_NONE,
         crate::screens_empty::id::EMPTY_HIDDEN,
+        crate::screens_empty::id::TRASH_FAILED,
         screens::id::CONNECT,
         // last: its mode switch saves the sidebar mode for the screens built after it
         screens::id::SIDE_TREE,
@@ -167,6 +168,7 @@ fn pose_sweeps_find_no_problems_on_dialogs_and_the_list() {
         crate::screens_edit::id::PATH_SUGGEST,
         crate::screens_empty::id::SEARCH_NONE,
         crate::screens_empty::id::EMPTY_HIDDEN,
+        crate::screens_empty::id::TRASH_FAILED,
         crate::screens_edit::id::LIST_THUMBNAILS,
     ] {
         let mut h = harness(&home);

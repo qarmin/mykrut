@@ -84,7 +84,12 @@ impl FileManager {
                 },
                 Err(e) => {
                     tracing::warn!(error = %e, "move to trash failed");
-                    Msg::Finished(Err(crate::errors::file_op(&e)))
+                    let (left, trashed) = paths.into_iter().partition(|p| p.symlink_metadata().is_ok());
+                    Msg::TrashFailed(crate::trash_failed::TrashFailure {
+                        left,
+                        trashed,
+                        why: crate::errors::file_op(&e),
+                    })
                 }
             }
         })
@@ -198,7 +203,7 @@ impl FileManager {
                 Err(e) => Msg::Finished(Err(e)),
             });
         }
-        if let Dialog::ConfirmDelete(paths) = dialog {
+        if let Dialog::ConfirmDelete(paths) | Dialog::TrashFailed { paths, .. } = dialog {
             return self.start_delete(paths);
         }
         if self.name_hint(&dialog).is_some_and(crate::dialogs::NameHint::blocks) {
@@ -229,6 +234,7 @@ impl FileManager {
                 Dialog::Rename(path) => block_on(mykrut_core::rename_in_place(&path, &name))
                     .map(|to| (tr("Renamed").to_owned(), Some(UndoOp::Rename { from: path, to }))),
                 Dialog::ConfirmDelete(_)
+                | Dialog::TrashFailed { .. }
                 | Dialog::BulkRename(_)
                 | Dialog::NewFolderWith(_)
                 | Dialog::Compress(_)

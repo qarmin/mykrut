@@ -12,6 +12,7 @@ pub mod id {
     pub const SEARCH_PROMPT: &str = "search-prompt";
     pub const SEARCH_NONE: &str = "search-none";
     pub const STARRED_NONE: &str = "starred-none";
+    pub const TRASH_FAILED: &str = "trash-failed";
 }
 
 /// A query no file of the fixture matches.
@@ -61,6 +62,19 @@ pub const EMPTY_SCREENS: &[Screen] = &[
         build: |h, _| {
             h.send(Msg::ShowStarred);
             search_done(h);
+        },
+    },
+    Screen {
+        id: id::TRASH_FAILED,
+        about: "the question whether to delete for good what the trash had no room for",
+        build: |h, home| {
+            let documents = home.join("Documents");
+            go(h, &documents);
+            h.send(Msg::TrashFailed(crate::trash_failed::TrashFailure {
+                left: vec![documents.join("notes.txt")],
+                trashed: Vec::new(),
+                why: crate::i18n::tr("There is no space left on the disk").to_owned(),
+            }));
         },
     },
 ];

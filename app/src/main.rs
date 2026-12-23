@@ -140,6 +140,7 @@ mod toolbar;
 mod transfer;
 mod transfer_history;
 mod transfer_ui;
+mod trash_failed;
 mod trash_view;
 mod type_ahead;
 mod udisks;
@@ -264,6 +265,8 @@ mod tests_side_menu;
 mod tests_spring;
 #[cfg(test)]
 mod tests_starred;
+#[cfg(test)]
+mod tests_trash_failed;
 #[cfg(test)]
 mod tests_udisks;
 #[cfg(test)]

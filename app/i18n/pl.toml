@@ -603,6 +603,7 @@
 "The file was replaced by something else during the copy" = "Plik został zastąpiony czymś innym podczas kopiowania"
 "There is not enough free space: {needed} needed, {free} free" = "Za mało wolnego miejsca: potrzeba {needed}, wolne {free}"
 "It cannot be moved to the trash" = "Nie można tego przenieść do kosza"
+"Cannot move to the trash" = "Nie można przenieść do kosza"
 "The trash cannot be read" = "Nie można odczytać kosza"
 "This item is no longer in the trash" = "Tego elementu nie ma już w koszu"
 "The folder it came from no longer exists" = "Katalog, z którego pochodzi, już nie istnieje"
@@ -629,6 +630,7 @@
 "{n} file" = ["{n} plik", "{n} pliki", "{n} plików"]
 "containing {n} item" = ["zawiera {n} element", "zawiera {n} elementy", "zawiera {n} elementów"]
 "Loading {folder} ({n} item so far)..." = ["Wczytywanie {folder} (na razie {n} element)...", "Wczytywanie {folder} (na razie {n} elementy)...", "Wczytywanie {folder} (na razie {n} elementów)..."]
+"Delete {n} item permanently instead? This cannot be undone." = ["Trwale usunąć {n} element zamiast tego? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementy zamiast tego? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementów zamiast tego? Tej operacji nie można cofnąć."]
 "Permanently delete {n} item? This cannot be undone." = ["Trwale usunąć {n} element? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementy? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementów? Tej operacji nie można cofnąć."]
 "Open {n} file at once?" = ["Otworzyć {n} plik naraz?", "Otworzyć {n} pliki naraz?", "Otworzyć {n} plików naraz?"]
 "Dragging {n} item: release on a folder, the other pane or a sidebar place" = ["Przeciąganie {n} elementu: upuść na katalog, drugi panel lub miejsce w panelu bocznym", "Przeciąganie {n} elementów: upuść na katalog, drugi panel lub miejsce w panelu bocznym", "Przeciąganie {n} elementów: upuść na katalog, drugi panel lub miejsce w panelu bocznym"]

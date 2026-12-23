@@ -37,7 +37,7 @@ pub(super) fn first_mount_point(root: &Path) -> Option<PathBuf> {
 /// Whether the user may remove `p` from its folder: the folder is writable and searchable for them, and in a
 /// sticky folder (`/tmp`) they own the folder or the entry. A move to another file system checks this before it
 /// copies, so a source that would stay does not end up in both places.
-pub(super) fn removable(p: &Path, meta: &Metadata) -> bool {
+pub(crate) fn removable(p: &Path, meta: &Metadata) -> bool {
     let Some(parent) = p.parent().map(|parent| {
         if parent.as_os_str().is_empty() {
             Path::new(".")

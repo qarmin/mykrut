@@ -274,6 +274,7 @@ pub enum Msg {
     DeleteProgress(u64),
     CancelDelete,
     DeleteDone(crate::deleting::DeleteEnd),
+    TrashFailed(crate::trash_failed::TrashFailure),
     /// The window gained (true) or lost the keyboard focus.
     WindowFocused(bool),
     /// Hands the picked paths to the program that started the chooser.
@@ -463,6 +464,11 @@ pub enum Dialog {
     },
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
+    /// These did not go to the trash because of `why`; asks whether to delete them for good.
+    TrashFailed {
+        paths: Vec<PathBuf>,
+        why: String,
+    },
     BulkRename(Vec<PathBuf>),
     Compress(Vec<PathBuf>),
     ExtractPassword {

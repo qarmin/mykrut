@@ -180,6 +180,7 @@ impl FileManager {
                 return self.find_menu_icons();
             }
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
+            Msg::TrashFailed(failure) => return self.trash_failed(failure),
             Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
             Msg::WindowFocused(focused) => {
                 self.window_focus(focused);

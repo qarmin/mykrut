@@ -38,6 +38,7 @@ pub use prescan::prescan;
 use prescan::{Totals, counted_len, prescan_counting};
 use run_state::RunState;
 pub(crate) use space::human;
+pub(crate) use tree::removable;
 
 use crate::file_ops::FileOpError;
 

@@ -81,6 +81,11 @@ where
     Ok(count)
 }
 
+/// Whether the folder around `path` lets the user take it out, so a delete can work where the trash did not.
+pub fn can_remove(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| crate::copy_progress::removable(path, &meta))
+}
+
 /// Delete a list of paths permanently. Dirs are removed recursively, read-only folders of the user's own included.
 pub async fn delete_permanently<P, I>(paths: I) -> Result<usize, FileOpError>
 where

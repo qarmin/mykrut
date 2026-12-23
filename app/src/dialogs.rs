@@ -144,6 +144,21 @@ impl FileManager {
                 );
                 return Self::confirm_view(cx, tr("Delete permanently"), text, tr("Delete"), true);
             }
+            Dialog::TrashFailed { paths, why } => {
+                let question = trn(
+                    paths.len() as u64,
+                    "Delete {n} item permanently instead? This cannot be undone.",
+                    "Delete {n} items permanently instead? This cannot be undone.",
+                    &[],
+                );
+                return Self::confirm_view(
+                    cx,
+                    tr("Cannot move to the trash"),
+                    format!("{why}. {question}"),
+                    tr("Delete permanently"),
+                    true,
+                );
+            }
             Dialog::MissingBookmark(path) => {
                 let text = trf(
                     "The bookmarked folder {folder} cannot be opened. Remove the bookmark?",
