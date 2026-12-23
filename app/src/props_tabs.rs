@@ -201,7 +201,7 @@ impl FileManager {
                 match page {
                     PropsPage::OpenWith if props.apps.is_none() => {
                         let apps = Apps::load(file.mime.as_deref());
-                        let icons = crate::openwith::find_icons(&apps.list);
+                        let icons = crate::openwith::find_icons(crate::openwith::app_icons(&apps.list));
                         props.apps = Some(apps);
                         return icons;
                     }

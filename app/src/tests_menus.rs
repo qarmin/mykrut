@@ -89,6 +89,61 @@ fn a_nemo_action_shows_for_matching_items_and_runs_on_them() {
 }
 
 #[test]
+fn an_action_for_the_sidebar_shows_in_the_menu_of_a_bookmark_and_a_crumb_with_its_own_icon() {
+    let dir = scratch("side-action");
+    fs::create_dir(dir.join("docs")).unwrap();
+    let actions = scratch("side-action-files");
+    let out = actions.join("out.txt");
+    let script = actions.join("record.sh");
+    fs::write(&script, format!("#!/bin/sh\necho \"$@\" > '{}'\n", out.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(
+        actions.join("mark.svg"),
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>"#,
+    )
+    .unwrap();
+    fs::write(
+        actions.join("side.nemo_action"),
+        "[Nemo Action]\nName=Scan %N\nIcon-Name=<mark.svg>\nExec=<record.sh> %F %P\nSelection=s\nExtensions=dir;\nConditions=sidebar-only;\n",
+    )
+    .unwrap();
+    let mut h = harness_with(&dir, |app| app.action_dirs = vec![actions.clone()]);
+    crate::tests::wait_for(&mut h, "listing", |app| app.tab().entries().count() == 1);
+    h.send(Msg::OpenMenu(300.0, 200.0, Some(0)));
+    assert!(h.app().menu.as_ref().unwrap().user_actions.is_empty(), "sidebar only");
+
+    let docs = dir.join("docs");
+    let entry = crate::side_menu::SideEntry::Bookmark(docs.clone());
+    for open in [
+        Msg::CrumbMenu(300.0, 200.0, docs.clone()),
+        Msg::SideMenu(20.0, 200.0, entry),
+    ] {
+        h.send(open);
+        h.settle();
+        let menu = h.app().menu.clone().unwrap();
+        let at = menu
+            .actions
+            .iter()
+            .position(|a| *a == Action::RunUserAction(0))
+            .unwrap();
+        assert_ne!(at + 1, menu.actions.len(), "Properties or Remove bookmark stays last");
+        let icon = h.node_json(format!("context-menu-item-{at}-icon").as_str()).unwrap();
+        assert!(icon.to_string().contains("mark.svg"), "{icon}");
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.send(Msg::MenuPick(at));
+        h.settle();
+        assert_eq!(h.app().status_note.as_deref(), Some("Started Scan docs"));
+        assert_eq!(
+            wait_for_line(&out).trim(),
+            format!("{} {}", docs.display(), dir.display())
+        );
+        fs::remove_file(&out).unwrap();
+    }
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&actions);
+}
+
+#[test]
 fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
     let dir = scratch("menu-bar");
     for name in ["a.txt", "b.txt", ".hidden"] {

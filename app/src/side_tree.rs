@@ -281,7 +281,10 @@ impl FileManager {
                 self.persist();
                 return self.follow_tree();
             }
-            TreeMsg::Menu { row, at } => self.tree_menu(row, at),
+            TreeMsg::Menu { row, at } => {
+                self.tree_menu(row, at);
+                return self.find_menu_icons();
+            }
             TreeMsg::DropHover(path, over) => return self.tree_drop_hover(path, over),
             TreeMsg::Spring(path) => return self.tree_spring(&path),
             TreeMsg::Listed(path, children) => {

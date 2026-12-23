@@ -16,6 +16,7 @@ fn scene<'a>(selected: &'a [Target<'a>]) -> Scene<'a> {
         current: Path::new("/a"),
         desktop: None,
         removable: &[],
+        menu: MenuPlace::Files,
     }
 }
 
@@ -79,7 +80,6 @@ fn selection_and_extensions_decide_where_an_action_shows() {
 #[test]
 fn inactive_conditional_or_incomplete_actions_are_skipped() {
     assert!(action("Name=A\nExec=a\nSelection=s\nExtensions=any;\nActive=false").is_none());
-    assert!(action("Name=A\nExec=a\nSelection=s\nExtensions=any;\nConditions=sidebar-only;").is_none());
     assert!(
         action("Name=A\nExec=a\nSelection=s").is_none(),
         "no extensions nor mimetypes"
@@ -213,6 +213,50 @@ fn actions_load_from_every_folder_with_the_first_one_winning_a_file_name() {
     let loaded = load(&[own, nemo, root.join("missing")], None);
     let labels: Vec<String> = loaded.iter().map(|a| a.label(&scene(&[]))).collect();
     assert_eq!(labels, ["Another", "Mine"]);
+}
+
+#[test]
+fn the_sidebar_shows_only_actions_that_ask_for_it() {
+    let shown = |conditions: &str| {
+        let action = action(&format!(
+            "Name=A\nExec=a\nSelection=s\nExtensions=dir;\nConditions={conditions}"
+        ))
+        .unwrap();
+        let folder = Target {
+            path: Path::new("/a/b"),
+            is_dir: true,
+            mime: None,
+        };
+        [MenuPlace::Files, MenuPlace::Sidebar].map(|menu| {
+            action.applies(&Scene {
+                menu,
+                ..scene(&[folder])
+            })
+        })
+    };
+    assert_eq!(shown(""), [true, false]);
+    assert_eq!(shown("sidebar-allow;"), [true, true]);
+    assert_eq!(shown("sidebar-only;"), [false, true]);
+}
+
+#[test]
+fn an_icon_is_a_name_or_a_file_that_may_lie_beside_the_action() {
+    let icon = |keys: &str| {
+        UserAction::parse(
+            Path::new("/acts/a.nemo_action"),
+            &format!("[Nemo Action]\nName=A\nExec=a\nSelection=s\nExtensions=any;\n{keys}"),
+            None,
+        )
+        .unwrap()
+        .icon
+    };
+    assert_eq!(icon(""), None);
+    assert_eq!(
+        icon("Icon-Name=edit-copy\nStock-Id=gtk-ok").as_deref(),
+        Some("edit-copy")
+    );
+    assert_eq!(icon("Icon-Name=\nStock-Id=gtk-ok").as_deref(), Some("gtk-ok"));
+    assert_eq!(icon("Icon-Name=<art/x.svg>").as_deref(), Some("/acts/art/x.svg"));
 }
 
 #[test]

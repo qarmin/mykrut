@@ -223,6 +223,7 @@ fn store(path: &Path, format: IconFormat) -> Option<ThemeIcon> {
 }
 
 const APP_PREFIX: &str = "app:";
+const SYMBOLIC_SUFFIX: &str = "-symbolic.svg";
 /// Drawn for an application whose icon is not found (yet).
 const APP_FALLBACK: &str = "executable";
 
@@ -258,12 +259,26 @@ pub fn app<Msg>(key: impl Into<String>, icon: Option<&str>, size: u32) -> Elemen
     }
 }
 
-fn from_file<Msg>(key: impl Into<String>, file: &ThemeIcon, size: u32) -> Element<Msg> {
-    let source = match file {
+/// What a menu entry names the icon of an application or an action with; the generic one until it is found.
+pub fn app_source(icon: Option<&str>, size: u32) -> String {
+    let found = icon.and_then(|icon| SYSTEM.get()?.cached(&format!("{APP_PREFIX}{icon}")).flatten());
+    match found {
+        // drawn by the theme's makers to take the color of the text
+        Some(ThemeIcon::Svg(name)) if name.ends_with(SYMBOLIC_SUFFIX) => SvgSource::new(name, size, size).to_string(),
+        Some(file) => source_of(&file, size),
+        None => colored_source(APP_FALLBACK, size),
+    }
+}
+
+fn source_of(file: &ThemeIcon, size: u32) -> String {
+    match file {
         ThemeIcon::Svg(name) => SvgSource::new(name, size, size).colors().to_string(),
         ThemeIcon::Png(source) => source.clone(),
-    };
-    Element::image(key.into(), source).layout(fixed_square(size))
+    }
+}
+
+fn from_file<Msg>(key: impl Into<String>, file: &ThemeIcon, size: u32) -> Element<Msg> {
+    Element::image(key.into(), source_of(file, size)).layout(fixed_square(size))
 }
 
 fn fixed_square(size: u32) -> LayoutStyle {

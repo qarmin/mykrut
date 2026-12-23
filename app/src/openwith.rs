@@ -98,9 +98,12 @@ impl OpenWith {
     }
 }
 
-/// Looks up the icons of `apps` off the UI thread; the view draws a generic icon until the task ends.
-pub fn find_icons(apps: &[DesktopApp]) -> Task<Msg> {
-    let icons: Vec<String> = apps.iter().filter_map(|a| a.icon.clone()).collect();
+pub fn app_icons(apps: &[DesktopApp]) -> Vec<String> {
+    apps.iter().filter_map(|app| app.icon.clone()).collect()
+}
+
+/// Looks up icons as desktop files name them off the UI thread; the view draws a generic icon until the task ends.
+pub fn find_icons(icons: Vec<String>) -> Task<Msg> {
     if icons.is_empty() {
         return Task::none();
     }
@@ -152,7 +155,7 @@ impl FileManager {
                     .collect();
                 if !paths.is_empty() {
                     let state = OpenWith::new(paths);
-                    let icons = find_icons(&state.apps);
+                    let icons = find_icons(app_icons(&state.apps));
                     self.open_with = Some(state);
                     return Task::batch([Task::focus(SEARCH_KEY), icons]);
                 }

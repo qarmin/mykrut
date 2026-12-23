@@ -1,7 +1,7 @@
 //! Icons of the menu entries. Not every entry has one: only where a picture says what the entry does.
 
 use zelazo::{
-    app::Element,
+    app::{Element, Task},
     ir::{Node, Primitive, Role, Token, tokens::color},
     svg::{Ink, SvgSource},
     widgets::MenuItem,
@@ -12,6 +12,7 @@ use crate::{
     folder_color::FolderColor,
     menu_bar_ui::Command,
     menu_entries::{Action, Group},
+    model::{FileManager, Msg},
     side_menu::ServerCommand,
     tab_menu::TabCommand,
 };
@@ -55,11 +56,31 @@ fn tint(node: &mut Node, ink: &'static str) {
     }
 }
 
+/// The icon of an application or a Nemo action by the name in its file.
+pub fn app_icon(icon: Option<&str>) -> String {
+    crate::icons::app_source(icon, ICON_PX)
+}
+
 /// A colored folder, not tinted like the other icons: it shows the color the entry gives.
 pub fn folder_sample(color: Option<FolderColor>) -> String {
     match color {
         Some(color) => crate::icons::painted_source(FOLDER, color, ICON_PX),
         None => crate::icons::colored_source(FOLDER, ICON_PX),
+    }
+}
+
+impl FileManager {
+    /// Looks for the icons of the applications and actions in the menu just opened.
+    pub(crate) fn find_menu_icons(&self) -> Task<Msg> {
+        let Some(menu) = &self.menu else {
+            return Task::none();
+        };
+        let apps = crate::openwith::app_icons(&menu.apps);
+        let actions = menu
+            .user_actions
+            .iter()
+            .filter_map(|offered| offered.action.icon.clone());
+        crate::openwith::find_icons(apps.into_iter().chain(actions).collect())
     }
 }
 

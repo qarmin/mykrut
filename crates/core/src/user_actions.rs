@@ -1,6 +1,6 @@
 //! Menu entries defined by files in Nemo's `.nemo_action` format, so actions written for Nemo show up in mykrut
-//! unchanged. Every key of Nemo's sample file is read but `Comment`, `Icon-Name` and `Stock-Id` (how an entry looks)
-//! and `EscapeSpaces` (it does nothing in Nemo either).
+//! unchanged. Every key of Nemo's sample file is read but `Comment` (a tooltip, which the menus cannot show) and
+//! `EscapeSpaces` (it does nothing in Nemo either).
 
 use std::{
     collections::HashMap,
@@ -8,7 +8,11 @@ use std::{
     process::{Command, Stdio},
 };
 
-use self::{conditions::Condition, exec::Tokens, rules::PathRules};
+use self::{
+    conditions::{Condition, Place},
+    exec::Tokens,
+    rules::PathRules,
+};
 
 pub const ACTION_EXTENSION: &str = "nemo_action";
 const SECTION: &str = "Nemo Action";
@@ -18,6 +22,13 @@ const EXT_ANY: &str = "any";
 const EXT_DIR: &str = "dir";
 const EXT_NO_DIRS: &str = "nodirs";
 const EXT_NONE: &str = "none";
+
+/// `<file>` is a picture in the folder of the action, like a program in `Exec`.
+fn icon_beside(icon: &str, beside: &Path) -> String {
+    icon.strip_prefix('<')
+        .and_then(|icon| icon.strip_suffix('>'))
+        .map_or_else(|| icon.to_owned(), |file| beside.join(file).display().to_string())
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SelectionRule {
@@ -92,6 +103,15 @@ pub struct Target<'a> {
     pub mime: Option<&'a str>,
 }
 
+/// Which menu asks for actions.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MenuPlace {
+    #[default]
+    Files,
+    /// A folder in the sidebar; only the actions that ask for it show there.
+    Sidebar,
+}
+
 /// Where a menu opens.
 #[derive(Clone, Copy, Debug)]
 pub struct Scene<'a> {
@@ -101,6 +121,7 @@ pub struct Scene<'a> {
     pub desktop: Option<&'a Path>,
     /// Where removable devices are mounted.
     pub removable: &'a [PathBuf],
+    pub menu: MenuPlace,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,6 +129,8 @@ pub struct UserAction {
     /// The `.nemo_action` file; `<file>` in `Exec` is relative to its folder.
     pub file: PathBuf,
     name: String,
+    /// The name of an icon of the icon theme, or a file.
+    pub icon: Option<String>,
     exec: String,
     selection: SelectionRule,
     extensions: Vec<String>,
@@ -149,6 +172,10 @@ impl UserAction {
         Some(Self {
             file: file.to_path_buf(),
             name: translated.or_else(|| get("Name"))?.to_owned(),
+            icon: ["Icon-Name", "Stock-Id"]
+                .into_iter()
+                .find_map(|key| get(key).filter(|icon| !icon.is_empty()))
+                .map(|icon| icon_beside(icon, beside)),
             exec: get("Exec")?.to_owned(),
             selection: SelectionRule::parse(get("Selection")?)?,
             extensions,
@@ -176,7 +203,8 @@ impl UserAction {
     /// `Mimetypes` and `Files`, the folder fits `UriScheme` and `Locations`, and all `Conditions` hold. Those may run
     /// programs, so they come last.
     pub fn applies(&self, scene: &Scene) -> bool {
-        self.selection.accepts(scene.selected.len())
+        self.shows_in(scene.menu)
+            && self.selection.accepts(scene.selected.len())
             && scene
                 .selected
                 .iter()
@@ -187,6 +215,17 @@ impl UserAction {
                 .is_none_or(|scheme| *scheme == rules::scheme_of(scene.current))
             && self.locations.allow(scene.current)
             && self.conditions.iter().all(|condition| condition.holds(scene))
+    }
+
+    fn shows_in(&self, menu: MenuPlace) -> bool {
+        let sidebar = self.conditions.iter().find_map(|condition| match condition {
+            Condition::Sidebar(place) => Some(*place),
+            _ => None,
+        });
+        match menu {
+            MenuPlace::Files => sidebar != Some(Place::SidebarOnly),
+            MenuPlace::Sidebar => sidebar.is_some(),
+        }
     }
 
     fn fits(&self, target: &Target) -> bool {

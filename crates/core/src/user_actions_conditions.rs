@@ -1,5 +1,4 @@
-//! Nemo's `Conditions` key of an action. A condition mykrut does not know hides the action, and so does
-//! `sidebar-only`: the actions show in the menus of the files pane only.
+//! Nemo's `Conditions` key of an action. A condition mykrut does not know hides the action.
 
 use std::{
     cmp::Ordering,
@@ -18,6 +17,7 @@ const DBUS: &str = "dbus";
 const EXEC: &str = "exec";
 const DIR_EXISTS: &str = "dir_exists";
 const SIDEBAR_ALLOW: &str = "sidebar-allow";
+const SIDEBAR_ONLY: &str = "sidebar-only";
 /// Conditions are checked while the menu opens, so a program that hangs must not keep it shut for long.
 const EXEC_TIMEOUT: Duration = Duration::from_millis(500);
 const EXEC_POLL: Duration = Duration::from_millis(5);
@@ -68,8 +68,15 @@ pub(super) enum Condition {
     /// This command exits with 0.
     Exec(Vec<String>),
     DirExists(PathBuf),
-    /// Asks for a place in the sidebar menus as well; the files pane shows the action anyway.
-    SidebarAllow,
+    /// Checked by `UserAction::shows_in`, holds by itself.
+    Sidebar(Place),
+}
+
+/// Menus an action asks for besides those of the files pane, or instead of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Place {
+    SidebarToo,
+    SidebarOnly,
 }
 
 /// The conditions of `list`, or `None` when one is malformed or unknown; `beside` is the action's folder, where
@@ -85,7 +92,8 @@ impl Condition {
         Some(match word {
             DESKTOP => Self::Desktop,
             REMOVABLE => Self::Removable,
-            SIDEBAR_ALLOW => Self::SidebarAllow,
+            SIDEBAR_ALLOW => Self::Sidebar(Place::SidebarToo),
+            SIDEBAR_ONLY => Self::Sidebar(Place::SidebarOnly),
             GSETTINGS => Self::gsettings(rest?)?,
             DBUS => Self::DBus(rest?.to_owned()),
             EXEC => Self::Exec(words_beside(rest?, beside)),
@@ -138,7 +146,7 @@ impl Condition {
             .is_some_and(|reply| reply.contains("true")),
             Self::Exec(command) => output_of(command).is_some(),
             Self::DirExists(folder) => folder.is_dir(),
-            Self::SidebarAllow => true,
+            Self::Sidebar(_) => true,
         }
     }
 }

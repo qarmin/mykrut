@@ -156,6 +156,7 @@ impl FileManager {
             folder: Some(path),
             ..MenuState::default()
         });
+        self.add_side_actions();
     }
 
     pub(crate) fn folder_action(&mut self, action: Action, path: PathBuf) -> Task<Msg> {

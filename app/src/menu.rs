@@ -115,6 +115,12 @@ impl FileManager {
         let Some(action) = Self::entry_at(&menu, path) else {
             return Task::none();
         };
+        if let Action::RunUserAction(i) = action {
+            if let Some(offered) = menu.user_actions.get(usize::from(i)) {
+                self.run_user_action(offered);
+            }
+            return Task::none();
+        }
         if let Some(entry) = menu.side {
             return self.side_action(action, entry);
         }
@@ -134,12 +140,6 @@ impl FileManager {
                 }
                 None => Task::none(),
             },
-            Action::RunUserAction(i) => {
-                if let Some(offered) = menu.user_actions.get(usize::from(i)) {
-                    self.run_user_action(offered);
-                }
-                Task::none()
-            }
             Action::OpenWithApp(i) => {
                 if let Some(app) = menu.apps.get(usize::from(i)) {
                     self.open_with_app(app);

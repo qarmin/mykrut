@@ -210,7 +210,10 @@ impl Action {
                 menu.apps
                     .get(usize::from(index))
                     .map_or_else(String::new, |app| app.name.clone()),
-            ),
+            )
+            .icon(crate::menu_icons::app_icon(
+                menu.apps.get(usize::from(index)).and_then(|app| app.icon.as_deref()),
+            )),
             Self::OtherApplication => MenuItem::new(tr("Other application...")).divided(),
             Self::OpenScriptsFolder => MenuItem::new(tr("Open scripts folder")).divided(),
             Self::Rename => MenuItem::new(tr("Rename")).disabled(!single).shortcut("F2"),
@@ -294,11 +297,13 @@ impl Action {
                 MenuItem::new(name)
             }
             Self::RunUserAction(index) => {
-                let label = menu
-                    .user_actions
-                    .get(usize::from(index))
-                    .map_or_else(String::new, |offered| offered.label.clone());
-                let item = MenuItem::new(label);
+                let Some(offered) = menu.user_actions.get(usize::from(index)) else {
+                    return MenuItem::new(String::new());
+                };
+                let mut item = MenuItem::new(offered.label.clone());
+                if let Some(icon) = &offered.action.icon {
+                    item = item.icon(crate::menu_icons::app_icon(Some(icon)));
+                }
                 if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {

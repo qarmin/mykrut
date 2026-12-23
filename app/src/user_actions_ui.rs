@@ -1,12 +1,13 @@
 //! Menu entries from `.nemo_action` files (core `user_actions`): which apply to the selection, and running one.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use mykrut_core::user_actions::{self, Scene, Target, UserAction};
+use mykrut_core::user_actions::{self, MenuPlace, Scene, Target, UserAction};
 
-use crate::{devices::DeviceKind, model::FileManager};
+use crate::{devices::DeviceKind, menu::Action, model::FileManager, side_menu::SideEntry};
 
 const OWN_ACTIONS_SUBDIR: &str = "mykrut/actions";
+const FOLDER_MIME: &str = "inode/directory";
 /// A menu with more entries than this would not fit the window.
 const MAX_USER_ACTIONS: usize = 16;
 
@@ -27,6 +28,8 @@ pub struct Offered {
     pub action: UserAction,
     pub label: String,
     pub paths: Vec<PathBuf>,
+    /// The folder the items are in.
+    pub folder: PathBuf,
 }
 
 impl FileManager {
@@ -48,6 +51,10 @@ impl FileManager {
                 mime: e.mime,
             })
             .collect();
+        self.offered(&targets, &self.tab().current, MenuPlace::Files)
+    }
+
+    fn offered(&self, selected: &[Target], current: &Path, menu: MenuPlace) -> Vec<Offered> {
         let removable: Vec<PathBuf> = self
             .devices
             .iter()
@@ -56,10 +63,11 @@ impl FileManager {
             .collect();
         let desktop = dirs::desktop_dir();
         let scene = Scene {
-            selected: &targets,
-            current: &self.tab().current,
+            selected,
+            current,
             desktop: desktop.as_deref(),
             removable: &removable,
+            menu,
         };
         user_actions::load(&self.action_dirs, Some(crate::i18n::current().code()))
             .into_iter()
@@ -67,16 +75,53 @@ impl FileManager {
             .take(MAX_USER_ACTIONS)
             .map(|action| Offered {
                 label: action.label(&scene),
-                paths: entries.iter().map(|e| e.path.clone()).collect(),
+                paths: selected.iter().map(|t| t.path.to_path_buf()).collect(),
+                folder: current.to_path_buf(),
                 action,
             })
             .collect()
     }
 
+    /// Adds the actions that ask for the sidebar to the menu just opened there, on the folder it belongs to; as in
+    /// Nemo that folder is the selected item.
+    pub(crate) fn add_side_actions(&mut self) {
+        let Some(menu) = &self.menu else {
+            return;
+        };
+        let folder = menu.folder.as_ref().or(match &menu.side {
+            Some(SideEntry::Place(path) | SideEntry::Bookmark(path)) => Some(path),
+            Some(SideEntry::Device(id)) => self
+                .devices
+                .iter()
+                .find(|device| device.device == *id)
+                .and_then(|device| device.mount.as_ref()),
+            Some(SideEntry::Trash(_) | SideEntry::Server(_)) | None => None,
+        });
+        let Some(folder) = folder.filter(|_| !self.action_dirs.is_empty()) else {
+            return;
+        };
+        let target = Target {
+            path: folder,
+            is_dir: true,
+            mime: Some(FOLDER_MIME),
+        };
+        let offered = self.offered(&[target], folder.parent().unwrap_or(folder), MenuPlace::Sidebar);
+        if let Some(menu) = &mut self.menu {
+            let at = menu
+                .actions
+                .iter()
+                .position(|a| matches!(a, Action::Properties | Action::RemoveBookmark))
+                .unwrap_or(menu.actions.len());
+            let entries = (0..offered.len()).map(|i| Action::RunUserAction(i as u8));
+            menu.actions.splice(at..at, entries);
+            menu.user_actions = offered;
+        }
+    }
+
     pub(crate) fn run_user_action(&mut self, offered: &Offered) {
         let started = offered
             .action
-            .command(&offered.paths, &self.tab().current)
+            .command(&offered.paths, &offered.folder)
             .is_some_and(|command| {
                 if offered.action.terminal {
                     crate::spawn::run_command_in_terminal(&command)

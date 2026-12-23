@@ -166,13 +166,16 @@ impl FileManager {
             | Msg::BackgroundDown => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => {
                 self.open_menu(x, y, row);
-                return self.probe_clipboard();
+                return Task::batch([self.probe_clipboard(), self.find_menu_icons()]);
             }
             Msg::Show(request) => return self.show(&request),
             Msg::ShowAsked(request) => return self.answer_show(&request),
             Msg::StartShowService => self.start_show_service(),
             Msg::OpenHeaderMenu(x, y) => self.open_header_menu(x, y),
-            Msg::SideMenu(x, y, entry) => self.open_side_menu((x, y), entry),
+            Msg::SideMenu(x, y, entry) => {
+                self.open_side_menu((x, y), entry);
+                return self.find_menu_icons();
+            }
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
             Msg::WindowFocused(focused) => {
@@ -266,7 +269,10 @@ impl FileManager {
             | Msg::CycleTab(_)
             | Msg::TabWheel(_)
             | Msg::ToggleSplit => return self.apply_tabs(msg),
-            Msg::CrumbMenu(x, y, path) => self.folder_menu(path, (x, y)),
+            Msg::CrumbMenu(x, y, path) => {
+                self.folder_menu(path, (x, y));
+                return self.find_menu_icons();
+            }
             Msg::HistoryMenu(x, y, direction) => self.open_history_menu(x, y, direction),
             Msg::Nop => {}
             Msg::CopyPath => return self.copy_paths_as_text(),

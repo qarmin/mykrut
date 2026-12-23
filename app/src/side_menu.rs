@@ -154,6 +154,7 @@ impl FileManager {
             side: Some(entry),
             ..MenuState::default()
         });
+        self.add_side_actions();
     }
 
     pub(crate) fn side_action(&mut self, action: Action, entry: SideEntry) -> Task<Msg> {
