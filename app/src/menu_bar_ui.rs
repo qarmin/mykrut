@@ -276,7 +276,35 @@ fn self_count(app: &FileManager) -> usize {
     app.tab().selected.len()
 }
 
+/// The letter that with Alt opens each menu: the first one of its title no menu before it has.
+fn letters(titles: impl IntoIterator<Item = &'static str>) -> Vec<Option<char>> {
+    let mut taken = Vec::new();
+    for title in titles {
+        let free = title
+            .chars()
+            .flat_map(char::to_lowercase)
+            .find(|letter| !taken.contains(&Some(*letter)));
+        taken.push(free);
+    }
+    taken
+}
+
+/// The menu opened by Alt and `letter`.
+pub(crate) fn menu_of_letter(letter: char) -> Option<usize> {
+    let letter = letter.to_lowercase().next();
+    letters(TITLES.map(tr)).iter().position(|own| *own == letter)
+}
+
 impl FileManager {
+    /// Opens a menu of the bar from the keyboard, with its first entry focused as in GTK.
+    pub(crate) fn open_bar_menu(&mut self, menu: usize) -> Task<Msg> {
+        if !self.show_menu_bar {
+            return Task::none();
+        }
+        let opened = self.apply_menu_bar(MenuBarInput::Toggle(menu));
+        Task::batch([opened, Task::focus(self.first_bar_item(menu))])
+    }
+
     /// The commands of every menu, in the order of [`TITLES`].
     fn bar_commands(&self) -> [Vec<Command>; 6] {
         let bookmarks =
@@ -369,5 +397,16 @@ mod tests {
             );
         }
         assert_eq!(IDS.len(), all.len() + 1, "every menu command and Add bookmark");
+    }
+}
+
+#[cfg(test)]
+mod letter_tests {
+    use super::letters;
+
+    #[test]
+    fn every_menu_has_a_letter_of_its_own() {
+        let polish = letters(["Plik", "Edycja", "Widok", "Pomoc", "Po"]);
+        assert_eq!(polish, [Some('p'), Some('e'), Some('w'), Some('o'), None]);
     }
 }

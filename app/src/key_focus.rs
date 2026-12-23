@@ -16,6 +16,8 @@ use crate::{
 /// The files of a pane are one stop of the Tab key.
 const PANE: &str = "files-pane";
 const DROPDOWN: &str = "-trigger";
+/// In the key of every entry of a menu of zelazo.
+const MENU_ENTRY: &str = "menu-item-";
 
 pub fn pane_key(ti: usize) -> String {
     format!("t{ti}-{PANE}")
@@ -74,8 +76,12 @@ pub fn ring(cx: &ViewCx, ti: usize) -> Option<Element<Msg>> {
 pub enum Holder {
     /// The files, or nothing in particular.
     Files,
-    /// An open menu, wherever the focus was before it: `nav.rs` moves in it.
+    /// An open menu, wherever the focus was before it: `nav.rs` brings it to the first entry.
     Menu,
+    /// An entry of an open menu: zelazo moves among the entries.
+    MenuEntry,
+    /// An entry of a submenu, where Escape closes the submenu alone.
+    SubmenuEntry,
     /// The folder tree, the only thing here that also moves with the arrows and letters.
     Tree,
     ZoomStrip,
@@ -86,6 +92,14 @@ pub enum Holder {
 }
 
 impl Holder {
+    pub fn of_menu(cx: &ViewCx) -> Self {
+        match cx.focused().and_then(|focused| focused.key.split_once(MENU_ENTRY)) {
+            Some((_, path)) if path.contains('-') => Self::SubmenuEntry,
+            Some(_) => Self::MenuEntry,
+            None => Self::Menu,
+        }
+    }
+
     /// `list_open`: the list of the focused dropdown is shown.
     pub fn of(cx: &ViewCx, list_open: bool) -> Self {
         let Some(focused) = cx.focused() else {
@@ -111,25 +125,37 @@ impl Holder {
             return false;
         }
         let steps = matches!(key, Key::Up | Key::Down | Key::Home | Key::End);
+        let sideways = matches!(key, Key::Left | Key::Right);
         let presses = matches!(key, Key::Enter | Key::Space);
         let letter = matches!(key, Key::Char(letter) if letter.is_alphanumeric());
         match self {
             Self::Files | Self::Menu => false,
+            Self::MenuEntry => presses || steps || sideways,
+            Self::SubmenuEntry => presses || steps || sideways || key == Key::Escape,
             Self::ZoomStrip => zoom_strip::takes(key),
             Self::Control => presses,
             Self::Dropdown => presses || steps || letter || key == Key::Escape,
             Self::Tree => {
-                let others = matches!(key, Key::Left | Key::Right | Key::PageUp | Key::PageDown);
-                presses || letter || others || matches!(key, Key::Up | Key::Down)
+                let others = matches!(key, Key::PageUp | Key::PageDown);
+                presses || letter || others || sideways || matches!(key, Key::Up | Key::Down)
             }
         }
     }
 }
 
-/// Keys that move among the files: with a control focused they bring the focus back to them.
-pub fn moves_among_files(key: Key) -> bool {
-    matches!(
-        key,
-        Key::Up | Key::Down | Key::Left | Key::Right | Key::Home | Key::End | Key::PageUp | Key::PageDown
-    )
+/// Keys that move among the files or select them: with a control focused they bring the focus back to the files.
+pub fn moves_to_files(key: Key, modifiers: Modifiers) -> bool {
+    match key {
+        Key::Up | Key::Down | Key::Left | Key::Right | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
+            !modifiers.alt
+        }
+        Key::Char('a') => modifiers.ctrl && !modifiers.shift,
+        Key::Char('i') => modifiers.ctrl && modifiers.shift,
+        _ => false,
+    }
+}
+
+/// Keys that would delete or rename the selected files: whoever sees the ring on a place or a tab means that one.
+pub fn changes_files(key: Key) -> bool {
+    matches!(key, Key::Delete | Key::F(2))
 }

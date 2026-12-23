@@ -154,3 +154,73 @@ fn the_list_of_a_search_filter_is_used_with_the_keys_and_closed_before_the_searc
     assert_eq!(size(&h).unwrap().selected, Some(1));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn delete_and_rename_with_a_control_focused_leave_the_files_alone() {
+    let dir = fixture("focus-delete");
+    let mut h = harness(&dir);
+    press(&mut h, Key::Down);
+    let listed = h.app().tab().len();
+    tab_to(&mut h, "place-0");
+    press(&mut h, Key::Delete);
+    h.press_key(Key::Delete, Modifiers::SHIFT).unwrap();
+    h.settle();
+    press(&mut h, Key::F(2));
+    assert!(h.app().dialog.is_none());
+    assert_eq!(h.app().tab().len(), listed);
+    assert_eq!(h.app().tab().selected.len(), 1);
+
+    h.press_key(Key::Char('a'), Modifiers::CTRL).unwrap();
+    h.settle();
+    assert_eq!(focused(&mut h), "t0-files-pane");
+    assert_eq!(h.app().tab().selected.len(), listed);
+    h.press_key(Key::Delete, Modifiers::SHIFT).unwrap();
+    h.settle();
+    assert!(h.app().dialog.is_some(), "the files hear it again");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn alt_and_a_letter_or_f10_open_a_menu_of_the_bar() {
+    let dir = fixture("focus-alt");
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('v'), Modifiers::ALT).unwrap();
+    h.settle();
+    assert_eq!(h.app().menu_bar_state.open, Some(2));
+    assert_eq!(focused(&mut h), "menubar-2-menu-item-0");
+    press(&mut h, Key::Right);
+    assert_eq!(h.app().menu_bar_state.open, Some(3));
+    press(&mut h, Key::Escape);
+    assert_eq!(h.app().menu_bar_state.open, None);
+
+    press(&mut h, Key::F(10));
+    assert_eq!(h.app().menu_bar_state.open, Some(0));
+    press(&mut h, Key::Down);
+    let tabs = h.app().tabs.len();
+    assert_eq!(focused(&mut h), "menubar-0-menu-item-1");
+    press(&mut h, Key::Enter);
+    assert_eq!(h.app().tabs.len(), tabs + 1, "New tab is the second entry");
+    assert_eq!(h.app().menu_bar_state.open, None);
+
+    h.context_click("t1-row-0").unwrap();
+    for item in [0, 1, 2] {
+        press(&mut h, Key::Down);
+        assert_eq!(focused(&mut h), format!("context-menu-item-{item}"));
+    }
+    press(&mut h, Key::Up);
+    assert_eq!(focused(&mut h), "context-menu-item-1");
+    let mut group = focused(&mut h);
+    while h.rect(format!("{group}-chevron").as_str()).is_err() {
+        press(&mut h, Key::Down);
+        group = focused(&mut h);
+    }
+    press(&mut h, Key::Right);
+    assert_eq!(focused(&mut h), format!("{group}-0"));
+    press(&mut h, Key::Escape);
+    assert_eq!(focused(&mut h), group, "back in the menu");
+    assert!(h.app().menu.is_some());
+    press(&mut h, Key::Escape);
+    assert!(h.app().menu.is_none());
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

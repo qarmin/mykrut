@@ -7,7 +7,7 @@ use zelazo::{
 use crate::{
     grid_view::grid_key,
     i18n::tr,
-    key_focus::{Holder, moves_among_files},
+    key_focus::{Holder, changes_files, moves_to_files},
     model::{FileManager, Msg},
     nav::Nav,
     palette::{BAR, SIDEBAR, quiet_divider, surface},
@@ -80,7 +80,7 @@ impl FileManager {
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
         let holder = if self.menu.is_some() || self.menu_bar_state.open.is_some() {
-            Holder::Menu
+            Holder::of_menu(cx)
         } else {
             Holder::of(cx, self.tab().search.as_ref().is_some_and(Search::shows_a_list))
         };
@@ -134,7 +134,10 @@ impl FileManager {
                 if holder.takes(key, modifiers) {
                     return None;
                 }
-                if holder.is_control() && moves_among_files(key) {
+                if holder.is_control() && changes_files(key) {
+                    return None;
+                }
+                if holder.is_control() && moves_to_files(key, modifiers) {
                     return Some(Msg::ToFiles(key, modifiers, nav));
                 }
                 Some(Msg::Shortcut(key, modifiers, nav))

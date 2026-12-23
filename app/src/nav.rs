@@ -86,6 +86,10 @@ impl FileManager {
                 Key::Home => self.apply(Msg::Home),
                 Key::Enter => self.apply(Msg::ShowProperties),
                 Key::Char(c @ '1'..='9') => self.apply(Msg::SelectTab(c as usize - '1' as usize)),
+                Key::Char(letter) => match crate::menu_bar_ui::menu_of_letter(letter) {
+                    Some(menu) => self.open_bar_menu(menu),
+                    None => Task::none(),
+                },
                 _ => Task::none(),
             };
         }
@@ -99,6 +103,7 @@ impl FileManager {
             (Key::F(5), _) | (Key::Char('r'), true) => self.tab_mut().load(),
             (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
             (Key::F(10), _) if modifiers.shift => self.open_key_menu(),
+            (Key::F(10), _) => self.open_bar_menu(0),
             (Key::ContextMenu, _) => self.open_key_menu(),
             (Key::Char('m'), true) => self.apply(Msg::MakeLink),
             (Key::Char('q'), true) => self.apply(Msg::Quit),
