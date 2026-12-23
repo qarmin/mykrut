@@ -299,6 +299,8 @@ mod tests_zoom_strip;
 
 #[cfg(test)]
 mod perf;
+#[cfg(test)]
+mod perf_scenarios;
 
 use std::process::ExitCode;
 

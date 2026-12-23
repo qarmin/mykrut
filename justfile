@@ -321,3 +321,8 @@ setup:
 # mock mode with a folder of COUNT (default 30000) valid images in Pictures/huge_images, made once in tmp/mock/huge-images
 run-mock-huge COUNT="30000" *ARGS:
     MYKRUT_MOCK_IMAGES={{COUNT}} RUST_LOG="${RUST_LOG:-info,mykrut_app=debug,mykrut_core=debug}" cargo run --release --bin mykrut -- --mock {{ARGS}}
+
+# walks through the whole application in release mode, every step timed: tmp/perf/last/summary.txt; just perf --baseline tmp/perf/OTHER compares with an earlier run
+[group('profiling')]
+perf *ARGS:
+    scripts/timed.sh perf scripts/perf.sh {{ARGS}}

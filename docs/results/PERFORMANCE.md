@@ -10,6 +10,37 @@ cargo test --release -p mykrut thumbnail_throughput -- --ignored --nocapture
 
 `PERF_STAGES=1` also prints where the time of a key-down and a grid scroll frame goes (view, layout, scene, raster; `Harness::profile`). `perf` needs `perf_event_paranoid` below 2, which the container does not allow, so the stage split and temporary timers are the profiling tools here.
 
+## A walk through the whole application (`just perf`)
+
+`app/src/perf_scenarios.rs` opens folders of 10 000 and 100 000 files, scrolls, points, moves the cursor, sorts, selects, zooms, searches, splits, opens menus and dialogs, expands the folder tree, switches tabs, waits for thumbnails and builds a frame of every registered screen, three rounds in all, and times every step with the stages of its frame (zelazo `StepRecorder`). `just perf` runs it in release mode (about 45 s after the build) and writes `tmp/perf/last/summary.txt`; `just perf --baseline tmp/perf/OTHER` adds the ratio to an earlier run. Window of 1400x900, the CPU renderer painting only what changed; a window on the GPU does not have the raster part.
+
+Median of a step in ms, on the shared 12 core machine under a load average of 22 to 26, so the numbers are an upper bound and differences below about 30% mean nothing:
+
+| step | 10k files | 100k files |
+|---|---|---|
+| wheel step, list / grid / compact | 6.2 / 8.6 / 10.8 | 6.2 / 8.5 / 10.5 |
+| cursor down, list / grid / compact | 2.7 / 8.7 / 4.3 | 3.0 / 8.4 / 4.3 |
+| pointer over the rows of the list | 1.6 | 1.5 |
+| wheel step in a split view | 5.3 | 5.2 |
+| item menu opens | 14.4 | 12.6 |
+| sort | 21 | 176 |
+| select all | - | 98 |
+| folder opens until it is listed whole | 46 | 309 |
+
+A frame costs the same in a folder ten times as big. Opening a dialog takes 27 to 41 ms and the menu bar 21 ms, two thirds of it painting the dimmed window on the CPU. A wheel step over pictures takes 18 ms, 13 of them painting. A search ends about 0.3 s after the last key, 0.25 s of which is the pause it waits for.
+
+Found by the first run and fixed (one round before, load 28 to 32; three rounds after, load 22 to 26):
+
+| step | before | after |
+|---|---|---|
+| right click on an item among 100k | 605 ms | 13 ms |
+| zoom step, 10k / 100k | 156 / 174 ms | 1.5 / 1.5 ms |
+| switch to grid / compact view, 100k | 290 / 337 ms | 11 / 12 ms |
+| show hidden files, 100k | 407 ms | 74 ms |
+
+- The menu asked for the selected entries several times while it was built, also in every frame it was open, and each time every path of the folder was hashed. Star and pin now look at the selection alone, and up to 8 selected items are found by comparing whole strings, stopping at the last one.
+- Every change of a setting (zoom, view, sort order, sidebar width at each step of a drag) waited on the UI thread for the disk to confirm the write (`fsync`). The settings are written by a worker now (`write_later.rs`), only the last of several waiting versions.
+
 ## Directory with 100 000 files (list view, 900x600 window)
 
 | step | first measurement | after fixes |
