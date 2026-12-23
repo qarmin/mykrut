@@ -20,9 +20,10 @@ const MAX_TEMPLATES: usize = 20;
 const MAX_SCRIPTS: usize = 40;
 /// Applications listed in the Open with submenu; the rest are in the dialog behind "Other application...".
 const MAX_APPS: usize = 12;
-const NOT_IN_COLLECTION: [Action; 10] = [
+const NOT_IN_COLLECTION: [Action; 11] = [
     Action::Paste,
     Action::PasteInto,
+    Action::PasteLinks,
     Action::NewFolder,
     Action::NewFolderWith,
     Action::NewFile,
@@ -45,11 +46,13 @@ impl FileManager {
             return Element::container("no-menu");
         };
         let can_paste = self.can_paste();
+        let can_paste_links = self.can_paste_links();
         let selection = &self.tab().selected;
         let folders = selection.folder_count();
         let ctx = match (&menu.folder, &menu.side) {
             (folder, side) if folder.is_some() || side.is_some() => ItemContext {
                 can_paste,
+                can_paste_links,
                 single: true,
                 all_archives: false,
                 folders: 1,
@@ -59,6 +62,7 @@ impl FileManager {
             },
             _ => ItemContext {
                 can_paste,
+                can_paste_links,
                 single: selection.len() == 1,
                 all_archives: menu.all_archives,
                 folders: if folders == selection.len() { folders } else { 0 },
@@ -335,6 +339,7 @@ impl FileManager {
             Action::MakeLink => self.apply(Msg::MakeLink),
             Action::Duplicate => self.apply(Msg::Duplicate),
             Action::Paste => self.apply(Msg::Paste),
+            Action::PasteLinks => self.apply(Msg::PasteLinks),
             Action::PasteInto => match self.tab().selected_paths().as_slice() {
                 [folder] => self.apply(Msg::PasteInto(folder.clone())),
                 _ => Task::none(),
@@ -408,6 +413,7 @@ mod tests {
     fn label(action: Action, default_app: Option<&str>, templates: Vec<std::path::PathBuf>) -> String {
         let ctx = ItemContext {
             can_paste: false,
+            can_paste_links: false,
             single: true,
             all_archives: false,
             folders: 0,

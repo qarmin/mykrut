@@ -168,6 +168,10 @@ pub enum Msg {
     Paste,
     /// Pastes into this folder instead of the one shown (Nemo's "Paste into folder").
     PasteInto(PathBuf),
+    /// Links to the copied files in the folder being viewed instead of copies.
+    PasteLinks,
+    /// The files the system clipboard held, to be linked in this folder.
+    PasteLinksTo(PathBuf, Vec<PathBuf>),
     /// Files read from the system clipboard; `Op::Move` when another program cut them.
     PasteFilesInto(PathBuf, Vec<PathBuf>, Op),
     /// The clipboard's picture when it held no files: pasted as a new image file, else its text is asked for.

@@ -13,6 +13,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub(crate) struct ItemContext {
     pub can_paste: bool,
+    pub can_paste_links: bool,
     pub single: bool,
     pub all_archives: bool,
     /// How many items are selected when all of them are folders, else 0.
@@ -35,6 +36,7 @@ pub enum Action {
     MoveTo,
     Paste,
     PasteInto,
+    PasteLinks,
     NewFolder,
     NewFolderWith,
     NewFile,
@@ -173,6 +175,7 @@ impl Action {
         let default_app = menu.default_app.as_deref();
         let ItemContext {
             can_paste,
+            can_paste_links,
             single,
             all_archives,
             folders,
@@ -200,6 +203,7 @@ impl Action {
             Self::CopyTo => MenuItem::new(tr("Copy to...")),
             Self::MoveTo => MenuItem::new(tr("Move to...")),
             Self::Paste => MenuItem::new(tr("Paste")).disabled(!can_paste).shortcut("Ctrl+V"),
+            Self::PasteLinks => MenuItem::new(tr("Paste as link")).disabled(!can_paste_links),
             Self::PasteInto => MenuItem::new(tr("Paste into folder")).disabled(!can_paste),
             Self::NewFolder => MenuItem::new(tr("New folder")).divided().shortcut("Ctrl+Shift+N"),
             Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")).divided(),
@@ -305,8 +309,8 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     use Action::{
         AddBookmark, BulkRename, Compress, Copy, CopyPath, CopyTo, Cut, DeletePermanently, Duplicate, EmptyTrash,
         Extract, ExtractTo, InvertSelection, MakeLink, MoveTo, NewFile, NewFolder, NewFolderWith, NewTab, NewWindow,
-        Open, OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, Properties, Refresh, Rename,
-        Restore, SelectAll, SelectMatching, Star, Trash,
+        Open, OpenAsRoot, OpenInTerminal, OpenTerminal, OpenWith, Paste, PasteInto, PasteLinks, Properties, Refresh,
+        Rename, Restore, SelectAll, SelectMatching, Star, Trash,
     };
     if on_row && in_trash {
         vec![Restore, DeletePermanently, Copy, CopyPath, Properties]
@@ -343,6 +347,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
     } else {
         let mut actions = vec![
             Paste,
+            PasteLinks,
             NewFolder,
             NewFile,
             Refresh,

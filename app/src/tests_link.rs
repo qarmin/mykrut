@@ -79,3 +79,43 @@ fn duplicate_copies_the_selection_beside_it_and_undo_removes_the_copies() {
     assert!(!item.disabled, "the originals stay selected");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn paste_as_link_links_to_the_copied_files_and_leaves_a_cut_one_where_it_is() {
+    let dir = fixture("paste-links");
+    let dest = dir.join("sub");
+    let mut h = harness(&dir);
+    assert!(crate::menu_bar_ui::Command::PasteLinks.item(h.app()).disabled);
+    let row = row_of(&h, "a.txt").unwrap();
+    h.click(format!("t0-row-{row}").as_str()).unwrap();
+    h.send(Msg::Cut);
+    h.settle();
+    h.send(Msg::Go(dest.clone()));
+    wait_for(&mut h, "the empty folder", |app| !app.tab().loading);
+    h.send(Msg::OpenMenu(300.0, 300.0, None));
+    h.settle();
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(Find::text("Paste as link")).unwrap();
+    wait_for(&mut h, "link listed", |app| app.tab().len() == 1);
+    assert_eq!(fs::read_link(dest.join("Link to a.txt")).unwrap(), dir.join("a.txt"));
+    assert!(h.app().clipboard.is_cut(&dir.join("a.txt")), "the cut still waits");
+    h.send(Msg::Undo);
+    wait_for(&mut h, "link gone", |app| app.tab().len() == 0);
+    assert!(dir.join("a.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn paste_as_link_prefers_files_another_program_copied_later() {
+    let dir = fixture("paste-links-foreign");
+    let dest = dir.join("sub");
+    fs::write(dir.join("b.txt"), b"b").unwrap();
+    let mut h = harness(&dest);
+    h.send(Msg::PasteLinks);
+    h.settle();
+    assert_eq!(h.app().status_note.as_deref(), Some("Nothing to paste"));
+    h.send(Msg::PasteLinksTo(dest.clone(), vec![dir.join("b.txt")]));
+    wait_for(&mut h, "link listed", |app| app.tab().len() == 1);
+    assert_eq!(fs::read_link(dest.join("Link to b.txt")).unwrap(), dir.join("b.txt"));
+    fs::remove_dir_all(&dir).unwrap();
+}

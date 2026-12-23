@@ -114,6 +114,8 @@ impl FileManager {
                 }
             }
             Msg::PasteInto(dest) => return self.paste_into(dest),
+            Msg::PasteLinks => return self.paste_links(),
+            Msg::PasteLinksTo(dest, files) => return self.paste_links_to(dest, files),
             Msg::Duplicate => {
                 let paths = self.tab().selected_paths();
                 if !paths.is_empty() && self.can_duplicate() {

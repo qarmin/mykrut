@@ -40,6 +40,35 @@ impl FileManager {
         }
         crate::drop_op::links_task(targets, self.tab().current.clone())
     }
+
+    /// There are files to link to: copied or cut in mykrut, or held by the system clipboard when the menu opened.
+    pub(crate) fn can_paste_links(&self) -> bool {
+        self.clipboard.is_some() || self.system_clipboard.files
+    }
+
+    pub(crate) fn paste_links(&mut self) -> Task<Msg> {
+        self.menu = None;
+        let dest = self.tab().current.clone();
+        if crate::mock::is_mock() {
+            return self.paste_links_to(dest, Vec::new());
+        }
+        // the system clipboard decides, as for a paste
+        Task::read_clipboard_files(move |clipboard| Msg::PasteLinksTo(dest, clipboard.files))
+    }
+
+    pub(crate) fn paste_links_to(&mut self, dest: PathBuf, files: Vec<PathBuf>) -> Task<Msg> {
+        self.clipboard.compare_with_system(&files);
+        let files = if files.is_empty() {
+            self.clipboard.paths()
+        } else {
+            files
+        };
+        if files.is_empty() {
+            self.status_note = Some(crate::i18n::tr("Nothing to paste").to_owned());
+            return Task::none();
+        }
+        crate::drop_op::links_task(files, dest)
+    }
 }
 
 #[cfg(test)]

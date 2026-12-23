@@ -67,6 +67,11 @@ impl HeldFiles {
         })
     }
 
+    /// Copied and cut files alike: linking to them leaves them where they are.
+    pub fn paths(&self) -> Vec<PathBuf> {
+        self.job.as_ref().map_or_else(Vec::new, |job| job.paths.clone())
+    }
+
     /// What to paste now; a cut is pasted once, the files are gone from where it points.
     pub fn take_for_paste(&mut self) -> Option<ClipboardJob> {
         if self.cut.is_empty() {
