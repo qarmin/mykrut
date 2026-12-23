@@ -223,12 +223,11 @@
 
 "Places" = "Miejsca"
 "Tree" = "Drzewo"
-"Hidden" = "Ukryte"
+"Show hidden files (Ctrl+H)" = "Pokaż ukryte pliki (Ctrl+H)"
 "Up" = "W górę"
 "Location" = "Położenie"
 "Row height" = "Wysokość wiersza"
 "Toggle grid view" = "Przełącz widok siatki"
-"Toggle grid view (Ctrl+G)" = "Przełącz widok siatki (Ctrl+G)"
 "Split view (F3)" = "Podziel widok (F3)"
 "Settings (Ctrl+,)" = "Ustawienia (Ctrl+,)"
 "Running as root: changes affect the whole system" = "Uruchomiono jako root: zmiany dotyczą całego systemu"

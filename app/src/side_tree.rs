@@ -328,7 +328,7 @@ impl FileManager {
 
     pub(crate) fn sidebar_modes(&self, cx: &ViewCx) -> Element<Msg> {
         let buttons = SidebarMode::ALL.iter().enumerate().map(|(i, &mode)| {
-            let b = button(cx, format!("{MODES_KEY}-{i}"), mode.label());
+            let b = button(cx, format!("{MODES_KEY}-{i}"), mode.label()).ellipsis();
             let b = if self.side_tree.mode == mode {
                 b.secondary()
             } else {

@@ -447,7 +447,9 @@ impl FileManager {
             let menus: Vec<Menu> = TITLES
                 .iter()
                 .zip(self.bar_commands())
-                .map(|(title, commands)| Menu::new(tr(title), commands.iter().map(|c| with_icon(c.item(self), c.icon()))))
+                .map(|(title, commands)| {
+                    Menu::new(tr(title), commands.iter().map(|c| with_icon(c.item(self), c.icon())))
+                })
                 .collect();
             tinted(menu_bar(cx, "menubar", &menus, self.menu_bar_state, Msg::MenuBar))
         })

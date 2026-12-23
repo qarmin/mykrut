@@ -161,7 +161,11 @@ impl Action {
     /// [`Self::item`] with its icon.
     pub(crate) fn entry(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
         let item = self.item(ctx, menu);
-        if item.icon.is_some() { item } else { with_icon(item, self.icon()) }
+        if item.icon.is_some() {
+            item
+        } else {
+            with_icon(item, self.icon())
+        }
     }
 
     pub(crate) fn item(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {

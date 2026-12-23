@@ -242,6 +242,7 @@ fn going_up_keeps_the_crumb_of_the_folder_left_and_selects_that_folder() {
     let (dir, dest) = dir_with_dest("ct");
     fs::create_dir(dest.join("deeper")).unwrap();
     let mut h = harness(&dir);
+    h.resize(1200, 600); // room for the whole trail
     go(&mut h, &dest.join("deeper"));
     let depth = dir.components().count();
     go(&mut h, &dir);

@@ -1,13 +1,12 @@
 use zelazo::{
     app::{App, Element, Key, Space, Task, ViewCx},
     ir::{Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
-    widgets::{ElementExt, Split, button, checkbox, row, separator, split_view, text_input, with_tooltip},
+    widgets::{Split, separator, split_view},
 };
 
 use crate::{
     grid_view::grid_key,
     i18n::tr,
-    icons,
     model::{FileManager, Msg},
     nav::Nav,
     palette::{BAR, SIDEBAR, surface},
@@ -22,7 +21,6 @@ pub fn files_key(ti: usize) -> String {
 }
 /// The split of the sidebar and the panes; its height is what the sidebar has.
 pub const BODY_KEY: &str = "body";
-const TOOL_ICON: u32 = 18;
 const MIN_PANE: f32 = 220.0;
 pub fn fixed(width: f32) -> LayoutStyle {
     LayoutStyle {
@@ -262,84 +260,6 @@ impl FileManager {
         split_view("split-panes", Split::Horizontal, total * self.split_ratio, left, right)
             .limits(min, (total - min).max(min))
             .on_resize(move |px| Msg::SplitResize(px / total))
-    }
-
-    pub(crate) fn icon_button(cx: &ViewCx, key: &str, icon: &str, tip: &str, enabled: bool, msg: Msg) -> Element<Msg> {
-        let glyph = icons::mono(format!("{key}-icon"), icon, TOOL_ICON);
-        let node = button(cx, key, tip.to_owned())
-            .ghost()
-            .disabled(!enabled)
-            .icon_only::<Msg>(glyph);
-        let node = if enabled { node.on_press(msg) } else { node };
-        with_tooltip(cx, key, node, tip.to_owned())
-    }
-
-    fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
-        let location = if self.tab().editing_path {
-            let field = text_input(
-                cx,
-                crate::pane_bar::PATH_FIELD,
-                tr("Location"),
-                self.tab().path_text.clone(),
-            )
-            .build()
-            .on_input(Msg::PathEdited)
-            .on_submit(|text| Msg::PathSubmit(text.to_owned()));
-            self.path_field(cx, crate::pane_bar::PATH_FIELD, field)
-        } else {
-            self.breadcrumbs(cx, self.active, "")
-        };
-        let hidden = checkbox(cx, "hidden", tr("Hidden"), self.show_hidden).on_toggle(Msg::ShowHidden);
-        let has_selection = !self.tab().selected.is_empty();
-        row(
-            cx,
-            "toolbar",
-            Space::Xs,
-            [
-                self.step_button(cx, self.active, "", crate::history_menu::Direction::Back, |msg| msg),
-                self.step_button(cx, self.active, "", crate::history_menu::Direction::Forward, |msg| msg),
-                Self::icon_button(cx, "up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
-                Self::icon_button(cx, "home", "home", tr("Home"), true, Msg::Home),
-                Self::icon_button(cx, "refresh", "refresh", tr("Refresh"), true, Msg::Refresh),
-                fill(location),
-                Self::icon_button(
-                    cx,
-                    "view",
-                    self.tab().mode.toggled().icon(),
-                    tr("Toggle grid view (Ctrl+G)"),
-                    true,
-                    Msg::ToggleView,
-                ),
-                Self::icon_button(
-                    cx,
-                    "split-btn",
-                    "view-dual",
-                    tr("Split view (F3)"),
-                    true,
-                    Msg::ToggleSplit,
-                ),
-                Self::icon_button(
-                    cx,
-                    "settings",
-                    "settings",
-                    tr("Settings (Ctrl+,)"),
-                    true,
-                    Msg::OpenSettings,
-                ),
-                Self::icon_button(cx, "copy", "copy", tr("Copy"), has_selection, Msg::Copy),
-                Self::icon_button(cx, "cut", "cut", tr("Cut"), has_selection, Msg::Cut),
-                Self::icon_button(cx, "paste", "paste", tr("Paste"), true, Msg::Paste),
-                Self::icon_button(
-                    cx,
-                    "trash",
-                    "trash",
-                    tr("Move to trash"),
-                    has_selection,
-                    Msg::TrashSelected,
-                ),
-                hidden,
-            ],
-        )
     }
 }
 

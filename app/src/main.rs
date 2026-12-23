@@ -124,6 +124,7 @@ mod tab_strip;
 mod theme_mode;
 mod thumb_art;
 mod thumbs;
+mod toolbar;
 mod transfer;
 mod transfer_history;
 mod transfer_ui;

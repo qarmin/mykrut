@@ -358,7 +358,9 @@ fn a_broken_link_is_pasted_and_an_unreachable_clipboard_falls_back_to_the_files_
     h.send(Msg::Copy);
     h.send(Msg::PasteFilesInto(dir.join("sub"), Vec::new(), Op::Copy));
     h.settle();
-    wait_for(&mut h, "fallback paste", |app| app.transfers.is_empty() && !app.tab().loading);
+    wait_for(&mut h, "fallback paste", |app| {
+        app.transfers.is_empty() && !app.tab().loading
+    });
     dir.join("sub/broken").symlink_metadata().unwrap();
     h.send(Msg::PasteInto(dir.join("other")));
     h.settle();
