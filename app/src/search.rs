@@ -29,7 +29,7 @@ const MAX_RECENT: usize = 500;
 const DEBOUNCE: Duration = Duration::from_millis(250);
 const KIND_WIDTH: f32 = 130.0;
 const DATE_WIDTH: f32 = 140.0;
-const SIZE_WIDTH: f32 = 140.0;
+const SIZE_WIDTH: f32 = 160.0;
 
 pub struct Search {
     /// A list of files from all over instead of a query (recent or starred files): no search field.
@@ -342,7 +342,7 @@ impl FileManager {
                     cx,
                     "search-kind",
                     tr("Type"),
-                    &KindFilter::ALL.map(|k| k.label().to_owned()),
+                    &KindFilter::ALL.map(|k| tr(k.label()).to_owned()),
                     search.kind_menu,
                     KIND_WIDTH,
                     Msg::SearchKind,
@@ -351,7 +351,7 @@ impl FileManager {
                     cx,
                     "search-date",
                     tr("Modified"),
-                    &DateFilter::ALL.map(|d| d.label().to_owned()),
+                    &DateFilter::ALL.map(|d| tr(d.label()).to_owned()),
                     search.date_menu,
                     DATE_WIDTH,
                     Msg::SearchDate,
@@ -360,7 +360,7 @@ impl FileManager {
                     cx,
                     "search-size",
                     tr("Size"),
-                    &SizeFilter::ALL.map(|s| s.label().to_owned()),
+                    &SizeFilter::ALL.map(|s| tr(s.label()).to_owned()),
                     search.size_menu,
                     SIZE_WIDTH,
                     Msg::SearchSize,

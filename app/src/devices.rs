@@ -79,7 +79,7 @@ fn gvfs_name(dir_name: &str) -> String {
             .unwrap_or(dir_name)
     };
     match mount.kind {
-        "smb-share" => format!("{} on {}", field("share"), field("server")),
+        "smb-share" => crate::remote::share_name(&field("share"), &field("server")),
         phone if PHONE_SCHEMES.contains(&phone) => {
             format!("{} ({})", host().replace('_', " "), phone.to_uppercase())
         }

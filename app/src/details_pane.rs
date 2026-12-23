@@ -23,7 +23,7 @@ const WIDTH: f32 = 240.0;
 const PICTURE: u32 = 160;
 /// Icons are drawn smaller than a thumbnail, as in the grid.
 const ICON: u32 = 96;
-const NAME_WIDTH: f32 = 82.0;
+const NAME_WIDTH: f32 = 88.0;
 /// The fact naming the owner, which golden trees mask (it is whoever runs the tests).
 pub const OWNER_FACT: &str = "details-owner";
 
@@ -76,7 +76,7 @@ fn fact(cx: &ViewCx, key: &str, name: &str, value: String) -> Element<Msg> {
             shrink: 0.0,
             ..LayoutStyle::default()
         })
-        .child(muted(&format!("{key}-name"), name.to_owned()));
+        .child(muted(&format!("{key}-name"), name.to_owned()).ellipsis());
     let value_cell = label(&format!("{key}-value"), value).layout(LayoutStyle {
         grow: 1.0,
         basis: Dimension::Px(0.0),

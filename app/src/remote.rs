@@ -13,7 +13,7 @@ use zelazo::app::Task;
 use crate::{
     device_error::DeviceError,
     gvfs::{MountName, decoded},
-    i18n::tr,
+    i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
 };
@@ -132,13 +132,17 @@ pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), DeviceE
     }
 }
 
+pub fn share_name(share: &str, server: &str) -> String {
+    trf("{share} on {server}", &[("share", share), ("server", server)])
+}
+
 pub fn display_authority(uri: &str) -> String {
     match parse_uri(uri) {
         Some(ParsedUri {
             share: Some(share),
             host,
             ..
-        }) => format!("{share} on {host}"),
+        }) => share_name(&share, &host),
         Some(parsed) => parsed.host,
         None => uri.to_owned(),
     }
@@ -170,7 +174,7 @@ impl FileManager {
                     return self.tab_mut().navigate(local, true);
                 }
                 self.tab_mut().editing_path = false;
-                self.status_note = Some(crate::i18n::trf(
+                self.status_note = Some(trf(
                     "Connecting to {server}...",
                     &[("server", &display_authority(&uri))],
                 ));
@@ -188,10 +192,7 @@ impl FileManager {
                     }
                     (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
                     (Ok(()), None) => {
-                        self.error = Some(crate::i18n::trf(
-                            "Mounted, but no folder found for {uri}",
-                            &[("uri", &uri)],
-                        ));
+                        self.error = Some(trf("Mounted, but no folder found for {uri}", &[("uri", &uri)]));
                     }
                     (Err(e), _) if e.is_about_connection() => {
                         let server = display_authority(&uri);

@@ -11,7 +11,7 @@ use crate::{
     tests_explore::set_jail,
 };
 
-fn sandbox(name: &str) -> (PathBuf, PathBuf) {
+pub(crate) fn sandbox(name: &str) -> (PathBuf, PathBuf) {
     isolate_cache();
     let root = crate::tests::test_root().join(format!("mykrut-screens-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

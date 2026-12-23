@@ -4,12 +4,13 @@ use std::process::Command;
 
 use zelazo::{
     app::{Element, Space, ViewCx},
-    widgets::{button, column, dialog, error_text, muted},
+    widgets::{button, column, dialog_with_width, error_text, muted},
 };
 
 use crate::{
     connect_recent::server_row,
     dialogs::dismissable,
+    gvfs::decoded,
     i18n::{tr, trf},
     model::{FileManager, Msg},
 };
@@ -18,6 +19,8 @@ const AVAHI_BROWSE: &str = "avahi-browse";
 const FIELD_SEPARATOR: char = ';';
 const RESOLVED_LINE: &str = "=";
 const IPV4: &str = "IPv4";
+/// Room for the three buttons in the longer words of Polish.
+const DIALOG_WIDTH: f32 = 440.0;
 const SHARE_ICON: &str = "folder";
 const MIN_FIELDS: usize = 9;
 
@@ -77,7 +80,7 @@ fn host_rows(cx: &ViewCx, hosts: &[NetworkHost], icon: fn(&str) -> &'static str)
         server_row(
             cx,
             &format!("network-host-{i}"),
-            (&host.name, &host.uri),
+            (&host.name, &decoded(&host.uri)),
             icon(&host.uri),
             false,
             move |_| Msg::NetworkOpen(uri.clone()),
@@ -207,7 +210,10 @@ impl FileManager {
                 button(cx, "dialog-cancel", tr("Close")).on_press(Msg::DialogCancel),
             ],
         ));
-        dismissable(dialog(cx, "dialog", tr("Network"), body), Msg::DialogCancel)
+        dismissable(
+            dialog_with_width(cx, "dialog", tr("Network"), DIALOG_WIDTH, body),
+            Msg::DialogCancel,
+        )
     }
 }
 

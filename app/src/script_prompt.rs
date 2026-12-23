@@ -5,15 +5,18 @@ use std::path::{Path, PathBuf};
 
 use zelazo::{
     app::{Element, Task, ViewCx},
-    widgets::{button, dialog, muted},
+    widgets::{button, dialog_with_width, muted},
 };
 
 use crate::{
     dialogs::dismissable,
-    i18n::tr,
+    i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
     spawn::Runnable,
 };
+
+/// Room for four buttons in the longer words of Polish.
+const DIALOG_WIDTH: f32 = 480.0;
 
 /// The setting, stored in the settings file as its index.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -108,7 +111,10 @@ impl FileManager {
         let name = path
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let text = format!("\"{name}\" is an executable text file. Run it, or show its contents?");
+        let text = trf(
+            "\"{name}\" is an executable text file. Run it, or show its contents?",
+            &[("name", &name)],
+        );
         let buttons = crate::dialogs::footer(
             cx,
             "dialog-buttons",
@@ -128,10 +134,11 @@ impl FileManager {
             ],
         );
         dismissable(
-            dialog(
+            dialog_with_width(
                 cx,
                 "dialog",
                 tr("Run executable text file?"),
+                DIALOG_WIDTH,
                 [muted("dialog-text", text), buttons],
             ),
             Msg::DialogCancel,

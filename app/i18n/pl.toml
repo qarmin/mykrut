@@ -153,7 +153,7 @@
 # Columns and sort keys
 "Name" = "Nazwa"
 "Size" = "Rozmiar"
-"Modified" = "Zmodyfikowano"
+"Modified" = "Zmieniono"
 "Type" = "Typ"
 "Permissions" = "Uprawnienia"
 "Owner" = "Właściciel"
@@ -561,6 +561,19 @@
 "Original name" = "Obecna nazwa"
 
 # Network dialog (network.rs)
+"\"{name}\" is an executable text file. Run it, or show its contents?" = "\"{name}\" to wykonywalny plik tekstowy. Uruchomić go czy pokazać jego zawartość?"
+"{share} on {server}" = "{share} na {server}"
+"Any type" = "Dowolny typ"
+"Images" = "Obrazy"
+"Archives" = "Archiwa"
+"Any time" = "Dowolny czas"
+"Last 24 hours" = "Ostatnie 24 godziny"
+"Last 7 days" = "Ostatnie 7 dni"
+"Last 30 days" = "Ostatnie 30 dni"
+"Last year" = "Ostatni rok"
+"Any size" = "Dowolny rozmiar"
+"Under 16 KB" = "Poniżej 16 KB"
+"Over 1 GB" = "Powyżej 1 GB"
 "All servers" = "Wszystkie serwery"
 "Reading the shared folders..." = "Odczytywanie udostępnionych katalogów..."
 "{server} shares no folders with you." = "{server} nie udostępnia ci żadnych katalogów."

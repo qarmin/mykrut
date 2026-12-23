@@ -22,10 +22,12 @@ pub fn dismissable(backdrop: Element<Msg>, msg: Msg) -> Element<Msg> {
     backdrop.on_key(move |key, _| (key == Key::Escape).then(|| msg.clone()))
 }
 
-/// The buttons at the bottom of a dialog, at its end like in GTK, the one that does what the dialog asks last.
+/// The buttons at the bottom of a dialog, at its end like in GTK, the one that does what the dialog asks last; those that
+/// do not fit (long words of a translation) go to a second line.
 pub(crate) fn footer(cx: &ViewCx, key: &str, buttons: impl IntoIterator<Item = Element<Msg>>) -> Element<Msg> {
     row(cx, key, Space::Sm, buttons).map_node(|mut n| {
         n.layout.justify = Justify::End;
+        n.layout.wrap = true;
         n
     })
 }

@@ -118,3 +118,49 @@ fn every_text_written_in_a_tr_call_has_a_polish_translation() {
     assert!(seen > 300, "{seen} texts found");
     assert!(missing.is_empty(), "{missing:#?}");
 }
+
+#[test]
+fn search_filters_and_reasons_of_failed_devices_are_translated() {
+    use mykrut_core::search_filter::{DateFilter, KindFilter, SizeFilter};
+
+    use crate::{
+        device_error::DeviceError,
+        i18n::{set_language, tr},
+    };
+    set_language(Language::Polish);
+    let ranges = ["16 KB - 1 MB", "1 - 128 MB", "128 MB - 1 GB"];
+    let labels = KindFilter::ALL
+        .map(KindFilter::label)
+        .into_iter()
+        .chain(DateFilter::ALL.map(DateFilter::label))
+        .chain(SizeFilter::ALL.map(SizeFilter::label))
+        .filter(|label| !ranges.contains(label));
+    for label in labels {
+        assert_ne!(tr(label), label);
+    }
+    let errors = [
+        DeviceError::Busy(Vec::new()),
+        DeviceError::Busy(vec!["vlc".to_owned()]),
+        DeviceError::NotAllowed,
+        DeviceError::Dismissed,
+        DeviceError::WrongPassphrase,
+        DeviceError::MountedByOther,
+        DeviceError::NotSupported,
+        DeviceError::NoService,
+        DeviceError::NotADevice,
+        DeviceError::MockMode,
+        DeviceError::GioMissing,
+        DeviceError::NoBackend,
+        DeviceError::HostUnknown,
+        DeviceError::HostUnreachable,
+        DeviceError::ConnectionRefused,
+        DeviceError::TimedOut,
+        DeviceError::MountedWithoutFolder,
+        DeviceError::AlreadyMounted,
+    ];
+    let polish = errors.each_ref().map(DeviceError::text);
+    set_language(Language::English);
+    for (error, polish) in errors.iter().zip(polish) {
+        assert_ne!(error.text(), polish);
+    }
+}
