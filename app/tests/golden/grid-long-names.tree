@@ -254,7 +254,7 @@ t0-cell-18-name Label "" "very long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 status-rule Separator "" ""
 status-bar Group "" ""
 status-left Group "" ""
-status Label "" "2 folders, 17 files | very long name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.txt selected (5 B)"
+status Label "" "2 folders, 17 files | very long name xxxxxxxxxxxxxxxxx...xxxxxxxxxxx.txt selected (5 B)"
 status-right Group "" ""
 status-delete-cancel Group "" ""
 status-undo Group "" ""
