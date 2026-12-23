@@ -57,6 +57,7 @@ fn a_starred_file_has_an_emblem_follows_a_rename_and_is_listed_under_starred_unt
     assert_eq!(listed, [dir.join("b.txt")]);
     assert_eq!(h.text("t0-collection-title").as_deref(), Some("Starred files"));
     assert_eq!(h.app().tab().title(), "Starred");
+    assert_eq!(h.app().tab().window_title(), "Starred");
     h.click("crumb-collection").unwrap();
     h.settle();
     assert_eq!(

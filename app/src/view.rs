@@ -51,7 +51,7 @@ impl App for FileManager {
 
     fn update(&mut self, msg: Msg) -> Task<Msg> {
         let task = Task::batch([self.apply(msg), self.follow_tree()]);
-        let title = format!("{} - mykrut", self.tab().current.display());
+        let title = format!("{} - mykrut", self.tab().window_title());
         if title == self.window_title {
             return task;
         }

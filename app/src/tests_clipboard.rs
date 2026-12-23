@@ -40,12 +40,10 @@ fn the_window_title_follows_the_current_folder() {
     let dest = dir.join("sub");
     let mut h = harness(&dir);
     h.runtime_mut().take_title();
-    h.send(Msg::Go(dest.clone()));
+    h.send(Msg::Go(dest));
     h.settle();
-    assert_eq!(
-        h.runtime_mut().take_title(),
-        Some(format!("{} - mykrut", dest.display()))
-    );
+    let title = h.runtime_mut().take_title();
+    assert_eq!(title, Some(format!("{} - mykrut", h.app().tab().window_title())));
     assert_eq!(h.runtime_mut().take_title(), None);
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -367,4 +365,23 @@ fn a_broken_link_is_pasted_and_an_unreachable_clipboard_falls_back_to_the_files_
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);
     dir.join("other/broken").symlink_metadata().unwrap();
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn places_are_called_by_their_names_and_not_by_their_folders() {
+    let home = dirs::home_dir().unwrap();
+    crate::tests::isolate_cache();
+    let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+    let names = |path: &std::path::Path| {
+        let tab = crate::tab::Tab::new(0, path.to_path_buf());
+        (tab.title(), tab.window_title())
+    };
+    assert_eq!(names(&home), ("Home".to_owned(), "Home".to_owned()));
+    assert_eq!(names(&trash), ("Trash".to_owned(), "Trash".to_owned()));
+    assert_eq!(names(&home.join("a/b")), ("b".to_owned(), "~/a/b".to_owned()));
+    assert_eq!(
+        names(std::path::Path::new("/usr")),
+        ("usr".to_owned(), "/usr".to_owned())
+    );
+    assert_eq!(names(std::path::Path::new("/")), ("/".to_owned(), "/".to_owned()));
 }

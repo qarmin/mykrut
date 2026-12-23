@@ -136,6 +136,25 @@ pub struct Tab {
 const HEAD: usize = 2000;
 const COUNTED_FOLDERS: usize = 20;
 
+/// The name a place has in the sidebar, when `path` is one whose folder is named otherwise.
+fn place_title(path: &Path) -> Option<&'static str> {
+    if crate::trash_view::is_root(path) {
+        return Some(tr("Trash"));
+    }
+    (dirs::home_dir().as_deref() == Some(path)).then(|| tr("Home"))
+}
+
+/// The name of a folder where it stands alone: on a tab, in a heading.
+pub fn folder_title(path: &Path) -> String {
+    place_title(path).map_or_else(
+        || {
+            path.file_name()
+                .map_or_else(|| "/".to_owned(), |name| name.to_string_lossy().into_owned())
+        },
+        str::to_owned,
+    )
+}
+
 impl Tab {
     pub fn new(id: u64, path: PathBuf) -> Self {
         Self {
@@ -189,9 +208,18 @@ impl Tab {
         if let Some(list) = self.collection() {
             return list.place().to_owned();
         }
-        self.current
-            .file_name()
-            .map_or_else(|| "/".to_owned(), |n| n.to_string_lossy().into_owned())
+        folder_title(&self.current)
+    }
+
+    /// What the title bar of the window says: a short name for a place, else the path.
+    pub fn window_title(&self) -> String {
+        match self.collection() {
+            Some(list) => list.place().to_owned(),
+            None => place_title(&self.current).map_or_else(
+                || crate::location_column::home_text(&self.current, dirs::home_dir().as_deref()),
+                str::to_owned,
+            ),
+        }
     }
 
     pub fn load(&mut self) -> Task<Msg> {
