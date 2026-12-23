@@ -400,11 +400,8 @@ impl FileManager {
                 entry.name(),
                 if cells.compact { 1 } else { NAME_LINES.get() },
                 1.0,
-            ))
-            .with_children(
-                (self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())),
-            );
-        if landing_hover {
+            ));
+        let cell = if landing_hover {
             cell.on_hover(move |over| Msg::DropOver {
                 tab: ti,
                 row: index,
@@ -412,6 +409,7 @@ impl FileManager {
             })
         } else {
             cell
-        }
+        };
+        self.with_rename_popover(cx, (ti, index), entry.is_dir(), cell)
     }
 }

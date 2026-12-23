@@ -3,7 +3,7 @@
 
 use zelazo::{
     app::{Element, Key, Space, Task, ViewCx},
-    ir::{Anchor, AnchorSide, Dimension, Layer, Token, tokens::elevation},
+    ir::{Anchor, AnchorSide, Dimension, Layer, LayoutStyle, Token, tokens::elevation},
     widgets::{ElementExt, button, card, muted, row, text_input},
 };
 
@@ -14,6 +14,7 @@ use crate::{
     view::fill,
 };
 
+const ANCHOR_KEY: &str = "rename-popover-anchor";
 const POPOVER_KEY: &str = "rename-popover";
 const POPOVER_WIDTH: f32 = 340.0;
 const POPOVER_GAP: f32 = 2.0;
@@ -29,8 +30,35 @@ impl FileManager {
         tab.visible.contains(&index).then_some((self.active, index))
     }
 
-    /// The popover anchored to the row or cell it is a child of.
-    pub(crate) fn rename_popover(&self, cx: &ViewCx, is_dir: bool) -> Element<Msg> {
+    /// `item` (row or cell `index` of pane `ti`), with the popover under it while it is being renamed. The popover is
+    /// a sibling of the item, not its child: inside a selected node every surface takes the color of the selection.
+    pub(crate) fn with_rename_popover(
+        &self,
+        cx: &ViewCx,
+        (ti, index): (usize, usize),
+        is_dir: bool,
+        item: Element<Msg>,
+    ) -> Element<Msg> {
+        if self.rename_anchor() != Some((ti, index)) {
+            return item;
+        }
+        let mut place = LayoutStyle::default();
+        let item = item.map_node(|mut node| {
+            place = LayoutStyle {
+                size: node.layout.size,
+                margin: std::mem::take(&mut node.layout.margin),
+                shrink: node.layout.shrink,
+                ..LayoutStyle::default()
+            };
+            node
+        });
+        Element::container(ANCHOR_KEY)
+            .layout(place)
+            .with_children([item, self.rename_popover(cx, is_dir)])
+    }
+
+    /// The popover anchored to the node it is a child of.
+    fn rename_popover(&self, cx: &ViewCx, is_dir: bool) -> Element<Msg> {
         let hint = self.dialog.as_ref().and_then(|d| self.name_hint(d));
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()

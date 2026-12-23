@@ -334,7 +334,7 @@ impl FileManager {
                 over,
             });
         }
-        element
+        let element = element
             .on_pointer_down(move |p| {
                 pane_msg(
                     active,
@@ -373,7 +373,6 @@ impl FileManager {
                 1,
                 zoom,
             ))
-            .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
             .with_children(self.location_cell(ti, index, entry))
             .with_children(self.visible_columns().into_iter().map(|column| {
                 let layout = column_layout(self.column_width(column) * zoom);
@@ -387,7 +386,8 @@ impl FileManager {
                     ),
                     _ => cell(column.key(), self.cell_text(column, entry), layout),
                 }
-            }))
+            }));
+        self.with_rename_popover(cx, (ti, index), entry.is_dir(), element)
     }
 
     /// The thumbnail of an image, PDF or video when it is ready (like Nautilus and Nemo lists), else the icon.
