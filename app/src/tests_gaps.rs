@@ -82,15 +82,15 @@ fn new_window_opens_the_selected_folders_or_the_current_one_from_the_menu() {
 fn a_zip_made_with_a_password_asks_for_it_and_the_format_follows_the_buttons() {
     let dir = fixture("zip-password");
     let items = [dir.join("a.txt")];
-    let archive = crate::archive::compress(&dir, "secret.zip", &items, Some("pw")).unwrap();
+    let archive = crate::archive::tests::compress(&dir, "secret.zip", &items, Some("pw"));
     assert!(matches!(
-        crate::archive::extract(&archive, None),
+        crate::archive::tests::extract(&archive, None),
         Err(ExtractError::NeedsPassword)
     ));
-    let out = crate::archive::extract(&archive, Some("pw")).ok().unwrap();
+    let out = crate::archive::tests::extract(&archive, Some("pw")).ok().unwrap();
     assert_eq!(fs::read(out).unwrap(), b"hello");
-    let tarball = crate::archive::compress(&dir, "plain.tar.gz", &items, Some("ignored")).unwrap();
-    assert!(crate::archive::extract(&tarball, None).is_ok());
+    let tarball = crate::archive::tests::compress(&dir, "plain.tar.gz", &items, Some("ignored"));
+    assert!(crate::archive::tests::extract(&tarball, None).is_ok());
 
     let mut h = harness(&dir);
     select_row(&mut h, "a.txt", Modifiers::NONE);

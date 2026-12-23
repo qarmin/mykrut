@@ -88,6 +88,8 @@ pub struct FileManager {
     pub window_title: String,
     /// Copies and moves running now, oldest first.
     pub transfers: Vec<Transfer>,
+    /// Archives being extracted or made now, oldest first.
+    pub archive_jobs: Vec<crate::archive_jobs::ArchiveJob>,
     /// Finished copies and moves, newest first, at most `transfer::HISTORY_LEN`.
     pub transfer_history: std::collections::VecDeque<crate::transfer::Finished>,
     pub next_transfer_id: u64,

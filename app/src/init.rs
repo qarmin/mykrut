@@ -87,6 +87,7 @@ impl FileManager {
             system_clipboard: crate::paste_text::SystemClipboard::default(),
             window_title: String::new(),
             transfers: Vec::new(),
+            archive_jobs: Vec::new(),
             transfer_history: std::collections::VecDeque::new(),
             next_transfer_id: 0,
             thumbs: Thumbs::new(SharedAssets::new(), persisted.thumb_mem_budget_mb)

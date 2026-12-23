@@ -3,6 +3,7 @@
 use mykrut_core::Op;
 
 use crate::{
+    archive_jobs::{ArchiveJob, ArchiveWork},
     model::{Dialog, FileManager},
     network::{NetworkHost, NetworkState},
     transfer::{ProgressView, Transfer},
@@ -14,6 +15,8 @@ pub enum Preview {
     Loading,
     Error(crate::errors::ListingFailure),
     Transfer(ProgressView),
+    /// An archive on its way: what is done with it, its name and the finished percentage.
+    Archive(ArchiveWork, String, u8),
     Network(Vec<NetworkHost>),
     /// Finished transfers as if they had run.
     History(Vec<crate::transfer::Finished>),
@@ -75,6 +78,9 @@ impl FileManager {
             Preview::Network(hosts) => self.dialog = Some(Dialog::Network(NetworkState::Found(hosts))),
             Preview::Deleting(removed) => self.deleting = Some(crate::deleting::Deleting::preview(removed)),
             Preview::Chooser(mode) => self.chooser = Some(crate::chooser::Chooser::new(mode)),
+            Preview::Archive(work, label, done) => {
+                self.archive_jobs = vec![ArchiveJob::preview(work, label, done)];
+            }
             Preview::Transfer(progress) => {
                 let mut transfer = Transfer::preview(Op::Copy, progress);
                 transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);

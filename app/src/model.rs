@@ -235,6 +235,7 @@ impl FileManager {
             | Msg::MakeLink
             | Msg::StartCompress
             | Msg::StartBulkRename => return self.apply_start(msg),
+            Msg::Archive(change) => return self.apply_archive(change),
             Msg::Bulk(change) => return self.apply_bulk(change),
             Msg::DialogInput(text) => {
                 self.dialog_text = text;

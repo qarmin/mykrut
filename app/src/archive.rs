@@ -5,6 +5,8 @@ use std::{
 
 use mykrut_core::{FileEntry, unique_destination};
 
+use crate::archive_run::{Failure, Input, SEVEN_ZIP_PROGRESS, Watch, checkpoints, run, size_of, tar_compression};
+
 const SINGLE: &[&str] = &[
     ".zip", ".7z", ".rar", ".tar", ".tgz", ".tbz2", ".txz", ".tzst", ".gz", ".bz2", ".xz", ".zst",
 ];
@@ -73,67 +75,59 @@ pub fn seven_zip() -> &'static str {
 pub enum ExtractError {
     NeedsPassword,
     Failed(String),
+    Cancelled,
 }
 
-fn run_extract(mut command: Command, password: Option<&str>) -> Result<(), ExtractError> {
-    use std::{io::Write, process::Stdio};
-    let name = command.get_program().to_string_lossy().into_owned();
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| {
-        ExtractError::Failed(crate::i18n::trf(
-            "Could not start {app}: {error}",
-            &[("app", &name), ("error", &crate::errors::io(&e))],
-        ))
-    })?;
-    if let (Some(mut stdin), Some(password)) = (child.stdin.take(), password) {
-        let _ = writeln!(stdin, "{password}");
-    }
-    let output = child
-        .wait_with_output()
-        .map_err(|e| ExtractError::Failed(crate::errors::io(&e)))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let combined = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    if combined.contains("Enter password") || combined.to_lowercase().contains("wrong password") {
-        return Err(ExtractError::NeedsPassword);
-    }
-    let text = String::from_utf8_lossy(&output.stderr);
-    let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed");
-    Err(ExtractError::Failed(format!("{name}: {first}")))
+fn could_not_start(command: &Command, error: &std::io::Error) -> String {
+    crate::i18n::trf(
+        "Could not start {app}: {error}",
+        &[
+            ("app", &command.get_program().to_string_lossy()),
+            ("error", &crate::errors::io(error)),
+        ],
+    )
 }
 
-/// Extracts `archive` into a new folder named after it next to the archive; returns that folder.
-pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
-    let parent = archive
-        .parent()
-        .ok_or_else(|| ExtractError::Failed("archive has no parent folder".to_owned()))?;
-    extract_into(archive, parent, password)
+fn failed(command: &Command, reason: &str) -> String {
+    format!("{}: {reason}", command.get_program().to_string_lossy())
 }
 
 /// Extracts `archive` into a new folder named after it inside `parent` (just its item when it holds only one);
 /// returns what was made.
-pub fn extract_into(archive: &Path, parent: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
+pub fn extract_into(
+    archive: &Path,
+    parent: &Path,
+    password: Option<&str>,
+    watch: &Watch<'_>,
+) -> Result<PathBuf, ExtractError> {
     let target = unique_destination(parent, stem_of(archive));
     std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(crate::errors::io(&e)))?;
-    let mut c;
+    let (mut command, input);
     if is_tar(archive) {
-        c = Command::new("tar");
-        c.arg("-xf").arg(archive).arg("-C").arg(&target);
+        command = Command::new("tar");
+        command
+            .args(tar_compression(archive))
+            .args(["-xf", "-", "-C"])
+            .arg(&target);
+        input = Input::File(archive);
     } else {
-        c = Command::new(seven_zip());
-        c.arg("x").arg("-y").arg(format!("-o{}", target.display())).arg(archive);
+        command = Command::new(seven_zip());
+        command.args(["x", "-y", SEVEN_ZIP_PROGRESS]);
+        command.arg(format!("-o{}", target.display())).arg(archive);
+        input = Input::Text(password.map_or_else(String::new, |password| format!("{password}\n")));
     }
-    if let Err(e) = run_extract(c, password) {
+    if let Err(failure) = run(&mut command, input, None, watch) {
         let _ = std::fs::remove_dir_all(&target);
-        return Err(e);
+        return Err(match failure {
+            Failure::Cancelled => ExtractError::Cancelled,
+            Failure::Start(e) => ExtractError::Failed(could_not_start(&command, &e)),
+            Failure::Exit { output, .. }
+                if output.contains("Enter password") || output.to_lowercase().contains("wrong password") =>
+            {
+                ExtractError::NeedsPassword
+            }
+            Failure::Exit { reason, .. } => ExtractError::Failed(failed(&command, &reason)),
+        });
     }
     Ok(hoist_single(&target, parent))
 }
@@ -212,8 +206,14 @@ impl ArchiveFormat {
 }
 
 /// Creates `name` (its extension picks the format) in `dir` from `items` (paths inside `dir`); `password` encrypts a
-/// zip or 7z archive and is ignored for the tar formats.
-pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str>) -> Result<PathBuf, String> {
+/// zip or 7z archive and is ignored for the tar formats. `None` when it was cancelled.
+pub fn compress(
+    dir: &Path,
+    name: &str,
+    items: &[PathBuf],
+    password: Option<&str>,
+    watch: &Watch<'_>,
+) -> Result<Option<PathBuf>, String> {
     let target = unique_destination(dir, name);
     let target_name = target
         .file_name()
@@ -224,7 +224,7 @@ pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str
     let mut command = match format {
         ArchiveFormat::TarGz | ArchiveFormat::TarXz | ArchiveFormat::Tar => {
             let mut c = Command::new("tar");
-            c.arg(match format {
+            c.args(checkpoints()).arg(match format {
                 ArchiveFormat::TarGz => "-czf",
                 ArchiveFormat::TarXz => "-cJf",
                 _ => "-cf",
@@ -233,11 +233,12 @@ pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str
         }
         ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
             let mut c = Command::new(seven_zip());
-            c.arg("a").arg(if format == ArchiveFormat::SevenZ {
-                "-t7z"
-            } else {
-                "-tzip"
-            });
+            c.args(["a", SEVEN_ZIP_PROGRESS])
+                .arg(if format == ArchiveFormat::SevenZ {
+                    "-t7z"
+                } else {
+                    "-tzip"
+                });
             if password.is_some() {
                 // A bare -p makes 7z read the password (and its confirmation) from stdin, not from the process list.
                 c.arg("-p").arg(if format == ArchiveFormat::SevenZ {
@@ -249,34 +250,18 @@ pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str
             c
         }
     };
+    let tar_bytes = (!format.takes_password()).then(|| size_of(dir, &relative, watch.cancel));
     command.current_dir(dir).arg(&target_name).args(relative);
-    run_with_input(command, password.map(|p| format!("{p}\n{p}\n")))?;
-    Ok(target)
-}
-
-fn run_with_input(mut command: Command, input: Option<String>) -> Result<(), String> {
-    use std::{io::Write, process::Stdio};
-    let name = command.get_program().to_string_lossy().into_owned();
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = command.spawn().map_err(|e| {
-        crate::i18n::trf(
-            "Could not start {app}: {error}",
-            &[("app", &name), ("error", &crate::errors::io(&e))],
-        )
-    })?;
-    if let (Some(mut stdin), Some(input)) = (child.stdin.take(), input) {
-        let _ = stdin.write_all(input.as_bytes());
+    let input = Input::Text(password.map_or_else(String::new, |p| format!("{p}\n{p}\n")));
+    let Err(failure) = run(&mut command, input, tar_bytes, watch) else {
+        return Ok(Some(target));
+    };
+    let _ = std::fs::remove_file(&target);
+    match failure {
+        Failure::Cancelled => Ok(None),
+        Failure::Start(e) => Err(could_not_start(&command, &e)),
+        Failure::Exit { reason, .. } => Err(failed(&command, &reason)),
     }
-    let output = child.wait_with_output().map_err(|e| crate::errors::io(&e))?;
-    if output.status.success() {
-        return Ok(());
-    }
-    let text = String::from_utf8_lossy(&output.stderr);
-    let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("failed");
-    Err(format!("{name}: {first}"))
 }
 
 /// Like Nautilus: one file gives its name without the extension ("notes.txt" -> "notes.zip"), a folder its whole
@@ -296,8 +281,26 @@ pub fn default_archive_name(paths: &[PathBuf]) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
+
+    fn unwatched<T>(work: impl FnOnce(&Watch<'_>) -> T) -> T {
+        work(&Watch {
+            cancel: &mykrut_core::CancelFlag::new(),
+            progress: &|_| {},
+        })
+    }
+
+    /// Extracts next to the archive.
+    pub fn extract(archive: &Path, password: Option<&str>) -> Result<PathBuf, ExtractError> {
+        unwatched(|watch| extract_into(archive, archive.parent().unwrap(), password, watch))
+    }
+
+    pub fn compress(dir: &Path, name: &str, items: &[PathBuf], password: Option<&str>) -> PathBuf {
+        unwatched(|watch| super::compress(dir, name, items, password, watch))
+            .unwrap()
+            .unwrap()
+    }
 
     #[test]
     fn the_archive_is_named_after_the_file_the_folder_or_what_the_names_share() {

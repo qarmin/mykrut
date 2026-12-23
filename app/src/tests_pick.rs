@@ -158,7 +158,7 @@ fn a_new_folder_made_in_the_dialog_is_chosen_and_takes_the_copy() {
 #[test]
 fn extract_to_puts_what_the_archive_holds_inside_the_chosen_folder() {
     let dir = fixture("extract-to");
-    crate::archive::compress(&dir, "pack.tar.gz", &[dir.join("a.txt")], None).unwrap();
+    crate::archive::tests::compress(&dir, "pack.tar.gz", &[dir.join("a.txt")], None);
     let mut h = harness(&dir);
     h.send(Msg::Refresh);
     wait_for(&mut h, "archive listed", |app| {

@@ -330,6 +330,7 @@ pub enum Msg {
         into: Option<PathBuf>,
     },
     StartCompress,
+    Archive(crate::archive_jobs::ArchiveMsg),
     MakeLink,
     ToggleSidebar,
     UndoOfferExpired,

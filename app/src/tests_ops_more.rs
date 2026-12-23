@@ -99,9 +99,9 @@ fn compress_and_extract_round_trip() {
     fs::write(dir.join("two.txt"), b"two").unwrap();
     let both = [dir.join("one.txt"), dir.join("two.txt")];
     for name in ["pack.zip", "pack.tar.gz"] {
-        let archive = crate::archive::compress(&dir, name, &both, None).unwrap();
+        let archive = crate::archive::tests::compress(&dir, name, &both, None);
         assert!(crate::archive::is_archive_path(&archive));
-        let out = crate::archive::extract(&archive, None).ok().unwrap();
+        let out = crate::archive::tests::extract(&archive, None).ok().unwrap();
         assert_eq!(fs::read(out.join("one.txt")).unwrap(), b"one");
         assert_eq!(fs::read(out.join("two.txt")).unwrap(), b"two");
         fs::remove_dir_all(out).unwrap();
@@ -125,14 +125,16 @@ fn an_archive_of_one_item_gives_that_item_without_a_folder_around_it() {
     fs::create_dir(dir.join("proj")).unwrap();
     fs::write(dir.join("proj").join("main.rs"), b"fn main() {}").unwrap();
     for name in ["proj.zip", "proj.tar.gz"] {
-        let archive = crate::archive::compress(&dir, name, &[dir.join("proj")], None).unwrap();
-        let out = crate::archive::extract(&archive, None).ok().unwrap();
+        let archive = crate::archive::tests::compress(&dir, name, &[dir.join("proj")], None);
+        let out = crate::archive::tests::extract(&archive, None).ok().unwrap();
         assert_eq!(out, dir.join("proj (1)"), "beside the original, which keeps its name");
         assert_eq!(fs::read(out.join("main.rs")).unwrap(), b"fn main() {}");
         fs::remove_dir_all(out).unwrap();
     }
     fs::remove_dir_all(dir.join("proj")).unwrap();
-    let out = crate::archive::extract(&dir.join("proj.zip"), None).ok().unwrap();
+    let out = crate::archive::tests::extract(&dir.join("proj.zip"), None)
+        .ok()
+        .unwrap();
     assert_eq!(
         out,
         dir.join("proj"),
@@ -144,9 +146,9 @@ fn an_archive_of_one_item_gives_that_item_without_a_folder_around_it() {
         .filter(|e| e.file_name().to_string_lossy().ends_with(".extracting"))
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
-    let single = crate::archive::compress(&dir, "note.tar.gz", &[dir.join("a.txt")], None).unwrap();
+    let single = crate::archive::tests::compress(&dir, "note.tar.gz", &[dir.join("a.txt")], None);
     assert_eq!(
-        crate::archive::extract(&single, None).ok().unwrap(),
+        crate::archive::tests::extract(&single, None).ok().unwrap(),
         dir.join("a (1).txt")
     );
     fs::remove_dir_all(&dir).unwrap();
@@ -167,14 +169,14 @@ fn encrypted_archive_asks_for_password() {
     }
     let archive = dir.join("e.7z");
     assert!(matches!(
-        crate::archive::extract(&archive, None),
+        crate::archive::tests::extract(&archive, None),
         Err(ExtractError::NeedsPassword)
     ));
     assert!(matches!(
-        crate::archive::extract(&archive, Some("nope")),
+        crate::archive::tests::extract(&archive, Some("nope")),
         Err(ExtractError::NeedsPassword)
     ));
-    let out = crate::archive::extract(&archive, Some("secret")).ok().unwrap();
+    let out = crate::archive::tests::extract(&archive, Some("secret")).ok().unwrap();
     assert_eq!(fs::read(out).unwrap(), b"hi", "its single file, beside the archive");
 
     let mut h = harness(&dir);
@@ -413,5 +415,47 @@ fn the_conflict_dialog_compares_both_files_and_names_the_newer_one() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.click("conflict-skip").unwrap();
     wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_long_compression_has_an_entry_and_cancelling_it_leaves_nothing_behind() {
+    let dir = fixture("archive-cancel");
+    let mut h = harness(&dir);
+    let mut seen = Vec::new();
+    for name in ["big.7z", "big.tar.xz"] {
+        // enough that the program is at work for much longer than it takes to press Cancel
+        let source = dir.join("noise");
+        let mut state = 1_u64;
+        let noise: Vec<u8> = std::iter::repeat_with(|| {
+            state = state.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(1);
+            (state >> 56) as u8
+        })
+        .take(48 << 20)
+        .collect();
+        fs::write(&source, noise).unwrap();
+        h.send(Msg::Refresh);
+        wait_for(&mut h, "listed", |app| !app.tab().loading);
+        let paths = vec![source];
+        crate::tests_ops::select_by_name(&mut h, "noise");
+        h.send(Msg::StartCompress);
+        assert_eq!(h.app().dialog, Some(crate::model::Dialog::Compress(paths)));
+        h.send(Msg::DialogInput(name.to_owned()));
+        h.send(Msg::DialogOk);
+        wait_for(&mut h, "the entry of the job", |app| {
+            app.archive_jobs.iter().any(crate::archive_jobs::ArchiveJob::shown)
+        });
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        let id = h.app().archive_jobs[0].id();
+        seen.push(h.text(format!("archive-{id}-label").as_str()).unwrap());
+        h.click(format!("archive-{id}-cancel").as_str()).unwrap();
+        wait_for(&mut h, "the end of the job", |app| app.archive_jobs.is_empty());
+        assert_eq!(h.app().status_note.as_deref(), Some("Compressing cancelled"));
+        assert!(h.app().error.is_none() && h.app().undo_stack.is_empty());
+        let mut left: Vec<_> = fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        left.sort_unstable();
+        assert_eq!(left, [".hidden", "a.txt", "noise", "sub"], "{name}");
+    }
+    assert_eq!(seen, ["Compressing big.7z", "Compressing big.tar.xz"]);
     fs::remove_dir_all(&dir).unwrap();
 }

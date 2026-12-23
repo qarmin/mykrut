@@ -5,7 +5,6 @@ use zelazo::app::Task;
 use crate::{
     i18n::tr,
     model::{Dialog, FileManager, Msg},
-    notice::Ended,
     undo::UndoOp,
 };
 
@@ -174,21 +173,8 @@ impl FileManager {
         if let Dialog::Compress(paths) = dialog {
             let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
             let password = std::mem::take(&mut self.compress_password);
-            self.status_note = Some(tr("Compressing...").to_owned());
-            return Task::run(move || {
-                let end = if let Err(e) = crate::mock_chaos::gate("compress") {
-                    Msg::Finished(Err(e))
-                } else {
-                    match crate::archive::compress(&dir, &name, &paths, Some(&password)) {
-                        Ok(path) => Msg::Done {
-                            note: tr("Archive created").to_owned(),
-                            op: Some(UndoOp::Create { path }),
-                        },
-                        Err(e) => Msg::Finished(Err(e)),
-                    }
-                };
-                Msg::Notifying(Ended::Compress, Box::new(end))
-            });
+            self.compress_task(dir, name, paths, password);
+            return Task::none();
         }
         if let Dialog::NewFolderWith(paths) = dialog {
             return self.confirm_new_folder_with(paths);
@@ -269,54 +255,6 @@ impl FileManager {
             .filter(|e| crate::archive::is_archive_entry(e))
             .map(|e| e.path.clone())
             .collect()
-    }
-
-    /// Extracts every archive into a folder of its own, next to it or inside `into`.
-    pub(crate) fn extract_task(
-        &mut self,
-        archives: Vec<PathBuf>,
-        password: Option<String>,
-        into: Option<PathBuf>,
-    ) -> Task<Msg> {
-        if archives.is_empty() {
-            return Task::none();
-        }
-        self.status_note = Some(tr("Extracting...").to_owned());
-        Task::run(move || {
-            Msg::Notifying(
-                Ended::Extract,
-                Box::new(extract_all(&archives, password.as_deref(), into)),
-            )
-        })
-    }
-}
-
-/// Extracts every archive in turn; the first one that needs a password asks for it and the rest wait for it.
-fn extract_all(archives: &[PathBuf], password: Option<&str>, into: Option<PathBuf>) -> Msg {
-    if let Err(e) = crate::mock_chaos::gate("extract") {
-        return Msg::Finished(Err(e));
-    }
-    let mut ops = Vec::new();
-    for (i, archive) in archives.iter().enumerate() {
-        let extracted = match &into {
-            Some(dir) => crate::archive::extract_into(archive, dir, password),
-            None => crate::archive::extract(archive, password),
-        };
-        match extracted {
-            Ok(path) => ops.push(UndoOp::Create { path }),
-            Err(crate::archive::ExtractError::NeedsPassword) => {
-                return Msg::ExtractNeedsPassword {
-                    archives: archives.iter().skip(i).cloned().collect(),
-                    retry: password.is_some(),
-                    into,
-                };
-            }
-            Err(crate::archive::ExtractError::Failed(e)) => return Msg::Finished(Err(e)),
-        }
-    }
-    Msg::Done {
-        note: crate::i18n::trn(ops.len() as u64, "Extracted {n} item", "Extracted {n} items", &[]),
-        op: Some(UndoOp::Batch(ops)),
     }
 }
 

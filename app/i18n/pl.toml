@@ -93,6 +93,12 @@
 "Pin to top" = "Przypnij na górze"
 "Unpin" = "Odepnij"
 "Folder icon" = "Ikona katalogu"
+"Extracting" = "Rozpakowywanie"
+"Compressing" = "Kompresowanie"
+"Extracting cancelled" = "Przerwano rozpakowywanie"
+"Compressing cancelled" = "Przerwano kompresowanie"
+"Stopping..." = "Zatrzymywanie..."
+"{verb} {name}" = "{verb}: {name}"
 "Copy or move" = "Kopiowanie i przenoszenie"
 "Star or pin" = "Gwiazdka, przypięcie, zakładka"
 "Default icon" = "Domyślna"
@@ -650,6 +656,7 @@
 "{n} failed: {first}" = ["{n} nieudany: {first}", "{n} nieudane: {first}", "{n} nieudanych: {first}"]
 "Cut {n} item" = ["Wycięto {n} element", "Wycięto {n} elementy", "Wycięto {n} elementów"]
 "Renamed {n} item" = ["Zmieniono nazwę {n} elementu", "Zmieniono nazwy {n} elementów", "Zmieniono nazwy {n} elementów"]
+"{n} archive" = ["{n} archiwum", "{n} archiwa", "{n} archiwów"]
 "Extracted {n} item" = ["Rozpakowano {n} element", "Rozpakowano {n} elementy", "Rozpakowano {n} elementów"]
 "Moved {n} item into a new folder" = ["Przeniesiono {n} element do nowego katalogu", "Przeniesiono {n} elementy do nowego katalogu", "Przeniesiono {n} elementów do nowego katalogu"]
 "Created {n} link" = ["Utworzono {n} dowiązanie", "Utworzono {n} dowiązania", "Utworzono {n} dowiązań"]

@@ -4,6 +4,8 @@
 mod about;
 mod actions;
 mod archive;
+mod archive_jobs;
+mod archive_run;
 mod band;
 mod band_edge;
 mod behavior;

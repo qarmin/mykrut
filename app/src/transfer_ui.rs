@@ -118,13 +118,11 @@ impl FileManager {
         Task::batch([notified, self.reload_all()])
     }
 
-    /// One entry per running transfer, newest last; nothing when none runs.
+    /// One entry per running transfer and archive, newest last; nothing when none runs.
     pub(crate) fn transfer_panel(&self, cx: &ViewCx) -> Option<Element<Msg>> {
-        if self.transfers.is_empty() {
-            return None;
-        }
-        let entries = self.transfers.iter().map(|t| Self::transfer_entry(cx, t));
-        Some(column(cx, "transfers", Space::Sm, entries))
+        let transfers = self.transfers.iter().map(|t| Self::transfer_entry(cx, t));
+        let entries: Vec<_> = transfers.chain(self.archive_entries(cx)).collect();
+        (!entries.is_empty()).then(|| column(cx, "transfers", Space::Sm, entries))
     }
 
     fn transfer_entry(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {

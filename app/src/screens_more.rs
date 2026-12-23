@@ -423,6 +423,19 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::ARCHIVE_PROGRESS,
+        about: "an archive being extracted: its entry above the status bar with the finished part and Cancel",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            let name = "holiday photos 2025.tar.gz".to_owned();
+            h.send(Msg::Preview(Preview::Archive(
+                crate::archive_jobs::ArchiveWork::Extract,
+                name,
+                42,
+            )));
+        },
+    },
+    Screen {
         id: id::COPY_SUBMENU,
         about: "the menu of two selected files with its Copy or move submenu open",
         build: |h, home| {
