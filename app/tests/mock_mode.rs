@@ -85,7 +85,8 @@ fn fail_rate_one_shows_the_injected_listing_error() {
 #[test]
 fn latency_delays_the_listing() {
     let _serial = serial();
-    let (_, _, fast) = run_mock(&[]);
+    // the first start of a cold binary on a busy machine takes longer than the latency
+    let fast = run_mock(&[]).2.min(run_mock(&[]).2);
     let (output, _, slow) = run_mock(&["--latency", "1500"]);
     assert!(output.status.success());
     assert!(
