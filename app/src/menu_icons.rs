@@ -56,7 +56,7 @@ fn tint(node: &mut Node, ink: &'static str) {
     }
     if let Primitive::Image(source) = &node.kind
         && node.style.foreground.is_none()
-        && source.parse::<SvgSource>().is_ok_and(|svg| svg.ink == Ink::Mask)
+        && source.name().parse::<SvgSource>().is_ok_and(|svg| svg.ink == Ink::Mask)
     {
         node.style.foreground = Some(Token::new(ink));
     }
@@ -67,7 +67,7 @@ fn tint(node: &mut Node, ink: &'static str) {
 
 fn is_ticked(node: &Node) -> bool {
     let check = crate::icons::mono_source(CHECK, ICON_PX);
-    let is_check = |child: &Node| matches!(&child.kind, Primitive::Image(source) if *source == check);
+    let is_check = |child: &Node| matches!(&child.kind, Primitive::Image(source) if source.name() == check);
     node.children
         .iter()
         .any(|child| is_check(child) || child.children.iter().any(is_check))
