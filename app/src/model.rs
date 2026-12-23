@@ -48,6 +48,10 @@ impl FileManager {
     }
 
     pub fn status(&self) -> String {
+        // what a drop would do is all that matters then, and beside the counts it would be cut
+        if let Some(note) = self.status_note.as_ref().filter(|_| self.drag_files) {
+            return note.clone();
+        }
         let mut text = self.tab().status();
         if crate::mock::is_mock() {
             text.insert_str(0, tr("MOCK MODE | "));

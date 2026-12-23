@@ -11,7 +11,7 @@ use std::{
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{button, muted, row},
+    widgets::{button, column, muted, row},
 };
 
 use crate::{
@@ -203,7 +203,6 @@ impl FileManager {
             items.push(muted(CHOOSER_FILTER, chooser.filter_text.clone()));
         }
         items.push(fill(middle));
-        items.extend(note);
         if matches!(chooser.mode, ChooseMode::Save | ChooseMode::Folder) {
             items.push(
                 button(cx, CHOOSER_NEW_FOLDER, tr("New folder"))
@@ -217,7 +216,12 @@ impl FileManager {
                 .on_press(Msg::ChooserCancel),
         );
         items.push(accept);
-        Some(row(cx, "chooser-bar", Space::Md, items))
+        let bar = row(cx, "chooser-bar", Space::Md, items);
+        // over the bar, because beside it the name would have no room in a narrow window
+        Some(match note {
+            Some(note) => column(cx, "chooser-noted", Space::Xs, [note, bar]),
+            None => bar,
+        })
     }
 }
 

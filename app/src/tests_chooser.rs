@@ -6,9 +6,9 @@ use crate::{
     chooser::{
         CHOOSER_ACCEPT, CHOOSER_CANCEL, CHOOSER_FILTER, CHOOSER_NEW_FOLDER, CHOOSER_PICKED, ChooseMode, Chooser,
     },
-    chooser_save::CHOOSER_NOTE,
+    chooser_save::{CHOOSER_NAME, CHOOSER_NOTE},
     model::Msg,
-    tests::{fixture, harness_with},
+    tests::{fixture, harness, harness_with},
 };
 
 fn chooser_fixture(name: &str) -> std::path::PathBuf {
@@ -189,4 +189,21 @@ fn a_chooser_filter_lists_folders_and_the_matching_files_only() {
     assert_eq!(h.text(CHOOSER_FILTER).as_deref(), Some("*.png; *.jpg"));
     assert!(!Chooser::new(ChooseMode::File).set_filter(" ; "), "no glob, no filter");
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_name_to_save_keeps_its_room_in_a_narrow_window_when_a_note_shows() {
+    let (root, home) = crate::tests_screens::sandbox("narrow-save");
+    let mut h = harness(&home);
+    crate::screens::all()
+        .find(|screen| screen.id == crate::screens_edit::id::CHOOSER_SAVE)
+        .unwrap()
+        .show(&mut h, &home);
+    h.resize(700, 500);
+    h.settle();
+    let (name, note) = (h.rect(CHOOSER_NAME).unwrap(), h.rect(CHOOSER_NOTE).unwrap());
+    assert!(name.width > 120.0, "{name:?}");
+    assert!(note.y + note.height <= name.y, "{note:?} over {name:?}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = std::fs::remove_dir_all(&root);
 }
