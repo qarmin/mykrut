@@ -8,51 +8,23 @@ use zelazo::{
 use crate::model::Msg;
 
 /// Between a dialog as high as the window and the edges of the window.
-const WINDOW_MARGIN: f32 = 8.0;
+pub const WINDOW_MARGIN: f32 = 8.0;
 
-/// `backdrop` (a zelazo dialog) with the card kept inside the window: in a low one what is between its title and its
-/// buttons scrolls, so the buttons are always in reach.
+/// `backdrop` (a zelazo dialog, which scrolls what is between its title and its buttons in a low window) kept off the
+/// edges of the window. What gets lower by itself ([`page_scrolls`]) is taken out of the scrolling box of zelazo, so
+/// that the tabs of a dialog stay in sight and only their page scrolls.
 pub fn fitted(backdrop: Element<Msg>) -> Element<Msg> {
     backdrop.map_node(|mut backdrop| {
         backdrop.layout.padding = Edges::all(WINDOW_MARGIN);
         for card in &mut backdrop.children {
-            card.layout.max_size = Size {
-                width: Dimension::Percent(100.0),
-                height: Dimension::Percent(100.0),
-            };
-            let mut parts = std::mem::take(&mut card.children).into_iter();
-            let (title, buttons) = (parts.next(), parts.next_back());
-            let mut middle: Vec<Node> = parts.collect();
-            if !matches!(middle.as_slice(), [only] if gives_way(only)) {
-                let mut content = Node::container(NodeKey::joined(card.key.as_str(), "-content"));
-                content.layout = LayoutStyle {
-                    direction: FlexDirection::Column,
-                    gap: card.layout.gap,
-                    overflow_y: Overflow::Scroll,
-                    // the scroll bar stands in the padding of the card, not on the content
-                    margin: Edges {
-                        right: -card.layout.padding.right,
-                        ..Edges::default()
-                    },
-                    padding: Edges {
-                        right: card.layout.padding.right,
-                        ..Edges::default()
-                    },
-                    ..LayoutStyle::default()
-                };
-                give_way(&mut content);
-                content.children = std::mem::take(&mut middle);
-                for part in &mut content.children {
-                    part.layout.shrink = 0.0;
+            let scrolled = NodeKey::joined(card.key.as_str(), "-body");
+            for part in &mut card.children {
+                if part.key == scrolled && matches!(part.children.as_slice(), [only] if gives_way(only)) {
+                    let Some(mut only) = part.children.pop() else { continue };
+                    give_way(&mut only);
+                    *part = only;
                 }
-                middle.push(content);
             }
-            let whole = |mut part: Node| {
-                part.layout.shrink = 0.0;
-                part
-            };
-            let (title, buttons) = (title.map(whole), buttons.map(whole));
-            card.children = title.into_iter().chain(middle).chain(buttons).collect();
         }
         backdrop
     })
@@ -65,7 +37,7 @@ fn give_way(node: &mut Node) {
 }
 
 fn gives_way(node: &Node) -> bool {
-    node.layout.shrink > 0.0 && node.layout.min_size.height == Dimension::Px(0.0)
+    node.layout.min_size.height == Dimension::Px(0.0)
 }
 
 /// The page of a dialog of tabs, to be given to zelazo's `tabs` and then [`page_scrolls`]: as high on every tab, so

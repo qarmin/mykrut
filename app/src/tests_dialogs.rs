@@ -8,6 +8,7 @@ use zelazo::{
 };
 
 use crate::{
+    dialog_fit::WINDOW_MARGIN,
     dialogs::NAME_FIELD,
     model::{FileManager, Msg},
     screens,
@@ -18,6 +19,8 @@ use crate::{
 
 const WINDOWS: [(u32, u32); 4] = [(1100, 700), (900, 450), (760, 380), (620, 600)];
 const TOLERANCE: f32 = 0.51;
+/// A bar for less than this hides nothing worth scrolling to.
+const LEAST_SCROLL: f32 = 12.0;
 
 fn dialog_keys(h: &mut Harness<FileManager>) -> Vec<String> {
     h.tree()
@@ -56,6 +59,28 @@ fn ends(h: &mut Harness<FileManager>, dialog: &str) -> Vec<String> {
         .collect()
 }
 
+/// What of a dialog scrolls by less than a line: in a dialog that could be higher its content is meant to fit, and a
+/// bar as long as the content stands beside it for nothing.
+fn short_scrolls(h: &mut Harness<FileManager>, dialog: &str) -> Vec<(String, f32)> {
+    let path = format!("/{dialog}/");
+    let inside: Vec<String> = h
+        .tree()
+        .unwrap()
+        .nodes
+        .into_iter()
+        .filter(|node| node.path.contains(&path))
+        .map(|node| node.key.as_str().to_owned())
+        .collect();
+    h.layout()
+        .unwrap()
+        .nodes()
+        .iter()
+        .filter(|node| node.shows_scroll_bar() && inside.iter().any(|key| key == node.key.as_str()))
+        .map(|node| (node.key.as_str().to_owned(), node.scroll_range().height))
+        .filter(|(_, hidden)| *hidden < LEAST_SCROLL)
+        .collect()
+}
+
 #[test]
 fn every_dialog_fits_a_low_window_with_its_title_and_buttons() {
     let (root, home) = sandbox("dialogs-fit");
@@ -84,6 +109,13 @@ fn every_dialog_fits_a_low_window_with_its_title_and_buttons() {
                     if !inside(rect, card) {
                         problems.push(format!("{} {width}x{height}: {part} {rect:?} in {card:?}", screen.id));
                     }
+                }
+                let has_room = card.height + 2.0 * WINDOW_MARGIN + TOLERANCE < window.height;
+                for (key, hidden) in short_scrolls(&mut h, &dialog).into_iter().filter(|_| has_room) {
+                    problems.push(format!(
+                        "{} {width}x{height}: {key} scrolls by only {hidden} px",
+                        screen.id
+                    ));
                 }
                 let found = h.diagnostics().unwrap();
                 if !found.is_empty() {
