@@ -7,9 +7,11 @@ use zelazo::{
 use crate::{
     grid_view::grid_key,
     i18n::tr,
+    key_focus::{Holder, moves_among_files},
     model::{FileManager, Msg},
     nav::Nav,
     palette::{BAR, SIDEBAR, quiet_divider, surface},
+    search::Search,
     tab::ViewMode,
 };
 
@@ -77,8 +79,11 @@ impl FileManager {
         self.note_window_size(cx);
         let typing = cx.focused().is_some_and(|f| f.takes_text);
         let in_path = cx.focused().is_some_and(|f| crate::pane_bar::is_path_field(f.key));
-        let in_tree = cx.focused().is_some_and(|f| f.key == crate::side_tree::TREE_KEY);
-        let in_zoom = cx.focused().is_some_and(|f| f.key == crate::zoom_strip::STRIP);
+        let holder = if self.menu.is_some() || self.menu_bar_state.open.is_some() {
+            Holder::Menu
+        } else {
+            Holder::of(cx, self.tab().search.as_ref().is_some_and(Search::shows_a_list))
+        };
         let nav = self.nav_geometry(cx);
         let body = if self.show_sidebar {
             let split = split_view(
@@ -90,7 +95,7 @@ impl FileManager {
             )
             .limits(120.0, 500.0)
             .on_resize(Msg::SidebarResize);
-            quiet_divider(split, BODY_KEY)
+            quiet_divider(split, BODY_KEY, self.tab_passes(cx))
         } else {
             self.files_column(cx)
         };
@@ -126,22 +131,11 @@ impl FileManager {
                 if typing && crate::text_fields::edits_text(key, modifiers) {
                     return None;
                 }
-                if in_zoom && crate::zoom_strip::takes(key) && !modifiers.ctrl && !modifiers.alt {
+                if holder.takes(key, modifiers) {
                     return None;
                 }
-                let tree_key = matches!(
-                    key,
-                    Key::Up
-                        | Key::Down
-                        | Key::Left
-                        | Key::Right
-                        | Key::PageUp
-                        | Key::PageDown
-                        | Key::Enter
-                        | Key::Space
-                ) || matches!(key, Key::Char(letter) if letter.is_alphanumeric());
-                if in_tree && tree_key && !modifiers.ctrl && !modifiers.alt {
-                    return None;
+                if holder.is_control() && moves_among_files(key) {
+                    return Some(Msg::ToFiles(key, modifiers, nav));
                 }
                 Some(Msg::Shortcut(key, modifiers, nav))
             });
@@ -252,7 +246,8 @@ impl FileManager {
                 .child(fill(self.files(cx, ti)))
                 .with_children(self.type_ahead_chip(ti));
             let slot = crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
-            return Element::container("files-area")
+            let slot = self.passed_by_tab(cx, slot);
+            let area = Element::container("files-area")
                 .layout(LayoutStyle {
                     direction: FlexDirection::Column,
                     ..LayoutStyle::default()
@@ -261,6 +256,7 @@ impl FileManager {
                 .child(fill(slot))
                 // not on the window root: a listener there kept the toolbar tooltips from showing (zelazo)
                 .on_nav_press(|press| history_step(press.button));
+            return self.passed_by_tab(cx, area);
         };
         let active = self.active;
         let panes = pair.map(|ti| {
@@ -276,7 +272,7 @@ impl FileManager {
                 .child(fill(self.files(cx, ti)))
                 .with_children(self.type_ahead_chip(ti))
                 .on_nav_press(move |press| crate::list_view::pane_msg(ti == active, ti, history_step(press.button)));
-            fill(body)
+            fill(self.passed_by_tab(cx, body))
         });
         let total = cx.size("split-panes").map_or(700.0, |s| s.width);
         let [left, right] = panes;
@@ -285,7 +281,7 @@ impl FileManager {
         let split = split_view(PANES_KEY, Split::Horizontal, total * self.split_ratio, left, right)
             .limits(min, (total - min).max(min))
             .on_resize(move |px| Msg::SplitResize(px / total));
-        quiet_divider(split, PANES_KEY)
+        quiet_divider(split, PANES_KEY, self.tab_passes(cx))
     }
 }
 

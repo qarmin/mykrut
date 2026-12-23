@@ -187,11 +187,12 @@ pub fn surface<Msg>(element: Element<Msg>, fill: &'static str, padding: Edges<f3
 }
 
 /// `split` (a zelazo split view keyed `key`) with its divider in mykrut's color instead of that of a border.
-pub fn quiet_divider<Msg>(split: Element<Msg>, key: &str) -> Element<Msg> {
+pub fn quiet_divider<Msg>(split: Element<Msg>, key: &str, tab_passes: bool) -> Element<Msg> {
     let divider = zelazo::ir::NodeKey::joined(key, "-divider");
     split.map_node(|mut node| {
         for child in node.children.iter_mut().filter(|child| child.key == divider) {
             child.style.fill = Some(Token::new(DIVIDER));
+            child.keeps_focus = tab_passes;
         }
         node
     })

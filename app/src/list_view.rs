@@ -15,6 +15,7 @@ use crate::{
     grab::Grab,
     i18n::tr,
     icons,
+    key_focus::{pane_key, ring},
     listing::SortKey,
     model::{FileManager, Msg},
     scroll_goal::Lines,
@@ -127,6 +128,7 @@ impl FileManager {
             })
             .cursor(zelazo::ir::Cursor::ColResize)
             .on_drag(move |drag| Msg::ResizeColumn(column, (width - drag.dx) / scale));
+        let grab = self.passed_by_tab(cx, grab);
         let cell = fill(self.header_cell(
             ti,
             pre,
@@ -213,6 +215,7 @@ impl FileManager {
                 .map(|&(column, width)| self.sized_header(cx, ti, &pre, column, width)),
         );
         let header = row(cx, &format!("{pre}list-header"), Space::Xs, cells);
+        let header = self.passed_by_tab(cx, header);
         let header = header
             .map_node(|mut n| {
                 n.layout.padding = Edges::symmetric(HEADER_PAD, 9.0);
@@ -238,8 +241,7 @@ impl FileManager {
         if let Some(menu) = self.key_menu_in(cx, ti) {
             rows = rows.child(menu);
         }
-        let pane_key = format!("{pre}files-pane");
-        let pane = Element::container(pane_key)
+        let pane = Element::container(pane_key(ti))
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 overflow_x: Overflow::Clip,
@@ -250,10 +252,11 @@ impl FileManager {
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(drop_message);
         let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
-        match self.placeholder(cx, ti) {
+        let pane = match self.placeholder(cx, ti) {
             Some(note) => pane.child(header).child(note),
             None => pane.child(header).child(fill(rows)),
-        }
+        };
+        pane.with_children(ring(cx, ti))
     }
 
     fn file_row(&self, cx: &ViewCx, ti: usize, index: usize, columns: &[(Column, f32)]) -> Element<Msg> {
@@ -274,7 +277,9 @@ impl FileManager {
                 })
                 .style(list_text_style())
         };
-        let expander = self.expander(tab, ti, index, entry, zoom);
+        let expander = self
+            .expander(tab, ti, index, entry, zoom)
+            .map(|mark| self.passed_by_tab(cx, mark));
         let name = row(
             cx,
             &format!("{pre}row-{index}-namebox"),
@@ -396,17 +401,20 @@ impl FileManager {
             .with_children(columns.iter().map(|&(column, width)| {
                 let layout = column_layout(width);
                 match column {
-                    Column::Starred => star_cell(
-                        format!("{pre}row-{index}-{}", column.key()),
-                        entry,
-                        self.starred.contains(&entry.path),
-                        zoom,
-                        layout,
+                    Column::Starred => self.passed_by_tab(
+                        cx,
+                        star_cell(
+                            format!("{pre}row-{index}-{}", column.key()),
+                            entry,
+                            self.starred.contains(&entry.path),
+                            zoom,
+                            layout,
+                        ),
                     ),
                     _ => cell(column.key(), self.cell_text(column, entry), layout),
                 }
             }));
-        self.with_rename_popover(cx, (ti, index), entry.is_dir(), element)
+        self.with_rename_popover(cx, (ti, index), entry.is_dir(), self.item_of(cx, ti, element))
     }
 
     /// The thumbnail of an image, PDF or video when it is ready (like Nautilus and Nemo lists), else the icon.

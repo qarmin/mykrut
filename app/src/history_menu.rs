@@ -94,19 +94,24 @@ impl FileManager {
     }
 }
 
-/// A middle click on `button` opens `target` in a background tab.
-pub(crate) fn opens_tab(
-    button: Element<Msg>,
-    target: Option<PathBuf>,
-    wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
-) -> Element<Msg> {
-    match target {
-        Some(path) => button.on_middle_press(move |_| wrap(Msg::OpenInBackgroundTab(path.clone()))),
-        None => button,
-    }
-}
-
 impl FileManager {
+    /// A middle click on `button` opens `target` in a background tab.
+    pub(crate) fn opens_tab(
+        &self,
+        cx: &ViewCx,
+        button: Element<Msg>,
+        target: Option<PathBuf>,
+        wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
+    ) -> Element<Msg> {
+        match target {
+            Some(path) => self.passed_by_tab(
+                cx,
+                button.on_middle_press(move |_| wrap(Msg::OpenInBackgroundTab(path.clone()))),
+            ),
+            None => button,
+        }
+    }
+
     /// The Back or Forward button of the tab at `ti`, its keys prefixed with `pre`, with its history menu on right
     /// click and a background tab on middle click (Nautilus, Nemo); `wrap` turns a message into one for that tab's pane.
     pub(crate) fn step_button(
@@ -128,8 +133,9 @@ impl FileManager {
         };
         let wrap = Arc::new(wrap);
         let wrap_middle = Arc::clone(&wrap);
-        button
+        let button = button
             .on_middle_press(move |_| wrap_middle(Msg::OpenInBackgroundTab(nearest.clone())))
-            .on_context_menu(move |p| wrap(Msg::HistoryMenu(p.window_x, p.window_y, direction)))
+            .on_context_menu(move |p| wrap(Msg::HistoryMenu(p.window_x, p.window_y, direction)));
+        self.passed_by_tab(cx, button)
     }
 }

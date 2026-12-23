@@ -123,6 +123,7 @@ pub fn all() -> impl Iterator<Item = &'static Screen> {
         .chain(crate::screens_empty::EMPTY_SCREENS)
         .chain(crate::screens_help::HELP_SCREENS)
         .chain(crate::screens_quick::QUICK_SCREENS)
+        .chain(crate::screens_focus::FOCUS_SCREENS)
 }
 
 /// How long `Screen::show` lets running transitions finish.

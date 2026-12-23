@@ -141,6 +141,8 @@ pub enum Msg {
     CompletePath,
     PathSubmit(String),
     Shortcut(Key, Modifiers, Nav),
+    /// The same with a control focused, which hands the focus over to the files.
+    ToFiles(Key, Modifiers, Nav),
     StartNewFolder,
     /// "New folder with selection".
     StartNewFolderWith,

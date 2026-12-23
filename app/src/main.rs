@@ -67,6 +67,7 @@ mod i18n;
 mod icon_files;
 mod icons;
 mod init;
+mod key_focus;
 mod key_menu;
 mod keymap;
 mod list_view;
@@ -114,6 +115,7 @@ mod rename_popover;
 mod screens;
 mod screens_edit;
 mod screens_empty;
+mod screens_focus;
 mod screens_help;
 mod screens_i18n;
 mod screens_more;
@@ -201,6 +203,8 @@ mod tests_history_menu;
 mod tests_i18n;
 #[cfg(test)]
 mod tests_idle;
+#[cfg(test)]
+mod tests_key_focus;
 #[cfg(test)]
 mod tests_keys;
 #[cfg(test)]

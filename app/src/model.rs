@@ -238,6 +238,10 @@ impl FileManager {
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
+            Msg::ToFiles(key, modifiers, nav) => {
+                let step = self.shortcut(key, modifiers, nav);
+                return Task::batch([step, Task::focus(crate::key_focus::pane_key(self.active))]);
+            }
             Msg::TextMenu(input) => return self.apply_field_menu(input),
             Msg::StartNewFile => return self.start_name_dialog(Dialog::NewFile, tr("New file.txt").to_owned(), false),
             Msg::StartNewFolder => return self.start_name_dialog(Dialog::NewFolder, tr("New folder").to_owned(), true),

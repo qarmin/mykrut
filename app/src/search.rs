@@ -108,6 +108,13 @@ impl Search {
             stash,
         }
     }
+
+    /// One of the filters shows its choices.
+    pub fn shows_a_list(&self) -> bool {
+        [self.kind_menu, self.date_menu, self.size_menu]
+            .iter()
+            .any(|menu| menu.open)
+    }
 }
 
 impl FileManager {

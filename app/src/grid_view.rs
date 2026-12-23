@@ -15,6 +15,7 @@ use crate::{
     held_files::{cut_badge, dimmed},
     i18n::tr,
     icons,
+    key_focus::{pane_key, ring},
     list_view::pane_msg,
     model::{FileManager, Msg},
     palette::TILE,
@@ -166,7 +167,6 @@ impl FileManager {
     pub(crate) fn grid(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
         let tab = &self.tab_at(ti);
         let active = ti == self.active;
-        let pre = format!("t{ti}-");
         let key = grid_key(ti);
         let cols = self.grid_columns(cx, ti);
         let cells = self.cells_for(cx, ti);
@@ -196,8 +196,7 @@ impl FileManager {
         if let Some(menu) = self.key_menu_in(cx, ti) {
             rows = rows.child(menu);
         }
-        let pane_key = format!("{pre}files-pane");
-        let pane = Element::container(pane_key)
+        let pane = Element::container(pane_key(ti))
             .layout(LayoutStyle {
                 direction: FlexDirection::Column,
                 ..LayoutStyle::default()
@@ -207,10 +206,11 @@ impl FileManager {
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(crate::list_view::drop_message);
         let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
-        match self.placeholder(cx, ti) {
+        let pane = match self.placeholder(cx, ti) {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),
-        }
+        };
+        pane.with_children(ring(cx, ti))
     }
 
     fn grid_caption(&self, pre: &str, index: usize, entry: &FileEntry, cells: Cells) -> Option<Element<Msg>> {
@@ -474,6 +474,6 @@ impl FileManager {
         } else {
             cell
         };
-        self.with_rename_popover(cx, (ti, index), entry.is_dir(), cell)
+        self.with_rename_popover(cx, (ti, index), entry.is_dir(), self.item_of(cx, ti, cell))
     }
 }

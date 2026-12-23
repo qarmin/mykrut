@@ -10,7 +10,7 @@ use zelazo::{
 };
 
 use crate::{
-    history_menu::{Direction, opens_tab},
+    history_menu::Direction,
     i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
@@ -200,7 +200,8 @@ impl FileManager {
         let active = ti == self.active;
         let tab = self.tab_at(ti);
         if let Some(list) = tab.collection() {
-            return path_box(cx, ti, active, pre, vec![collection_crumb(cx, ti, active, pre, list)]);
+            let crumbs = vec![collection_crumb(cx, ti, active, pre, list)];
+            return self.passed_by_tab(cx, path_box(cx, ti, active, pre, crumbs));
         }
         let mut crumbs: Vec<Element<Msg>> = Vec::new();
         let here = tab.current.components().count();
@@ -261,7 +262,7 @@ impl FileManager {
             };
             crumbs.push(button);
         }
-        path_box(cx, ti, active, pre, crumbs)
+        self.passed_by_tab(cx, path_box(cx, ti, active, pre, crumbs))
     }
 
     /// The navigation row above a pane in split view: back, forward, up and the location of that pane's tab.
@@ -295,7 +296,8 @@ impl FileManager {
             [
                 self.step_button(cx, ti, &pre, Direction::Back, move |msg| pane_msg(active, ti, msg)),
                 self.step_button(cx, ti, &pre, Direction::Forward, move |msg| pane_msg(active, ti, msg)),
-                opens_tab(
+                self.opens_tab(
+                    cx,
                     button("up", "up", tr("Up"), tab.can_go_up(), Msg::Up),
                     tab.folder_above().map(Path::to_path_buf),
                     move |msg| pane_msg(active, ti, msg),
