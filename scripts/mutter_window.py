@@ -35,6 +35,8 @@ class Seat:
         path = "/" + SERVICE.replace(".", "/")
         self.session = self.bus.call_sync(SERVICE, path, SERVICE, "CreateSession", None, None, 0, -1, None).unpack()[0]
         self.call("Start")
+        # the seat has no pointer until it moved once, and a client that learns of it late misses the first press
+        self.by(1, 1)
 
     def call(self, method: str, signature: str = "", *values: object) -> None:
         body = GLib.Variant(signature, values) if signature else None
