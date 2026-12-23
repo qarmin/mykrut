@@ -75,14 +75,19 @@ fn the_header_menu_shows_the_owner_and_permissions_columns_which_sort() {
     let menu = h.app().menu.clone().expect("the header menu opened");
     assert_eq!(menu.actions[..columns::COUNT], Column::ALL.map(Action::ToggleColumn));
     assert_eq!(menu.actions[columns::COUNT..], [Action::DefaultColumns]);
-    assert_eq!(h.text("context-menu-item-0-label").as_deref(), Some("Hide Size column"));
+    let entry = |h: &mut zelazo::test::Harness<FileManager>, column: Column| {
+        let key = format!("context-menu-item-{}", menu_position(column));
+        let nodes = h.tree().unwrap().nodes;
+        let checked = nodes.iter().find(|n| n.key.as_str() == key).unwrap().state.checked;
+        (h.text(&format!("{key}-label")), checked)
+    };
     assert_eq!(
-        h.text(&format!(
-            "context-menu-item-{}-label",
-            menu_position(Column::Permissions)
-        ))
-        .as_deref(),
-        Some("Show Permissions column")
+        entry(&mut h, Column::Size),
+        (Some("Size".to_owned()), Some(CheckState::On))
+    );
+    assert_eq!(
+        entry(&mut h, Column::Permissions),
+        (Some("Permissions".to_owned()), None)
     );
     h.send(Msg::MenuPick(menu_position(Column::Permissions)));
     h.settle();

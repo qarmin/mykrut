@@ -430,8 +430,6 @@
 "Redone" = "Ponowiono"
 "Renamed" = "Zmieniono nazwę"
 "Reset" = "Przywróć domyślne"
-"Hide {column} column" = "Ukryj kolumnę {column}"
-"Show {column} column" = "Pokaż kolumnę {column}"
 "Default columns" = "Kolumny domyślne"
 "Resize column" = "Zmień szerokość kolumny"
 "Run executable text file?" = "Uruchomić wykonywalny plik tekstowy?"
@@ -519,8 +517,8 @@
 
 "Sort by" = "Sortuj według"
 "Scripts" = "Skrypty"
-"{key} (ascending)" = "{key} (rosnąco)"
-"{key} (descending)" = "{key} (malejąco)"
+"Ascending" = "Rosnąco"
+"Descending" = "Malejąco"
 
 "Other application..." = "Inna aplikacja..."
 

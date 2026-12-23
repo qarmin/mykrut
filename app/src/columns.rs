@@ -7,7 +7,6 @@ use zelazo::{
 };
 
 use crate::{
-    i18n::trf,
     listing::SortKey,
     menu::Action,
     model::{FileManager, MAX_COLUMN, MIN_COLUMN, MenuState},
@@ -125,15 +124,6 @@ impl Column {
     pub fn fits_split(self) -> bool {
         matches!(self, Self::Size | Self::Modified)
     }
-
-    fn menu_item(self, shown: bool) -> MenuItem {
-        let args = [("column", self.label())];
-        MenuItem::new(if shown {
-            trf("Hide {column} column", &args)
-        } else {
-            trf("Show {column} column", &args)
-        })
-    }
 }
 
 /// `drwxr-xr-x` like `ls -l` and Nautilus: the type letter, then read, write and execute for owner, group and others.
@@ -195,9 +185,12 @@ pub fn widths_in(settings: &crate::settings::PersistedSettings) -> [f32; COUNT] 
     })
 }
 
-/// The label of a column entry in the header menu.
+/// A column in the header menu, ticked while it is shown.
 pub fn menu_item(column: Column, shown: [bool; COUNT]) -> MenuItem {
-    column.menu_item(shown.get(column.index()).copied().unwrap_or(false))
+    crate::menu_icons::ticked(
+        MenuItem::new(column.label()),
+        shown.get(column.index()).copied().unwrap_or(false),
+    )
 }
 
 impl FileManager {

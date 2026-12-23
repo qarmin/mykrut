@@ -48,6 +48,7 @@ pub const FILES: &[(&str, &[u8])] = &[
     ("m-audio", include_bytes!("../assets/icons/audio.svg")),
     ("m-add", include_bytes!("../assets/icons/add.svg")),
     ("m-back", include_bytes!("../assets/icons/back.svg")),
+    ("m-check", include_bytes!("../assets/icons/check.svg")),
     ("m-close", include_bytes!("../assets/icons/close.svg")),
     ("m-copy", include_bytes!("../assets/icons/copy.svg")),
     ("m-cut", include_bytes!("../assets/icons/cut.svg")),

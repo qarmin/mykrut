@@ -176,7 +176,7 @@ pub const MORE: &[Screen] = &[
     },
     Screen {
         id: id::HEADER_MENU,
-        about: "right click on the list header: show or hide each column",
+        about: "right click on the list header: the shown columns are ticked",
         build: |h, home| {
             with_selection(h, home, &[]);
             h.send(Msg::OpenHeaderMenu(HEADER_MENU_AT.0, HEADER_MENU_AT.1));

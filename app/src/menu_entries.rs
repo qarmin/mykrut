@@ -351,11 +351,14 @@ impl Action {
                 if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {
-                let args = [("key", key.label())];
-                MenuItem::new(match (sort.key == key, sort.descending) {
-                    (true, true) => trf("{key} (descending)", &args),
-                    (true, false) => trf("{key} (ascending)", &args),
-                    _ => key.label().to_owned(),
+                let item = crate::menu_icons::ticked(MenuItem::new(key.label()), sort.key == key);
+                if sort.key != key {
+                    return item;
+                }
+                item.shortcut(if sort.descending {
+                    tr("Descending")
+                } else {
+                    tr("Ascending")
                 })
             }
             Self::Group(group) => {
