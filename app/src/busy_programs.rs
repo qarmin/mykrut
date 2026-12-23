@@ -45,13 +45,13 @@ mod tests {
         let mut sleeper = Command::new("sleep").arg("30").current_dir(&sub).spawn().unwrap();
         let by_folder = using(&sub);
         let file = std::fs::File::open(dir.join("a.txt")).unwrap();
-        let mut reader = Command::new("tail").args(["-f", "-"]).stdin(file).spawn().unwrap();
+        let mut reader = Command::new("sleep").arg("30").stdin(file).spawn().unwrap();
         let by_file = using(&dir.join("a.txt"));
         for child in [&mut sleeper, &mut reader] {
             child.kill().unwrap();
             child.wait().unwrap();
         }
         assert_eq!(by_folder, ["sleep"]);
-        assert!(by_file.contains(&"tail".to_owned()), "{by_file:?}");
+        assert_eq!(by_file, ["sleep"]);
     }
 }
