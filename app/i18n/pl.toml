@@ -637,7 +637,6 @@
 "Cannot move to the trash" = "Nie można przenieść do kosza"
 "The trash cannot be read" = "Nie można odczytać kosza"
 "This item is no longer in the trash" = "Tego elementu nie ma już w koszu"
-"The folder it came from no longer exists" = "Katalog, z którego pochodzi, już nie istnieje"
 "The item was not moved" = "Element nie został przeniesiony"
 "Could not start {app}: {error}" = "Nie udało się uruchomić {app}: {error}"
 "It is still in use by {programs}. Close what is open there and try again" = "Nadal używane przez: {programs}. Zamknij to, co jest tam otwarte, i spróbuj ponownie"

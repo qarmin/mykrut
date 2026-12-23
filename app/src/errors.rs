@@ -134,7 +134,6 @@ pub fn restoring(e: &TrashError) -> String {
             tr("The trash cannot be read").to_owned()
         }
         TrashError::NotInTrash(path) => at(path, tr("This item is no longer in the trash")),
-        TrashError::ParentGone(path) => at(path, tr("The folder it came from no longer exists")),
         TrashError::DestinationExists(path) => at(path, tr("An item with this name already exists")),
         TrashError::Rename { to, source, .. } => io_at(to, source),
         TrashError::MoveBack { error, .. } => copy(error),

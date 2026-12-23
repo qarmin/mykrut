@@ -38,6 +38,7 @@ async fn trash_restore_and_delete() {
     fs::create_dir_all(&work).unwrap();
 
     trash_and_restore_keeps_content(&work);
+    restore_makes_a_lost_folder_again(&work);
     restore_refuses_an_occupied_place(&work);
     odd_names_come_back_byte_for_byte(&work);
     a_name_at_the_length_limit_goes_to_the_trash_and_back(&work);
@@ -114,6 +115,17 @@ fn trash_and_restore_keeps_content(work: &Path) {
         trash_io::original_path_for(&in_trash).is_err(),
         "the sidecar went with the restore"
     );
+}
+
+fn restore_makes_a_lost_folder_again(work: &Path) {
+    let folder = work.join("gone/deeper");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("lonely.txt");
+    fs::write(&file, b"hello").unwrap();
+    move_to_trash([&file]).unwrap();
+    fs::remove_dir_all(work.join("gone")).unwrap();
+    assert_eq!(trash_io::restore(&trashed(OsStr::new("lonely.txt"))).unwrap(), file);
+    assert_eq!(fs::read(&file).unwrap(), b"hello");
 }
 
 fn restore_refuses_an_occupied_place(work: &Path) {

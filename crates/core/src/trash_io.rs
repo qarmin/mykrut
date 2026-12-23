@@ -37,8 +37,6 @@ pub enum TrashError {
     List(#[source] trash::Error),
     #[error("not found in trash: {}", .0.display())]
     NotInTrash(PathBuf),
-    #[error("original parent gone: {}", .0.display())]
-    ParentGone(PathBuf),
     #[error("destination exists: {}", .0.display())]
     DestinationExists(PathBuf),
     #[error("rename {} to {}: {source}", from.display(), to.display())]
@@ -235,13 +233,6 @@ pub fn restore_by_original(orig: &Path) -> Result<()> {
     // Own restore rather than trash::os_limited::restore_all: that one renames only, so an item the trash crate
     // copied into the home trash from another file system could not come back.
     let trashed = trashed_of_info(Path::new(&newest.id)).ok_or_else(|| TrashError::NotInTrash(orig.to_path_buf()))?;
-    if let Some(parent) = orig.parent() {
-        std::fs::create_dir_all(parent).map_err(|source| TrashError::Rename {
-            from: trashed.clone(),
-            to: orig.to_path_buf(),
-            source,
-        })?;
-    }
     restore(&trashed)?;
     info!(orig = %orig.display(), "restored from trash (undo)");
     Ok(())
@@ -256,18 +247,20 @@ fn trashed_of_info(info: &Path) -> Option<PathBuf> {
 
 /// Restore one file from the trash. Reads its `.trashinfo` to discover the
 /// original path, renames the trashed file back, deletes the sidecar.
-/// If the original parent no longer exists, returns an error and leaves files alone.
+/// The folder it was in is made again when it is gone.
 pub fn restore(trashed: &Path) -> Result<PathBuf> {
     let orig = original_path_for(trashed)?;
-    if let Some(parent) = orig.parent()
-        && !parent.exists()
-    {
-        return Err(TrashError::ParentGone(parent.to_path_buf()));
-    }
     // `symlink_metadata` (not `exists`) so a dangling symlink at the original
     // path is still treated as occupied - restoring over it would clobber.
     if std::fs::symlink_metadata(&orig).is_ok() {
         return Err(TrashError::DestinationExists(orig));
+    }
+    if let Some(parent) = orig.parent() {
+        std::fs::create_dir_all(parent).map_err(|source| TrashError::Rename {
+            from: trashed.to_path_buf(),
+            to: orig.clone(),
+            source,
+        })?;
     }
 
     match crate::rename_no_replace(trashed, &orig) {
