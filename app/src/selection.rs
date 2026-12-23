@@ -112,7 +112,8 @@ impl Selection {
 }
 
 impl crate::tab::Tab {
-    /// Adds every shown entry whose name matches to the selection; returns how many matched.
+    /// Selects exactly the shown entries whose name matches, as Nemo and Nautilus do; without any the selection stays.
+    /// Returns how many matched.
     pub fn select_matching(&mut self, pattern: &mykrut_core::NamePattern) -> usize {
         let hits: Vec<(PathBuf, Picked)> = self
             .entries()
@@ -120,6 +121,9 @@ impl crate::tab::Tab {
             .map(|e| (e.path.clone(), Picked::of(e)))
             .collect();
         let count = hits.len();
+        if count > 0 {
+            self.selected.clear();
+        }
         for (path, picked) in hits {
             self.selected.insert(path, picked);
         }

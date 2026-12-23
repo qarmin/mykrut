@@ -58,6 +58,13 @@ fn ctrl_s_selects_the_items_matching_a_pattern() {
     h.click("dialog-ok").unwrap();
     h.settle();
     assert_eq!(h.app().status_note.as_deref(), Some("No item matches"));
+    assert_eq!(selected_names(&h).len(), 3, "nothing found leaves the selection");
+    h.press_key(Key::Char('s'), Modifiers::CTRL).unwrap();
+    h.settle();
+    h.type_text("dialog-name", "*.txt").unwrap();
+    h.click("dialog-ok").unwrap();
+    h.settle();
+    assert_eq!(selected_names(&h), ["notes.txt"], "what was selected before is not kept");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let _ = fs::remove_dir_all(&dir);
 }
