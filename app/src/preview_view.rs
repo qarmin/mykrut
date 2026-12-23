@@ -154,7 +154,10 @@ impl FileManager {
         let body = match &preview.body {
             None => muted(BODY_KEY, tr("Loading...")),
             Some(Body::Text(text)) => text_page(cx, text),
-            Some(Body::Image(ready)) => picture(BODY_KEY, ready, SHOWN_PX),
+            Some(Body::Image(ready)) => picture(BODY_KEY, ready, SHOWN_PX).map_node(|mut node| {
+                node.layout.align_self = Some(Align::Center);
+                node
+            }),
             Some(Body::Contents(contents)) => contents_page(cx, contents),
             Some(Body::Facts(facts)) => facts_page(cx, facts),
         };
