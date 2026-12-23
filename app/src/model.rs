@@ -2,7 +2,7 @@ use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use zelazo::app::Task;
 
-use crate::{i18n::tr, tab::Tab};
+use crate::{i18n::tr, pane_bar::PATH_FIELD, tab::Tab, text_fields::focus_selected};
 
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
@@ -217,11 +217,8 @@ impl FileManager {
             }
             Msg::CompletePath => return self.complete_path(),
             Msg::EditPath => {
-                let tab = self.tab_mut();
-                tab.editing_path = true;
-                tab.path_text = tab.current.display().to_string();
-                tab.suggest = crate::path_suggest::Suggestions::default();
-                return Task::focus(crate::pane_bar::PATH_FIELD);
+                self.show_path_field();
+                return focus_selected(PATH_FIELD.to_owned(), &self.tab().path_text);
             }
             Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
                 return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));

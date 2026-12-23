@@ -6,6 +6,8 @@ use crate::{
     grid_caption::GridCaption,
     listing::Shown,
     model::{FileManager, Msg},
+    pane_bar::PATH_FIELD,
+    text_fields::focus_at_end,
 };
 
 /// Typed in a folder, these open the location field with the path started, like GTK file choosers and Nautilus.
@@ -153,8 +155,9 @@ impl FileManager {
     pub(crate) fn typed(&mut self, c: char) -> Task<Msg> {
         let tab = self.tab();
         if PATH_STARTS.contains(&c) && tab.search.is_none() && !tab.typing_ahead() {
-            let edit = self.apply(Msg::EditPath);
-            return Task::batch([edit, self.apply(Msg::PathEdited(c.to_string()))]);
+            self.show_path_field();
+            let edited = self.apply(Msg::PathEdited(c.to_string()));
+            return Task::batch([edited, focus_at_end(PATH_FIELD.to_owned(), &c.to_string())]);
         }
         let in_collection = self.collection().is_some();
         if self.behavior.typing == Typing::FindName || in_collection {
@@ -167,6 +170,8 @@ impl FileManager {
             .as_ref()
             .map_or_else(String::new, |s| s.criteria.query.clone());
         query.push(c);
-        Task::batch([self.apply(Msg::SearchOpen), self.apply(Msg::SearchEdited(query))])
+        self.show_search();
+        let focus = focus_at_end(self.search_field(), &query);
+        Task::batch([self.apply(Msg::SearchEdited(query)), focus])
     }
 }

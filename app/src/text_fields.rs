@@ -28,6 +28,18 @@ pub fn edits_text(key: Key, modifiers: Modifiers) -> bool {
     }
 }
 
+/// Focuses the field with its `text` selected, so typing replaces it.
+pub fn focus_selected(key: String, text: &str) -> Task<Msg> {
+    let end = text.chars().count();
+    Task::batch([Task::focus(key.clone()), Task::select_text(key, 0, end)])
+}
+
+/// Focuses the field with the caret behind its `text`, so typing goes on with it.
+pub fn focus_at_end(key: String, text: &str) -> Task<Msg> {
+    let end = text.chars().count();
+    Task::batch([Task::focus(key.clone()), Task::select_text(key, end, end)])
+}
+
 pub trait FieldMenu {
     /// The menu of a text field under the right button.
     #[must_use]

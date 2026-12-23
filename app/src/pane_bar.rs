@@ -347,6 +347,13 @@ mod tests {
 }
 
 impl FileManager {
+    pub(crate) fn show_path_field(&mut self) {
+        let tab = self.tab_mut();
+        tab.editing_path = true;
+        tab.path_text = tab.current.display().to_string();
+        tab.suggest = crate::path_suggest::Suggestions::default();
+    }
+
     /// Completes the folder name at the end of the location text and puts the caret after it.
     pub(crate) fn complete_path(&mut self) -> Task<Msg> {
         let home = dirs::home_dir();

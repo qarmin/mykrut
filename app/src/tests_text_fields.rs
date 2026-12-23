@@ -140,3 +140,29 @@ fn the_right_button_opens_a_menu_that_works_on_the_text_in_every_kind_of_field()
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn text_typed_after_ctrl_l_replaces_the_path_and_after_ctrl_f_the_old_query() {
+    let dir = fixture("field-replace");
+    let mut h = harness(&dir);
+    ctrl(&mut h, 'l');
+    h.type_text(PATH_FIELD, "/x").unwrap();
+    assert_eq!(h.text(PATH_FIELD).as_deref(), Some("/x"));
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    ctrl(&mut h, 'f');
+    h.type_text("t0-search", "one").unwrap();
+    h.settle();
+    ctrl(&mut h, 'f');
+    h.type_text("t0-search", "two").unwrap();
+    h.settle();
+    assert_eq!(h.text("t0-search").as_deref(), Some("two"));
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    h.send(Msg::ShowStarred);
+    h.settle();
+    ctrl(&mut h, 'f');
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.type_text("t0-search", "in a list").unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}

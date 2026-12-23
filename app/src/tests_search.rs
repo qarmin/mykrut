@@ -192,6 +192,8 @@ fn with_typing_set_to_search_a_letter_over_the_files_starts_a_search_with_it() {
         "the second letter lands in the focused field after the first"
     );
     assert_eq!(hits(&mut h), ["sub/apple.txt"]);
+    h.type_text("t0-search", "p").unwrap();
+    assert_eq!(h.text("t0-search").as_deref(), Some("app"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

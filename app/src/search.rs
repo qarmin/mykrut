@@ -17,6 +17,7 @@ use crate::{
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
     search_walk::{Criteria, spawn_walk},
+    text_fields::focus_selected,
 };
 
 /// The recent files view shows at most this many, newest first.
@@ -118,7 +119,15 @@ impl Search {
 }
 
 impl FileManager {
-    fn open_search(&mut self) -> Task<Msg> {
+    pub(crate) fn search_field(&self) -> String {
+        crate::folder_bar::key(self.active, crate::folder_bar::SEARCH_FIELD)
+    }
+
+    /// From Recent and Starred, which have no search of their own, the search is of the folder they were opened over.
+    pub(crate) fn show_search(&mut self) {
+        if self.collection().is_some() {
+            self.close_search();
+        }
         let tab = self.tab_mut();
         if tab.search.is_none() {
             let stash = std::mem::take(&mut tab.all);
@@ -127,7 +136,6 @@ impl FileManager {
             tab.selected.clear();
             tab.folders = 0;
         }
-        Task::focus(crate::folder_bar::key(self.active, crate::folder_bar::SEARCH_FIELD))
     }
 
     pub(crate) fn collection(&self) -> Option<Collection> {
@@ -189,7 +197,11 @@ impl FileManager {
 
     pub(crate) fn apply_search(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
-            Msg::SearchOpen => return self.open_search(),
+            Msg::SearchOpen => {
+                self.show_search();
+                let query = self.tab().search.as_ref().map_or("", |s| s.criteria.query.as_str());
+                return focus_selected(self.search_field(), query);
+            }
             Msg::ShowRecent => return self.open_collection(Collection::Recent),
             Msg::ShowStarred => return self.open_collection(Collection::Starred),
             Msg::SearchClose => self.close_search(),
