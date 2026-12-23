@@ -49,6 +49,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Interface
 
+- Since the dialog of zelazo scrolls its content by itself (zelazo c4cef8b1), a scroll bar stands beside the content of dialogs whose content fits (`just shot new-folder`, `just shot preview-facts`). Find out whether the content is a little too high or zelazo always draws the bar; the latter goes to [`EXTERNAL_DEPS.md`](EXTERNAL_DEPS.md).
 - Another open window takes over changed bookmarks, servers, stars, pins and folder looks (shared_files.rs), but not changed settings and shortcuts: it keeps its own look until it is started again.
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
