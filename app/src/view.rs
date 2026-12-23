@@ -139,7 +139,7 @@ impl FileManager {
                         | Key::PageDown
                         | Key::Enter
                         | Key::Space
-                );
+                ) || matches!(key, Key::Char(letter) if letter.is_alphanumeric());
                 if in_tree && tree_key && !modifiers.ctrl && !modifiers.alt {
                     return None;
                 }

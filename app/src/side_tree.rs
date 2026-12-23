@@ -8,6 +8,7 @@ use std::{
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
+    behavior::{TypeAhead, starts_with},
     ir::{Edges, LayoutStyle, Node, Role, Token, tokens::radius},
     widgets::{TreeInput, TreeRow, button, row, tree_view},
 };
@@ -80,6 +81,8 @@ pub struct SideTree {
     expanded: HashSet<PathBuf>,
     selected: Option<PathBuf>,
     reveal: u64,
+    /// The letters typed so far of a folder's name.
+    typing: TypeAhead,
     rows: Vec<TreeRow>,
     paths: Vec<PathBuf>,
     /// The folder, listing and hidden setting the tree last followed, so it reacts only to a change.
@@ -117,6 +120,14 @@ impl SideTree {
         self.children.clear();
         self.expanded.clear();
         self.followed = None;
+    }
+
+    /// The row of the next shown folder whose name starts with the letters typed so far.
+    fn typed(&mut self, letter: char, at_ms: u64) -> Option<usize> {
+        let current = self.selected_row();
+        let rows = &self.rows;
+        let starts = |row: usize, typed: &str| rows.get(row).is_some_and(|row| starts_with(&row.label, typed));
+        self.typing.letter(letter, at_ms, rows.len(), current, starts)
     }
 
     pub fn rows(&self) -> &[TreeRow] {
@@ -323,7 +334,13 @@ impl FileManager {
                 tree.flatten(hidden);
             }
             TreeMsg::Input(input) => {
-                let (TreeInput::Select(index) | TreeInput::Toggle(index) | TreeInput::Activate(index)) = input;
+                let index = match input {
+                    TreeInput::Select(index) | TreeInput::Toggle(index) | TreeInput::Activate(index) => index,
+                    TreeInput::Letter { letter, at_ms } => match tree.typed(letter, at_ms) {
+                        Some(index) => index,
+                        None => return Task::none(),
+                    },
+                };
                 let Some(path) = tree.paths.get(index).cloned() else {
                     return Task::none();
                 };
@@ -349,6 +366,9 @@ impl FileManager {
                     _ => Task::none(),
                 };
                 tree.selected = Some(path.clone());
+                if matches!(input, TreeInput::Letter { .. }) {
+                    tree.reveal += 1;
+                }
                 tree.flatten(hidden);
                 if path == self.tab().current {
                     return expand;

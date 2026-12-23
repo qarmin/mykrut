@@ -111,3 +111,26 @@ fn deep_folders_with_long_names_stay_inside_a_narrow_tree() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn letters_go_to_a_folder_of_the_tree_by_its_name() {
+    let dir = fixture("side-tree-letters");
+    for name in ["music", "pictures", "movies", "places"] {
+        fs::create_dir_all(dir.join(name)).unwrap();
+    }
+    let mut h = tree_harness(&dir);
+    wait_for(&mut h, "folders listed", |app| app.side_tree.rows().len() > 4);
+    h.click("side-tree-row-0").unwrap();
+    h.press_key(Key::Char('p'), Modifiers::NONE).unwrap();
+    wait_for(&mut h, "pictures opened", |app| {
+        app.tab().current == dir.join("pictures")
+    });
+    h.press_key(Key::Char('l'), Modifiers::NONE).unwrap();
+    wait_for(&mut h, "places opened", |app| app.tab().current == dir.join("places"));
+    assert!(h.app().tab().type_ahead.is_none(), "the files do not hear the letters");
+    h.press_key(Key::Char('x'), Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!(h.app().tab().current, dir.join("places"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
