@@ -10,7 +10,7 @@ use zelazo::{
 };
 
 use crate::{
-    history_menu::Direction,
+    history_menu::{Direction, opens_tab},
     i18n::tr,
     list_view::pane_msg,
     model::{FileManager, Msg},
@@ -290,7 +290,11 @@ impl FileManager {
             [
                 self.step_button(cx, ti, &pre, Direction::Back, move |msg| pane_msg(active, ti, msg)),
                 self.step_button(cx, ti, &pre, Direction::Forward, move |msg| pane_msg(active, ti, msg)),
-                button("up", "up", tr("Up"), tab.can_go_up(), Msg::Up),
+                opens_tab(
+                    button("up", "up", tr("Up"), tab.can_go_up(), Msg::Up),
+                    tab.folder_above().map(Path::to_path_buf),
+                    move |msg| pane_msg(active, ti, msg),
+                ),
                 crate::view::fill(location),
                 button("view", tab.mode.icon(), tr("Toggle grid view"), true, Msg::ToggleView),
             ],

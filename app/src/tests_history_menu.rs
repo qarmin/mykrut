@@ -50,6 +50,53 @@ fn the_back_button_menu_lists_the_folders_behind_and_jumps_several_steps() {
 }
 
 #[test]
+fn a_middle_click_on_back_forward_and_up_opens_a_background_tab() {
+    let dir = fixture("history-middle");
+    let sub = dir.join("sub");
+    let mut h = harness(&dir);
+    h.send(Msg::Go(sub.clone()));
+    wait_for(&mut h, "listed", |app| !app.tab().loading);
+    for (count, button) in [(2, "back"), (3, "up")] {
+        h.middle_click(button).unwrap();
+        wait_for(&mut h, "a background tab", |app| {
+            app.tabs.len() == count && app.tabs.iter().all(|t| !t.loading)
+        });
+        assert_eq!(h.app().active, 0, "{button}");
+        assert_eq!(h.app().tab().current, sub, "{button}");
+        assert_eq!(h.app().tabs[1].current, dir, "{button}");
+    }
+    h.send(Msg::Back);
+    wait_for(&mut h, "went back", |app| !app.tab().loading);
+    h.middle_click("forward").unwrap();
+    wait_for(&mut h, "a tab ahead", |app| {
+        app.tabs.len() == 4 && app.tabs.iter().all(|t| !t.loading)
+    });
+    assert_eq!(h.app().tabs[1].current, sub);
+    assert_eq!(h.app().tab().current, dir);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_middle_click_on_up_in_the_other_pane_opens_the_tab_beside_that_pane() {
+    let dir = fixture("history-middle-pane");
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleSplit);
+    h.send(Msg::Activate(1, Box::new(Msg::Go(dir.join("sub")))));
+    h.send(Msg::Activate(0, Box::new(Msg::Nop)));
+    wait_for(&mut h, "listed", |app| app.tabs.iter().all(|t| !t.loading));
+    h.middle_click("t1-up").unwrap();
+    wait_for(&mut h, "a background tab", |app| {
+        app.tabs.len() == 3 && app.tabs.iter().all(|t| !t.loading)
+    });
+    assert_eq!(h.app().active, 1);
+    assert_eq!(h.app().tabs[1].current, dir.join("sub"));
+    assert_eq!(h.app().tabs[2].current, dir);
+    assert_eq!(h.app().split, Some([0, 1]));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_back_menu_of_the_other_pane_acts_on_that_pane() {
     let dir = fixture("history-pane");
     let mut h = harness(&dir);

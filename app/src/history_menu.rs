@@ -1,7 +1,10 @@
 //! The menu of the Back and Forward buttons (right click), listing the folders a step can go to, like Nautilus,
 //! Nemo and cosmic-files.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use zelazo::app::{Element, Task, ViewCx};
 
@@ -91,9 +94,21 @@ impl FileManager {
     }
 }
 
+/// A middle click on `button` opens `target` in a background tab.
+pub(crate) fn opens_tab(
+    button: Element<Msg>,
+    target: Option<PathBuf>,
+    wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
+) -> Element<Msg> {
+    match target {
+        Some(path) => button.on_middle_press(move |_| wrap(Msg::OpenInBackgroundTab(path.clone()))),
+        None => button,
+    }
+}
+
 impl FileManager {
     /// The Back or Forward button of the tab at `ti`, its keys prefixed with `pre`, with its history menu on right
-    /// click; `wrap` turns a message into one for that tab's pane.
+    /// click and a background tab on middle click (Nautilus, Nemo); `wrap` turns a message into one for that tab's pane.
     pub(crate) fn step_button(
         &self,
         cx: &ViewCx,
@@ -102,15 +117,19 @@ impl FileManager {
         direction: Direction,
         wrap: impl Fn(Msg) -> Msg + Send + Sync + 'static,
     ) -> Element<Msg> {
-        let enabled = self.tab_at(ti).history(direction).next().is_some();
+        let nearest = self.tab_at(ti).history(direction).next().cloned();
         let (name, tip, msg) = match direction {
             Direction::Back => ("back", tr("Back"), Msg::Back),
             Direction::Forward => ("forward", tr("Forward"), Msg::Forward),
         };
-        let button = Self::icon_button(cx, &format!("{pre}{name}"), name, tip, enabled, wrap(msg));
-        if !enabled {
+        let button = Self::icon_button(cx, &format!("{pre}{name}"), name, tip, nearest.is_some(), wrap(msg));
+        let Some(nearest) = nearest else {
             return button;
-        }
-        button.on_context_menu(move |p| wrap(Msg::HistoryMenu(p.window_x, p.window_y, direction)))
+        };
+        let wrap = Arc::new(wrap);
+        let wrap_middle = Arc::clone(&wrap);
+        button
+            .on_middle_press(move |_| wrap_middle(Msg::OpenInBackgroundTab(nearest.clone())))
+            .on_context_menu(move |p| wrap(Msg::HistoryMenu(p.window_x, p.window_y, direction)))
     }
 }

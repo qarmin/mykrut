@@ -1,5 +1,7 @@
 //! The toolbar of the window: navigation, the location, the view and what acts on the selection.
 
+use std::path::Path;
+
 use zelazo::{
     app::{Element, Space, ViewCx},
     ir::{CheckState, Token, tokens::color},
@@ -7,7 +9,7 @@ use zelazo::{
 };
 
 use crate::{
-    history_menu::Direction,
+    history_menu::{Direction, opens_tab},
     i18n::tr,
     icons,
     model::{FileManager, Msg},
@@ -87,8 +89,16 @@ impl FileManager {
         let buttons = [
             self.step_button(cx, self.active, "", Direction::Back, |msg| msg),
             self.step_button(cx, self.active, "", Direction::Forward, |msg| msg),
-            tool("up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
-            tool("home", "home", tr("Home"), true, Msg::Home),
+            opens_tab(
+                tool("up", "up", tr("Up"), self.tab().can_go_up(), Msg::Up),
+                self.tab().folder_above().map(Path::to_path_buf),
+                |msg| msg,
+            ),
+            opens_tab(
+                tool("home", "home", tr("Home"), true, Msg::Home),
+                dirs::home_dir(),
+                |msg| msg,
+            ),
             tool("refresh", "refresh", tr("Refresh"), true, Msg::Refresh),
             fill(location),
         ]

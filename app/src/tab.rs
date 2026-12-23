@@ -302,10 +302,7 @@ impl Tab {
     }
 
     pub fn go_up(&mut self) -> Task<Msg> {
-        if !self.can_go_up() {
-            return Task::none();
-        }
-        match self.current.parent().map(Path::to_path_buf) {
+        match self.folder_above().map(Path::to_path_buf) {
             Some(parent) => self.navigate(parent, true),
             None => Task::none(),
         }
@@ -418,8 +415,14 @@ impl Tab {
     }
 
     /// Not from the trash can itself: its parent is the hidden `~/.local/share/Trash` with the info files.
+    pub fn folder_above(&self) -> Option<&Path> {
+        self.current
+            .parent()
+            .filter(|_| !crate::trash_view::is_root(&self.current))
+    }
+
     pub fn can_go_up(&self) -> bool {
-        self.current.parent().is_some() && !crate::trash_view::is_root(&self.current)
+        self.folder_above().is_some()
     }
 
     /// What is selected, files apart from folders; folders also say how many items they hold, for up to
