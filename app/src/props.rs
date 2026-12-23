@@ -83,6 +83,11 @@ fn owner(path: &Path) -> Option<String> {
     Some(format!("{}:{}", format_user(m.uid()), format_group(m.gid())))
 }
 
+/// The root folder has no name of its own.
+pub fn shown_name(entry: &FileEntry) -> &str {
+    if entry.name().is_empty() { "/" } else { entry.name() }
+}
+
 fn time_rows(path: &Path) -> Vec<(String, String)> {
     let Ok(m) = std::fs::symlink_metadata(path) else {
         return Vec::new();
@@ -104,7 +109,7 @@ impl Properties {
         let mut owner_rows = Vec::new();
         let (title, media_title, media_rows);
         if let [entry] = entries {
-            title = entry.name().to_owned();
+            title = shown_name(entry).to_owned();
             rows.push((tr("Type").to_owned(), kind_detail(entry.mime, entry.is_dir())));
             if !entry.is_dir() {
                 rows.push((tr("Size").to_owned(), size_with_bytes(entry.size)));
@@ -347,5 +352,20 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::shown_name;
+
+    #[test]
+    fn the_root_folder_has_a_name_to_show() {
+        let entry = mykrut_core::LocalFs::entry_for(Path::new("/")).unwrap();
+        assert_eq!(shown_name(&entry), "/");
+        let entry = mykrut_core::LocalFs::entry_for(Path::new("/usr")).unwrap();
+        assert_eq!(shown_name(&entry), "usr");
     }
 }

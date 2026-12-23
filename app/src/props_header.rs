@@ -72,7 +72,7 @@ impl FileManager {
             })
             .child(self.header_picture(cx, entry));
         let name_key = format!("{HEADER_KEY}-name");
-        let name = entry.name().to_owned();
+        let name = crate::props::shown_name(entry).to_owned();
         // a name without spaces has nowhere to break, so it is cut to one line and whole in the tooltip
         let name = with_tooltip(cx, &name_key, label(&name_key, name.clone()).ellipsis_middle(), name);
         let text = Element::container(format!("{HEADER_KEY}-text"))
