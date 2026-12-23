@@ -116,11 +116,14 @@ def layout_faults(control: Control, before: dict | None = None) -> list[str]:
 
 
 def expect(control: Control, wanted: tuple[int, int]) -> list[str]:
-    time.sleep(1.0)
-    got = size(control)
-    near = all(abs(one - other) <= ROUNDING for one, other in zip(got, wanted, strict=True))
-    faults = [] if near else [f"the window is {got}, not {wanted}"]
-    return faults + layout_faults(control)
+    def near(got: tuple[int, int]) -> bool:
+        return all(abs(one - other) <= ROUNDING for one, other in zip(got, wanted, strict=True))
+
+    end = time.monotonic() + ANSWER_TIMEOUT
+    while not near(got := size(control)) and time.monotonic() < end:
+        time.sleep(0.1)
+    time.sleep(0.5)
+    return ([] if near(got) else [f"the window is {got}, not {wanted}"]) + layout_faults(control)
 
 
 def shows_tree(control: Control, wanted: bool) -> bool:
