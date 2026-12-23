@@ -23,6 +23,7 @@ mod chooser_save;
 mod cli;
 mod column_order;
 mod columns;
+mod command;
 mod conflict_sides;
 mod connect_dialog;
 mod connect_recent;

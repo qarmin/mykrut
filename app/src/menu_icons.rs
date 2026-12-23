@@ -8,9 +8,9 @@ use zelazo::{
 };
 
 use crate::{
+    command::Command,
     drop_op::DropPick,
     folder_color::FolderColor,
-    menu_bar_ui::Command,
     menu_entries::{Action, Group},
     model::{FileManager, Msg},
     side_menu::ServerCommand,

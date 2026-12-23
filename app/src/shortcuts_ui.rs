@@ -8,8 +8,8 @@ use zelazo::{
 };
 
 use crate::{
+    command::Command,
     i18n::{tr, trf},
-    menu_bar_ui::Command,
     model::{FileManager, Msg},
 };
 

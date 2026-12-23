@@ -3,7 +3,7 @@ use std::fs;
 use zelazo::app::{Key, Modifiers};
 
 use crate::{
-    menu_bar_ui::Command,
+    command::Command,
     model::Msg,
     tab::ViewMode,
     tests::{fixture, harness, wait_for},

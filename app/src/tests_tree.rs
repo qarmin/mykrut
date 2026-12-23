@@ -79,7 +79,7 @@ fn the_sidebar_switches_between_places_and_the_tree() {
     let dir = fixture("side-tree-mode");
     let mut h = harness(&dir);
     assert_eq!(h.app().side_tree.mode, SidebarMode::Places);
-    let command = crate::menu_bar_ui::Command::FolderTree;
+    let command = crate::command::Command::FolderTree;
     assert_eq!(command.item(h.app()).label, "Show folder tree in sidebar");
     h.click("sidebar-modes-1").unwrap();
     h.settle();

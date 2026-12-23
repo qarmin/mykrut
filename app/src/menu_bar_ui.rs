@@ -9,126 +9,13 @@ use zelazo::{
 };
 
 use crate::{
+    command::Command,
     i18n::{tr, trf},
-    menu_icons::{tinted, with_icon},
+    menu_icons::{ticked, tinted, with_icon},
     model::{FileManager, Msg},
     side_tree::{SidebarMode, TreeMsg},
     tab::ViewMode,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Command {
-    NewWindow,
-    NewTab,
-    NewFolder,
-    NewFile,
-    ConnectServer,
-    Properties,
-    CloseTab,
-    ReopenTab,
-    Undo,
-    Redo,
-    Cut,
-    Copy,
-    Paste,
-    PasteLinks,
-    CopyTo,
-    MoveTo,
-    MakeLink,
-    Duplicate,
-    CopyPath,
-    SelectAll,
-    SelectMatching,
-    InvertSelection,
-    Rename,
-    Trash,
-    Settings,
-    Refresh,
-    ShowHidden,
-    ListView,
-    GridView,
-    CompactView,
-    ToggleSplit,
-    DetailsPane,
-    Sidebar,
-    Quit,
-    FolderTree,
-    Preview,
-    ZoomIn,
-    ZoomOut,
-    ZoomReset,
-    Back,
-    Forward,
-    Up,
-    Home,
-    Location,
-    Search,
-    Recent,
-    Starred,
-    Network,
-    Transfers,
-    AddBookmark,
-    KeyboardShortcuts,
-    About,
-    /// The bookmark at this index of the bookmark store.
-    Bookmark(usize),
-}
-
-/// The names commands have in `shortcuts.toml`.
-const IDS: &[(Command, &str)] = &[
-    (Command::NewWindow, "new-window"),
-    (Command::NewTab, "new-tab"),
-    (Command::NewFolder, "new-folder"),
-    (Command::NewFile, "new-file"),
-    (Command::ConnectServer, "connect-server"),
-    (Command::Properties, "properties"),
-    (Command::CloseTab, "close-tab"),
-    (Command::ReopenTab, "reopen-tab"),
-    (Command::Undo, "undo"),
-    (Command::Redo, "redo"),
-    (Command::Cut, "cut"),
-    (Command::Copy, "copy"),
-    (Command::Paste, "paste"),
-    (Command::PasteLinks, "paste-links"),
-    (Command::CopyTo, "copy-to"),
-    (Command::MoveTo, "move-to"),
-    (Command::MakeLink, "make-link"),
-    (Command::Duplicate, "duplicate"),
-    (Command::CopyPath, "copy-path"),
-    (Command::SelectAll, "select-all"),
-    (Command::SelectMatching, "select-matching"),
-    (Command::InvertSelection, "invert-selection"),
-    (Command::Rename, "rename"),
-    (Command::Trash, "trash"),
-    (Command::Settings, "preferences"),
-    (Command::Refresh, "refresh"),
-    (Command::ShowHidden, "show-hidden"),
-    (Command::ListView, "list-view"),
-    (Command::GridView, "grid-view"),
-    (Command::CompactView, "compact-view"),
-    (Command::ToggleSplit, "split-view"),
-    (Command::DetailsPane, "details-pane"),
-    (Command::Sidebar, "sidebar"),
-    (Command::Quit, "quit"),
-    (Command::FolderTree, "folder-tree"),
-    (Command::Preview, "preview"),
-    (Command::ZoomIn, "zoom-in"),
-    (Command::ZoomOut, "zoom-out"),
-    (Command::ZoomReset, "zoom-reset"),
-    (Command::Back, "back"),
-    (Command::Forward, "forward"),
-    (Command::Up, "up"),
-    (Command::Home, "home"),
-    (Command::Location, "location"),
-    (Command::Search, "search"),
-    (Command::Recent, "recent"),
-    (Command::Starred, "starred"),
-    (Command::Network, "network"),
-    (Command::Transfers, "transfers"),
-    (Command::AddBookmark, "add-bookmark"),
-    (Command::KeyboardShortcuts, "keyboard-shortcuts"),
-    (Command::About, "about"),
-];
 
 const BAR_KEY: &str = "menubar";
 /// Pixels one Ctrl+plus step zooms by, as the keyboard does.
@@ -195,24 +82,9 @@ const HELP: &[Command] = &[Command::KeyboardShortcuts, Command::About];
 const TITLES: [&str; 6] = ["File", "Edit", "View", "Go", "Bookmarks", "Help"];
 
 impl Command {
-    /// The commands `shortcuts.toml` can bind, in menu order.
-    pub fn bindable() -> impl Iterator<Item = Self> {
-        IDS.iter().map(|(command, _)| *command)
-    }
-
-    pub fn id(self) -> Option<&'static str> {
-        IDS.iter().find(|(command, _)| *command == self).map(|(_, id)| *id)
-    }
-
     /// The keys the command has without the user's shortcuts.
     pub(crate) fn built_in_keys(self, app: &FileManager) -> Option<String> {
         self.item_with(app, None).shortcut
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        IDS.iter()
-            .find(|(_, name)| *name == id.trim())
-            .map(|(command, _)| *command)
     }
 
     pub(crate) fn item(self, app: &FileManager) -> MenuItem {
@@ -254,42 +126,14 @@ impl Command {
             Self::Trash => (tr("Move to trash"), "Del"),
             Self::Settings => (tr("Preferences"), "Ctrl+,"),
             Self::Refresh => (tr("Refresh"), "F5"),
-            Self::ShowHidden => (
-                if app.show_hidden {
-                    tr("Hide hidden files")
-                } else {
-                    tr("Show hidden files")
-                },
-                "Ctrl+H",
-            ),
+            Self::ShowHidden => (tr("Show hidden files"), "Ctrl+H"),
             Self::ListView => (tr("List"), ""),
             Self::GridView => (tr("Icons"), ""),
             Self::CompactView => (tr("Compact"), ""),
             Self::ToggleSplit => (tr("Split view"), "F3"),
-            Self::DetailsPane => (
-                if app.show_details {
-                    tr("Hide details pane")
-                } else {
-                    tr("Show details pane")
-                },
-                "F11",
-            ),
-            Self::Sidebar => (
-                if app.show_sidebar {
-                    tr("Hide sidebar")
-                } else {
-                    tr("Show sidebar")
-                },
-                "F9",
-            ),
-            Self::FolderTree => (
-                if app.side_tree.mode == SidebarMode::Tree {
-                    tr("Show places in sidebar")
-                } else {
-                    tr("Show folder tree in sidebar")
-                },
-                "",
-            ),
+            Self::DetailsPane => (tr("Show details pane"), "F11"),
+            Self::Sidebar => (tr("Show sidebar"), "F9"),
+            Self::FolderTree => (tr("Show folder tree in sidebar"), ""),
             Self::Preview => (tr("Quick preview"), "Space"),
             Self::ZoomIn => (tr("Zoom in"), "Ctrl++"),
             Self::ZoomOut => (tr("Zoom out"), "Ctrl+-"),
@@ -343,6 +187,22 @@ impl Command {
             Self::Undo => app.undo_stack.is_empty(),
             Self::Redo => app.redo_stack.is_empty(),
             _ => false,
+        })
+    }
+
+    /// Whether what the command switches is on, or its view is the one shown; `None` for a command that only does something.
+    fn is_on(self, app: &FileManager) -> Option<bool> {
+        let mode = app.tab().mode;
+        Some(match self {
+            Self::ShowHidden => app.show_hidden,
+            Self::ListView => mode == ViewMode::List,
+            Self::GridView => mode == ViewMode::Grid,
+            Self::CompactView => mode == ViewMode::Compact,
+            Self::ToggleSplit => app.split.is_some(),
+            Self::DetailsPane => app.show_details,
+            Self::Sidebar => app.show_sidebar,
+            Self::FolderTree => app.side_tree.mode == SidebarMode::Tree,
+            _ => return None,
         })
     }
 
@@ -457,7 +317,10 @@ impl FileManager {
                 .map(|(title, commands)| {
                     Menu::new(
                         tr(title),
-                        commands.iter().map(|c| with_icon(c.item(self), Some(c.icon()))),
+                        commands.iter().map(|command| match command.is_on(self) {
+                            Some(on) => ticked(command.item(self), on),
+                            None => with_icon(command.item(self), Some(command.icon())),
+                        }),
                     )
                 })
                 .collect();
@@ -493,6 +356,7 @@ impl FileManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::command::IDS;
 
     #[test]
     fn every_menu_has_its_title_and_no_command_is_listed_twice() {

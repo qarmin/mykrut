@@ -44,12 +44,12 @@ fn make_link_from_the_item_menu_links_the_selection_and_undo_removes_the_links()
 fn the_edit_menu_entry_is_disabled_without_a_selection() {
     let dir = fixture("make-link-menu");
     let mut h = harness(&dir);
-    let item = crate::menu_bar_ui::Command::MakeLink.item(h.app());
+    let item = crate::command::Command::MakeLink.item(h.app());
     assert!(item.disabled);
     let row = row_of(&h, "a.txt").unwrap();
     h.click(format!("t0-row-{row}").as_str()).unwrap();
     h.settle();
-    h.send(crate::menu_bar_ui::Command::MakeLink.msg(h.app()));
+    h.send(crate::command::Command::MakeLink.msg(h.app()));
     wait_for(&mut h, "link listed", |app| app.tab().len() == 3);
     fs::symlink_metadata(dir.join("Link to a.txt")).unwrap();
     fs::remove_dir_all(&dir).unwrap();
@@ -79,7 +79,7 @@ fn duplicate_copies_the_selection_beside_it_and_undo_removes_the_copies() {
     assert!(!dir.join("a (1).txt").exists());
     assert!(dir.join("a.txt").exists() && dir.join("sub/inner.txt").exists());
 
-    let item = crate::menu_bar_ui::Command::Duplicate.item(h.app());
+    let item = crate::command::Command::Duplicate.item(h.app());
     assert!(!item.disabled, "the originals stay selected");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -89,7 +89,7 @@ fn paste_as_link_links_to_the_copied_files_and_leaves_a_cut_one_where_it_is() {
     let dir = fixture("paste-links");
     let dest = dir.join("sub");
     let mut h = harness(&dir);
-    assert!(crate::menu_bar_ui::Command::PasteLinks.item(h.app()).disabled);
+    assert!(crate::command::Command::PasteLinks.item(h.app()).disabled);
     let row = row_of(&h, "a.txt").unwrap();
     h.click(format!("t0-row-{row}").as_str()).unwrap();
     h.send(Msg::Cut);

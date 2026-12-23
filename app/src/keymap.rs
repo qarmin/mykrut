@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use tracing::warn;
 use zelazo::app::KeyChord;
 
-use crate::menu_bar_ui::Command;
+use crate::command::Command;
 
 pub const SHORTCUTS_FILE: &str = "shortcuts.toml";
 

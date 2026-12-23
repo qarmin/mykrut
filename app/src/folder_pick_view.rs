@@ -183,12 +183,10 @@ impl FileManager {
     fn pick_places(&self, cx: &ViewCx, dir: &Path) -> Element<Msg> {
         let buttons = self.pick_targets().into_iter().enumerate().map(|(i, target)| {
             let key = format!("pick-place-{i}");
-            let pick = button(cx, key.as_str(), target.name.to_owned()).align(TextAlign::Start);
-            let pick = if target.path == dir {
-                pick.secondary()
-            } else {
-                pick.ghost()
-            };
+            let current = target.path == dir;
+            let pick = button(cx, key.as_str(), target.name.to_owned())
+                .align(TextAlign::Start)
+                .ghost();
             pick.with_icon(icons::folder(
                 format!("{key}-icon"),
                 target.icon,
@@ -196,6 +194,7 @@ impl FileManager {
                 ICON_SIZE,
             ))
             .on_press(Msg::Pick(PickMsg::Go(target.path)))
+            .map_node(|node| crate::places::as_entry(cx, node, current))
         });
         Element::container("pick-places")
             .layout(LayoutStyle {

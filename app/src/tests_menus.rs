@@ -2,13 +2,15 @@ use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 use zelazo::{
     app::{Key, Modifiers},
+    ir::CheckState,
+    test::Harness,
     widgets::MenuInput,
 };
 
 use crate::{
     menu::Action,
-    model::Msg,
-    tests::{harness_with, test_root},
+    model::{FileManager, Msg},
+    tests::{fixture, harness, harness_with, test_root},
 };
 
 fn scratch(name: &str) -> std::path::PathBuf {
@@ -157,7 +159,7 @@ fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
     h.click("menubar-1").unwrap();
     h.settle();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    let select_all = crate::menu_bar_ui::Command::SelectAll;
+    let select_all = crate::command::Command::SelectAll;
     let at = crate::menu_bar_ui::EDIT.iter().position(|c| *c == select_all).unwrap();
     h.click(format!("menubar-1-menu-item-{at}").as_str()).unwrap();
     h.settle();
@@ -439,4 +441,30 @@ fn keys_pressed_over_a_menu_opened_with_the_mouse_never_reach_the_files() {
     assert_eq!(focused.as_deref(), Some("context-menu-item-0"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_view_menu_ticks_what_is_on() {
+    let dir = fixture("view-ticks");
+    let mut h = harness(&dir);
+    let ticked = |h: &mut Harness<FileManager>| -> Vec<String> {
+        h.click("menubar-2").unwrap();
+        h.settle();
+        let nodes = h.tree().unwrap().nodes;
+        let on = nodes
+            .iter()
+            .filter(|n| n.key.as_str().starts_with("menubar-2-") && n.state.checked == Some(CheckState::On));
+        let labels = on.map(|n| n.name.clone().unwrap_or_default()).collect();
+        h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+        h.settle();
+        labels
+    };
+    assert_eq!(ticked(&mut h), ["List", "Show sidebar"]);
+    h.send(Msg::ShowHidden(true));
+    h.send(Msg::ToggleView);
+    h.settle();
+    assert_eq!(ticked(&mut h), ["Show hidden files", "Icons", "Show sidebar"]);
+    h.send(Msg::ShowHidden(false));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
 }

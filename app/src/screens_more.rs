@@ -200,7 +200,7 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::OpenSettings);
             h.send(Msg::SettingsPage(crate::settings_ui::SettingsPage::Shortcuts));
             h.send(Msg::Keys(crate::shortcuts_ui::KeysMsg::Capture(
-                crate::menu_bar_ui::Command::NewWindow,
+                crate::command::Command::NewWindow,
             )));
         },
     },

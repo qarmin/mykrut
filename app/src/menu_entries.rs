@@ -279,11 +279,12 @@ impl Action {
             Self::Pin => MenuItem::new(if pinned { tr("Unpin") } else { tr("Pin to top") }),
             Self::Paint(paint) => {
                 let label = tr(paint.map_or("Default icon", FolderColor::label));
-                let item = MenuItem::new(if color == Some(paint) {
-                    trf("{color} (current)", &[("color", label)])
+                let item = MenuItem::new(label);
+                let item = if color == Some(paint) {
+                    item.shortcut(tr("Current"))
                 } else {
-                    label.to_owned()
-                });
+                    item
+                };
                 item.icon(crate::menu_icons::folder_sample(paint))
             }
             Self::FolderPicture => MenuItem::new(tr("Picture...")).divided(),
