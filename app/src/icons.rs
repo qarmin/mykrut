@@ -15,7 +15,7 @@ use mykrut_core::{
 };
 use zelazo::{
     app::Element,
-    ir::{Dimension, Edges, LayoutStyle, Position, Size},
+    ir::{Dimension, Edges, LayoutStyle, Position, Size, Style, Token, tokens::color},
     raster::SharedAssets,
     svg::{SvgAssets, SvgFiles, SvgSource},
 };
@@ -270,7 +270,13 @@ const STARRED_EMBLEM: &str = "starred";
 /// A monochrome toolbar icon, tinted with the text color.
 pub fn mono<Msg>(key: impl Into<String>, name: &str, size: u32) -> Element<Msg> {
     let source = SvgSource::new(format!("m-{name}"), size, size).to_string();
-    Element::image(key.into(), source).layout(fixed_square(size))
+    // images do not inherit the text color (zelazo draws them white without one of their own)
+    Element::image(key.into(), source)
+        .layout(fixed_square(size))
+        .style(Style {
+            foreground: Some(Token::new(color::ON_SURFACE)),
+            ..Style::default()
+        })
 }
 
 /// A full-color icon for a file type or special folder.
