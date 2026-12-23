@@ -64,6 +64,8 @@ pub enum Msg {
         clicks: u8,
         /// The window position of the pressed row's (or cell's) top-left corner.
         origin: (f32, f32),
+        /// The press is on the icon or the name, so a drag takes the file even when it was not selected.
+        on_item: bool,
     },
     BackgroundDown,
     Band {

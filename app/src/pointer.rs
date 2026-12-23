@@ -12,6 +12,7 @@ impl FileManager {
                 modifiers,
                 clicks,
                 origin,
+                on_item,
             } => {
                 self.menu = None;
                 let was_selected = self
@@ -20,7 +21,7 @@ impl FileManager {
                     .is_some_and(|e| self.tab().selected.contains(&e.path));
                 self.tab_mut().select_row(row, modifiers);
                 self.begin_press(modifiers.ctrl);
-                self.drag_files = was_selected && !modifiers.ctrl && !modifiers.shift;
+                self.drag_files = (was_selected || on_item) && !modifiers.ctrl && !modifiers.shift;
                 self.drag_out = crate::drag_out::OutDrag::Inside;
                 if self.drag_files {
                     self.drag_paths = self.tab().selected_paths();

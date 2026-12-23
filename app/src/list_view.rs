@@ -12,6 +12,7 @@ use crate::{
     band::BandLayout,
     columns::Column,
     format_util::{display_name, human_size, kind_text},
+    grab::Grab,
     i18n::tr,
     icons,
     listing::SortKey,
@@ -321,6 +322,25 @@ impl FileManager {
         } else {
             crate::palette::ROW
         };
+        let grab = {
+            let (pad, gap) = (cx.space(Space::Sm), cx.space(Space::Sm));
+            let indent = if self.behavior.expandable && tab.can_expand() {
+                (EXPANDER + crate::expand::depth(&tab.current, &entry.path) as f32 * EXPANDER_INDENT) * zoom + gap
+            } else {
+                0.0
+            };
+            let icon = pad + indent;
+            let box_end = cx
+                .size(&format!("{pre}row-{index}-namebox"))
+                .map_or(f32::MAX, |s| pad + s.width);
+            Grab::line(
+                icon,
+                icon + ICON as f32 * zoom + gap,
+                &display_name(entry.name()),
+                zoom,
+                box_end,
+            )
+        };
         let landing = entry.is_dir() && self.drop_target == Some((ti, index));
         element = element.style(Style {
             fill: Some(Token::new(base)),
@@ -344,6 +364,7 @@ impl FileManager {
                         modifiers: p.modifiers,
                         clicks: p.clicks,
                         origin: (p.window_x - p.x, p.window_y - p.y),
+                        on_item: grab.holds(p.x, p.y),
                     },
                 )
             })

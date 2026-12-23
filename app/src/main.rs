@@ -54,6 +54,7 @@ mod folder_with;
 mod format_util;
 mod fs_atomic;
 mod full_name;
+mod grab;
 mod grid_caption;
 mod grid_view;
 mod gvfs;

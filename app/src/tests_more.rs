@@ -121,6 +121,7 @@ fn opening_a_bookmark_of_a_deleted_folder_offers_to_remove_it() {
         modifiers: zelazo::app::Modifiers::NONE,
         clicks: 1,
         origin: (0.0, 0.0),
+        on_item: false,
     });
     h.send(Msg::AddBookmark);
     h.settle();
@@ -162,6 +163,7 @@ fn open_preview(h: &mut zelazo::test::Harness<crate::model::FileManager>, name: 
         modifiers: zelazo::app::Modifiers::NONE,
         clicks: 1,
         origin: (0.0, 0.0),
+        on_item: false,
     });
     h.press_key(zelazo::app::Key::Space, zelazo::app::Modifiers::NONE)
         .unwrap();

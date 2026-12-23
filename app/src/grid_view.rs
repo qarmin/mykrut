@@ -11,6 +11,7 @@ use zelazo::{
 
 use crate::{
     band::BandLayout,
+    grab::Grab,
     held_files::{cut_badge, dimmed},
     i18n::tr,
     icons,
@@ -109,6 +110,11 @@ pub fn fitted_item(width: f32, item_size: u32) -> u32 {
 /// Columns that fit in a grid `width` pixels wide (inside the list border).
 pub fn columns_for(width: f32, cells: Cells) -> usize {
     ((width - 2.0) / cells.width()).floor().max(1.0) as usize
+}
+
+/// The side of an icon in a picture square of `art`; thumbnails fill the square.
+fn icon_side(art: u32) -> u32 {
+    (art * 3 / 4).max(16)
 }
 
 /// The width of a column: the cells keep their width and share what is left of the line as gaps between them.
@@ -261,7 +267,23 @@ impl FileManager {
         let art: Element<Msg> = match thumb {
             Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, marks),
             None if cells.compact => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, size, marks),
-            None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, (size * 3 / 4).max(16), marks),
+            None => icons::for_entry(format!("{pre}cell-{index}-icon"), entry, icon_side(size), marks),
+        };
+        let shown_name = crate::format_util::display_name(entry.name());
+        let grab = if cells.compact {
+            let name_at = COMPACT_PAD + size as f32 + cx.space(Space::Xs);
+            Grab::line(COMPACT_PAD, name_at, &shown_name, 1.0, cells.width() - COMPACT_PAD)
+        } else {
+            let picture = if thumb.is_some() { size } else { icon_side(size) };
+            let gap = cx.space(Space::Xs) + LABEL_TOP;
+            Grab::tile(
+                CELL_PAD,
+                size as f32,
+                picture as f32,
+                gap,
+                &shown_name,
+                NAME_LINES.get(),
+            )
         };
         let frame = Element::container(format!("{pre}cell-{index}-art")).layout(LayoutStyle {
             size: Size {
@@ -273,52 +295,49 @@ impl FileManager {
             shrink: 0.0,
             ..LayoutStyle::default()
         });
-        let label = Element::text(
-            format!("{pre}cell-{index}-name"),
-            crate::format_util::display_name(entry.name()).into_owned(),
-        )
-        .layout(if cells.compact {
-            LayoutStyle {
-                grow: 1.0,
-                basis: Dimension::Px(0.0),
-                min_size: Size {
-                    width: Dimension::Px(0.0),
-                    height: Dimension::Auto,
-                },
-                ..LayoutStyle::default()
-            }
-        } else {
-            LayoutStyle {
-                size: Size {
-                    width: Dimension::Px(size as f32),
-                    height: Dimension::Px(LABEL_HEIGHT),
-                },
-                padding: Edges {
-                    top: LABEL_TOP,
-                    ..Edges::default()
-                },
-                shrink: 0.0,
-                ..LayoutStyle::default()
-            }
-        })
-        .style(
-            Style::default()
-                .text_align(if cells.compact {
-                    TextAlign::Start
-                } else {
-                    TextAlign::Center
-                })
-                .text_vertical(if cells.compact {
-                    TextAlign::Center
-                } else {
-                    TextAlign::Start
-                })
-                .text_overflow(if cells.compact {
-                    TextOverflow::Ellipsis
-                } else {
-                    TextOverflow::EllipsisAfter(NAME_LINES)
-                }),
-        );
+        let label = Element::text(format!("{pre}cell-{index}-name"), shown_name.into_owned())
+            .layout(if cells.compact {
+                LayoutStyle {
+                    grow: 1.0,
+                    basis: Dimension::Px(0.0),
+                    min_size: Size {
+                        width: Dimension::Px(0.0),
+                        height: Dimension::Auto,
+                    },
+                    ..LayoutStyle::default()
+                }
+            } else {
+                LayoutStyle {
+                    size: Size {
+                        width: Dimension::Px(size as f32),
+                        height: Dimension::Px(LABEL_HEIGHT),
+                    },
+                    padding: Edges {
+                        top: LABEL_TOP,
+                        ..Edges::default()
+                    },
+                    shrink: 0.0,
+                    ..LayoutStyle::default()
+                }
+            })
+            .style(
+                Style::default()
+                    .text_align(if cells.compact {
+                        TextAlign::Start
+                    } else {
+                        TextAlign::Center
+                    })
+                    .text_vertical(if cells.compact {
+                        TextAlign::Center
+                    } else {
+                        TextAlign::Start
+                    })
+                    .text_overflow(if cells.compact {
+                        TextOverflow::Ellipsis
+                    } else {
+                        TextOverflow::EllipsisAfter(NAME_LINES)
+                    }),
+            );
         // a selected node takes the `-selected` variant of its fill, which follows the desktop's accent color
         let base = if selected {
             color::SURFACE
@@ -369,6 +388,7 @@ impl FileManager {
                         modifiers: p.modifiers,
                         clicks: p.clicks,
                         origin: (p.window_x - p.x, p.window_y - p.y),
+                        on_item: grab.holds(p.x, p.y),
                     },
                 )
             })

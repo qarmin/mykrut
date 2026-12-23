@@ -36,6 +36,11 @@ fn letter_width(c: char) -> f32 {
     }
 }
 
+/// About how wide `name` is in one line of the usual text size.
+pub fn name_width(name: &str) -> f32 {
+    name.chars().map(letter_width).sum()
+}
+
 /// `name` with line breaks inside the words too long for a line: the text breaks only between words by itself.
 fn breakable(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
@@ -53,7 +58,7 @@ fn breakable(name: &str) -> String {
 
 /// Whether `name` is probably cut in `lines` lines of `width` at the text size `zoom` times the usual one.
 fn is_cut(name: &str, width: f32, lines: u8, zoom: f32) -> bool {
-    let needed = name.chars().map(letter_width).sum::<f32>() * zoom;
+    let needed = name_width(name) * zoom;
     let fill = if lines > 1 { WRAPPED_FILL } else { 1.0 };
     needed > width * f32::from(lines) * fill
 }
@@ -78,7 +83,7 @@ impl FileManager {
         if !is_cut(&name, cx.size(label)?.width, lines, zoom) {
             return None;
         }
-        let width = name.chars().map(letter_width).sum::<f32>();
+        let width = name_width(&name);
         let text = Element::text(format!("{key}-full-text"), breakable(&name)).style(Style::default().text_align(
             if width > MAX_WIDTH {
                 TextAlign::Start

@@ -7,6 +7,9 @@ use crate::{
     tests::{fixture, harness},
 };
 
+/// From the left edge of a list row to the empty part of its name column.
+const BESIDE_NAME: f32 = 200.0;
+
 fn many(name: &str, n: usize) -> std::path::PathBuf {
     let dir = fixture(name);
     for i in 0..n {
@@ -34,8 +37,9 @@ fn dragging_over_rows_selects_the_rows_in_between() {
     h.settle();
     let from = h.rect("t0-row-2").unwrap();
     let to = h.rect("t0-row-5").unwrap();
-    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
-    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.press_down(Selector::Point(from.x + BESIDE_NAME, from.y + 5.0))
+        .unwrap();
+    h.drag_to(to.x + BESIDE_NAME, to.y + 5.0).unwrap();
     h.settle();
     let selected = names(&h);
     assert_eq!(selected.len(), 4, "{selected:?}");
@@ -66,6 +70,7 @@ fn ctrl_drag_keeps_the_earlier_selection() {
         modifiers: zelazo::app::Modifiers::CTRL,
         clicks: 1,
         origin: (0.0, 0.0),
+        on_item: false,
     });
     h.settle();
     assert_eq!(h.app().tab().selected.len(), 21);
@@ -156,15 +161,16 @@ fn dragging_a_selected_row_onto_the_other_pane_moves_it_there() {
 }
 
 #[test]
-fn dragging_an_unselected_row_still_draws_a_band() {
+fn dragging_an_unselected_row_beside_its_name_draws_a_band() {
     let dir = many("drag-band", 6);
     let mut h = harness(&dir);
     h.send(Msg::ToggleSplit);
     h.settle();
     let from = h.rect("t0-row-1").unwrap();
     let to = h.rect("t0-row-3").unwrap();
-    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
-    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.press_down(Selector::Point(from.x + BESIDE_NAME, from.y + 5.0))
+        .unwrap();
+    h.drag_to(to.x + BESIDE_NAME, to.y + 5.0).unwrap();
     h.settle();
     assert_eq!(names(&h).len(), 3);
     assert!(h.app().transfers.is_empty());
@@ -275,10 +281,11 @@ fn the_outline_of_a_band_that_began_on_a_row_goes_away_when_the_button_is_releas
     h.settle();
     let from = h.rect("t0-row-2").unwrap();
     let to = h.rect("t0-row-5").unwrap();
-    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
-    h.drag_to(to.x + 40.0, to.y + 5.0).unwrap();
+    h.press_down(Selector::Point(from.x + BESIDE_NAME, from.y + 5.0))
+        .unwrap();
+    h.drag_to(to.x + BESIDE_NAME, to.y + 5.0).unwrap();
     h.settle();
-    h.release(Selector::Point(to.x + 40.0, to.y + 5.0)).unwrap();
+    h.release(Selector::Point(to.x + BESIDE_NAME, to.y + 5.0)).unwrap();
     h.settle();
     assert!(h.app().band.is_none());
     fs::remove_dir_all(&dir).unwrap();
@@ -321,8 +328,9 @@ fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
     let mut h = harness(&dir);
     let from = h.rect("t0-row-2").unwrap();
     let list = h.rect("files-0").unwrap();
-    h.press_down(Selector::Point(from.x + 40.0, from.y + 5.0)).unwrap();
-    h.drag_to(from.x + 40.0, list.y + list.height + 40.0).unwrap();
+    h.press_down(Selector::Point(from.x + BESIDE_NAME, from.y + 5.0))
+        .unwrap();
+    h.drag_to(from.x + BESIDE_NAME, list.y + list.height + 40.0).unwrap();
     let before = h.app().tab().selected.len();
     h.advance(3_000);
     h.settle();
@@ -339,7 +347,7 @@ fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
         h.app().tab().cursor
     );
     let released = h
-        .release(Selector::Point(from.x + 40.0, list.y + list.height + 40.0))
+        .release(Selector::Point(from.x + BESIDE_NAME, list.y + list.height + 40.0))
         .unwrap();
     h.settle();
     assert!(h.app().band.is_none(), "{released:?}");
@@ -382,4 +390,51 @@ fn dragged_files_held_below_the_list_scroll_it_and_still_land_on_release() {
     assert!(h.app().tab().edge_scroll.is_none());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_unselected_item_is_dragged_by_its_name_or_icon_in_every_view() {
+    use crate::tab::ViewMode;
+    for (mode, node, grips) in [
+        (ViewMode::List, "row", [(16.0, 10.0), (45.0, 10.0)]),
+        (ViewMode::Compact, "cell", [(12.0, 10.0), (45.0, 10.0)]),
+        (ViewMode::Grid, "cell", [(0.5, 0.5), (0.5, 0.8)]),
+    ] {
+        for (n, grip) in grips.into_iter().enumerate() {
+            let dir = many("drag-by-name", 4);
+            let dest = dir.join("aaa-dest");
+            fs::create_dir_all(&dest).unwrap();
+            let mut h = harness(&dir);
+            h.send(Msg::SetViewMode(mode));
+            h.settle();
+            let key = |h: &zelazo::test::Harness<crate::model::FileManager>, name: &str| {
+                let index = h.app().tab().entries().position(|e| e.name() == name).unwrap();
+                format!("t0-{node}-{index}")
+            };
+            let [selected, dragged, folder] = ["f00.txt", "f02.txt", "aaa-dest"].map(|name| key(&h, name));
+            h.click(selected.as_str()).unwrap();
+            h.settle();
+            let (from, onto) = (h.rect(dragged.as_str()).unwrap(), h.rect(folder.as_str()).unwrap());
+            let grip = if mode == ViewMode::Grid {
+                (grip.0 * from.width, grip.1 * from.height)
+            } else {
+                grip
+            };
+            h.press_down(Selector::Point(from.x + grip.0, from.y + grip.1)).unwrap();
+            let target = (onto.x + onto.width / 2.0, onto.y + onto.height / 2.0);
+            h.drag_to(target.0, target.1).unwrap();
+            h.settle();
+            assert!(h.app().band.is_none(), "{mode:?} {n}");
+            h.release(Selector::Point(target.0, target.1)).unwrap();
+            crate::tests::wait_for(&mut h, "move", |app| {
+                app.transfers.is_empty() && dest.join("f02.txt").exists()
+            });
+            assert!(
+                dir.join("f00.txt").exists(),
+                "{mode:?} {n}: what was selected before stays"
+            );
+            assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
 }

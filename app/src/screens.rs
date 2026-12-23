@@ -167,6 +167,7 @@ pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
             modifiers,
             clicks: 1,
             origin: (0.0, 0.0),
+            on_item: false,
         });
     }
 }

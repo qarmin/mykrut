@@ -321,6 +321,7 @@ fn every_dialog_renders_cleanly_and_escape_closes_it() {
                 modifiers: zelazo::app::Modifiers::NONE,
                 clicks: 1,
                 origin: (0.0, 0.0),
+                on_item: false,
             });
         } else {
             h.send(Msg::SelectAll);
@@ -375,6 +376,7 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
             modifiers: zelazo::app::Modifiers::NONE,
             clicks: 1,
             origin: (0.0, 0.0),
+            on_item: false,
         });
         h.settle();
         h.send(Msg::OpenMenu(120.0, 120.0, Some(0)));
