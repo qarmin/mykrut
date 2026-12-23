@@ -64,7 +64,11 @@ fn ctrl_s_selects_the_items_matching_a_pattern() {
     h.type_text("dialog-name", "*.txt").unwrap();
     h.click("dialog-ok").unwrap();
     h.settle();
-    assert_eq!(selected_names(&h), ["notes.txt"], "what was selected before is not kept");
+    assert_eq!(
+        selected_names(&h),
+        ["notes.txt"],
+        "what was selected before is not kept"
+    );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     let _ = fs::remove_dir_all(&dir);
 }
