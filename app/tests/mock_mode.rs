@@ -130,3 +130,32 @@ fn the_chooser_options_show_the_save_bar_and_refuse_bad_values() {
     let (output, _, _) = run_mock(&["--choose", "file", "--choose-filter", " ; "]);
     assert!(!output.status.success(), "a filter without a glob is refused");
 }
+
+/// Every step of every film finds what it acts on and leaves nothing wrong in the window.
+#[test]
+fn the_scripts_of_the_films_can_be_carried_out() {
+    let _serial = serial();
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("films");
+    let running: Vec<_> = std::fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| {
+            let script = entry.unwrap().path();
+            let child = Command::new(env!("CARGO_BIN_EXE_mykrut"))
+                .arg("--film")
+                .arg(&script)
+                .arg("--film-check")
+                .env("RUST_LOG", "error")
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            (script, child)
+        })
+        .collect();
+    assert!(!running.is_empty());
+    for (script, child) in running {
+        let output = child.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{}: {said}", script.display());
+    }
+}

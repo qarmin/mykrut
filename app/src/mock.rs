@@ -17,6 +17,9 @@ use crate::devices::{Device, DeviceIcon, DeviceKind};
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
+/// Options that never run on real data.
+const MOCKED_OPTIONS: [&str; 3] = ["--mock", "--screen", "--film"];
+
 pub fn is_mock() -> bool {
     ROOT.get().is_some()
 }
@@ -26,7 +29,7 @@ pub fn root() -> Option<&'static Path> {
 }
 
 pub fn requested() -> bool {
-    std::env::args().skip(1).any(|a| a == "--mock" || a == "--screen")
+    std::env::args().skip(1).any(|a| MOCKED_OPTIONS.contains(&a.as_str()))
         || std::env::var("MYKRUT_MOCK").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 

@@ -1,0 +1,98 @@
+# Every dialog and every page of the settings.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "dialogs.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "Settings: appearance" },
+    { after_ms = 600, action = "press", target = "place-2" },
+    { after_ms = 600, action = "press", target = "settings" },
+    { after_ms = 800, action = "press", target = "set-icons-1" },
+    { after_ms = 800, action = "press", target = "set-icons-0" },
+    { after_ms = 800, action = "press", target = "set-theme-2" },
+    { after_ms = 800, action = "press", target = "set-theme-1" },
+    { after_ms = 800, action = "press", target = "set-language-2" },
+    { after_ms = 800, action = "press", target = "set-language-1" },
+    { after_ms = 800, action = "press", target = "set-menu-bar" },
+    { after_ms = 800, action = "press", target = "set-menu-bar" },
+
+    { after_ms = 900, action = "caption", text = "Settings: views" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-1" },
+    { after_ms = 600, action = "press", target = "set-hidden" },
+    { after_ms = 600, action = "press", target = "set-hidden" },
+    { after_ms = 600, action = "press", target = "set-folders-first" },
+    { after_ms = 600, action = "press", target = "set-folders-first" },
+    { after_ms = 600, action = "press", target = "set-col-permissions" },
+    { after_ms = 600, action = "press", target = "set-col-permissions" },
+    { after_ms = 600, action = "press", target = "set-grid-caption-trigger" },
+    { after_ms = 900, action = "key", chord = "Escape" },
+    { after_ms = 700, action = "press", target = "set-date-format-1" },
+    { after_ms = 700, action = "press", target = "set-date-format-0" },
+
+    { after_ms = 900, action = "caption", text = "Settings: behavior" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-2" },
+    { after_ms = 500, action = "press", target = "set-single-click" },
+    { after_ms = 500, action = "press", target = "set-single-click" },
+    { after_ms = 500, action = "press", target = "set-typing-1" },
+    { after_ms = 500, action = "press", target = "set-typing-0" },
+    { after_ms = 500, action = "press", target = "set-count-1" },
+    { after_ms = 500, action = "press", target = "set-count-0" },
+
+    { after_ms = 900, action = "caption", text = "Settings: shortcuts" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-3" },
+    { after_ms = 1800, action = "press", target = "set-close" },
+
+    { after_ms = 900, action = "caption", text = "Keyboard shortcuts and About" },
+    { after_ms = 500, action = "key", chord = "F1" },
+    { after_ms = 1600, action = "key", chord = "Escape" },
+    { after_ms = 400, action = "press", target = "menubar-5" },
+    { after_ms = 500, action = "press", target = "menubar-5-menu-item-1" },
+    { after_ms = 1500, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "New folder" },
+    { after_ms = 400, action = "key", chord = "Ctrl+Shift+N" },
+    { after_ms = 700, action = "type", target = "dialog-name", text = "Plans 2027" },
+    { after_ms = 1300, action = "press", target = "dialog-ok" },
+
+    { after_ms = 900, action = "caption", text = "Select items matching a pattern" },
+    { after_ms = 700, action = "key", chord = "Ctrl+S" },
+    { after_ms = 600, action = "type", target = "dialog-name", text = "*.txt" },
+    { after_ms = 900, action = "press", target = "dialog-ok" },
+
+    { after_ms = 900, action = "caption", text = "Rename many files at once" },
+    { after_ms = 1000, action = "key", chord = "F2" },
+    { after_ms = 900, action = "press", target = "bulk-part-1" },
+    { after_ms = 1000, action = "press", target = "bulk-modes-tab-1" },
+    { after_ms = 1000, action = "press", target = "bulk-modes-tab-2" },
+    { after_ms = 1000, action = "press", target = "bulk-modes-tab-0" },
+    { after_ms = 900, action = "key", chord = "Escape" },
+
+    { after_ms = 900, action = "caption", text = "Properties" },
+    { after_ms = 500, action = "press", target = "t0-row-10" },
+    { after_ms = 500, action = "key", chord = "Ctrl+I" },
+    { after_ms = 1200, action = "press", target = "props-pages-tab-1" },
+    { after_ms = 1200, action = "press", target = "props-pages-tab-2" },
+    { after_ms = 1200, action = "press", target = "props-pages-tab-3" },
+    { after_ms = 1300, action = "press", target = "props-close" },
+
+    { after_ms = 900, action = "caption", text = "Compress" },
+    { after_ms = 600, action = "menu", target = "t0-row-10" },
+    { after_ms = 700, action = "press", target = "context-menu-item-7" },
+    { after_ms = 900, action = "press", target = "compress-format.zip" },
+    { after_ms = 900, action = "key", chord = "Escape" },
+
+    { after_ms = 900, action = "caption", text = "Copy to a folder" },
+    { after_ms = 500, action = "press", target = "menubar-1" },
+    { after_ms = 600, action = "press", target = "menubar-1-menu-item-6" },
+    { after_ms = 900, action = "press", target = "pick-place-5" },
+    { after_ms = 1100, action = "press", target = "pick-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Connect to a server" },
+    { after_ms = 500, action = "press", target = "menubar-0" },
+    { after_ms = 600, action = "press", target = "menubar-0-menu-item-4" },
+    { after_ms = 900, action = "press", target = "connect-protocol-smb" },
+    { after_ms = 1000, action = "press", target = "dialog-cancel" },
+]

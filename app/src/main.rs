@@ -42,6 +42,8 @@ mod errors;
 mod expand;
 mod file_actions;
 mod file_manager;
+mod film;
+mod film_home;
 mod folder_bar;
 mod folder_color;
 mod folder_merge;

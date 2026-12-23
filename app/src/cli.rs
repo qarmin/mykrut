@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use thiserror::Error;
 use zelazo::{
+    film::FilmError,
     protocol::Server,
     shell::{
         ShellError, WindowOptions,
@@ -13,7 +14,7 @@ use zelazo::{
 
 use crate::{
     chooser::{ChooseMode, Chooser, chosen_lines},
-    icons, mock_chaos,
+    film, icons, mock_chaos,
     model::{FileManager, Msg},
     screens,
     show_request::{PROPERTIES_OPTION, SELECT_OPTION, ShowKind, ShowRequest},
@@ -24,8 +25,10 @@ use crate::{
 const NOTIFICATION_NAME: &str = "mykrut";
 /// Matches the name of `data/mykrut.desktop`, which Wayland desktops take the window icon from.
 const APP_ID: &str = "mykrut";
+/// The window of a picture or a film when no size is given.
+const HEADLESS_SIZE: (u32, u32) = (1100, 700);
 
-pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light]] [--film SCRIPT [--film-out DIR] [--film-check | --film-frames [--film-at MS,MS...]]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
   PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) work too
   --select      select the paths in their folders instead of opening the folders among them
   --properties  the same, and show their properties
@@ -35,6 +38,7 @@ pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--wi
   --control SOCKET   the same protocol on a Unix socket, driving the window
   --screen ID   show a named state of the application (implies --mock); an unknown id lists them
   --screen-theme NAME   show that state in the dark, light or system theme
+  --film SCRIPT make the films of a TOML script (docs/FILMS.md; implies --mock) in tmp/films/<script>, with --film-check only try its steps, with --film-frames write pictures
   --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
   --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
   --choose MODE   pick a file, files, a folder or a name to save under for another program: prints the chosen paths, one per line, and exits with an error when cancelled
@@ -55,8 +59,8 @@ pub enum AppError {
     NothingChosen,
     #[error("--explore is not supported yet")]
     ExploreUnsupported,
-    #[error("--film is not supported yet")]
-    FilmUnsupported,
+    #[error(transparent)]
+    Film(#[from] FilmError),
     #[error(transparent)]
     Cli(#[from] CliError),
     #[error(transparent)]
@@ -111,17 +115,22 @@ fn chooser(options: &Options) -> Result<Option<Chooser>> {
     Ok(Some(chooser))
 }
 
-fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
-    let mut app = FileManager::new(dir.to_path_buf());
-    app.chooser = chooser(options)?;
+/// The application without a window, nothing sent to it yet.
+fn windowless(app: FileManager, size: Option<(u32, u32)>) -> Harness<FileManager> {
     let (inbox, shared) = (app.inbox.clone(), app.thumbs.shared.clone());
-    let (width, height) = common.size.unwrap_or((1100, 700));
+    let (width, height) = size.unwrap_or(HEADLESS_SIZE);
     let theme = app.theme_choice();
-    let mut harness = Harness::new(app)
+    Harness::new(app)
         .theme_choice(theme)
         .size(width, height)
         .listen(&inbox)
-        .assets(icons::assets(shared));
+        .assets(icons::assets(shared))
+}
+
+fn headless(dir: &Path, common: &Common, options: &Options) -> Result<Harness<FileManager>> {
+    let mut app = FileManager::new(dir.to_path_buf());
+    app.chooser = chooser(options)?;
+    let mut harness = windowless(app, common.size);
     harness.send(if options.show.is_empty() {
         Msg::Refresh
     } else {
@@ -276,7 +285,15 @@ pub fn run() -> Result<()> {
             cli::serve(Server::new(headless(&dir, &common, &options)?), how)?;
         }
         Mode::Explore(_) => return Err(AppError::ExploreUnsupported),
-        Mode::Film(_) => return Err(AppError::FilmUnsupported),
+        Mode::Film(request) => {
+            let size = common.size;
+            let build = || {
+                let mut harness = windowless(FileManager::new(dir.clone()), size);
+                harness.send(Msg::Refresh);
+                harness
+            };
+            println!("{}", film::run(build, &dir, &request)?);
+        }
     }
     crate::write_later::flush();
     crate::mock::cleanup();

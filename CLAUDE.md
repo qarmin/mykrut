@@ -21,6 +21,8 @@ Linux file manager in Rust on the zelazo GUI framework with imagia for all image
 - `app/src/screens.rs` is the registry of named states: `mykrut --screen ID --png FILE [--tree FILE]` (implies `--mock`, no window), `just shot ID [light]`, `just shots [light]`. A new UI state gets an id there; `tests_screens.rs` checks every id for diagnostics and unnamed clickable nodes and runs the explorer and a pose sweep on some.
 - `just real-window` (scripts/real_window.py) opens the binary in mock mode in real windows (Xvfb and weston, with and without mykrut's own frame, several sizes and scales) and checks the bounds of the bars. Run it after a change of the window layout: headless screens show no frame unless `h.set_window_frame` asks for it.
 - `tests_golden.rs` compares a text summary of every screen with `app/tests/golden/<id>.tree`; after an intended UI change run `UPDATE_GOLDEN=1 cargo test -p mykrut golden`, read the diff with `git diff app/tests/golden` and look at `just shot ID`.
+- `just perf` walks through the whole application in release mode and lists the slowest steps (`docs/results/PERFORMANCE.md`); `just real-window` checks the layout and the idle frames in real windows under Xvfb and weston; run them after a change of the frame of the window, of a list or of anything periodic.
+- After a visible change run `just film NAME --film-frames` for the film that shows it and look at the pictures: a walk shows what single screens hide (bars that jump, menus that stay open).
 - Mock mode (`--mock`, `just run-mock`) accepts `--latency MS` and `--fail-rate P` (`mock_chaos.rs`): delay and failure of listings and file operations, so loading and error states can be seen. It never touches real data (see `mock.rs` and `tests/mock_mode.rs`).
 
 ## Rules
@@ -37,5 +39,6 @@ Linux file manager in Rust on the zelazo GUI framework with imagia for all image
 - `docs/results/PERFORMANCE.md` measurements of the in-tree benchmarks and how to reproduce them.
 - `docs/COMPARISONS.md` feature matrix as a table, one column per compared file manager (Nemo, Nautilus, cosmic-files, mykrut); update the mykrut column when a feature lands.
 - `docs/EXTERNAL_DEPS.md` problems in zelazo, imagia and other dependencies, with workarounds.
+- `docs/FILMS.md` how to make films of the application (`just film NAME`, `just films`) and write their scripts in `app/films`; read before changing or adding one.
 - `docs/TODO.md` open work only; delete an item when it is done.
 - `docs/DECISIONS.md` design decisions with the reason for each, non-goals and open questions; read before changing the design.

@@ -48,6 +48,18 @@ shots THEME="dark":
     mkdir -p tmp/screens/{{THEME}}
     for id in $(grep -ho 'pub const [A-Z_]*: &str = "[a-z-]*"' app/src/screens*.rs | sed 's/.*"\(.*\)"/\1/'); do target/debug/mykrut --screen $id --screen-theme {{THEME}} --png tmp/screens/{{THEME}}/$id.png 2>/dev/null; done
 
+# films of app/films/NAME.toml into tmp/films/NAME/ (docs/FILMS.md): just film tour, just film tour --film-check
+[group('run')]
+film NAME="tour" *ARGS:
+    cargo build --quiet --bin mykrut
+    RUST_LOG=error scripts/timed.sh film target/debug/mykrut --film app/films/{{NAME}}.toml {{ARGS}}
+
+# every film of app/films, four at a time
+[group('run')]
+films:
+    cargo build --quiet --bin mykrut
+    ls app/films | sed 's/\.toml$//' | RUST_LOG=error scripts/timed.sh films xargs -P 4 -I NAME target/debug/mykrut --film app/films/NAME.toml
+
 # the only check needed after a change
 [group('fix')]
 lint:

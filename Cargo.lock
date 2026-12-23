@@ -4705,6 +4705,7 @@ version = "0.1.0"
 dependencies = [
  "zelazo-app",
  "zelazo-behavior",
+ "zelazo-film",
  "zelazo-gpu",
  "zelazo-ir",
  "zelazo-layout",

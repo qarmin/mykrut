@@ -10,7 +10,8 @@ use crate::{
     settings_ui::theme_for,
 };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ThemeMode {
     /// Light or dark as the desktop prefers (the XDG portal's `color-scheme`); dark while it has not said.
     System,
