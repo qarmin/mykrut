@@ -110,7 +110,7 @@ impl FileManager {
                     cx,
                     "details-contents",
                     tr("Contents"),
-                    crate::tab::count_contents(folders, files),
+                    crate::tab_status::count_contents(folders, files),
                 ));
                 items.push(fact(cx, "details-size", tr("Files size"), human_size(bytes)));
             }
@@ -126,7 +126,7 @@ impl FileManager {
                     cx,
                     "details-contents",
                     tr("Contents"),
-                    crate::tab::count_contents(folders, count - folders),
+                    crate::tab_status::count_contents(folders, count - folders),
                 ));
                 items.push(fact(
                     cx,
@@ -282,7 +282,7 @@ fn picture_frame(picture: Element<Msg>) -> Element<Msg> {
 mod tests {
     #[test]
     fn contents_are_counted_in_words() {
-        assert_eq!(crate::tab::count_contents(1, 0), "1 folder");
-        assert_eq!(crate::tab::count_contents(2, 1), "2 folders, 1 file");
+        assert_eq!(crate::tab_status::count_contents(1, 0), "1 folder");
+        assert_eq!(crate::tab_status::count_contents(2, 1), "2 folders, 1 file");
     }
 }

@@ -1,6 +1,5 @@
 use std::{
     collections::HashSet,
-    fmt::Write as _,
     path::{Path, PathBuf},
     sync::Arc,
     time::{Duration, Instant},
@@ -12,9 +11,10 @@ use zelazo::app::Task;
 
 use crate::{
     errors::ListingFailure,
-    i18n::{tr, trf, trn},
+    i18n::tr,
     listing::{self, Sort},
     model::Msg,
+    scroll_goal::ScrollGoal,
     search::{Collection, Search},
     selection::Selection,
 };
@@ -99,8 +99,8 @@ pub struct Tab {
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
     pub reveal: u64,
-    /// The offset a rubber band held at the edge scrolled to; it wins over revealing the cursor until the band ends.
-    pub edge_scroll: Option<f64>,
+    /// Where the list goes whenever `reveal` is raised.
+    pub scroll_goal: ScrollGoal,
     /// How this folder is ordered: its own choice, else the default.
     pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
@@ -134,7 +134,6 @@ pub struct Tab {
 
 /// How many entries of a big folder are shown before the rest has been read.
 const HEAD: usize = 2000;
-const COUNTED_FOLDERS: usize = 20;
 
 /// The name a place has in the sidebar, when `path` is one whose folder is named otherwise.
 fn place_title(path: &Path) -> Option<&'static str> {
@@ -173,7 +172,7 @@ impl Tab {
             anchor: None,
             cursor: None,
             reveal: 0,
-            edge_scroll: None,
+            scroll_goal: ScrollGoal::default(),
             sort: Sort::default(),
             locate: Vec::new(),
             visible: 0..0,
@@ -435,10 +434,11 @@ impl Tab {
                 return found;
             }
         }
+        let (all, selected) = (&self.all, &self.selected);
         self.order
             .par_iter()
-            .filter_map(|&i| self.all.get(i as usize))
-            .filter(|e| self.selected.contains(&e.path))
+            .filter_map(|&i| all.get(i as usize))
+            .filter(|e| selected.contains(&e.path))
             .collect()
     }
 
@@ -469,100 +469,6 @@ impl Tab {
     pub fn can_go_up(&self) -> bool {
         self.folder_above().is_some()
     }
-
-    /// What is selected, files apart from folders; folders also say how many items they hold, for up to
-    /// `COUNTED_FOLDERS` of them (each one is a directory read).
-    fn selection_summary(&self) -> Option<String> {
-        use crate::format_util::human_size;
-        if self.selected.is_empty() {
-            return None;
-        }
-        let dirs = self.selected.folder_count();
-        let files = self.selected.len() - dirs;
-        let bytes = human_size(self.selected.bytes());
-        let inside = (dirs <= COUNTED_FOLDERS).then(|| {
-            let count = self.selected.items_in_folders();
-            trn(count as u64, "containing {n} item", "containing {n} items", &[])
-        });
-        let name = |path: &Path| {
-            path.file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
-        };
-        let selected = |what: &str| trf("{what} selected", &[("what", what)]);
-        let text = match (self.selected.single(), dirs, files) {
-            (Some((path, picked)), _, _) if !picked.dir => format!("{} ({bytes})", selected(&name(path))),
-            (Some((path, _)), _, _) => match inside {
-                Some(inside) => format!("{} ({inside})", selected(&name(path))),
-                None => selected(&name(path)),
-            },
-            (None, dirs, 0) => {
-                let head = selected(&count_folders(dirs));
-                inside.map_or(head.clone(), |inside| format!("{head} ({inside})"))
-            }
-            (None, 0, files) => format!("{} ({bytes})", selected(&count_files(files))),
-            (None, dirs, files) => {
-                let head = selected(&count_folders(dirs));
-                let head = inside.map_or(head.clone(), |inside| format!("{head} ({inside})"));
-                format!("{head}, {} ({bytes})", count_files(files))
-            }
-        };
-        Some(text)
-    }
-
-    pub fn status(&self) -> String {
-        if let Some(error) = &self.error {
-            return error.text.clone();
-        }
-        if self.loading && self.quiet.is_none() {
-            let folder = self.current.display().to_string();
-            if self.partial {
-                return trn(
-                    self.all.len() as u64,
-                    "Loading {folder} ({n} item so far)...",
-                    "Loading {folder} ({n} items so far)...",
-                    &[("folder", &folder)],
-                );
-            }
-            return trf("Loading {folder}...", &[("folder", &folder)]);
-        }
-        if self.search.as_ref().is_some_and(|search| search.searching) {
-            return trn(
-                self.len() as u64,
-                "searching... {n} found",
-                "searching... {n} found",
-                &[],
-            );
-        }
-        let folders = self.folders;
-        let files = self.len() - folders;
-        let mut text = count_contents(folders, files);
-        if let Some(summary) = self.selection_summary() {
-            let _ = write!(text, " | {summary}");
-        }
-        text
-    }
-}
-
-/// "2 folders, 5 files", leaving out what there is none of.
-pub fn count_contents(folders: usize, files: usize) -> String {
-    match (folders, files) {
-        (0, 0) => count_items(0),
-        (0, files) => count_files(files),
-        (folders, 0) => count_folders(folders),
-        (folders, files) => format!("{}, {}", count_folders(folders), count_files(files)),
-    }
-}
-
-pub fn count_folders(n: usize) -> String {
-    trn(n as u64, "{n} folder", "{n} folders", &[])
-}
-
-pub fn count_files(n: usize) -> String {
-    trn(n as u64, "{n} file", "{n} files", &[])
-}
-
-pub fn count_items(n: usize) -> String {
-    trn(n as u64, "{n} item", "{n} items", &[])
 }
 
 #[cfg(test)]
@@ -571,8 +477,11 @@ mod tests {
 
     #[test]
     fn reveal_scrolls_only_when_the_row_is_outside() {
-        assert_eq!(Tab::reveal_offset(1, 28.0, 0.0, 280.0), 0.0);
-        assert_eq!(Tab::reveal_offset(20, 28.0, 0.0, 280.0), 20.0 * 28.0 + 28.0 - 280.0);
-        assert_eq!(Tab::reveal_offset(2, 28.0, 300.0, 280.0), 56.0);
+        assert_eq!(Tab::reveal_span(1.0 * 28.0, 28.0, 0.0, 280.0), 0.0);
+        assert_eq!(
+            Tab::reveal_span(20.0 * 28.0, 28.0, 0.0, 280.0),
+            20.0 * 28.0 + 28.0 - 280.0
+        );
+        assert_eq!(Tab::reveal_span(2.0 * 28.0, 28.0, 300.0, 280.0), 56.0);
     }
 }

@@ -17,7 +17,7 @@ use zelazo::{
 use crate::{
     i18n::tr,
     model::{FileManager, Msg},
-    tab::count_items,
+    tab_status::count_items,
     view::fill,
 };
 

@@ -8,6 +8,7 @@ use zelazo::app::{Task, ViewCx};
 use crate::{
     band::BandLayout,
     model::{FileManager, Msg},
+    scroll_goal::ScrollGoal,
 };
 
 /// How far inside the list the edge zone reaches.
@@ -141,7 +142,7 @@ impl FileManager {
                 ghost.1 += moved;
             }
             let tab = self.tab_mut();
-            tab.edge_scroll = Some(target);
+            tab.scroll_goal = ScrollGoal::Offset(target);
             tab.reveal += 1;
         }
         Task::timer(TIMER, TICK, Msg::BandEdgeTick)
@@ -150,7 +151,10 @@ impl FileManager {
     pub(crate) fn band_edge_stop(&mut self) {
         self.band_edge = Edge::default();
         self.band_edge_layout = None;
-        self.tab_mut().edge_scroll = None;
+        let tab = self.tab_mut();
+        if matches!(tab.scroll_goal, ScrollGoal::Offset(_)) {
+            tab.scroll_goal = ScrollGoal::Cursor;
+        }
     }
 }
 

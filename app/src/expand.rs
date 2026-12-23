@@ -180,7 +180,6 @@ impl FileManager {
                 let tab = self.tab_mut();
                 if let Some(up) = parent.and_then(|p| tab.entries().position(|e| e.path == p)) {
                     tab.select_row_keyboard(up, false);
-                    tab.reveal += 1;
                 }
                 Task::none()
             }

@@ -63,8 +63,7 @@ impl Tab {
     pub fn select_row_keyboard(&mut self, row: usize, extend: bool) {
         self.select_row(row, if extend { Modifiers::SHIFT } else { Modifiers::NONE });
         self.cursor = Some(row);
-        self.edge_scroll = None;
-        self.reveal += 1;
+        self.show_cursor();
     }
 
     pub fn select_all(&mut self) {
@@ -100,8 +99,7 @@ impl Tab {
     pub fn move_cursor(&mut self, step: Step, cols: usize) {
         if let Some(row) = self.target_row(step, cols) {
             self.cursor = Some(row);
-            self.edge_scroll = None;
-            self.reveal += 1;
+            self.show_cursor();
         }
     }
 
@@ -140,11 +138,7 @@ impl Tab {
         }
     }
 
-    /// Scroll offset that brings `row` into a viewport of `height` currently scrolled to `scroll`.
-    pub fn reveal_offset(row: usize, row_h: f32, scroll: f64, height: f32) -> f64 {
-        Self::reveal_span(row as f64 * f64::from(row_h), f64::from(row_h), scroll, height)
-    }
-
+    /// The offset nearest to `scroll` that shows `size` pixels from `top` on in a view of `height`.
     pub fn reveal_span(top: f64, size: f64, scroll: f64, height: f32) -> f64 {
         let bottom = top + size;
         let view = f64::from(height);

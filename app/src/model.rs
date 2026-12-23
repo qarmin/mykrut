@@ -347,7 +347,7 @@ impl FileManager {
                 return self.pump_thumbnails();
             }
             Msg::ZoomWheel(scale) => self.turn_zoom_wheel(scale),
-            Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.apply_zoom(&msg),
+            Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.zoom(&msg),
             Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
                 return self.apply_undo(msg);
             }

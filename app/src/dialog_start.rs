@@ -15,7 +15,7 @@ impl FileManager {
                     // the popover hangs under the row, so the row is scrolled into view first
                     let row = tab.entries().position(|e| e.path == path);
                     tab.cursor = row;
-                    tab.reveal += 1;
+                    tab.show_cursor();
                     return self.start_name_dialog(Dialog::Rename(path), name, is_dir);
                 }
                 [_, _, ..] => {

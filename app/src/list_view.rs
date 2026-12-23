@@ -17,6 +17,7 @@ use crate::{
     icons,
     listing::SortKey,
     model::{FileManager, Msg},
+    scroll_goal::Lines,
     tab::Tab,
     thumb_art,
     view::{files_key, fill, fixed},
@@ -221,11 +222,8 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenHeaderMenu(p.window_x, p.window_y)));
         let mut list = virtual_list(cx, &files_key, tr("Files"), tab.len(), self.row_px);
-        if let Some(y) = tab.edge_scroll {
-            list = list.scroll_to(tab.reveal, y);
-        } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0) {
-            let height = cx.viewport(&files_key).map_or(400.0, |s| s.height - 2.0);
-            let y = Tab::reveal_offset(row, self.row_px, cx.scroll(&files_key).y, height);
+        let lines = |height| Lines { height, cols: 1 };
+        if let Some(y) = tab.wanted_scroll(cx, &files_key, lines(self.row_px), |old| lines(old.row_px)) {
             list = list.scroll_to(tab.reveal, y);
         }
         let mut rows = list

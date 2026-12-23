@@ -1,11 +1,14 @@
 use std::{fs, path::Path};
 
 use imagia::{ColorType, Image};
-use zelazo::app::{Key, Modifiers};
+use zelazo::{
+    app::{Key, Modifiers},
+    test::Harness,
+};
 
 use crate::{
     dir_counts::Reach,
-    model::Msg,
+    model::{FileManager, Msg},
     tab::ViewMode,
     tests::{fixture, harness, wait_for},
     thumb_limit::ThumbLimit,
@@ -437,4 +440,57 @@ fn a_name_cut_in_its_cell_or_row_shows_whole_under_the_resting_pointer() {
     h.settle();
     h.rect(format!("t0-row-{long}-full").as_str()).unwrap_err();
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn zooming_keeps_what_was_looked_at_in_sight() {
+    let dir = grid_fixture("zoom-place", 400);
+    let mut h = harness(&dir);
+    for (list, item) in [("files-0", "row"), ("grid-0", "cell")] {
+        h.scroll(list, 0.0, 3000.0).unwrap();
+        h.settle();
+        let cell = format!("t0-{item}-{}", middle_item(&mut h, item));
+        h.click(cell.as_str()).unwrap();
+        // the header of the list grows with its text, so the pane is what the place is measured from
+        let middle = |h: &mut Harness<FileManager>| {
+            let item = h.rect(cell.as_str()).unwrap();
+            item.y + item.height / 2.0 - h.rect(list).unwrap().y
+        };
+        let before = middle(&mut h);
+        for step in [6, 0, 4, 2] {
+            h.click(crate::zoom_strip::bar_key(step).as_str()).unwrap();
+            h.settle();
+            let now = middle(&mut h);
+            assert!((now - before).abs() < 2.0, "{cell} at {now}, was {before}");
+        }
+        h.scroll(list, 0.0, 900.0).unwrap();
+        h.settle();
+        let first = h.app().tab().visible.start;
+        h.resize(1100, 640);
+        h.settle();
+        assert_eq!(
+            h.app().tab().visible.start,
+            first,
+            "a scrolled list stays when the window is resized"
+        );
+        h.resize(1100, 700);
+        h.settle();
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.send(Msg::ToggleView);
+        h.settle();
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The number of the item of the pane nearest to the middle of the window.
+fn middle_item(h: &mut Harness<FileManager>, item: &str) -> usize {
+    let distance = |n: usize| {
+        let rect = h.rect(format!("t0-{item}-{n}").as_str()).ok()?;
+        Some((n, (rect.y + rect.height / 2.0 - 350.0).abs()))
+    };
+    (0..400)
+        .filter_map(distance)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(n, _)| n)
+        .unwrap()
 }

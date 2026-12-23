@@ -200,7 +200,7 @@ fn label_of(paths: &[PathBuf], dest: &Path) -> String {
     };
     let what = match paths {
         [one] => name(one),
-        many => crate::tab::count_items(many.len()),
+        many => crate::tab_status::count_items(many.len()),
     };
     crate::i18n::trf("{what} to {folder}", &[("what", &what), ("folder", &name(dest))])
 }

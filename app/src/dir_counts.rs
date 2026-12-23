@@ -324,7 +324,7 @@ impl FileManager {
     /// The Size column text of a folder row: its item count, or nothing until it is known.
     pub(crate) fn folder_size_text(&self, entry: &mykrut_core::FileEntry) -> String {
         match self.dir_counts.count(&entry.path, entry.mtime) {
-            Some(count) => crate::tab::count_items(count as usize),
+            Some(count) => crate::tab_status::count_items(count as usize),
             None => String::new(),
         }
     }

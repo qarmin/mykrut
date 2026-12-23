@@ -31,7 +31,7 @@ impl FileManager {
             .or_else(|| (0..tab.len()).find(|&r| tab.entry(r).is_some_and(|e| tab.selected.contains(&e.path))));
         if let Some(row) = row {
             self.tab_mut().cursor = Some(row);
-            self.tab_mut().reveal += 1;
+            self.tab_mut().show_cursor();
         }
         let task = self.apply(Msg::OpenMenu(0.0, 0.0, row));
         if let Some(menu) = &mut self.menu {

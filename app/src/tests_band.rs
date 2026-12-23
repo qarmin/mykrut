@@ -4,6 +4,7 @@ use zelazo::test::Selector;
 
 use crate::{
     model::Msg,
+    scroll_goal::ScrollGoal,
     tests::{fixture, harness},
 };
 
@@ -344,7 +345,7 @@ fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
         after > before,
         "selection grew from {before} to {after} as the list scrolled"
     );
-    assert!(h.app().tab().edge_scroll.is_some_and(|y| y > 0.0));
+    assert_ne!(h.app().tab().scroll_goal, ScrollGoal::Cursor);
     let last = h.app().tab().len() - 1;
     assert!(
         h.app().tab().cursor == Some(last),
@@ -356,7 +357,7 @@ fn a_band_held_below_the_list_scrolls_it_and_keeps_selecting() {
         .unwrap();
     h.settle();
     assert!(h.app().band.is_none(), "{released:?}");
-    assert!(h.app().tab().edge_scroll.is_none());
+    assert_eq!(h.app().tab().scroll_goal, ScrollGoal::Cursor);
     assert!(h.app().tab().selected.len() >= after);
     let ticks_after_release = h.advance(1_000);
     assert!(
@@ -381,7 +382,7 @@ fn dragged_files_held_below_the_list_scroll_it_and_still_land_on_release() {
     h.advance(3_000);
     h.settle();
     assert!(
-        h.app().tab().edge_scroll.is_some_and(|y| y > 0.0),
+        h.app().tab().scroll_goal != ScrollGoal::Cursor,
         "the list scrolled under the dragged files"
     );
     assert_eq!(h.app().tab().selected.len(), 1, "dragging files selects nothing new");
@@ -392,7 +393,7 @@ fn dragged_files_held_below_the_list_scroll_it_and_still_land_on_release() {
         !h.app().drag_files,
         "the release ended the drag although the pressed row scrolled away"
     );
-    assert!(h.app().tab().edge_scroll.is_none());
+    assert_eq!(h.app().tab().scroll_goal, ScrollGoal::Cursor);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

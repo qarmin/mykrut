@@ -94,7 +94,7 @@ impl DropOp {
     pub fn ghost_label(self, count: usize) -> String {
         let n = count as u64;
         match self {
-            Self::Auto => crate::tab::count_items(count),
+            Self::Auto => crate::tab_status::count_items(count),
             Self::Copy => trn(n, "Copy {n} item", "Copy {n} items", &[]),
             Self::Move => trn(n, "Move {n} item", "Move {n} items", &[]),
             Self::Link => trn(n, "Link {n} item", "Link {n} items", &[]),

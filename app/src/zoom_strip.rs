@@ -93,7 +93,7 @@ impl FileManager {
         for _ in 0..notches.unsigned_abs() {
             let (value, levels) = self.zoom_level();
             let level = next_level(levels, value, notches > 0);
-            self.apply_zoom(&Msg::SetZoom(level));
+            self.zoom(&Msg::SetZoom(level));
         }
     }
 

@@ -18,7 +18,8 @@ use crate::{
     list_view::pane_msg,
     model::{FileManager, Msg},
     palette::TILE,
-    tab::{Tab, ViewMode},
+    scroll_goal::{ItemSizes, Lines},
+    tab::ViewMode,
     thumb_art,
     view::fill,
 };
@@ -136,19 +137,30 @@ impl FileManager {
 
     /// The cells of pane `ti`: compact ones in the compact view, else icons fitted to the pane.
     pub(crate) fn cells_for(&self, cx: &ViewCx, ti: usize) -> Cells {
+        let sizes = ItemSizes {
+            row_px: self.row_px,
+            item_size: self.item_size,
+        };
+        self.cells_sized(cx, ti, sizes)
+    }
+
+    fn cells_sized(&self, cx: &ViewCx, ti: usize, sizes: ItemSizes) -> Cells {
         if self.tab_at(ti).mode == ViewMode::Compact {
-            return Cells::compact(self.row_px);
+            return Cells::compact(sizes.row_px);
         }
         Cells::grid(
             cx.viewport(&grid_key(ti))
-                .map_or(self.item_size, |s| fitted_item(s.width, self.item_size)),
+                .map_or(sizes.item_size, |s| fitted_item(s.width, sizes.item_size)),
             self.behavior.grid_caption.column().is_some(),
         )
     }
 
     pub(crate) fn grid_columns(&self, cx: &ViewCx, ti: usize) -> usize {
-        cx.viewport(&grid_key(ti))
-            .map_or(4, |s| columns_for(s.width, self.cells_for(cx, ti)))
+        Self::columns_of(cx, ti, self.cells_for(cx, ti))
+    }
+
+    fn columns_of(cx: &ViewCx, ti: usize, cells: Cells) -> usize {
+        cx.viewport(&grid_key(ti)).map_or(4, |s| columns_for(s.width, cells))
     }
 
     pub(crate) fn grid(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
@@ -160,18 +172,16 @@ impl FileManager {
         let cells = self.cells_for(cx, ti);
         let row_h = cells.height();
         let total_rows = tab.len().div_ceil(cols);
-        let viewport_h = cx.viewport(&key).map_or(600.0, |s| s.height);
-        let scroll_y = cx.scroll(&key).y;
         let mut list = virtual_list(cx, &key, tr("Files"), total_rows, row_h).of_items(cols, tab.len());
-        if let Some(y) = tab.edge_scroll {
-            list = list.scroll_to(tab.reveal, y);
-        } else if let Some(row) = tab.cursor.filter(|_| tab.reveal > 0).map(|c| c / cols) {
-            let y = Tab::reveal_span(
-                row as f64 * f64::from(row_h),
-                f64::from(row_h),
-                scroll_y,
-                viewport_h - 2.0,
-            );
+        let now = Lines { height: row_h, cols };
+        let before = |old| {
+            let cells = self.cells_sized(cx, ti, old);
+            Lines {
+                height: cells.height(),
+                cols: Self::columns_of(cx, ti, cells),
+            }
+        };
+        if let Some(y) = tab.wanted_scroll(cx, &key, now, before) {
             list = list.scroll_to(tab.reveal, y);
         }
         let mut rows = list

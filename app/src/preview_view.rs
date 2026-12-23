@@ -103,7 +103,7 @@ fn item_row(cx: &ViewCx, i: usize, item: &Item) -> Element<Msg> {
 }
 
 fn contents_page(cx: &ViewCx, contents: &Contents) -> Element<Msg> {
-    let count = crate::tab::count_contents(contents.folders, contents.files);
+    let count = crate::tab_status::count_contents(contents.folders, contents.files);
     let mut summary = format!("{count} ({})", human_size(contents.bytes));
     if contents.more {
         summary = trf("The first {count}", &[("count", &summary)]);
