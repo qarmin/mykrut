@@ -7,6 +7,7 @@ use crate::{
 
 pub mod id {
     pub const TABS: &str = "tabs";
+    pub const TABS_GRID: &str = "tabs-grid";
     pub const TAB_MENU: &str = "tab-menu";
     pub const HISTORY_MENU: &str = "history-menu";
 }
@@ -27,6 +28,15 @@ pub const TABS_SCREENS: &[Screen] = &[
         id: id::TABS,
         about: "three tabs: Documents active, Music and Pictures opened in the background by middle clicks",
         build: three_tabs,
+    },
+    Screen {
+        id: id::TABS_GRID,
+        about: "the same tabs over the icon view",
+        build: |h, home| {
+            three_tabs(h, home);
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+            h.settle();
+        },
     },
     Screen {
         id: id::TAB_MENU,

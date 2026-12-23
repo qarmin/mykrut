@@ -113,3 +113,22 @@ fn a_selected_icon_has_a_quiet_tile_and_only_its_name_in_the_color_of_the_select
     assert_eq!(fill(&format!("{selected}{NAME}")), Some(selection));
     assert_eq!(fill(&format!("t0-cell-0{NAME}")), None);
 }
+
+#[test]
+fn the_active_tab_has_the_fill_of_the_files_under_it_and_not_that_of_the_selection() {
+    let (root, home) = sandbox("tab-fill");
+    for (id, fill) in [("tabs", "bar"), ("tabs-grid", "row")] {
+        let mut h = harness(&home);
+        screens::all()
+            .find(|screen| screen.id == id)
+            .unwrap()
+            .show(&mut h, &home);
+        let theme = theme_for(h.app().dark_theme, 1.0);
+        let nodes = h.tree_painted().unwrap().nodes;
+        let active = format!("tab-{}", h.app().active);
+        let tab = nodes.iter().find(|node| node.key.as_str() == active).unwrap();
+        let painted = tab.paint.as_ref().and_then(|paint| paint.fill.clone());
+        assert_eq!(painted, Some(theme.color[fill].to_string()), "{id}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}

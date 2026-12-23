@@ -222,6 +222,11 @@ fn dragging_selected_rows_says_what_is_being_dragged() {
     h.settle();
     assert!(!h.app().status().contains("Dragging"), "{}", h.app().status());
     h.rect("drag-ghost").unwrap_err();
+    let counts = h.app().tab().status();
+    assert!(
+        h.app().status().contains(&counts),
+        "a note after the drag stands beside the counts"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -49,7 +49,11 @@ impl FileManager {
 
     pub fn status(&self) -> String {
         // what a drop would do is all that matters then, and beside the counts it would be cut
-        if let Some(note) = self.status_note.as_ref().filter(|_| self.drag_files) {
+        if let Some(note) = self
+            .status_note
+            .as_ref()
+            .filter(|_| self.drag_files && self.drag_ghost.is_some())
+        {
             return note.clone();
         }
         let mut text = self.tab().status();
@@ -69,7 +73,12 @@ impl FileManager {
 
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         let depth = self.undo_stack.len();
+        let left = (self.tab().current.clone(), self.status_note.clone());
         let theme = self.apply_msg(msg);
+        if self.tab().current != left.0 && self.status_note == left.1 {
+            // it was about what happened in the folder just left
+            self.status_note = None;
+        }
         let offer = self.offer_undo(depth);
         Task::batch([
             theme,

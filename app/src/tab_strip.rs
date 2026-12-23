@@ -14,7 +14,7 @@ use crate::{
     i18n::tr,
     icons,
     model::{FileManager, Msg},
-    palette::{BAR, SIDEBAR, STROKE_RADIUS, surface},
+    palette::{BAR, ROW, SIDEBAR, STROKE_RADIUS, surface},
     tab::ViewMode,
 };
 
@@ -192,7 +192,8 @@ impl FileManager {
         if bar || tab.mode == ViewMode::List {
             BAR
         } else {
-            color::SURFACE
+            // not `SURFACE`, which is blue on a selected node
+            ROW
         }
     }
 

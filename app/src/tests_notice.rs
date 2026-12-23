@@ -119,3 +119,20 @@ fn compressing_and_extracting_in_the_background_notify_the_desktop() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_note_stays_with_the_folder_it_is_about() {
+    let dir = fixture("note-folder");
+    let mut h = harness(&dir);
+    h.click("t0-row-1").unwrap();
+    h.send(Msg::Copy);
+    h.settle();
+    let note = h.app().status_note.clone().expect("copying is told");
+    h.click("t0-row-0").unwrap();
+    h.settle();
+    assert_eq!(h.app().status_note, Some(note), "a click in the folder keeps it");
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    assert_eq!(h.app().status_note, None);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
