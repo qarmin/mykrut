@@ -52,6 +52,7 @@ fn the_open_with_tab_sets_the_default_application_of_the_type() {
     fs::write(dir.join("b.rtf"), "{\\rtf1}").unwrap();
     let mut h = harness(&dir);
     // After the harness: it points XDG_DATA_HOME into the test folder.
+    let _applications = crate::tests::applications_lock();
     let apps = dirs::data_local_dir().unwrap().join("applications");
     fs::create_dir_all(&apps).unwrap();
     let id = format!("mykrut-test-rtf-{}.desktop", std::process::id());

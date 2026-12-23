@@ -201,6 +201,7 @@ fn the_open_with_submenu_lists_the_applications_of_the_type_and_starts_one() {
     fs::create_dir(dir.join("folder")).unwrap();
     let mut h = harness_with(&dir, |_| {});
     // After the harness: it points XDG_DATA_HOME into the test folder.
+    let _applications = crate::tests::applications_lock();
     let apps = dirs::data_local_dir().unwrap().join("applications");
     fs::create_dir_all(&apps).unwrap();
     let id = format!("mykrut-test-menu-rtf-{}.desktop", std::process::id());

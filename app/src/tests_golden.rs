@@ -117,6 +117,7 @@ fn every_screen_matches_its_golden_tree() {
     std::fs::create_dir_all(golden_dir()).unwrap();
     let mut problems = Vec::new();
     for screen in screens::all() {
+        let _applications = crate::tests::applications_lock();
         let mut h = harness(&home);
         screens::find(screen.id).unwrap().show(&mut h, &home);
         let actual = summary(&mut h, &root.display().to_string(), screen.id);

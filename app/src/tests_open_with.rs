@@ -70,6 +70,7 @@ fn the_search_field_narrows_the_applications_and_the_arrows_pick_among_them() {
 fn open_with_icons_screenshot() {
     let dir = fixture("openwith-icons");
     let mut h = harness(&dir);
+    let _applications = crate::tests::applications_lock();
     let apps = dirs::data_local_dir().unwrap().join("applications");
     fs::create_dir_all(&apps).unwrap();
     for (id, name, icon) in [("shot-htop", "Htop", "htop"), ("shot-vim", "GVim", "gvim")] {

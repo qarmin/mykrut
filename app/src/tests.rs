@@ -47,6 +47,12 @@ pub(crate) fn isolate_cache() {
     });
 }
 
+/// Held while a test adds applications to the folder all tests share, or compares the list of them.
+pub(crate) fn applications_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 pub(crate) fn harness(dir: &std::path::Path) -> Harness<FileManager> {
     harness_with(dir, |_| {})
 }
