@@ -181,7 +181,7 @@ impl FileManager {
             Action::Paste if row.is_some() => self.clipboard.is_some(),
             Action::PasteInto => self.clipboard.is_some() && single_folder,
             Action::NewTab | Action::NewWindow if row.is_some() => all_folders,
-            Action::Group(Group::FolderColor) => all_folders,
+            Action::Group(Group::FolderIcon) => all_folders,
             Action::OpenInTerminal => single_folder,
             _ => true,
         });
@@ -364,6 +364,7 @@ impl FileManager {
             Action::AddBookmark => self.apply(Msg::AddBookmark),
             Action::Star => self.apply(Msg::Star(!self.selection_starred())),
             Action::Paint(color) => self.apply(Msg::PaintFolders(color)),
+            Action::FolderPicture => self.apply(Msg::Pick(PickMsg::StartPicture(self.selected_folders()))),
             Action::NewTab => self.apply(Msg::OpenInNewTab),
             Action::NewWindow => self.apply(Msg::OpenInNewWindow),
             Action::Extract => self.apply(Msg::Extract),

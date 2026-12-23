@@ -251,8 +251,9 @@ impl FileManager {
     /// The thumbnail of `entry` when one is ready, fitted into a `picture` square, else its icon at `icon` px; keys
     /// `{prefix}-thumb` / `{prefix}-icon`.
     pub(crate) fn entry_picture(&self, prefix: &str, entry: &FileEntry, icon: u32, picture: u32) -> Element<Msg> {
-        let Some(ready) = self.thumbs.ready(&entry.path) else {
-            return icons::for_entry(format!("{prefix}-icon"), entry, icon, self.marks(&entry.path));
+        let marks = self.marks(&entry.path);
+        let Some(ready) = self.thumbs.ready(&entry.path).or(marks.look.picture) else {
+            return icons::for_entry(format!("{prefix}-icon"), entry, icon, marks);
         };
         let scale = (picture as f32 / ready.width as f32).min(picture as f32 / ready.height as f32);
         let (w, h) = (

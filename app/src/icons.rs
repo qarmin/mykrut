@@ -20,7 +20,7 @@ use zelazo::{
     svg::{SvgAssets, SvgFiles, SvgSource},
 };
 
-use crate::{folder_color::FolderColor, icon_files::FILES};
+use crate::{folder_color::FolderColor, icon_files::FILES, thumbs::Ready};
 
 /// How file type icons are drawn; stored in the settings as its index.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -275,10 +275,21 @@ fn fixed_square(size: u32) -> LayoutStyle {
     }
 }
 
-/// A folder's icon by its bundled `name`, in the color given to the folder: the icon theme's own colored folder (as in
-/// Mint's and Papirus' themes) when the system style is on and has one, else the bundled icon painted over.
-pub fn folder<Msg>(key: impl Into<String>, name: &str, color: Option<FolderColor>, size: u32) -> Element<Msg> {
-    let Some(color) = color else {
+/// What the user gave a folder in place of its usual icon; a picture goes before a color.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Look<'a> {
+    pub color: Option<FolderColor>,
+    pub picture: Option<&'a Ready>,
+}
+
+/// A folder's icon by its bundled `name`, or the picture or color given to the folder. For a color: the icon theme's
+/// own colored folder (as in Mint's and Papirus' themes) when the system style is on and has one, else the bundled icon
+/// painted over.
+pub fn folder<Msg>(key: impl Into<String>, name: &str, look: Look<'_>, size: u32) -> Element<Msg> {
+    if let Some(picture) = look.picture {
+        return crate::thumb_art::squared(&key.into(), picture, size, false);
+    }
+    let Some(color) = look.color else {
         return themed(key, name, size);
     };
     if style() == IconStyle::System
@@ -367,18 +378,18 @@ pub fn star_over<Msg>(key: impl Into<String>, art: u32) -> Element<Msg> {
 
 /// What the user marked an item with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Marks {
+pub struct Marks<'a> {
     pub starred: bool,
-    pub color: Option<FolderColor>,
+    pub look: Look<'a>,
 }
 
-/// The icon of `entry` in the color given to it (folders only), with emblems: an arrow for a symbolic link (bottom
+/// The icon of `entry`, with the look given to it (folders only), with emblems: an arrow for a symbolic link (bottom
 /// right), a star for a starred item (top right).
-pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, marks: Marks) -> Element<Msg> {
+pub fn for_entry<Msg>(key: impl Into<String>, entry: &FileEntry, size: u32, marks: Marks<'_>) -> Element<Msg> {
     let key = key.into();
-    let Marks { starred, color } = marks;
+    let Marks { starred, look } = marks;
     let icon = match style() {
-        _ if entry.is_dir() && color.is_some() => folder(key.clone(), icon_for_entry(entry), color, size),
+        _ if entry.is_dir() && look != Look::default() => folder(key.clone(), icon_for_entry(entry), look, size),
         IconStyle::System => match system().entry(entry) {
             Some(file) => from_file(key.clone(), &file, size),
             None => colored(key.clone(), icon_for_entry(entry), size),

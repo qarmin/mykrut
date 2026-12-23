@@ -14,7 +14,7 @@ use zelazo::{
 
 use crate::{
     folder_pick::{FolderPick, LIST_KEY, PickGoal, PickMsg, goal_verb},
-    i18n::tr,
+    i18n::{tr, trn},
     icons,
     location_column::home_text,
     model::{FileManager, Msg},
@@ -27,6 +27,7 @@ const LIST_HEIGHT: f32 = 280.0;
 const ICON_SIZE: u32 = 18;
 pub(crate) const NEW_NAME_KEY: &str = "pick-new-name";
 const FOLDER_ICON: &str = "folder";
+const PICTURE_ICON: &str = "image";
 const DEVICE_ICON: &str = "disk-removable";
 
 /// A shortcut of the places column.
@@ -65,13 +66,13 @@ impl FileManager {
     }
 
     pub(crate) fn folder_pick_dialog(&self, cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {
-        let count = pick.paths.len();
-        let (one, other) = match pick.goal {
-            PickGoal::Transfer(Op::Copy) => ("Copy {n} item to", "Copy {n} items to"),
-            PickGoal::Transfer(Op::Move) => ("Move {n} item to", "Move {n} items to"),
-            PickGoal::Extract => ("Extract {n} archive to", "Extract {n} archives to"),
+        let count = pick.paths.len() as u64;
+        let title = match pick.goal {
+            PickGoal::Transfer(Op::Copy) => trn(count, "Copy {n} item to", "Copy {n} items to", &[]),
+            PickGoal::Transfer(Op::Move) => trn(count, "Move {n} item to", "Move {n} items to", &[]),
+            PickGoal::Extract => trn(count, "Extract {n} archive to", "Extract {n} archives to", &[]),
+            PickGoal::Picture => Self::picture_title(pick),
         };
-        let title = crate::i18n::trn(count as u64, one, other, &[]);
         let has_parent = pick.dir.parent().is_some_and(|p| !crate::mock::outside_sandbox(p));
         let up = button(cx, "pick-up", tr("Up"))
             .secondary()
@@ -79,15 +80,17 @@ impl FileManager {
             .on_press(Msg::Pick(PickMsg::Up));
         let home = dirs::home_dir();
         let location = muted("pick-location", home_text(&pick.dir, home.as_deref()));
-        let new_folder = button(cx, "pick-new", tr("New folder"))
-            .ghost()
-            .disabled(pick.new_name.is_some() || pick.loading || pick.error.is_some())
-            .on_press(Msg::Pick(PickMsg::NewFolder));
+        let new_folder = (pick.goal != PickGoal::Picture).then(|| {
+            button(cx, "pick-new", tr("New folder"))
+                .ghost()
+                .disabled(pick.new_name.is_some() || pick.loading || pick.error.is_some())
+                .on_press(Msg::Pick(PickMsg::NewFolder))
+        });
         let header = row(
             cx,
             "pick-header",
             Space::Sm,
-            [up, crate::view::fill(location), new_folder],
+            [up, crate::view::fill(location)].into_iter().chain(new_folder),
         );
         let browser = Element::container("pick-browser")
             .layout(LayoutStyle {
@@ -97,14 +100,20 @@ impl FileManager {
             })
             .child(self.pick_places(cx, &pick.dir))
             .child(self.pick_list(cx, pick));
-        let blocked = pick.blocked();
+        let blocked = self.pick_blocked(pick);
         let note = match (&pick.error, blocked) {
             (Some(error), _) => error.clone(),
             (None, Some(why)) => why.text().to_owned(),
+            (None, None) if pick.goal == PickGoal::Picture => home_text(&pick.destination(), home.as_deref()),
             (None, None) => crate::i18n::trf(
                 "Into {folder}",
                 &[("folder", &home_text(&pick.destination(), home.as_deref()))],
             ),
+        };
+        let note = muted("pick-note", note);
+        let note = match self.picture_sample(pick) {
+            Some(sample) => row(cx, "pick-note-row", Space::Md, [sample, crate::view::fill(note)]),
+            None => note,
         };
         let confirm = button(cx, "pick-ok", goal_verb(pick.goal))
             .primary()
@@ -126,11 +135,10 @@ impl FileManager {
             "pick",
             &title,
             DIALOG_WIDTH,
-            [header].into_iter().chain(Self::new_folder_field(cx, pick)).chain([
-                browser,
-                muted("pick-note", note),
-                buttons,
-            ]),
+            [header]
+                .into_iter()
+                .chain(Self::new_folder_field(cx, pick))
+                .chain([browser, note, buttons]),
         )
         .on_key(|key, modifiers| {
             matches!(key, Key::Escape | Key::Up | Key::Down | Key::Backspace)
@@ -182,7 +190,7 @@ impl FileManager {
             pick.with_icon(icons::folder(
                 format!("{key}-icon"),
                 target.icon,
-                self.folder_colors.get(&target.path),
+                self.folder_look(&target.path),
                 ICON_SIZE,
             ))
             .on_press(Msg::Pick(PickMsg::Go(target.path)))
@@ -206,17 +214,17 @@ impl FileManager {
         let reveal_y = pick
             .chosen
             .map_or(0.0, |i| f64::from(ROW_HEIGHT) * i as f64 - f64::from(LIST_HEIGHT) / 2.0);
-        let list = virtual_list(cx, LIST_KEY, tr("Folders"), pick.folders.len(), ROW_HEIGHT)
+        let list = virtual_list(cx, LIST_KEY, tr("Folders"), pick.len(), ROW_HEIGHT)
             .height(LIST_HEIGHT)
             .scroll_to(pick.reveal, reveal_y)
             .build(|i| {
-                let Some(name) = pick.folders.get(i) else {
+                let Some(name) = pick.name(i) else {
                     return Element::container(format!("pick-empty-{i}"));
                 };
                 let selected = pick.chosen == Some(i);
                 let fill = if selected { color::SELECTION } else { color::SURFACE };
                 Element::new(format!("pick-row-{i}"), Role::ListItem)
-                    .named(name.clone())
+                    .named(name.to_owned())
                     .state(State {
                         selected,
                         ..State::default()
@@ -235,13 +243,17 @@ impl FileManager {
                         fill: Some(Token::new(fill)),
                         ..Style::default()
                     })
-                    .child(icons::folder(
-                        format!("pick-row-icon-{i}"),
-                        FOLDER_ICON,
-                        self.folder_colors.get(&pick.dir.join(name)),
-                        ICON_SIZE,
-                    ))
-                    .child(Element::text(format!("pick-label-{i}"), name.clone()))
+                    .child(if pick.is_picture(i) {
+                        icons::themed(format!("pick-row-icon-{i}"), PICTURE_ICON, ICON_SIZE)
+                    } else {
+                        icons::folder(
+                            format!("pick-row-icon-{i}"),
+                            FOLDER_ICON,
+                            self.folder_look(&pick.dir.join(name)),
+                            ICON_SIZE,
+                        )
+                    })
+                    .child(Element::text(format!("pick-label-{i}"), name.to_owned()))
                     .on_pointer_down(move |p| {
                         Msg::Pick(if p.clicks >= 2 {
                             PickMsg::Enter(i)
@@ -254,8 +266,11 @@ impl FileManager {
             .on_key(|key, modifiers| (key == Key::Enter).then_some(Msg::Pick(PickMsg::Key(key, modifiers))));
         let placeholder = if pick.loading {
             Some(tr("Loading..."))
-        } else if pick.folders.is_empty() && pick.error.is_none() {
-            Some(tr("No folders here."))
+        } else if pick.len() == 0 && pick.error.is_none() {
+            Some(match pick.goal {
+                PickGoal::Picture => tr("No folders or pictures here."),
+                PickGoal::Transfer(_) | PickGoal::Extract => tr("No folders here."),
+            })
         } else {
             None
         };

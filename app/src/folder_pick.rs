@@ -1,6 +1,6 @@
 //! "Copy to...", "Move to..." and "Extract to...": a dialog that browses folders and starts a copy or move of the
 //! selection, or the extraction of the selected archives, into the chosen one, like the folder choosers of Nautilus
-//! and cosmic-files.
+//! and cosmic-files. It also chooses the picture of a folder, and lists the pictures too then.
 
 use std::path::{Path, PathBuf};
 
@@ -15,11 +15,21 @@ use crate::{
 
 pub(crate) const LIST_KEY: &str = "pick-list";
 
-/// What the chosen folder is for.
+/// What the choice is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PickGoal {
     Transfer(Op),
     Extract,
+    /// The icon of the folders in `FolderPick::paths`.
+    Picture,
+}
+
+/// What the dialog shows of a folder.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listing {
+    pub folders: Vec<String>,
+    /// Only for `PickGoal::Picture`.
+    pub pictures: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,15 +37,17 @@ pub enum PickMsg {
     Start(Op),
     /// "Extract to...": the selected archives go into a folder of their own inside the chosen one.
     StartExtract,
+    /// Chooses the picture of these folders.
+    StartPicture(Vec<PathBuf>),
     Go(PathBuf),
     Up,
     Listed {
         token: u64,
-        result: Result<Vec<String>, String>,
+        result: Result<Listing, String>,
     },
-    /// A click on a folder of the list: it becomes the destination.
+    /// A click on an item of the list: it becomes the destination, or the picture.
     Choose(usize),
-    /// A double click on a folder of the list: the dialog shows what is inside.
+    /// A double click on an item of the list: the dialog shows what is inside a folder, a picture is taken.
     Enter(usize),
     Confirm,
     Cancel,
@@ -53,6 +65,8 @@ pub enum PickMsg {
 pub enum Blocked {
     IntoItself,
     AlreadyThere,
+    NoPicture,
+    Unreadable,
 }
 
 impl Blocked {
@@ -60,6 +74,8 @@ impl Blocked {
         match self {
             Self::IntoItself => tr("A folder cannot go into itself."),
             Self::AlreadyThere => tr("The items are already in this folder."),
+            Self::NoPicture => tr("Choose a picture."),
+            Self::Unreadable => tr("This picture cannot be read."),
         }
     }
 }
@@ -69,6 +85,9 @@ pub struct FolderPick {
     pub paths: Vec<PathBuf>,
     pub dir: PathBuf,
     pub folders: Vec<String>,
+    /// Listed after the folders.
+    pub pictures: Vec<String>,
+    /// Counts through the folders, then the pictures.
     pub chosen: Option<usize>,
     pub loading: bool,
     pub error: Option<String>,
@@ -86,11 +105,33 @@ impl FolderPick {
     /// The chosen folder of the list, or the folder shown when none is chosen.
     pub fn destination(&self) -> PathBuf {
         self.chosen
-            .and_then(|i| self.folders.get(i))
+            .and_then(|i| self.name(i))
             .map_or_else(|| self.dir.clone(), |name| self.dir.join(name))
     }
 
+    /// How many items the list has.
+    pub fn len(&self) -> usize {
+        self.folders.len() + self.pictures.len()
+    }
+
+    pub fn name(&self, index: usize) -> Option<&str> {
+        self.folders.iter().chain(&self.pictures).nth(index).map(String::as_str)
+    }
+
+    pub fn is_picture(&self, index: usize) -> bool {
+        (self.folders.len()..self.len()).contains(&index)
+    }
+
+    /// The chosen picture.
+    pub fn picture(&self) -> Option<PathBuf> {
+        let name = self.name(self.chosen.filter(|&i| self.is_picture(i))?)?;
+        Some(self.dir.join(name))
+    }
+
     pub fn blocked(&self) -> Option<Blocked> {
+        if self.goal == PickGoal::Picture {
+            return self.picture().is_none().then_some(Blocked::NoPicture);
+        }
         let dest = self.destination();
         if self.paths.iter().any(|p| dest.starts_with(p)) {
             Some(Blocked::IntoItself)
@@ -104,7 +145,7 @@ impl FolderPick {
     }
 
     fn step(&mut self, down: bool) {
-        let last = self.folders.len().checked_sub(1);
+        let last = self.len().checked_sub(1);
         self.chosen = match (self.chosen, last) {
             (_, None) => None,
             (None, Some(_)) if down => Some(0),
@@ -116,18 +157,39 @@ impl FolderPick {
     }
 }
 
-/// The subfolders of `dir` by name in natural order; hidden ones only when `hidden` is set.
-fn list_folders(dir: &Path, hidden: bool) -> Result<Vec<String>, String> {
+fn is_picture_name(name: &str) -> bool {
+    mykrut_core::mime_db::mime_by_name(name).is_some_and(|mime| mime.starts_with("image/"))
+}
+
+/// The subfolders of `dir` and, for `PickGoal::Picture`, its pictures, by name in natural order; hidden ones only when
+/// `hidden` is set.
+fn list(dir: &Path, hidden: bool, goal: PickGoal) -> Result<Listing, String> {
     let read = std::fs::read_dir(dir).map_err(|e| e.to_string())?;
-    let mut names: Vec<(Box<str>, String)> = read
-        .filter_map(Result::ok)
-        .filter(|e| e.path().is_dir())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|name| hidden || !name.starts_with('.'))
+    let (mut folders, mut pictures) = (Vec::new(), Vec::new());
+    for entry in read.filter_map(Result::ok) {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !hidden && name.starts_with('.') {
+            continue;
+        }
+        if entry.path().is_dir() {
+            folders.push(name);
+        } else if goal == PickGoal::Picture && is_picture_name(&name) {
+            pictures.push(name);
+        }
+    }
+    Ok(Listing {
+        folders: sorted(folders),
+        pictures: sorted(pictures),
+    })
+}
+
+fn sorted(names: Vec<String>) -> Vec<String> {
+    let mut names: Vec<(Box<str>, String)> = names
+        .into_iter()
         .map(|name| (crate::natural::fold(&name), name))
         .collect();
     names.sort_by(|(fa, a), (fb, b)| crate::natural::cmp(fa, fb, a, b));
-    Ok(names.into_iter().map(|(_, name)| name).collect())
+    names.into_iter().map(|(_, name)| name).collect()
 }
 
 pub(crate) fn goal_verb(goal: PickGoal) -> &'static str {
@@ -135,6 +197,7 @@ pub(crate) fn goal_verb(goal: PickGoal) -> &'static str {
         PickGoal::Transfer(Op::Copy) => tr("Copy"),
         PickGoal::Transfer(Op::Move) => tr("Move"),
         PickGoal::Extract => tr("Extract"),
+        PickGoal::Picture => tr("Choose"),
     }
 }
 
@@ -157,23 +220,25 @@ impl FileManager {
         pick.token += 1;
         pick.dir.clone_from(&dir);
         pick.folders.clear();
+        pick.pictures.clear();
         pick.chosen = None;
         pick.loading = true;
         pick.error = None;
-        let token = pick.token;
+        let (token, goal) = (pick.token, pick.goal);
         Task::run(move || {
             Msg::Pick(PickMsg::Listed {
                 token,
-                result: list_folders(&dir, hidden),
+                result: list(&dir, hidden, goal),
             })
         })
     }
 
     pub(crate) fn apply_pick(&mut self, msg: PickMsg) -> Task<Msg> {
         match msg {
-            PickMsg::Start(_) | PickMsg::StartExtract => {
+            PickMsg::Start(_) | PickMsg::StartExtract | PickMsg::StartPicture(_) => {
                 let (goal, paths) = match msg {
                     PickMsg::Start(op) => (PickGoal::Transfer(op), self.tab().selected_paths()),
+                    PickMsg::StartPicture(folders) => (PickGoal::Picture, folders),
                     _ => (PickGoal::Extract, self.selected_archives()),
                 };
                 if paths.is_empty() || self.tab().in_trash() {
@@ -185,6 +250,7 @@ impl FileManager {
                     paths,
                     dir: PathBuf::new(),
                     folders: Vec::new(),
+                    pictures: Vec::new(),
                     chosen: None,
                     loading: true,
                     error: None,
@@ -194,7 +260,12 @@ impl FileManager {
                     reveal: 0,
                     token: 0,
                 });
-                let dir = self.pick_start_dir();
+                let dir = match self.folder_pick.as_ref().map(|p| (p.goal, p.paths.as_slice())) {
+                    // the cover of an album is usually inside
+                    Some((PickGoal::Picture, [folder])) => folder.clone(),
+                    Some((PickGoal::Picture, _)) => self.tab().current.clone(),
+                    _ => self.pick_start_dir(),
+                };
                 return self.pick_go(dir);
             }
             PickMsg::Go(dir) => return self.pick_go(dir),
@@ -206,6 +277,12 @@ impl FileManager {
                 if let Some(parent) = parent {
                     return self.pick_go(parent);
                 }
+            }
+            PickMsg::Enter(index) if self.folder_pick.as_ref().is_some_and(|p| p.is_picture(index)) => {
+                if let Some(pick) = &mut self.folder_pick {
+                    pick.chosen = Some(index);
+                }
+                return self.apply_pick(PickMsg::Confirm);
             }
             PickMsg::Enter(index) => {
                 let dir = self
@@ -220,14 +297,17 @@ impl FileManager {
                 if let Some(pick) = self.folder_pick.as_mut().filter(|p| p.token == token) {
                     pick.loading = false;
                     match result {
-                        Ok(folders) => pick.folders = folders,
+                        Ok(listing) => {
+                            pick.folders = listing.folders;
+                            pick.pictures = listing.pictures;
+                        }
                         Err(error) => pick.error = Some(error),
                     }
                     if let Some(made) = pick.choose_next.take() {
                         pick.chosen = pick.folders.iter().position(|f| *f == made);
                         pick.reveal += 1;
                     }
-                    if !pick.folders.is_empty() {
+                    if pick.len() > 0 {
                         // On the list, not the first button, so Enter is not taken by "Up".
                         return Task::focus(LIST_KEY);
                     }
@@ -237,19 +317,29 @@ impl FileManager {
                 if let Some(pick) = &mut self.folder_pick {
                     pick.chosen = (pick.chosen != Some(index)).then_some(index);
                 }
+                self.sample_picked_picture();
             }
             PickMsg::Confirm => {
-                let Some(pick) = self.folder_pick.take_if(|p| p.blocked().is_none()) else {
+                let blocked = self.folder_pick.as_ref().is_none_or(|p| self.pick_blocked(p).is_some());
+                let Some(pick) = self.folder_pick.take_if(|_| !blocked) else {
                     return Task::none();
                 };
                 let dest = pick.destination();
+                if pick.goal == PickGoal::Picture {
+                    self.picture_folders(&pick.paths, Some(&dest));
+                    return Task::none();
+                }
                 self.pick_last_dir = Some(dest.clone());
                 match pick.goal {
                     PickGoal::Transfer(op) => self.begin_transfer_to(ClipboardJob { paths: pick.paths, op }, dest),
                     PickGoal::Extract => return self.extract_task(pick.paths, None, Some(dest)),
+                    PickGoal::Picture => {}
                 }
             }
-            PickMsg::Cancel => self.folder_pick = None,
+            PickMsg::Cancel => {
+                self.folder_pick = None;
+                self.picture_chooser_closed();
+            }
             PickMsg::Key(key, modifiers) => return self.pick_key(key, modifiers),
             PickMsg::NewFolder
             | PickMsg::NewName(_)
@@ -327,6 +417,7 @@ impl FileManager {
             Key::Down | Key::Up if modifiers.alt => PickMsg::Up,
             Key::Down | Key::Up => {
                 pick.step(key == Key::Down);
+                self.sample_picked_picture();
                 return Task::none();
             }
             Key::Backspace => PickMsg::Up,
@@ -344,7 +435,7 @@ fn invalid_name(name: &str) -> Option<&'static str> {
     if name == "." || name == ".." {
         Some(tr("This name is reserved."))
     } else if name.contains('/') {
-        Some("A folder name cannot contain \"/\".")
+        Some(tr("A folder name cannot contain \"/\"."))
     } else {
         None
     }
@@ -370,6 +461,7 @@ mod tests {
             paths: vec!["/a/docs".into(), "/a/notes.txt".into()],
             dir: dir.into(),
             folders: folders.iter().map(|f| (*f).to_owned()).collect(),
+            pictures: Vec::new(),
             chosen,
             loading: false,
             error: None,

@@ -4,6 +4,7 @@ use zelazo::test::Selector;
 
 use crate::{
     folder_color::FolderColor,
+    folder_pick::PickMsg,
     menu::{Action, Group},
     model::Msg,
     screens::{Screen, go, with_selection},
@@ -15,6 +16,8 @@ pub mod id {
     pub const BOOKMARK_DRAG: &str = "bookmark-drag";
     pub const FOLDER_COLORS: &str = "folder-colors";
     pub const FOLDER_COLOR_MENU: &str = "folder-color-menu";
+    pub const FOLDER_PICTURES: &str = "folder-pictures";
+    pub const FOLDER_PICTURE_PICK: &str = "folder-picture-pick";
     pub const DROP_CRUMB: &str = "drop-crumb";
 }
 
@@ -29,6 +32,25 @@ fn colored_home(h: &mut zelazo::test::Harness<crate::model::FileManager>, home: 
         crate::screens::select(h, &[name]);
         h.send(Msg::PaintFolders(Some(color)));
     }
+}
+
+/// Goes to the folder of `picture` in the open picture chooser and chooses it there, with its sample drawn.
+fn choose_picture(h: &mut zelazo::test::Harness<crate::model::FileManager>, picture: &std::path::Path) {
+    let (Some(folder), Some(name)) = (picture.parent(), picture.file_name()) else {
+        return;
+    };
+    h.send(Msg::Pick(PickMsg::Go(folder.to_path_buf())));
+    h.wait_until(crate::screens::WAIT, |app| {
+        app.folder_pick.as_ref().is_some_and(|p| !p.loading)
+    });
+    let row = h.app().folder_pick.as_ref().and_then(|pick| {
+        let picture = pick.pictures.iter().position(|p| name == p.as_str())?;
+        Some(pick.folders.len() + picture)
+    });
+    if let Some(row) = row {
+        h.send(Msg::Pick(PickMsg::Choose(row)));
+    }
+    h.wait_until(crate::screens::WAIT, |app| app.folder_pictures.is_idle());
 }
 
 pub const SIDEBAR_SCREENS: &[Screen] = &[
@@ -75,19 +97,46 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
     },
     Screen {
         id: id::FOLDER_COLOR_MENU,
-        about: "the menu of the green Pictures folder with its Folder color submenu: a sample of each color, the current one named",
+        about: "the menu of the green Pictures folder with its Folder icon submenu: a sample of each color, the current one named, then a picture",
         build: |h, home| {
             colored_home(h, home);
             let row = h.app().tab().entries().position(|e| e.name() == "Pictures");
             h.send(Msg::OpenMenu(320.0, 20.0, row));
-            let Some(group) = h.app().menu.as_ref().and_then(|menu| {
-                menu.actions
-                    .iter()
-                    .position(|a| *a == Action::Group(Group::FolderColor))
-            }) else {
+            let Some(group) = h
+                .app()
+                .menu
+                .as_ref()
+                .and_then(|menu| menu.actions.iter().position(|a| *a == Action::Group(Group::FolderIcon)))
+            else {
                 return;
             };
             h.send(Msg::Menu(zelazo::widgets::MenuInput::Open(vec![group])));
+        },
+    },
+    Screen {
+        id: id::FOLDER_PICTURES,
+        about: "the grid of the home folder with a wide and a square picture as the icons of Music and Pictures, in the sidebar too",
+        build: |h, home| {
+            for (name, picture) in [
+                ("Music", "Pictures/gen_1920x1080.png"),
+                ("Pictures", "Pictures/set/img_001.png"),
+            ] {
+                go(h, home);
+                crate::screens::select(h, &[name]);
+                h.send(Msg::Pick(PickMsg::StartPicture(vec![home.join(name)])));
+                choose_picture(h, &home.join(picture));
+                h.send(Msg::Pick(PickMsg::Confirm));
+            }
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+        },
+    },
+    Screen {
+        id: id::FOLDER_PICTURE_PICK,
+        about: "the chooser of a picture as the icon of Music: folders, then pictures, with a sample of the chosen one",
+        build: |h, home| {
+            with_selection(h, home, &["Music"]);
+            h.send(Msg::Pick(PickMsg::StartPicture(vec![home.join("Music")])));
+            choose_picture(h, &home.join("Pictures/gen_1920x1080.png"));
         },
     },
     Screen {

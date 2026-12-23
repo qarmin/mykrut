@@ -51,6 +51,8 @@ pub enum Action {
     Star,
     /// Gives the folders this color, or their default look back.
     Paint(Option<FolderColor>),
+    /// Chooses a picture as the icon of the folders.
+    FolderPicture,
     NewTab,
     NewWindow,
     BulkRename,
@@ -115,8 +117,8 @@ pub enum Group {
     SortBy,
     /// One entry per template of the templates folder (Nautilus "New Document").
     NewDocument,
-    /// The colors a folder can get (Nemo on Linux Mint).
-    FolderColor,
+    /// The colors a folder can get (Nemo on Linux Mint), then a picture (Nemo and Nautilus, in Properties).
+    FolderIcon,
     Scripts,
     /// A subfolder of the scripts folder: the folder at this index of `MenuState::scripts.folders`.
     ScriptFolder(u8),
@@ -130,10 +132,11 @@ impl Group {
                 .chain([Action::OtherApplication])
                 .collect(),
             Self::SortBy => SortKey::MENU.map(Action::SortBy).to_vec(),
-            Self::FolderColor => [None]
+            Self::FolderIcon => [None]
                 .into_iter()
                 .chain(FolderColor::ALL.map(Some))
                 .map(Action::Paint)
+                .chain([Action::FolderPicture])
                 .collect(),
             Self::NewDocument => (0..menu.templates.len())
                 .map(|i| Action::NewFromTemplate(i as u8))
@@ -162,7 +165,7 @@ impl Group {
             Self::OpenWith => tr("Open with").to_owned(),
             Self::SortBy => tr("Sort by").to_owned(),
             Self::NewDocument => tr("New document").to_owned(),
-            Self::FolderColor => tr("Folder color").to_owned(),
+            Self::FolderIcon => tr("Folder icon").to_owned(),
             Self::Scripts => tr("Scripts").to_owned(),
             Self::ScriptFolder(index) => menu
                 .scripts
@@ -228,7 +231,7 @@ impl Action {
             Self::AddBookmark => MenuItem::new(tr("Add to bookmarks")).disabled(!single),
             Self::Star => MenuItem::new(if starred { tr("Unstar") } else { tr("Star") }),
             Self::Paint(paint) => {
-                let label = tr(paint.map_or("Default color", FolderColor::label));
+                let label = tr(paint.map_or("Default icon", FolderColor::label));
                 let item = MenuItem::new(if color == Some(paint) {
                     trf("{color} (current)", &[("color", label)])
                 } else {
@@ -236,6 +239,7 @@ impl Action {
                 });
                 item.icon(crate::menu_icons::folder_sample(paint))
             }
+            Self::FolderPicture => MenuItem::new(tr("Picture...")).divided(),
             Self::NewTab => MenuItem::new(if folders > 1 {
                 tr("Open in new tabs")
             } else {
@@ -310,7 +314,7 @@ impl Action {
                 let item = MenuItem::new(group.label(menu)).submenu(children);
                 match group {
                     Group::SortBy | Group::Scripts => item.divided(),
-                    Group::NewDocument | Group::OpenWith | Group::FolderColor | Group::ScriptFolder(_) => item,
+                    Group::NewDocument | Group::OpenWith | Group::FolderIcon | Group::ScriptFolder(_) => item,
                 }
             }
             Self::ToggleColumn(column) => crate::columns::menu_item(column, columns),
@@ -361,7 +365,7 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             PasteInto,
             AddBookmark,
             Star,
-            Action::Group(Group::FolderColor),
+            Action::Group(Group::FolderIcon),
             NewFolderWith,
             OpenInTerminal,
             Properties,

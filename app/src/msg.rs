@@ -399,6 +399,10 @@ pub enum Msg {
     Star(bool),
     /// Gives the selected folders a color, or their default look back.
     PaintFolders(Option<crate::folder_color::FolderColor>),
+    /// The pixels of a picture chosen as a folder's icon, `None` when it cannot be read.
+    FolderPictureRead(PathBuf, Option<crate::thumbs::Ready>),
+    /// The picture chooser for the folder whose properties are shown.
+    PropsPicture,
     /// The star cell of a list row: stars (`true`) or unstars that one item, whatever is selected.
     StarPath(std::path::PathBuf, bool),
     SetTyping(crate::behavior::Typing),

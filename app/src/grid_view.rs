@@ -259,7 +259,7 @@ impl FileManager {
         let thumb = if cells.compact {
             None
         } else {
-            self.thumbs.ready(&entry.path)
+            self.thumbs.ready(&entry.path).or(marks.look.picture)
         };
         let art: Element<Msg> = match thumb {
             Some(ready) => thumb_art::fitted(&format!("{pre}cell-{index}"), ready, size, marks.starred),

@@ -39,6 +39,7 @@ mod folder_color;
 mod folder_merge;
 mod folder_pick;
 mod folder_pick_view;
+mod folder_picture;
 mod folder_with;
 mod format_util;
 mod fs_atomic;
@@ -159,6 +160,8 @@ mod tests_empty;
 mod tests_expand;
 #[cfg(test)]
 mod tests_folder_color;
+#[cfg(test)]
+mod tests_folder_picture;
 #[cfg(test)]
 mod tests_folder_with;
 #[cfg(test)]

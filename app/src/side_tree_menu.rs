@@ -27,7 +27,7 @@ const FOLDER_ACTIONS: [Action; 10] = [
     Action::OpenInTerminal,
     Action::AddBookmark,
     Action::Star,
-    Action::Group(Group::FolderColor),
+    Action::Group(Group::FolderIcon),
     Action::CopyPath,
     Action::Properties,
 ];
@@ -176,6 +176,9 @@ impl FileManager {
                 return self.star_paths(&[path], star);
             }
             Action::Paint(color) => return self.paint_folders(&[path], color),
+            Action::FolderPicture => {
+                return self.apply(Msg::Pick(crate::folder_pick::PickMsg::StartPicture(vec![path])));
+            }
             Action::CopyPath => return Task::copy_to_clipboard(path.display().to_string()),
             Action::Properties => self.show_properties_of(&path),
             _ => {}

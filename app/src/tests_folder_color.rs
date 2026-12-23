@@ -22,9 +22,7 @@ fn row_of(h: &H, name: &str) -> usize {
 
 fn group_at(h: &H) -> Option<usize> {
     let menu = h.app().menu.as_ref().unwrap();
-    menu.actions
-        .iter()
-        .position(|a| *a == Action::Group(Group::FolderColor))
+    menu.actions.iter().position(|a| *a == Action::Group(Group::FolderIcon))
 }
 
 /// Picks `color` in the submenu of the open menu; the submenu starts with the default look.

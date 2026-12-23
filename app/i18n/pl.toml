@@ -90,8 +90,16 @@
 "Add to bookmarks" = "Dodaj do zakładek"
 "Star" = "Oznacz gwiazdką"
 "Unstar" = "Usuń gwiazdkę"
-"Folder color" = "Kolor katalogu"
-"Default color" = "Domyślny"
+"Folder icon" = "Ikona katalogu"
+"Default icon" = "Domyślna"
+"Icon of {name}" = "Ikona katalogu {name}"
+"Picture..." = "Obraz..."
+"Choose a picture as the icon" = "Wybierz obraz jako ikonę"
+"Choose" = "Wybierz"
+"Choose a picture." = "Wybierz obraz."
+"This picture cannot be read." = "Tego obrazu nie można odczytać."
+"The name of {file} is not valid UTF-8, it cannot be the icon of a folder" = "Nazwa {file} nie jest poprawnym tekstem UTF-8, plik nie może być ikoną katalogu"
+"Could not save the folder icons: {error}" = "Nie można zapisać ikon katalogów: {error}"
 "{color} (current)" = "{color} (obecny)"
 "Red" = "Czerwony"
 "Orange" = "Pomarańczowy"
@@ -318,6 +326,8 @@
 "Create" = "Utwórz"
 "Loading..." = "Wczytywanie..."
 "No folders here." = "Brak katalogów."
+"No folders or pictures here." = "Brak katalogów i obrazów."
+"A folder name cannot contain \"/\"." = "Nazwa katalogu nie może zawierać znaku \"/\"."
 "Find" = "Znajdź"
 "Replace with" = "Zamień na"
 "Nothing removes the found text" = "Puste pole usuwa znaleziony tekst"
@@ -588,6 +598,7 @@
 "Removed {n} file from the recent files" = ["Usunięto {n} plik z ostatnich plików", "Usunięto {n} pliki z ostatnich plików", "Usunięto {n} plików z ostatnich plików"]
 "Copy {n} item to" = ["Kopiuj {n} element do", "Kopiuj {n} elementy do", "Kopiuj {n} elementów do"]
 "Move {n} item to" = ["Przenieś {n} element do", "Przenieś {n} elementy do", "Przenieś {n} elementów do"]
+"Icon of {n} folder" = ["Ikona {n} katalogu", "Ikona {n} katalogów", "Ikona {n} katalogów"]
 "Extract {n} archive to" = ["Rozpakuj {n} archiwum do", "Rozpakuj {n} archiwa do", "Rozpakuj {n} archiwów do"]
 "Restored {n} item" = ["Przywrócono {n} element", "Przywrócono {n} elementy", "Przywrócono {n} elementów"]
 "searching... {n} found" = ["wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}", "wyszukiwanie... znaleziono {n}"]

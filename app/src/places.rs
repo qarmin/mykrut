@@ -102,15 +102,18 @@ pub const SIDEBAR_KEY: &str = "places";
 /// One click must not flood the desktop with windows.
 const MAX_NEW_WINDOWS: usize = 8;
 
-/// The icon of a sidebar entry; only folders have a color.
+/// The icon of a sidebar entry; only folders have a look of their own.
 struct PlaceIcon<'a> {
     name: &'a str,
-    color: Option<crate::folder_color::FolderColor>,
+    look: icons::Look<'a>,
 }
 
 impl<'a> From<&'a str> for PlaceIcon<'a> {
     fn from(name: &'a str) -> Self {
-        Self { name, color: None }
+        Self {
+            name,
+            look: icons::Look::default(),
+        }
     }
 }
 
@@ -133,7 +136,7 @@ impl FileManager {
             _ => None,
         };
         let b = b
-            .with_icon(icons::folder(format!("{key}-icon"), icon.name, icon.color, 18))
+            .with_icon(icons::folder(format!("{key}-icon"), icon.name, icon.look, 18))
             .on_press(press);
         let b = match middle {
             Some(msg) => b.on_middle_press(move |_| msg.clone()),
@@ -215,7 +218,7 @@ impl FileManager {
                     } else {
                         p.icon
                     },
-                    color: self.folder_colors.get(&p.path),
+                    look: self.folder_look(&p.path),
                 },
                 &p.path == current && collection.is_none(),
                 Msg::Go(p.path.clone()),
@@ -278,7 +281,7 @@ impl FileManager {
                     &b.name,
                     PlaceIcon {
                         name: "folder",
-                        color: self.folder_colors.get(&path),
+                        look: self.folder_look(&path),
                     },
                     &path == current,
                     Msg::Go(path.clone()),

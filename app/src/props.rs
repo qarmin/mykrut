@@ -301,6 +301,11 @@ impl FileManager {
                 self.tab_mut().select_row(row, zelazo::app::Modifiers::NONE);
                 return self.apply(Msg::StartRename);
             }
+            Msg::PropsPicture => {
+                if let Some(entry) = self.properties.take().and_then(|p| p.entry.clone()) {
+                    return self.apply(Msg::Pick(crate::folder_pick::PickMsg::StartPicture(vec![entry.path])));
+                }
+            }
             Msg::PropsMode(bit, on) => {
                 if let Some(edit) = self.properties.as_mut().and_then(|p| p.chmod.as_mut()) {
                     edit.set(*bit, *on);

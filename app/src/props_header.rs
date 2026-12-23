@@ -4,7 +4,7 @@
 use mykrut_core::{FileEntry, disk_space::DiskSpace};
 use zelazo::{
     app::{Element, Space, ViewCx},
-    ir::{Align, Dimension, FlexDirection, LayoutStyle, Size},
+    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Size},
     widgets::{column, label, muted, row, with_tooltip},
 };
 
@@ -14,6 +14,7 @@ use crate::{
     model::{FileManager, Msg},
 };
 
+pub const PICTURE_BUTTON: &str = "props-header-choose";
 pub const HEADER_KEY: &str = "props-header";
 /// The free space line, whose value golden trees mask (it is the disk of whoever runs the tests).
 pub const FREE_LINE: &str = "prop-free";
@@ -31,7 +32,32 @@ fn summary(entry: &FileEntry) -> String {
     }
 }
 
+/// Padding, so that the picture in a button is not larger than without it.
+const PICTURE_BUTTON_PAD: u32 = 4;
+
 impl FileManager {
+    /// The picture of the item; for a folder a button that chooses another one (Nemo, Nautilus).
+    fn header_picture(&self, cx: &ViewCx, entry: &FileEntry) -> Element<Msg> {
+        if !entry.is_dir() || crate::trash_view::contains(&entry.path) {
+            return self.entry_picture(HEADER_KEY, entry, ICON, PICTURE);
+        }
+        let tip = tr("Choose a picture as the icon");
+        let picture = self.entry_picture(HEADER_KEY, entry, ICON, PICTURE - 2 * PICTURE_BUTTON_PAD);
+        let button = zelazo::widgets::button(cx, PICTURE_BUTTON, tip)
+            .ghost()
+            .icon_only(picture)
+            .map_node(|mut node| {
+                node.layout.padding = Edges::all(PICTURE_BUTTON_PAD as f32);
+                node.layout.size = Size {
+                    width: Dimension::Px(PICTURE as f32),
+                    height: Dimension::Px(PICTURE as f32),
+                };
+                node
+            })
+            .on_press(Msg::PropsPicture);
+        with_tooltip(cx, PICTURE_BUTTON, button, tip)
+    }
+
     pub(crate) fn props_header(&self, cx: &ViewCx, entry: &FileEntry) -> Element<Msg> {
         let frame = Element::container(format!("{HEADER_KEY}-picture"))
             .layout(LayoutStyle {
@@ -44,7 +70,7 @@ impl FileManager {
                 shrink: 0.0,
                 ..LayoutStyle::default()
             })
-            .child(self.entry_picture(HEADER_KEY, entry, ICON, PICTURE));
+            .child(self.header_picture(cx, entry));
         let name_key = format!("{HEADER_KEY}-name");
         let name = entry.name().to_owned();
         // a name without spaces has nowhere to break, so it is cut to one line and whole in the tooltip

@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use zelazo::app::{Element, Task};
 
 use crate::{
-    icons::{self, Marks},
+    icons::{self, Look, Marks},
     model::{FileManager, Msg},
     side_menu::SideEntry,
     undo::UndoOp,
@@ -209,22 +209,32 @@ fn save(colors: &FolderColors) -> std::io::Result<()> {
 
 impl FileManager {
     /// What the icon of the item at `path` shows besides its type.
-    pub(crate) fn marks(&self, path: &Path) -> Marks {
+    pub(crate) fn marks(&self, path: &Path) -> Marks<'_> {
         Marks {
             starred: self.starred.contains(path),
-            color: self.folder_colors.get(path),
+            look: self.folder_look(path),
+        }
+    }
+
+    pub(crate) fn folder_look(&self, folder: &Path) -> Look<'_> {
+        Look {
+            color: self.folder_colors.get(folder),
+            picture: self.folder_pictures.get(folder),
         }
     }
 
     /// The icon of a folder outside a listing (tree, tabs, path suggestions): a place's own one, else a plain folder,
-    /// in the color of the folder.
+    /// or the look given to the folder.
     pub(crate) fn folder_icon(&self, key: impl Into<String>, folder: &Path, size: u32) -> Element<Msg> {
-        icons::folder(key, self.place_icon(folder), self.folder_colors.get(folder), size)
+        icons::folder(key, self.place_icon(folder), self.folder_look(folder), size)
     }
 
-    /// The color all the folders a menu acts on share, `None` when they differ.
+    /// The color all the folders a menu acts on share, `None` when they differ or one has a picture instead.
     pub(crate) fn menu_color(&self) -> Option<Option<FolderColor>> {
         let folders = self.menu_folders();
+        if folders.iter().any(|f| self.folder_pictures.chosen_for(f).is_some()) {
+            return None;
+        }
         let mut colors = folders.iter().map(|folder| self.folder_colors.get(folder));
         let first = colors.next()?;
         colors.all(|color| color == first).then_some(first)
@@ -246,6 +256,7 @@ impl FileManager {
 
     pub(crate) fn paint_folders(&mut self, folders: &[PathBuf], color: Option<FolderColor>) -> Task<Msg> {
         self.menu = None;
+        self.picture_folders(folders, None);
         if self.folder_colors.set(folders, color)
             && let Err(e) = save(&self.folder_colors)
         {

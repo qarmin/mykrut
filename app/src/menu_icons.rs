@@ -91,7 +91,7 @@ impl Action {
             Self::OpenTerminal | Self::OpenInTerminal => "terminal",
             Self::OpenAsRoot => "shield",
             Self::MountImage => "disk-removable",
-            Self::SetWallpaper => "image",
+            Self::SetWallpaper | Self::FolderPicture => "image",
             Self::SelectAll => "select-all",
             Self::SelectMatching => "search",
             Self::RemoveBookmark | Self::ForgetRecent | Self::ClearRecent => "close",
@@ -124,7 +124,7 @@ impl Group {
             Self::SortBy => "sort",
             Self::NewDocument => "file-new",
             Self::Scripts => "executable",
-            Self::FolderColor | Self::ScriptFolder(_) => FOLDER,
+            Self::FolderIcon | Self::ScriptFolder(_) => FOLDER,
         }
     }
 }

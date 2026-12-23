@@ -67,7 +67,13 @@ impl FileManager {
         let depth = self.undo_stack.len();
         let theme = self.apply_msg(msg);
         let offer = self.offer_undo(depth);
-        Task::batch([theme, self.text_theme_task(), self.details_thumbnail(), offer])
+        Task::batch([
+            theme,
+            self.text_theme_task(),
+            self.details_thumbnail(),
+            self.read_folder_pictures(),
+            offer,
+        ])
     }
 
     fn apply_msg(&mut self, msg: Msg) -> Task<Msg> {
@@ -404,6 +410,7 @@ impl FileManager {
             Msg::Recent(msg) => return self.apply_recent(msg),
             Msg::Star(star) => return self.apply_star(star),
             Msg::PaintFolders(color) => return self.paint_folders(&self.selected_folders(), color),
+            Msg::FolderPictureRead(picture, ready) => self.folder_picture_read(picture, ready),
             Msg::StarPath(path, star) => return self.star_paths(&[path], star),
             Msg::DetailsMedia { path, rows } => self.details_media.probed(&path, rows),
             Msg::Keys(msg) => return self.apply_keys(msg),
@@ -413,6 +420,7 @@ impl FileManager {
             | Msg::CloseProperties
             | Msg::PropsOpenLocation
             | Msg::PropsRename
+            | Msg::PropsPicture
             | Msg::PropsMode(..)
             | Msg::PropsApplyMode
             | Msg::PropsCount(..)

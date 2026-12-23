@@ -22,7 +22,7 @@ impl FileManager {
         if at.is_some_and(|i| i + 1 < entries.len()) {
             actions.push(Action::MoveBookmarkDown);
         }
-        actions.extend([Action::Group(Group::FolderColor), Action::RemoveBookmark]);
+        actions.extend([Action::Group(Group::FolderIcon), Action::RemoveBookmark]);
         actions
     }
 
