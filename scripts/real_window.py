@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TOLERANCE = 1.0
 # longer than the period of every timer of the application
 IDLE_SECONDS = 5.0
+SETTLE_TIMEOUT = 30.0
 # generous: a debug build on a loaded machine
 START_TIMEOUT = 120.0
 X_CASES = [
@@ -124,11 +125,29 @@ def walk(name: str, control: Control, window_height, capture, shots: Path) -> in
     return failed + idle_frames(name, control)
 
 
+def settle(control: Control) -> None:
+    """Waits until the work of the last step is over: on a loaded machine it goes on for a while."""
+    end = time.monotonic() + SETTLE_TIMEOUT
+    frames = -1
+    while time.monotonic() < end and frames != (frames := control.call("window")["presented_frames"]):
+        time.sleep(1.0)
+
+
+def texts(control: Control) -> dict[str, str]:
+    return {node["key"]: node["text"] for node in control.call("tree")["nodes"] if node.get("text")}
+
+
 def idle_frames(name: str, control: Control) -> int:
+    settle(control)
     before = control.call("window")["presented_frames"]
+    seen, last = texts(control), max((entry["seq"] for entry in control.call("log")), default=0)
     time.sleep(IDLE_SECONDS)
     drawn = control.call("window")["presented_frames"] - before
     print(f"{'FAIL' if drawn else 'ok  '} {name} idle: {drawn} frames in {IDLE_SECONDS:g} s", flush=True)
+    if drawn:
+        changed = {key: text for key, text in texts(control).items() if seen.get(key) != text}
+        print("       messages:", [entry["message"][:80] for entry in control.call("log", after=last)])
+        print("       texts that changed (free space does while something fills the disk):", changed, flush=True)
     return int(drawn > 0)
 
 
