@@ -80,9 +80,7 @@ impl FileManager {
             .map(|path| {
                 let id = self.next_tab_id;
                 self.next_tab_id += 1;
-                let mut tab = Tab::new(id, path.clone());
-                tab.mode = self.folder_views.get(path).copied().unwrap_or(self.default_view);
-                tab
+                Tab::new(id, path.clone())
             })
             .collect();
         self.active = saved.active.min(self.tabs.len().saturating_sub(1));

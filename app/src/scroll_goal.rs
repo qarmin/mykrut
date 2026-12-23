@@ -127,14 +127,14 @@ impl Tab {
         lines_of: impl Fn(ItemSizes) -> Lines,
     ) -> Option<f64> {
         let view = cx.viewport(key).map_or(400.0, |s| s.height - 2.0);
-        let scroll = cx.scroll(key).y;
+        let scroll = self.scroll_from(cx, key);
         match &self.scroll_goal {
             ScrollGoal::Offset(y) => Some(*y),
             ScrollGoal::Zoomed(zoomed) => Some(zoomed.offset(self, lines_of, now, scroll, view)),
-            ScrollGoal::Cursor => {
-                let item = self.cursor.filter(|_| self.reveal > 0)?;
-                Some(Self::reveal_span(now.top(item), f64::from(now.height), scroll, view))
-            }
+            ScrollGoal::Cursor => match self.cursor.filter(|_| self.reveal > 0) {
+                Some(item) => Some(Self::reveal_span(now.top(item), f64::from(now.height), scroll, view)),
+                None => self.scroll_memory.waiting(),
+            },
         }
     }
 }

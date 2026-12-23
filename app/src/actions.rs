@@ -58,6 +58,33 @@ impl FileManager {
         !tab.in_trash() && tab.search.is_none()
     }
 
+    /// Files of another program let go over a pane, on the folder at the given row or beside the items.
+    fn drop_files(&mut self, (tab, row): (usize, Option<usize>), paths: Vec<std::path::PathBuf>) {
+        self.drop_target = None;
+        let Some(tab) = self.tabs.get(tab) else {
+            return;
+        };
+        let folder = match row {
+            Some(row) => tab.entry(row).filter(|e| e.is_dir()).map(|e| e.path.clone()),
+            None => tab.search.is_none().then(|| tab.current.clone()),
+        };
+        let Some(dest) = folder else {
+            self.status_note = Some(crate::i18n::tr("Drop the files on a folder, this list is not one").to_owned());
+            return;
+        };
+        if crate::trash_view::contains(&dest) {
+            self.status_note = Some(crate::i18n::tr("Items in the trash can only be restored or deleted").to_owned());
+            return;
+        }
+        // Our own drag out of the window dropped back on it arrives as a file drop too: into the folder
+        // the files are already in, it does nothing (as in Nautilus) instead of making copies.
+        let here = paths.iter().all(|p| p.parent() == Some(dest.as_path()));
+        let into_itself = paths.contains(&dest);
+        if !paths.is_empty() && !here && !into_itself && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) {
+            self.begin_transfer_to(ClipboardJob { paths, op: Op::Copy }, dest);
+        }
+    }
+
     fn begin_transfer(&mut self, job: ClipboardJob) {
         let dest = self.tab().current.clone();
         self.begin_transfer_to(job, dest);
@@ -114,14 +141,8 @@ impl FileManager {
                     self.begin_transfer_to(ClipboardJob { paths, op }, dest);
                 }
             }
-            Msg::DropFiles(paths) => {
-                // Our own drag out of the window dropped back on it arrives as a file drop too: into the folder
-                // the files are already in, it does nothing (as in Nautilus) instead of making copies.
-                let here = paths.iter().all(|p| p.parent() == Some(self.tab().current.as_path()));
-                if !paths.is_empty() && !here && !paths.iter().any(|p| crate::mock::outside_sandbox(p)) {
-                    self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
-                }
-            }
+            Msg::FilesOver { tab, row, over } => self.drop_target = row.filter(|_| over).map(|row| (tab, row)),
+            Msg::DropFiles { tab, row, paths } => self.drop_files((tab, row), paths),
             Msg::PasteInto(dest) => return self.paste_into(dest),
             Msg::PasteLinks => return self.paste_links(),
             Msg::PasteLinksTo(dest, files) => return self.paste_links_to(dest, files),

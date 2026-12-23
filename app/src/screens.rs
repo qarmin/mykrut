@@ -291,6 +291,7 @@ const BASE: &[Screen] = &[
             h.send(Msg::Preview(Preview::Error(crate::errors::ListingFailure {
                 text: "You do not have permission to open this folder".to_owned(),
                 denied: true,
+                ..Default::default()
             })));
         },
     },

@@ -130,6 +130,8 @@ impl FileManager {
         }
         let tab = self.tab_mut();
         if tab.search.is_none() {
+            tab.remember_scroll();
+            tab.open_at(0.0);
             let stash = std::mem::take(&mut tab.all);
             tab.search = Some(Search::new(stash));
             tab.order.clear();
@@ -147,6 +149,8 @@ impl FileManager {
         let starred = self.starred.paths();
         let shown = self.shown();
         let tab = self.tab_mut();
+        tab.remember_scroll();
+        tab.open_at(0.0);
         let mut search = Search::new(std::mem::take(&mut tab.all));
         search.collection = Some(CollectionView {
             kind,
@@ -192,6 +196,7 @@ impl FileManager {
             tab.all = search.stash;
             tab.selected.clear();
             tab.rebuild(&shown);
+            tab.open_where_left();
         }
     }
 

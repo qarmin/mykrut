@@ -15,6 +15,7 @@ use crate::{
     listing::{self, Sort},
     model::Msg,
     scroll_goal::ScrollGoal,
+    scroll_memory::ScrollMemory,
     search::{Collection, Search},
     selection::Selection,
 };
@@ -33,7 +34,7 @@ pub enum ViewMode {
 }
 
 impl ViewMode {
-    const ALL: [Self; 3] = [Self::List, Self::Grid, Self::Compact];
+    pub const ALL: [Self; 3] = [Self::List, Self::Grid, Self::Compact];
 
     /// The `view_mode` of the settings file: 0 list, 1 grid, 2 compact; anything else is a list.
     pub fn from_index(index: u8) -> Self {
@@ -55,6 +56,14 @@ impl ViewMode {
     /// Cells in lines (grid and compact), not one row per item.
     pub fn is_cells(self) -> bool {
         self != Self::List
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::List => tr("List"),
+            Self::Grid => tr("Icons"),
+            Self::Compact => tr("Compact"),
+        }
     }
 
     /// The toolbar icon of this mode.
@@ -86,6 +95,15 @@ pub struct TypeAhead {
     pub found: bool,
 }
 
+/// How a tab came to its folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    /// It starts at its top.
+    Anew,
+    /// With Back or Forward: it is shown where it was left.
+    Return,
+}
+
 /// One browsing context: a folder, its history, listing and selection.
 pub struct Tab {
     pub id: u64,
@@ -101,6 +119,7 @@ pub struct Tab {
     pub reveal: u64,
     /// Where the list goes whenever `reveal` is raised.
     pub scroll_goal: ScrollGoal,
+    pub scroll_memory: ScrollMemory,
     /// How this folder is ordered: its own choice, else the default.
     pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
@@ -109,6 +128,8 @@ pub struct Tab {
     pub left_at: std::collections::HashMap<PathBuf, PathBuf>,
     /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
     pub visible: std::ops::Range<usize>,
+    /// The folder was just opened: the view and the order it is shown in are still to be looked up.
+    pub opening: Option<Opening>,
     pub loading: bool,
     /// Only the head of a big folder is in `all` so far.
     pub partial: bool,
@@ -122,6 +143,8 @@ pub struct Tab {
     /// Folders offered under the location field while it is edited.
     pub suggest: crate::path_suggest::Suggestions,
     pub listing_token: u64,
+    /// When the folder was last changed before it was listed.
+    pub changed: Option<std::time::SystemTime>,
     pub free_space: Option<DiskSpace>,
     pub type_ahead: Option<TypeAhead>,
     pub mode: ViewMode,
@@ -175,10 +198,12 @@ impl Tab {
             cursor: None,
             reveal: 0,
             scroll_goal: ScrollGoal::default(),
+            scroll_memory: ScrollMemory::default(),
             sort: Sort::default(),
             locate: Vec::new(),
             left_at: std::collections::HashMap::new(),
             visible: 0..0,
+            opening: Some(Opening::Anew),
             loading: false,
             partial: false,
             folded: Vec::new(),
@@ -187,6 +212,7 @@ impl Tab {
             editing_path: false,
             suggest: crate::path_suggest::Suggestions::default(),
             listing_token: 0,
+            changed: None,
             free_space: None,
             type_ahead: None,
             mode: ViewMode::List,
@@ -196,9 +222,7 @@ impl Tab {
 
     /// A new tab on the same folder, without its listing.
     pub fn duplicate(&self, id: u64) -> Self {
-        let mut tab = Self::new(id, self.current.clone());
-        tab.mode = self.mode;
-        tab
+        Self::new(id, self.current.clone())
     }
 
     /// The list of files from several folders shown instead of the folder.
@@ -231,37 +255,45 @@ impl Tab {
         self.partial = false;
         self.selected.forget_counts();
         let (token, tab, path) = (self.listing_token, self.id, self.current.clone());
-        Task::stream(move |sender| Msg::Listed {
-            tab,
-            token,
-            result: crate::mock_chaos::gate("listing")
-                .map_err(ListingFailure::from)
-                .and_then(|()| {
-                    let hidden = crate::hidden_list::HiddenNames::read(&path);
-                    LocalFs::list_streaming(&path, HEAD, |mut chunk| {
-                        hidden.mark(&mut chunk);
-                        mykrut_core::trash_io::apply_deletion_times(&mut chunk);
-                        sender.send(Msg::ListedChunk {
-                            tab,
-                            token,
-                            entries: Arc::new(chunk),
-                        });
+        self.changed = None;
+        Task::stream(move |sender| {
+            sender.send(Msg::ListingBegun {
+                tab,
+                token,
+                changed: crate::watcher::changed_at(&path),
+            });
+            Msg::Listed {
+                tab,
+                token,
+                result: crate::mock_chaos::gate("listing")
+                    .map_err(ListingFailure::from)
+                    .and_then(|()| {
+                        let hidden = crate::hidden_list::HiddenNames::read(&path);
+                        LocalFs::list_streaming(&path, HEAD, |mut chunk| {
+                            hidden.mark(&mut chunk);
+                            mykrut_core::trash_io::apply_deletion_times(&mut chunk);
+                            sender.send(Msg::ListedChunk {
+                                tab,
+                                token,
+                                entries: Arc::new(chunk),
+                            });
+                        })
+                        .map(|mut listed| {
+                            hidden.mark(&mut listed.entries);
+                            listed
+                        })
+                        .map_err(|e| {
+                            tracing::warn!(error = %e, "listing failed");
+                            crate::errors::listing(&e)
+                        })
                     })
                     .map(|mut listed| {
-                        hidden.mark(&mut listed.entries);
-                        listed
-                    })
-                    .map_err(|e| {
-                        tracing::warn!(error = %e, "listing failed");
-                        crate::errors::listing(&e)
-                    })
-                })
-                .map(|mut listed| {
-                    mykrut_core::trash_io::apply_deletion_times(&mut listed.entries);
-                    listed.entries.extend(crate::trash_view::volume_entries(&path));
-                    Arc::new(listed)
-                }),
-            free_space: mykrut_core::disk_space::query(&path),
+                        mykrut_core::trash_io::apply_deletion_times(&mut listed.entries);
+                        listed.entries.extend(crate::trash_view::volume_entries(&path));
+                        Arc::new(listed)
+                    }),
+                free_space: mykrut_core::disk_space::query(&path),
+            }
         })
     }
 
@@ -292,6 +324,7 @@ impl Tab {
             return Task::none();
         }
         self.remember_item();
+        self.remember_scroll();
         // going up to an ancestor selects the folder it was entered through, like Nautilus and Nemo
         self.locate = self
             .current
@@ -324,6 +357,7 @@ impl Tab {
         self.error = None;
         // else Ctrl+A and Delete while the folder loads would take the files of the one just left
         self.clear_listing();
+        self.opening = Some(Opening::Anew);
         self.load()
     }
 

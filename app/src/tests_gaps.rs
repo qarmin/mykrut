@@ -263,20 +263,21 @@ fn a_folder_reopens_in_the_view_last_chosen_in_it() {
     open(&mut h, dir.join("docs"));
     assert_eq!(
         h.app().tab().mode,
-        ViewMode::Grid,
-        "a folder never set follows the last choice"
+        ViewMode::List,
+        "a folder never set opens as the settings say"
     );
-    h.send(Msg::ToggleView);
+    h.send(Msg::SetDefaultView(ViewMode::Compact));
     open(&mut h, dir.join("photos"));
     assert_eq!(h.app().tab().mode, ViewMode::Grid);
     open(&mut h, dir.join("docs"));
-    assert_eq!(h.app().tab().mode, ViewMode::List);
+    assert_eq!(h.app().tab().mode, ViewMode::Compact);
+    h.send(Msg::SetViewMode(ViewMode::List));
     let saved = crate::settings::load();
     assert_eq!(
         saved.folder_views.get(&dir.join("photos").display().to_string()),
         Some(&1)
     );
-    assert_eq!(saved.view_mode, 0);
+    assert_eq!(saved.view_mode, ViewMode::Compact.index());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

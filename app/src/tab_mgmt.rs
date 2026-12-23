@@ -2,23 +2,18 @@ use std::path::PathBuf;
 
 use zelazo::app::Task;
 
-use crate::{
-    model::FileManager,
-    msg::Msg,
-    tab::{Tab, ViewMode},
-};
+use crate::{model::FileManager, msg::Msg, tab::Tab};
 
 /// How many closed tabs Ctrl+Shift+T can bring back.
 const MAX_CLOSED_TABS: usize = 20;
 
-/// What a closed tab leaves behind to be reopened: its place in the strip, folder, history and view.
+/// What a closed tab leaves behind to be reopened: its place in the strip, folder, history.
 #[derive(Clone, Debug)]
 pub struct ClosedTab {
     index: usize,
     current: PathBuf,
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
-    mode: ViewMode,
 }
 
 impl FileManager {
@@ -46,12 +41,14 @@ impl FileManager {
             Msg::MoveTab { from, to } => self.move_tab(from, to),
             Msg::CycleTab(forward) => {
                 let n = self.tabs.len();
-                let next = match self.other_pane() {
-                    Some(other) => other,
-                    None if forward => (self.active + 1) % n,
-                    None => (self.active + n - 1) % n,
-                };
-                self.set_active(next);
+                let step = if forward { 1 } else { n - 1 };
+                let other = self.other_pane();
+                // the active pane goes through the tabs the other one does not show; with none left it is the other's turn
+                let next = std::iter::successors(Some(self.active), |tab| Some((tab + step) % n))
+                    .skip(1)
+                    .take(n - 1)
+                    .find(|tab| Some(*tab) != other);
+                self.set_active(next.or(other).unwrap_or(self.active));
             }
             Msg::TabWheel(scale) => {
                 let notches = self.tab_wheel.turn(scale);
@@ -158,6 +155,7 @@ impl FileManager {
 
     pub(crate) fn close_tab(&mut self, index: usize) {
         if self.tabs.len() > 1 && index < self.tabs.len() {
+            let beside = self.other_pane().filter(|_| index == self.active);
             let kept = self.split.take().filter(|pair| !pair.contains(&index));
             self.split = kept.map(|pair| pair.map(|i| if i > index { i - 1 } else { i }));
             let tab = self.tabs.remove(index);
@@ -169,15 +167,17 @@ impl FileManager {
                 current: tab.current,
                 back: tab.back,
                 forward: tab.forward,
-                mode: tab.mode,
             });
-            if self.active > index || self.active >= self.tabs.len() {
-                self.active = self.active.saturating_sub(1);
-            }
+            let next = beside.unwrap_or(self.active);
+            self.active = if next > index || next >= self.tabs.len() {
+                next.saturating_sub(1)
+            } else {
+                next
+            };
         }
     }
 
-    /// Reopens the tab closed last at its old place in the strip, with its history and view.
+    /// Reopens the tab closed last at its old place in the strip, with its history.
     pub(crate) fn reopen_tab(&mut self) -> Task<Msg> {
         let Some(closed) = self.closed_tabs.pop() else {
             return Task::none();
@@ -187,7 +187,6 @@ impl FileManager {
         let mut tab = Tab::new(id, closed.current);
         tab.back = closed.back;
         tab.forward = closed.forward;
-        tab.mode = closed.mode;
         let index = closed.index.min(self.tabs.len());
         self.insert_tab(index, tab);
         self.set_active(index);

@@ -29,7 +29,7 @@ pub struct FileManager {
     pub default_sort: Sort,
     /// The order chosen for a folder by clicking a header there.
     pub folder_sorts: std::collections::HashMap<std::path::PathBuf, Sort>,
-    /// The view last chosen in a folder; other folders open in `default_view`, the view chosen last anywhere.
+    /// The view last chosen in a folder; other folders open in `default_view`, chosen in the settings.
     pub folder_views: std::collections::HashMap<std::path::PathBuf, ViewMode>,
     pub default_view: ViewMode,
     pub dialog: Option<Dialog>,

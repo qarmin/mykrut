@@ -133,6 +133,7 @@ mod screens_tabs;
 mod script_menu;
 mod script_prompt;
 mod scroll_goal;
+mod scroll_memory;
 mod search;
 mod search_walk;
 mod selection;
@@ -304,6 +305,8 @@ mod tests_pinned;
 mod tests_screens;
 #[cfg(test)]
 mod tests_scripts;
+#[cfg(test)]
+mod tests_scroll;
 #[cfg(test)]
 mod tests_search;
 #[cfg(test)]

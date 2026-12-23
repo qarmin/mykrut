@@ -13,6 +13,7 @@ use mykrut_core::{FileEntry, LocalFs};
 use zelazo::app::Task;
 
 use crate::{
+    errors::ListingFailure,
     listing::Shown,
     model::{FileManager, Msg},
     tab::Tab,
@@ -78,6 +79,25 @@ impl Tab {
         self.rebuild_keeping_cursor(shown);
     }
 
+    pub fn fold_all(&mut self, shown: &Shown) {
+        if self.expanded.is_empty() {
+            return;
+        }
+        self.expanded.clear();
+        let Self { all, current, .. } = self;
+        all.retain(|e| e.path.parent() == Some(current));
+        self.rebuild_keeping_cursor(shown);
+    }
+
+    /// What is listed of the expanded folders, to be kept while the folder itself is listed again.
+    pub fn take_children(&mut self) -> Vec<FileEntry> {
+        if self.expanded.is_empty() {
+            return Vec::new();
+        }
+        let current = self.current.as_path();
+        self.all.extract_if(.., |e| e.path.parent() != Some(current)).collect()
+    }
+
     /// The listing of the expanded `folder` arrived: it replaces what was listed of it before.
     fn sub_listed(&mut self, folder: &Path, entries: Vec<FileEntry>, shown: &Shown) {
         if !self.is_expanded(folder) {
@@ -92,11 +112,13 @@ impl Tab {
 /// The listing of `folder`, expanded in tab `tab` while its listing `token` is current.
 pub(crate) fn list_task(tab: u64, token: u64, folder: PathBuf) -> Task<Msg> {
     Task::run(move || {
-        let result = crate::mock_chaos::gate("listing").and_then(|()| {
-            let mut listed = LocalFs::list_sync(&folder).map_err(|e| crate::errors::listing(&e).text)?;
-            crate::hidden_list::HiddenNames::read(&folder).mark(&mut listed);
-            Ok(listed)
-        });
+        let result = crate::mock_chaos::gate("listing")
+            .map_err(ListingFailure::from)
+            .and_then(|()| {
+                let mut listed = LocalFs::list_sync(&folder).map_err(|e| crate::errors::listing(&e))?;
+                crate::hidden_list::HiddenNames::read(&folder).mark(&mut listed);
+                Ok(listed)
+            });
         Msg::SubListed {
             tab,
             token,
@@ -124,7 +146,9 @@ impl FileManager {
                     Ok(entries) => target.sub_listed(&folder, entries, &shown),
                     Err(e) => {
                         target.collapse(&folder, &shown);
-                        self.status_note = Some(e);
+                        if e.gone_from.is_none() {
+                            self.status_note = Some(e.text);
+                        }
                     }
                 }
                 return self.pump_thumbnails();
@@ -145,10 +169,13 @@ impl FileManager {
         };
         if tab.is_expanded(&folder) {
             tab.collapse(&folder, &shown);
+            self.sync_watch();
             return Task::none();
         }
         tab.expanded.push(folder.clone());
-        list_task(tab.id, tab.listing_token, folder)
+        let task = list_task(tab.id, tab.listing_token, folder);
+        self.sync_watch();
+        task
     }
 
     /// The folders expanded in tab `ti` listed again after its own listing was replaced.

@@ -3,7 +3,7 @@
 
 use std::{
     io::{Error, ErrorKind},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use mykrut_core::{
@@ -59,16 +59,21 @@ pub fn io_at(path: &Path, e: &Error) -> String {
 }
 
 /// Why a folder cannot be shown.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ListingFailure {
     pub text: String,
     /// The user may not read the folder, but root may.
     pub denied: bool,
+    /// The folder is not there any more; the nearest one above it that is.
+    pub gone_from: Option<PathBuf>,
 }
 
 impl From<String> for ListingFailure {
     fn from(text: String) -> Self {
-        Self { text, denied: false }
+        Self {
+            text,
+            ..Self::default()
+        }
     }
 }
 
@@ -77,6 +82,14 @@ pub fn listing(e: &LocalFsError) -> ListingFailure {
         e,
         LocalFsError::ReadDir { source, .. } | LocalFsError::Io(source) if source.kind() == ErrorKind::PermissionDenied
     );
+    let gone_from = match e {
+        LocalFsError::ReadDir { path, source } if source.kind() == ErrorKind::NotFound => path
+            .ancestors()
+            .skip(1)
+            .find(|above| above.is_dir())
+            .map(Path::to_path_buf),
+        _ => None,
+    };
     let text = match e {
         LocalFsError::ReadDir { source, .. } | LocalFsError::Io(source) => match source.kind() {
             ErrorKind::PermissionDenied => tr("You do not have permission to open this folder").to_owned(),
@@ -85,7 +98,11 @@ pub fn listing(e: &LocalFsError) -> ListingFailure {
         },
         LocalFsError::NotLocal(_) => e.to_string(),
     };
-    ListingFailure { text, denied }
+    ListingFailure {
+        text,
+        denied,
+        gone_from,
+    }
 }
 
 /// Why a file operation failed, without the path it failed at.

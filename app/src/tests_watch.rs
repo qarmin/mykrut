@@ -82,3 +82,74 @@ fn a_reload_after_our_own_operation_drops_the_watch_reload_of_the_same_changes()
     h.send(Msg::SetAutoRefresh(false));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_file_made_while_a_folder_is_being_opened_is_shown() {
+    let dir = fixture("watch-begin");
+    for i in 0..BIG {
+        fs::write(dir.join(format!("sub/f{i:05}.txt")), b"").unwrap();
+    }
+    let mut h = harness_with(&dir, |app| app.auto_refresh = true);
+    h.send(Msg::Go(dir.join("sub")));
+    // the head of the listing is here, the rest is being read
+    wait_for(&mut h, "the head", |app| app.tab().len() > 0);
+    fs::write(dir.join("sub/new.txt"), b"x").unwrap();
+    wait_for(&mut h, "the new file", |app| {
+        app.tab().entries().any(|e| e.name() == "new.txt")
+    });
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_open_folder_that_is_removed_gives_way_to_the_one_above() {
+    let dir = fixture("watch-removed");
+    let inner = dir.join("sub/inner");
+    fs::create_dir(&inner).unwrap();
+    fs::write(inner.join("file.txt"), b"x").unwrap();
+    let mut h = harness_with(&dir, |app| app.auto_refresh = true);
+    h.send(Msg::Go(inner));
+    wait_for(&mut h, "the listing", |app| !app.tab().loading && app.tab().len() == 1);
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&app.tab().current));
+    fs::remove_dir_all(dir.join("sub")).unwrap();
+    wait_for(&mut h, "the folder above", |app| {
+        app.tab().current == dir && !app.tab().loading && app.tab().len() == 1
+    });
+    assert!(
+        h.app()
+            .status_note
+            .as_deref()
+            .is_some_and(|note| note.contains("inner"))
+    );
+    assert!(h.app().dialog.is_none());
+
+    fs::create_dir(dir.join("again")).unwrap();
+    wait_for(&mut h, "the folder above is watched", |app| app.tab().len() == 2);
+    h.send(Msg::Go(dir.join("again")));
+    wait_for(&mut h, "the listing", |app| !app.tab().loading);
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&app.tab().current));
+    fs::rename(dir.join("again"), dir.join("renamed")).unwrap();
+    wait_for(&mut h, "the folder above after a rename", |app| {
+        app.tab().current == dir
+    });
+    h.send(Msg::SetAutoRefresh(false));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_replaced_by_a_new_one_of_its_name_is_still_watched() {
+    let dir = fixture("watch-replaced");
+    let mut h = harness_with(&dir, |app| app.auto_refresh = true);
+    h.send(Msg::Go(dir.join("sub")));
+    wait_for(&mut h, "the listing", |app| !app.tab().loading);
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&app.tab().current));
+    fs::remove_dir(dir.join("sub")).unwrap();
+    fs::create_dir(dir.join("sub")).unwrap();
+    fs::write(dir.join("sub/one.txt"), b"x").unwrap();
+    wait_for(&mut h, "the new folder", |app| app.tab().len() == 1);
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    wait_for(&mut h, "the new watch", |app| app.watch.is_on(&app.tab().current));
+    fs::write(dir.join("sub/two.txt"), b"x").unwrap();
+    wait_for(&mut h, "a change of the new folder", |app| app.tab().len() == 2);
+    h.send(Msg::SetAutoRefresh(false));
+    fs::remove_dir_all(&dir).unwrap();
+}

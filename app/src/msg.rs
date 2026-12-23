@@ -24,6 +24,12 @@ pub enum Msg {
     Up,
     Home,
     Refresh,
+    /// A listing begins; the folder was last changed at `changed`.
+    ListingBegun {
+        tab: u64,
+        token: u64,
+        changed: Option<std::time::SystemTime>,
+    },
     Listed {
         tab: u64,
         token: u64,
@@ -35,7 +41,7 @@ pub enum Msg {
         tab: u64,
         token: u64,
         folder: PathBuf,
-        result: Result<Vec<FileEntry>, String>,
+        result: Result<Vec<FileEntry>, crate::errors::ListingFailure>,
     },
     /// The expander of the folder at `row` of tab `tab` (its index) was pressed.
     ToggleExpand {
@@ -318,7 +324,17 @@ pub enum Msg {
     ClosePreview,
     OpenPreviewed,
     PreviewLoaded(PathBuf, crate::preview::Body),
-    DropFiles(Vec<PathBuf>),
+    /// Files of another program over the pane of `tab`, over the item `row` of it.
+    FilesOver {
+        tab: usize,
+        row: Option<usize>,
+        over: bool,
+    },
+    DropFiles {
+        tab: usize,
+        row: Option<usize>,
+        paths: Vec<PathBuf>,
+    },
     Undo,
     Redo,
     /// A step was undone (`undone`) or redone.
@@ -392,6 +408,10 @@ pub enum Msg {
     RowClick(usize),
     MenuBar(zelazo::widgets::MenuBarInput),
     WatchChanged(PathBuf),
+    /// Changes of the folder are reported from now on; it was last changed at the given time.
+    WatchBegun(PathBuf, Option<std::time::SystemTime>),
+    /// The watched folder was removed or renamed.
+    WatchLost(PathBuf),
     WatchRefresh,
     ApplyTheme,
     TextMenu(zelazo::widgets::TextMenuInput),
@@ -434,6 +454,8 @@ pub enum Msg {
     SetGridCaption(crate::grid_caption::GridCaption),
     GridCaptionMenu(DropdownInput),
     SetDateFormat(crate::date_format::DateFormat),
+    /// How a folder opens that has no view of its own.
+    SetDefaultView(crate::tab::ViewMode),
     /// Right click on the label of the tab at this index.
     TabMenu(f32, f32, usize),
     /// Right click on the Back or Forward button of the active tab, at this window point.

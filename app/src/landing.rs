@@ -96,6 +96,7 @@ impl Tab {
         if let Some(item) = self.left_at.get(&self.current) {
             self.locate = vec![item.clone()];
         }
+        self.opening = Some(crate::tab::Opening::Return);
         task
     }
 

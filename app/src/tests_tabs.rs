@@ -299,3 +299,57 @@ fn tabs_opened_and_closed_in_a_split_view_keep_the_panes() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn switching_tabs_in_a_split_view_goes_through_the_tabs_of_no_pane() {
+    let dir = fixture("split-cycle");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.send(Msg::SelectTab(0));
+    h.settle();
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    assert_eq!(
+        (h.app().split, h.app().active, h.app().tabs.len()),
+        (Some([0, 1]), 0, 4)
+    );
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        h.press_key(Key::Tab, Modifiers::CTRL).unwrap();
+        h.settle();
+        seen.push(h.app().active);
+        assert_eq!(h.app().split, Some([h.app().active, 1]), "the other pane stays");
+    }
+    assert_eq!(seen, [2, 3, 0]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn closing_the_tab_of_a_pane_leaves_the_other_pane() {
+    let dir = fixture("split-close-pane");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let [left, right] = h.app().split.unwrap();
+    let kept = h.app().tabs[left].id;
+    // the right pane shows a tab with a stranger beside it in the strip
+    h.send(Msg::Activate(right, Box::new(Msg::SelectTab(0))));
+    assert_eq!(h.app().split, Some([left, 0]));
+    h.send(Msg::CloseTab(0));
+    h.settle();
+    assert_eq!((h.app().split, h.app().tab().id), (None, kept));
+
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let [left, right] = h.app().split.unwrap();
+    let kept = h.app().tabs[right].id;
+    h.send(Msg::Activate(left, Box::new(Msg::Nop)));
+    h.send(Msg::CloseTab(left));
+    h.settle();
+    assert_eq!((h.app().split, h.app().tab().id), (None, kept));
+    let _ = std::fs::remove_dir_all(&dir);
+}

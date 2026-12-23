@@ -286,3 +286,28 @@ fn a_narrow_pane_leaves_out_the_last_columns_whole_and_a_wide_one_brings_them_ba
     assert!(left_out);
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_wide_split_view_shows_the_ticked_columns_and_a_narrow_one_the_size_and_the_date() {
+    let dir = fixture("columns-wide-split");
+    let mut h = harness(&dir);
+    h.send(Msg::SetColumn(Column::Kind, true));
+    h.resize(1900, 700);
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let drawn = |h: &mut zelazo::test::Harness<FileManager>| -> Vec<Column> {
+        Column::ALL
+            .into_iter()
+            .filter(|c| h.rect(format!("t0-colhead-{}", c.index()).as_str()).is_ok())
+            .collect()
+    };
+    let all = drawn(&mut h);
+    for column in [Column::Size, Column::Kind, Column::Modified] {
+        assert!(all.contains(&column), "{column:?} of {all:?}");
+    }
+    h.resize(1000, 700);
+    h.settle();
+    assert_eq!(drawn(&mut h), [Column::Size, Column::Modified]);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    let _ = std::fs::remove_dir_all(&dir);
+}

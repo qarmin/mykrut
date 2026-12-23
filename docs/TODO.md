@@ -9,14 +9,8 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Selecting, dragging and moving around
 
-- Files dropped from another program always go into the active pane, not into the pane or folder under the pointer (`DropFiles` carries no place).
-- The scroll position goes over to the next folder, because the list key is that of the tab, and is lost when another tab is shown and left again (list_view.rs, scroll_goal.rs). To look at on the screen; each tab and history step should keep its own.
-- Changing the view in one folder also changes folders and panes never set, and a reload can switch the other pane or a background tab to it (`default_view`, streaming.rs). Read the view when a folder is opened, never on a reload, and take a fixed default from the settings.
-- In a split view only Size and Modified are drawn even on a wide window while the header menu ticks more; Ctrl+Tab and the wheel over the tabs switch only between the panes; closing a pane's tab can show a third tab (columns.rs, tab_mgmt.rs).
-- Expanded folders: a reload drops the selection inside them, changes by other programs do not show (only the tab's folder is watched), and in the icon view the children stay mixed in with no way to fold them.
 - Recent, Starred and search are not places of their own: Back skips the folder they were opened from, Ctrl+V pastes into the hidden folder behind them, and sorting or the view is saved for that folder.
 - Search results keep deleted and renamed items, and F5 does not search again.
-- The watch of a folder starts after its listing has ended, so a file made in between is missing until the next change; an open folder that is deleted elsewhere stays on the screen.
 
 ## Menus, dialogs and shortcuts
 
@@ -49,7 +43,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Interface
 
-- Since the dialog of zelazo scrolls its content by itself (zelazo c4cef8b1), a scroll bar stands beside the content of dialogs whose content fits (`just shot new-folder`, `just shot preview-facts`). Find out whether the content is a little too high or zelazo always draws the bar; the latter goes to [`EXTERNAL_DEPS.md`](EXTERNAL_DEPS.md).
 - Another open window takes over changed bookmarks, servers, stars, pins and folder looks (shared_files.rs), but not changed settings and shortcuts: it keeps its own look until it is started again.
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.

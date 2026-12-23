@@ -7,7 +7,7 @@ use zelazo::app::Task;
 use crate::{
     devices::Device,
     errors::ListingFailure,
-    listing::{Sort, SortKey},
+    listing::SortKey,
     model::{Dialog, FileManager, Msg},
 };
 
@@ -38,12 +38,6 @@ impl FileManager {
         else {
             return Task::none();
         };
-        target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
-        target.mode = self
-            .folder_views
-            .get(&target.current)
-            .copied()
-            .unwrap_or(self.default_view);
         let entries = Arc::unwrap_or_clone(entries);
         if let Some(held) = &mut target.quiet {
             held.extend(entries);
@@ -81,6 +75,7 @@ impl FileManager {
         let mut failed_folder = None;
         let spot = target.spot();
         let quiet = target.quiet.take();
+        let was_shown = quiet.is_some();
         let was_partial = std::mem::take(&mut target.partial);
         target.loading = false;
         target.free_space = free_space;
@@ -107,14 +102,10 @@ impl FileManager {
                     } else {
                         streamed_prefix(&target.all, &tail, target.sort.key)
                     };
+                    let children = if was_shown { target.take_children() } else { Vec::new() };
                     let head = quiet.unwrap_or_else(|| std::mem::take(&mut target.all));
                     target.all = after_chunks_of(head, tail, after_chunks);
-                    target.sort = sort_of(&self.folder_sorts, self.default_sort, &target.current);
-                    target.mode = self
-                        .folder_views
-                        .get(&target.current)
-                        .copied()
-                        .unwrap_or(self.default_view);
+                    target.all.extend(children);
                     target.origins = if target.in_trash() {
                         Arc::new(crate::trash_view::origins(&target.all))
                     } else {
@@ -128,7 +119,19 @@ impl FileManager {
                     }
                     target.folded = Vec::new();
                     target.select_located();
+                    target.resume_scroll();
                 }
+            }
+            Err(ListingFailure {
+                gone_from: Some(above), ..
+            }) if was_shown => {
+                let gone = crate::tab::folder_title(&target.current);
+                let task = target.navigate(above, false);
+                self.status_note = Some(crate::i18n::trf(
+                    "The folder \"{name}\" was removed or renamed",
+                    &[("name", &gone)],
+                ));
+                return task;
             }
             Err(e) => {
                 warn!(error = %e.text, "listing failed");
@@ -140,13 +143,13 @@ impl FileManager {
         if let Some(folder) = failed_folder.filter(|f| !f.exists() && self.is_bookmarked(f)) {
             self.start_dialog(Dialog::MissingBookmark(folder), String::new());
         }
-        self.sync_watch();
+        let missed = self.missed_change(tab);
         let relist = self
             .tabs
             .iter()
             .position(|t| t.id == tab)
             .map_or_else(Task::none, |ti| self.relist_expanded(ti));
-        Task::batch([self.pump_thumbnails(), relist])
+        Task::batch([self.pump_thumbnails(), relist, missed])
     }
 }
 
@@ -169,12 +172,4 @@ fn streamed_prefix(chunks: &[FileEntry], full: &[FileEntry], key: SortKey) -> Op
         .zip(chunks)
         .all(|(a, b)| a.path == b.path && (key != SortKey::Kind || a.mime == b.mime))
         .then_some(chunks.len())
-}
-
-fn sort_of(
-    folders: &std::collections::HashMap<std::path::PathBuf, Sort>,
-    default: Sort,
-    folder: &std::path::Path,
-) -> Sort {
-    folders.get(folder).copied().unwrap_or(default)
 }

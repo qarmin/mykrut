@@ -20,6 +20,7 @@ use crate::{
     look::Look,
     model::{FileManager, Msg},
     script_prompt::ScriptAction,
+    tab::ViewMode,
     theme_mode::ThemeMode,
     thumb_limit::ThumbLimit,
 };
@@ -306,6 +307,16 @@ impl FileManager {
                 self.behavior.expandable,
             )
             .on_toggle(Msg::SetExpandable),
+            section_title("set-view-title", tr("Open new folders as")),
+            radio_group(
+                cx,
+                "set-view",
+                tr("Open new folders as"),
+                ViewMode::ALL.map(ViewMode::label),
+                ViewMode::ALL.iter().position(|v| *v == self.default_view),
+            )
+            .horizontal()
+            .on_select(|i| Msg::SetDefaultView(ViewMode::ALL.get(i).copied().unwrap_or_default())),
             section_title("set-col-title", tr("List columns")),
             columns,
             more_columns,

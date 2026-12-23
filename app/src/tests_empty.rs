@@ -104,6 +104,7 @@ fn a_folder_that_cannot_be_listed_offers_to_try_again_or_as_root() {
         crate::errors::ListingFailure {
             text: "You do not have permission to open this folder".to_owned(),
             denied: true,
+            ..Default::default()
         },
     )));
     h.settle();

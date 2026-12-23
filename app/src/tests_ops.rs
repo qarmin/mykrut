@@ -7,6 +7,7 @@ use zelazo::{
 
 use crate::{
     model::{FileManager, Msg},
+    tab::ViewMode,
     tests::{fixture, harness, wait_for},
 };
 
@@ -489,6 +490,60 @@ fn files_dropped_from_another_application_are_copied_here() {
     });
     assert_eq!(fs::read(dest.join("dropped.txt")).unwrap(), b"from outside");
     assert!(outside.join("dropped.txt").exists());
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&outside).unwrap();
+}
+
+#[test]
+fn files_of_another_application_land_in_the_pane_or_the_folder_under_the_pointer() {
+    let (dir, dest) = dir_with_dest("drop-place");
+    fs::create_dir(dest.join("inner")).unwrap();
+    let outside = fixture("drop-place-outside");
+    for name in ["one.txt", "two.txt", "three.txt"] {
+        fs::write(outside.join(name), b"x").unwrap();
+    }
+    for mode in [ViewMode::List, ViewMode::Grid] {
+        let mut h = harness(&dest);
+        h.send(Msg::SetViewMode(mode));
+        h.send(Msg::ToggleSplit);
+        h.settle();
+        let [left, right] = h.app().split.unwrap();
+        assert_eq!(h.app().active, left);
+        h.send(Msg::Activate(left, Box::new(Msg::Go(dir.clone()))));
+        h.settle();
+        h.drop_files(format!("t{right}-files-pane").as_str(), vec![outside.join("one.txt")])
+            .unwrap();
+        wait_for(&mut h, "copy into the other pane", |app| app.transfers.is_empty());
+        assert!(
+            dest.join("one.txt").exists() && !dir.join("one.txt").exists(),
+            "{mode:?}"
+        );
+        h.send(Msg::Finished(Ok(String::new())));
+        h.settle();
+        let row = h
+            .app()
+            .tab_at(right)
+            .entries()
+            .position(|e| e.name() == "inner")
+            .unwrap();
+        let item = if mode == ViewMode::List { "row" } else { "cell" };
+        let key = format!("t{right}-{item}-{row}");
+        h.hover_files(key.as_str(), vec![outside.join("two.txt")]).unwrap();
+        assert_eq!(h.app().drop_target, Some((right, row)));
+        h.drop_files(key.as_str(), vec![outside.join("two.txt")]).unwrap();
+        wait_for(&mut h, "copy into the folder", |app| app.transfers.is_empty());
+        assert!(dest.join("inner/two.txt").exists(), "{mode:?}");
+        assert_eq!(h.app().drop_target, None);
+        for left_over in [dest.join("one.txt"), dest.join("inner/two.txt")] {
+            fs::remove_file(left_over).unwrap();
+        }
+    }
+    let mut h = harness(&dest);
+    h.send(Msg::SearchOpen);
+    h.settle();
+    h.drop_files("t0-files-pane", vec![outside.join("three.txt")]).unwrap();
+    h.settle();
+    assert!(h.app().transfers.is_empty() && h.app().status_note.is_some());
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&outside).unwrap();
 }

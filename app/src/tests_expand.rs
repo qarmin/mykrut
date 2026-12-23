@@ -98,3 +98,56 @@ fn without_the_setting_rows_have_no_expander() {
     h.rect("t0-row-0-expander").unwrap_err();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_reload_keeps_what_is_selected_inside_an_expanded_folder() {
+    let (dir, mut h) = expandable_fixture("expand-selection");
+    h.click("t0-row-0-expander").unwrap();
+    wait_for(&mut h, "children listed", |app| app.tab().len() == 4);
+    h.click("t0-row-2").unwrap();
+    h.settle();
+    let picked = [dir.join("sub/inner.txt")];
+    assert_eq!(h.app().tab().selected_paths(), picked);
+    let mut dropped = false;
+    h.send(Msg::Refresh);
+    wait_for(&mut h, "listed again", |app| {
+        dropped |= app.tab().selected.is_empty();
+        !app.tab().loading && app.tab().len() == 4
+    });
+    h.settle();
+    assert!(!dropped, "the selection was gone for a while");
+    assert_eq!(h.app().tab().selected_paths(), picked);
+    assert_eq!(h.app().tab().cursor, Some(2));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn changes_inside_an_expanded_folder_show_by_themselves() {
+    let (dir, mut h) = expandable_fixture("expand-watch");
+    h.send(Msg::SetAutoRefresh(true));
+    h.click("t0-row-0-expander").unwrap();
+    wait_for(&mut h, "children listed", |app| app.tab().len() == 4);
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&dir.join("sub")));
+    fs::write(dir.join("sub/later.txt"), b"x").unwrap();
+    wait_for(&mut h, "the new file", |app| app.tab().len() == 5);
+    assert_eq!(
+        names(&h),
+        ["sub", "sub/deeper", "sub/inner.txt", "sub/later.txt", "a.txt"]
+    );
+    fs::remove_dir_all(dir.join("sub")).unwrap();
+    wait_for(&mut h, "the folder is gone", |app| app.tab().len() == 1);
+    assert!(h.app().status_note.is_none(), "{:?}", h.app().status_note);
+    h.send(Msg::SetAutoRefresh(false));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_icon_view_shows_the_folder_only() {
+    let (dir, mut h) = expandable_fixture("expand-icons");
+    h.click("t0-row-0-expander").unwrap();
+    wait_for(&mut h, "children listed", |app| app.tab().len() == 4);
+    h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+    h.settle();
+    assert_eq!(names(&h), ["sub", "a.txt"]);
+    fs::remove_dir_all(&dir).unwrap();
+}

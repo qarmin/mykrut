@@ -74,6 +74,7 @@ impl FileManager {
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         let depth = self.undo_stack.len();
         let left = (self.tab().current.clone(), self.status_note.clone());
+        let shown = self.tabs_on_screen();
         let theme = if self.tab().in_trash() && crate::trash_view::not_in_the_trash(&msg) {
             self.menu = None;
             self.status_note = Some(tr("Items in the trash can only be restored or deleted").to_owned());
@@ -85,6 +86,8 @@ impl FileManager {
             // it was about what happened in the folder just left
             self.status_note = None;
         }
+        self.settle_opened();
+        self.keep_scroll_of_shown(shown);
         let offer = self.offer_undo(depth);
         Task::batch([
             theme,
@@ -326,8 +329,12 @@ impl FileManager {
                     _ => tab.mode.toggled(),
                 };
                 let (folder, mode) = (tab.current.clone(), tab.mode);
+                if mode.is_cells() {
+                    // only rows can show what is inside what, and fold it
+                    let shown = self.shown();
+                    self.tab_mut().fold_all(&shown);
+                }
                 self.folder_views.insert(folder, mode);
-                self.default_view = mode;
                 self.persist();
                 return Task::batch([
                     self.pump_thumbnails(),
@@ -389,6 +396,7 @@ impl FileManager {
             | Msg::SetGridCaption(_)
             | Msg::GridCaptionMenu(_)
             | Msg::SetDateFormat(_)
+            | Msg::SetDefaultView(_)
             | Msg::SetRestoreTabs(_)
             | Msg::RestoreSession
             | Msg::RowClick(_) => {
@@ -416,7 +424,12 @@ impl FileManager {
             | Msg::SearchStart { .. }
             | Msg::SearchBatch { .. }
             | Msg::SearchDone { .. } => return self.apply_search(msg),
-            Msg::SetAutoRefresh(_) | Msg::WatchChanged(_) | Msg::WatchRefresh => return self.apply_watch(msg),
+            Msg::SetAutoRefresh(_)
+            | Msg::WatchChanged(_)
+            | Msg::WatchRefresh
+            | Msg::WatchBegun(..)
+            | Msg::WatchLost(_)
+            | Msg::ListingBegun { .. } => return self.apply_watch(msg),
             Msg::DevicesTick
             | Msg::DevicesChanged
             | Msg::EjectDevice(_)

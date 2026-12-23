@@ -44,12 +44,19 @@ const STAR_HEADER_PAD: f32 = 2.0;
 /// Room above and below the column titles.
 const HEADER_PAD: f32 = 2.0;
 
-/// Files dragged in from another application are copied into the current folder.
-pub fn drop_message(drop: &FileDrop) -> Option<Msg> {
-    match drop {
-        FileDrop::Dropped(paths) => Some(Msg::DropFiles(paths.clone())),
-        _ => None,
-    }
+/// Files dragged in from another application land where they are let go: in the folder at `row`, else in that of the pane.
+pub fn takes_files(element: Element<Msg>, tab: usize, row: Option<usize>) -> Element<Msg> {
+    element.on_files(move |drop| {
+        Some(match drop {
+            FileDrop::Dropped(paths) => Msg::DropFiles {
+                tab,
+                row,
+                paths: paths.clone(),
+            },
+            FileDrop::Hovered(_) => Msg::FilesOver { tab, row, over: true },
+            FileDrop::Left => Msg::FilesOver { tab, row, over: false },
+        })
+    })
 }
 
 /// Events from the inactive pane first make its tab the active one.
@@ -227,7 +234,7 @@ impl FileManager {
         let mut list = virtual_list(cx, &files_key, tr("Files"), tab.len(), self.row_px);
         let lines = |height| Lines { height, cols: 1 };
         if let Some(y) = tab.wanted_scroll(cx, &files_key, lines(self.row_px), |old| lines(old.row_px)) {
-            list = list.scroll_to(tab.reveal, y);
+            list = list.scroll_to(tab.scroll_request(), y);
         }
         let mut rows = list
             .build(|i| self.file_row(cx, ti, i, &columns))
@@ -249,8 +256,8 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |p| pane_msg(active, ti, Msg::BackgroundDown(p.modifiers)))
-            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
-            .on_files(drop_message);
+            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)));
+        let pane = takes_files(pane, ti, None);
         let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti));
         let pane = if active {
             pane
@@ -355,6 +362,9 @@ impl FileManager {
             border: landing.then(|| Token::new(zelazo::ir::tokens::color::ACCENT)),
             ..Style::default()
         });
+        if entry.is_dir() {
+            element = takes_files(element, ti, Some(index));
+        }
         if entry.is_dir() && !active {
             element = element.on_hover(move |over| Msg::DropOver {
                 tab: ti,

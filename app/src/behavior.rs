@@ -111,16 +111,16 @@ impl FileManager {
                 self.behavior.date_format = format;
                 self.persist();
             }
+            Msg::SetDefaultView(mode) => {
+                self.default_view = mode;
+                self.persist();
+            }
             Msg::SetExpandable(on) => {
                 self.behavior.expandable = on;
                 if !on {
                     let shown = self.shown();
                     for tab in &mut self.tabs {
-                        let folders = std::mem::take(&mut tab.expanded);
-                        for folder in folders {
-                            tab.expanded.push(folder.clone());
-                            tab.collapse(&folder, &shown);
-                        }
+                        tab.fold_all(&shown);
                     }
                 }
                 self.persist();

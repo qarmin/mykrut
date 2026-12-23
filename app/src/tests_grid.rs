@@ -181,7 +181,8 @@ fn the_compact_view_draws_icons_in_columns_moves_by_columns_and_toggles_back_to_
         h.app().tab().cursor.unwrap() >= 3,
         "a line down is a whole row of columns"
     );
-    assert_eq!(crate::settings::load().view_mode, ViewMode::Compact.index());
+    let saved = crate::settings::load().folder_views;
+    assert_eq!(saved.get(&dir.display().to_string()), Some(&ViewMode::Compact.index()));
     h.send(Msg::ToggleView);
     assert_eq!(h.app().tab().mode, ViewMode::List);
     fs::remove_dir_all(&dir).unwrap();

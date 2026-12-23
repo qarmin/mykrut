@@ -120,8 +120,8 @@ impl Column {
         width.clamp(MIN_COLUMN.min(self.default_width()), MAX_COLUMN)
     }
 
-    /// A split pane is too narrow for more than the size and the date beside the name.
-    pub fn fits_split(self) -> bool {
+    /// In a narrow pane the other columns make way first.
+    fn outlasts_others(self) -> bool {
         matches!(self, Self::Size | Self::Modified)
     }
 }
@@ -209,7 +209,7 @@ impl FileManager {
     pub(crate) fn visible_columns(&self) -> Vec<Column> {
         self.column_order
             .into_iter()
-            .filter(|c| self.column_shown(*c) && (self.split.is_none() || c.fits_split()))
+            .filter(|c| self.column_shown(*c))
             .collect()
     }
 
@@ -235,7 +235,8 @@ impl FileManager {
             if columns.is_empty() || share >= LEAST_SHARE {
                 break share.min(1.0);
             }
-            columns.pop();
+            let first_to_go = columns.iter().rposition(|(column, _)| !column.outlasts_others());
+            columns.remove(first_to_go.unwrap_or(columns.len() - 1));
         };
         for (_, width) in &mut columns {
             *width = (*width * share).floor();

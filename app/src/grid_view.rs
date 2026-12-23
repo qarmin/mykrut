@@ -16,7 +16,7 @@ use crate::{
     i18n::tr,
     icons,
     key_focus::{pane_key, ring},
-    list_view::pane_msg,
+    list_view::{pane_msg, takes_files},
     model::{FileManager, Msg},
     palette::TILE,
     scroll_goal::{ItemSizes, Lines},
@@ -182,7 +182,7 @@ impl FileManager {
             }
         };
         if let Some(y) = tab.wanted_scroll(cx, &key, now, before) {
-            list = list.scroll_to(tab.reveal, y);
+            list = list.scroll_to(tab.scroll_request(), y);
         }
         let mut rows = list
             .build(|r| self.grid_row(cx, ti, r, cols, cells))
@@ -203,8 +203,8 @@ impl FileManager {
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
             .on_pointer_down(move |p| pane_msg(active, ti, Msg::BackgroundDown(p.modifiers)))
-            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
-            .on_files(crate::list_view::drop_message);
+            .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)));
+        let pane = takes_files(pane, ti, None);
         let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti));
         let pane = if active {
             pane
@@ -470,6 +470,11 @@ impl FileManager {
                 if cells.compact { 1 } else { NAME_LINES.get() },
                 1.0,
             ));
+        let cell = if entry.is_dir() {
+            takes_files(cell, ti, Some(index))
+        } else {
+            cell
+        };
         let cell = if landing_hover {
             cell.on_hover(move |over| Msg::DropOver {
                 tab: ti,
