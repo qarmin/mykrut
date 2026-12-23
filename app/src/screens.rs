@@ -33,6 +33,7 @@ pub mod id {
     pub const SORT_SUBMENU: &str = "sort-submenu";
     pub const COPY_SUBMENU: &str = "copy-submenu";
     pub const ARCHIVE_PROGRESS: &str = "archive-progress";
+    pub const FULL_NAME: &str = "full-name";
     pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
     pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
     pub const CRUMB_MENU: &str = "crumb-menu";

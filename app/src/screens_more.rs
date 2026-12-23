@@ -436,6 +436,23 @@ pub const MORE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::FULL_NAME,
+        about: "the compact view with the whole name of the file under the pointer, which is too long for its cell",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::SetViewMode(crate::tab::ViewMode::Compact));
+            h.settle();
+            let entries = h.app().tab().entries();
+            let Some(at) = entries.map(|e| e.name().len()).enumerate().max_by_key(|(_, len)| *len) else {
+                return;
+            };
+            if h.hover(format!("t0-cell-{}", at.0).as_str()).is_ok() {
+                h.advance(2 * zelazo::widgets::TOOLTIP_DELAY_MS);
+                h.settle();
+            }
+        },
+    },
+    Screen {
         id: id::COPY_SUBMENU,
         about: "the menu of two selected files with its Copy or move submenu open",
         build: |h, home| {

@@ -390,6 +390,14 @@ impl FileManager {
                 Self::pane_width(cx, ti),
             ))
             .child(crate::held_files::dimmed(name, cut))
+            .with_children(self.full_name(
+                cx,
+                &format!("{pre}row-{index}"),
+                &format!("{pre}row-{index}-name"),
+                entry.name(),
+                1,
+                zoom,
+            ))
             .with_children((self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())))
             .with_children(self.location_cell(ti, index, entry))
             .with_children(self.visible_columns().into_iter().map(|column| {

@@ -396,6 +396,14 @@ impl FileManager {
             .child(dimmed(label, cut))
             .with_children((cut && !cells.compact).then(|| cut_badge(format!("{pre}cell-{index}-cut"))))
             .with_children(self.grid_caption(&pre, index, entry, cells))
+            .with_children(self.full_name(
+                cx,
+                &format!("{pre}cell-{index}"),
+                &format!("{pre}cell-{index}-name"),
+                entry.name(),
+                if cells.compact { 1 } else { NAME_LINES.get() },
+                1.0,
+            ))
             .with_children(
                 (self.rename_anchor() == Some((ti, index))).then(|| self.rename_popover(cx, entry.is_dir())),
             );

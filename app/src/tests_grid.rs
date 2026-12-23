@@ -372,3 +372,38 @@ fn a_grid_caption_chosen_in_the_settings_shows_under_each_name_and_makes_the_cel
     h.send(Msg::SetGridCaption(crate::grid_caption::GridCaption::Nothing));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_name_cut_in_its_cell_or_row_shows_whole_under_the_resting_pointer() {
+    let dir = fixture("full-name");
+    let whole = format!("{}.txt", "summer holidays ".repeat(9));
+    fs::write(dir.join(&whole), "x").unwrap();
+    let mut h = harness(&dir);
+    let rest_on = |h: &mut zelazo::test::Harness<crate::model::FileManager>, key: &str| {
+        h.hover(key).unwrap();
+        h.advance(zelazo::widgets::TOOLTIP_DELAY_MS + 50);
+        h.settle();
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        h.text(format!("{key}-full-text").as_str())
+    };
+    let at = |name: &str| h.app().tab().entries().position(|e| e.name() == name).unwrap();
+    let (short, long) = (at("a.txt"), at(&whole));
+    for (mode, item) in [
+        (ViewMode::Grid, "cell"),
+        (ViewMode::Compact, "cell"),
+        (ViewMode::List, "row"),
+    ] {
+        h.send(Msg::SetViewMode(mode));
+        h.settle();
+        assert_eq!(rest_on(&mut h, &format!("t0-{item}-{short}")), None, "{mode:?}");
+        assert_eq!(
+            rest_on(&mut h, &format!("t0-{item}-{long}")).as_deref(),
+            Some(whole.as_str()),
+            "{mode:?}"
+        );
+    }
+    h.send(Msg::OpenMenu(200.0, 200.0, Some(long)));
+    h.settle();
+    h.rect(format!("t0-row-{long}-full").as_str()).unwrap_err();
+    fs::remove_dir_all(&dir).unwrap();
+}

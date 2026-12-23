@@ -48,6 +48,7 @@ mod folder_picture;
 mod folder_with;
 mod format_util;
 mod fs_atomic;
+mod full_name;
 mod grid_caption;
 mod grid_view;
 mod held_files;
