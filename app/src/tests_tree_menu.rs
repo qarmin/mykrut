@@ -101,7 +101,8 @@ fn files_dropped_on_a_tree_row_move_into_its_folder_and_resting_expands_it() {
 
 #[test]
 fn a_breadcrumb_has_the_folder_menu_and_a_middle_click_opens_a_background_tab() {
-    let dir = fixture("crumb-menu");
+    // a short name: with a process id of seven digits a longer one gives way to `...`
+    let dir = fixture("crumb");
     fs::create_dir_all(dir.join("inner")).unwrap();
     let mut h = crate::tests::harness(&dir.join("inner"));
     let crumbs = dir.join("inner").components().count();
