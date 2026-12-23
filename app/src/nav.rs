@@ -73,6 +73,17 @@ impl FileManager {
             let msg = command.msg(self);
             return self.apply(msg);
         }
+        if self.tab().typing_ahead() && modifiers == Modifiers::NONE {
+            match key {
+                Key::Space => return self.typed(' '),
+                Key::Backspace => return self.untype(),
+                Key::Escape => {
+                    self.type_ahead_done();
+                    return Task::none();
+                }
+                _ => {}
+            }
+        }
         let extend = modifiers.shift;
         let page = nav.page;
         let cols = nav.cols;

@@ -22,6 +22,12 @@ pub fn hide_later() -> Task<Msg> {
 }
 
 impl FileManager {
+    /// Backspace while a name is typed corrects it instead of leaving the folder.
+    pub(crate) fn untype(&mut self) -> Task<Msg> {
+        self.tab_mut().type_ahead_back();
+        hide_later()
+    }
+
     pub(crate) fn type_ahead_done(&mut self) {
         for tab in &mut self.tabs {
             tab.type_ahead = None;

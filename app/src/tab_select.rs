@@ -123,14 +123,40 @@ impl Tab {
             });
         state.buffer.extend(c.to_lowercase());
         state.at = now;
-        let start = self.cursor.unwrap_or(0);
-        let single = state.buffer.chars().count() == 1;
-        let skip = usize::from(single && self.cursor.is_some());
+        // the first letter goes on from the current item, so pressing it again steps through the names it starts
+        let first = usize::from(state.buffer.chars().count() == 1 && self.cursor.is_some());
+        let mut found = self.row_starting_with(&state.buffer, first);
+        if found.is_none() && is_one_letter_repeated(&state.buffer) {
+            found = self.row_starting_with(&c.to_lowercase().to_string(), 1);
+        }
+        self.show_typed(state, found);
+    }
+
+    /// Takes back the last letter of the name being typed; without any left the typing is over.
+    pub fn type_ahead_back(&mut self) {
+        let Some(mut state) = self.type_ahead.take() else {
+            return;
+        };
+        state.buffer.pop();
+        if state.buffer.is_empty() {
+            return;
+        }
+        state.at = Instant::now();
+        let found = self.row_starting_with(&state.buffer, 0);
+        self.show_typed(state, found);
+    }
+
+    /// The first item whose name starts with `prefix`, from `skip` rows below the cursor on and around the end.
+    fn row_starting_with(&self, prefix: &str, skip: usize) -> Option<usize> {
+        let start = self.cursor.unwrap_or(0) + skip;
         let len = self.len();
-        let found = (0..len).map(|offset| (start + skip + offset) % len.max(1)).find(|&i| {
+        (0..len).map(|offset| (start + offset) % len).find(|&i| {
             self.entry(i)
-                .is_some_and(|e| e.name().to_lowercase().starts_with(&state.buffer))
-        });
+                .is_some_and(|e| e.name().to_lowercase().starts_with(prefix))
+        })
+    }
+
+    fn show_typed(&mut self, mut state: TypeAhead, found: Option<usize>) {
         state.found = found.is_some();
         self.type_ahead = Some(state);
         if let Some(row) = found {
@@ -150,4 +176,9 @@ impl Tab {
             scroll
         }
     }
+}
+
+fn is_one_letter_repeated(text: &str) -> bool {
+    let mut letters = text.chars();
+    letters.next().is_some_and(|first| letters.all(|c| c == first))
 }

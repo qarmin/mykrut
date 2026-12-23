@@ -2,10 +2,14 @@ use std::fs;
 
 use zelazo::{
     app::{Key, Modifiers},
+    test::Harness,
     widgets::MenuInput,
 };
 
-use crate::tests::harness;
+use crate::{
+    model::FileManager,
+    tests::{fixture, harness, wait_for},
+};
 
 fn folder(name: &str) -> std::path::PathBuf {
     let dir = mykrut_test_dir(name);
@@ -326,4 +330,53 @@ fn a_script_in_a_subfolder_runs_from_a_deeper_submenu_and_the_folder_opens_from_
     });
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&scripts);
+}
+
+#[test]
+fn a_name_typed_over_the_files_takes_spaces_and_is_corrected_with_backspace() {
+    let dir = fixture("typed-name");
+    for name in ["my holiday.txt", "my house.txt", "mine.txt"] {
+        fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    let press = |h: &mut Harness<FileManager>, keys: &[Key]| {
+        for key in keys {
+            h.press_key(*key, Modifiers::NONE).unwrap();
+        }
+        h.settle();
+    };
+    let selected = |h: &Harness<FileManager>| h.app().tab().selected_paths();
+    press(&mut h, &[Key::Char('m'), Key::Char('y'), Key::Space, Key::Char('h')]);
+    press(&mut h, &[Key::Char('o'), Key::Char('u')]);
+    assert!(h.app().preview.is_none(), "a space is a part of the name");
+    assert_eq!(selected(&h), [dir.join("my house.txt")]);
+    press(&mut h, &[Key::Char('x')]);
+    assert!(h.app().tab().type_ahead.as_ref().is_some_and(|t| !t.found));
+    press(&mut h, &[Key::Backspace]);
+    assert_eq!(h.app().tab().current, dir, "Backspace takes a letter back");
+    assert!(
+        h.app()
+            .tab()
+            .type_ahead
+            .as_ref()
+            .is_some_and(|t| t.found && t.buffer == "my hou")
+    );
+    press(&mut h, &[Key::Escape]);
+    assert!(h.app().tab().type_ahead.is_none());
+    assert_eq!(selected(&h), [dir.join("my house.txt")], "Escape ends only the typing");
+
+    let visited: Vec<_> = (0..4)
+        .map(|_| {
+            press(&mut h, &[Key::Char('m')]);
+            selected(&h).remove(0).file_name().unwrap().to_owned()
+        })
+        .collect();
+    assert_eq!(
+        visited,
+        ["mine.txt", "my holiday.txt", "my house.txt", "mine.txt"],
+        "one letter pressed again and again steps through its names"
+    );
+    press(&mut h, &[Key::Escape, Key::Backspace]);
+    wait_for(&mut h, "the folder above", |app| app.tab().current != dir);
+    fs::remove_dir_all(&dir).unwrap();
 }
