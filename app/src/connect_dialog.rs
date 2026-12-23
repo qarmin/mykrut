@@ -11,6 +11,7 @@ use crate::{
     dialogs::{NAME_FIELD, dismissable},
     i18n::{tr, trf},
     model::{FileManager, Msg},
+    text_fields::FieldMenu,
 };
 
 /// The protocols offered as buttons; `remote::REMOTE_SCHEMES` accepts a few more typed by hand.
@@ -90,6 +91,7 @@ impl FileManager {
         let field = text_input(cx, NAME_FIELD, tr("Address"), self.dialog_text.clone())
             .placeholder(Protocol::Sftp.example())
             .build()
+            .with_menu()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let hint = match chosen {

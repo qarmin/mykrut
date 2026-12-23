@@ -387,6 +387,7 @@ pub enum Msg {
     WatchChanged(PathBuf),
     WatchRefresh,
     ApplyTheme,
+    TextMenu(zelazo::widgets::TextMenuInput),
     AddBookmark,
     RemoveBookmark(PathBuf),
     OpenInNewTab,

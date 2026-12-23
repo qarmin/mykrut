@@ -141,6 +141,7 @@ mod tab_menu;
 mod tab_mgmt;
 mod tab_select;
 mod tab_strip;
+mod text_fields;
 mod theme_mode;
 mod thumb_art;
 mod thumb_limit;
@@ -219,6 +220,8 @@ mod tests_rename;
 mod tests_streaming;
 #[cfg(test)]
 mod tests_tabs;
+#[cfg(test)]
+mod tests_text_fields;
 #[cfg(test)]
 mod tests_theme;
 #[cfg(test)]

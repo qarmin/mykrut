@@ -14,6 +14,7 @@ use crate::{
     model::{FileManager, Msg},
     palette::BAR,
     search::{Collection, CollectionView, Search},
+    text_fields::FieldMenu,
     view::fill,
 };
 
@@ -123,6 +124,7 @@ impl FileManager {
             search.criteria.query.clone(),
         )
         .build()
+        .with_menu()
         .on_input(move |text| pane_msg(active, ti, Msg::SearchEdited(text)));
         let field = field.map_node(|mut node| {
             node.layout.grow = 1.0;

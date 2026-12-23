@@ -11,6 +11,7 @@ use crate::{
     format_util::human_size,
     i18n::tr,
     model::{Dialog, FileManager, Msg},
+    text_fields::FieldMenu,
     transfer::{Finished, HISTORY_LEN, Transfer, summary_text},
     undo::UndoOp,
     view::fill,
@@ -201,6 +202,7 @@ impl FileManager {
                 fill(
                     text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
                         .build()
+                        .with_menu()
                         .on_input(Msg::ConflictRenameEdited)
                         .on_submit(move |text| Msg::ConflictAnswer(Conflict::RenameTo(text.trim().into()), false)),
                 ),

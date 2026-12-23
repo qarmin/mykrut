@@ -12,6 +12,7 @@ use crate::{
     dialogs::dismissable,
     i18n::tr,
     model::{FileManager, Msg},
+    text_fields::FieldMenu,
 };
 
 const ROW_HEIGHT: f32 = 28.0;
@@ -283,6 +284,7 @@ impl FileManager {
         let search = text_input(cx, SEARCH_KEY, tr("Search applications"), state.query.clone())
             .placeholder(tr("Search applications"))
             .build()
+            .with_menu()
             .on_input(Msg::OpenWithQuery)
             .on_submit(|_| Msg::OpenWithRun)
             .on_key(|key, _| match key {
@@ -297,6 +299,7 @@ impl FileManager {
         };
         let command = text_input(cx, "ow-command", tr("Or type a command"), state.command.clone())
             .build()
+            .with_menu()
             .on_input(Msg::OpenWithCommand)
             .on_submit(|_| Msg::OpenWithRun);
         let can_default = state.mime.is_some() && state.command.trim().is_empty();

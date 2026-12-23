@@ -11,6 +11,7 @@ use crate::{
     dialogs::{NAME_FIELD, NameHint},
     i18n::tr,
     model::{Dialog, FileManager, Msg},
+    text_fields::FieldMenu,
     view::fill,
 };
 
@@ -62,6 +63,7 @@ impl FileManager {
         let hint = self.dialog.as_ref().and_then(|d| self.name_hint(d));
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
+            .with_menu()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk)
             // Tab stays with the focused field (it does not bubble), so the field itself takes it.
@@ -82,7 +84,7 @@ impl FileManager {
         let title = if is_dir { tr("Rename folder") } else { tr("Rename file") };
         let mut body = vec![muted("rename-popover-title", title.to_owned()), line];
         body.extend(hint.map(|hint| muted("dialog-name-hint", hint.text().to_owned())));
-        card(cx, POPOVER_KEY, body)
+        let popover = card(cx, POPOVER_KEY, body)
             .named(title.to_owned())
             .layer(Layer::Popup)
             .anchored(Anchor::new(AnchorSide::Bottom).gap(POPOVER_GAP).fit())
@@ -93,8 +95,12 @@ impl FileManager {
                 n.style.effects.elevation = Some(Token::new(elevation::HIGH));
                 n
             })
-            .on_key(|key, _| (key == Key::Escape).then_some(Msg::DialogCancel))
-            .on_press_outside(Msg::DialogCancel)
+            .on_key(|key, _| (key == Key::Escape).then_some(Msg::DialogCancel));
+        if self.field_menu_open() {
+            popover
+        } else {
+            popover.on_press_outside(Msg::DialogCancel)
+        }
     }
 
     /// Renames the item (when its name changed) and opens the rename of the next or previous one in the folder, as

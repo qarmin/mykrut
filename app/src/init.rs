@@ -149,6 +149,7 @@ impl FileManager {
             show_service: None,
             awaits_request: false,
             trash_full: crate::places::trash_has_items(),
+            text_menu: zelazo::widgets::TextMenuState::default(),
             window_seen: crate::window_size::Seen::default(),
             saved_window: persisted.window_size,
             window_maximized: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(persisted.window_maximized)),

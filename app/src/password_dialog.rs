@@ -10,6 +10,7 @@ use crate::{
     dialogs::{NAME_FIELD, dismissable},
     i18n::{tr, trf},
     model::{FileManager, Msg},
+    text_fields::FieldMenu,
 };
 
 pub const SHOW_KEY: &str = "dialog-show-password";
@@ -56,6 +57,7 @@ impl FileManager {
             .placeholder(tr("Password"))
             .invalid(retry)
             .build()
+            .with_menu()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let show = checkbox(cx, SHOW_KEY, tr("Show password"), self.password_shown).on_toggle(Msg::ShowPassword);

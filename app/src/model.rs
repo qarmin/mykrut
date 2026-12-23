@@ -225,6 +225,7 @@ impl FileManager {
                 self.tab_mut().editing_path = false;
             }
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
+            Msg::TextMenu(input) => return self.apply_field_menu(input),
             Msg::StartNewFile => return self.start_name_dialog(Dialog::NewFile, tr("New file.txt").to_owned(), false),
             Msg::StartNewFolder => return self.start_name_dialog(Dialog::NewFolder, tr("New folder").to_owned(), true),
             Msg::StartNewFolderWith => return self.start_new_folder_with(),

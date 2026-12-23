@@ -120,14 +120,7 @@ impl FileManager {
                 if key == Key::Tab && !modifiers.ctrl {
                     return (in_path && !modifiers.shift).then_some(Msg::CompletePath);
                 }
-                let editing_key = matches!(
-                    key,
-                    Key::Delete | Key::Backspace | Key::Enter | Key::Char(_) | Key::Home | Key::End | Key::Space
-                );
-                if typing && editing_key && !modifiers.ctrl {
-                    return None;
-                }
-                if typing && matches!(key, Key::Up | Key::Down | Key::PageUp | Key::PageDown) {
+                if typing && crate::text_fields::edits_text(key, modifiers) {
                     return None;
                 }
                 if in_zoom && crate::zoom_strip::takes(key) && !modifiers.ctrl && !modifiers.alt {
@@ -173,7 +166,7 @@ impl FileManager {
         if let Some(transfer) = self.conflicting() {
             root = root.child(self.conflict_dialog(cx, transfer));
         }
-        root
+        root.with_children(self.field_menu(cx))
     }
 
     fn nav_geometry(&self, cx: &ViewCx) -> Nav {

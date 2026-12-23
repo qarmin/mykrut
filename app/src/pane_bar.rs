@@ -15,6 +15,7 @@ use crate::{
     list_view::pane_msg,
     model::{FileManager, Msg},
     search::Collection,
+    text_fields::FieldMenu,
 };
 
 /// Key of the location field: alone in the window toolbar, after the `t{tab}-` prefix in a pane bar.
@@ -267,6 +268,7 @@ impl FileManager {
             let key = format!("{pre}{PATH_FIELD}");
             let field = text_input(cx, &key, tr("Location"), tab.path_text.clone())
                 .build()
+                .with_menu()
                 .on_input(Msg::PathEdited)
                 .on_submit(|text| Msg::PathSubmit(text.to_owned()));
             self.path_field(cx, &key, field)

@@ -16,6 +16,7 @@ use crate::{
     model::{FileManager, Msg},
     props::Properties,
     props_tabs::{Apps, Checksum, FileFacts, PropsMsg, PropsPage, same_digest},
+    text_fields::FieldMenu,
 };
 
 const DIALOG_WIDTH: f32 = 520.0;
@@ -303,7 +304,8 @@ impl FileManager {
             body.push(
                 text_input(cx, "props-sum", checksum.algorithm.label(), digest.to_owned())
                     .read_only(true)
-                    .build(),
+                    .build()
+                    .with_menu(),
             );
             body.push(row(
                 cx,
@@ -318,6 +320,7 @@ impl FileManager {
                 text_input(cx, "props-compare", tr("Compare with"), checksum.compare.clone())
                     .placeholder(tr("Paste a checksum"))
                     .build()
+                    .with_menu()
                     .on_input(|text| Msg::Props(PropsMsg::Compare(text))),
             );
             if let Some(same) = same_digest(digest, &checksum.compare) {

@@ -9,6 +9,7 @@ use crate::{
     i18n::{tr, trf, trn},
     model::{Dialog, FileManager, Msg},
     password_dialog::PasswordKind,
+    text_fields::FieldMenu,
     view::fill,
 };
 
@@ -241,6 +242,7 @@ impl FileManager {
         };
         let field = text_input(cx, NAME_FIELD, label, self.dialog_text.clone())
             .build()
+            .with_menu()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let buttons = footer(
@@ -275,6 +277,7 @@ impl FileManager {
     fn edit_server_view(&self, cx: &ViewCx, uri: &str) -> Element<Msg> {
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
+            .with_menu()
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let buttons = footer(
@@ -332,6 +335,7 @@ impl FileManager {
                 .masked(true)
                 .placeholder(tr("Password (optional)"))
                 .build()
+                .with_menu()
                 .on_input(Msg::CompressPassword),
             );
         }

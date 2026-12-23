@@ -14,6 +14,7 @@ use crate::{
     icons,
     model::{FileManager, Msg},
     tab::ViewMode,
+    text_fields::FieldMenu,
     view::fill,
 };
 
@@ -64,6 +65,7 @@ impl FileManager {
                 self.tab().path_text.clone(),
             )
             .build()
+            .with_menu()
             .on_input(Msg::PathEdited)
             .on_submit(|text| Msg::PathSubmit(text.to_owned()));
             self.path_field(cx, crate::pane_bar::PATH_FIELD, field)

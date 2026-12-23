@@ -10,6 +10,7 @@ use crate::{
 pub mod id {
     pub const RENAME_GRID: &str = "rename-grid";
     pub const RENAME_LAST_ROW: &str = "rename-last-row";
+    pub const FIELD_MENU: &str = "field-menu";
     pub const LIST_EXPANDED: &str = "list-expanded";
     pub const GRID_CAPTIONS: &str = "grid-captions";
     pub const GRID_CAPTION_MENU: &str = "grid-caption-menu";
@@ -103,6 +104,16 @@ pub const EDIT_SCREENS: &[Screen] = &[
         build: |h, home| {
             with_selection(h, home, &["todo.md"]);
             h.send(Msg::StartRename);
+        },
+    },
+    Screen {
+        id: id::FIELD_MENU,
+        about: "the menu of a text field under the right button, over the rename popover",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::StartRename);
+            h.settle();
+            let _ = h.context_click(crate::dialogs::NAME_FIELD);
         },
     },
     Screen {

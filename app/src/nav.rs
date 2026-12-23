@@ -129,11 +129,13 @@ impl FileManager {
             (Key::Escape, _) if self.chooser.is_some() && self.tab().selected.is_empty() && self.menu.is_none() => {
                 self.apply(Msg::ChooserCancel)
             }
+            (Key::Escape, _) if self.tab().editing_path => {
+                self.tab_mut().editing_path = false;
+                Task::none()
+            }
             (Key::Escape, _) => {
                 self.menu = None;
-                let tab = self.tab_mut();
-                tab.editing_path = false;
-                tab.selected.clear();
+                self.tab_mut().selected.clear();
                 Task::none()
             }
             (Key::Char('z'), true) if modifiers.shift => self.apply(Msg::Redo),
