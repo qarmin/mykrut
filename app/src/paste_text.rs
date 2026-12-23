@@ -108,6 +108,7 @@ impl FileManager {
             return Task::none();
         };
         self.clipboard.clear();
+        self.mark_selections();
         paste_new_file(
             dest,
             tr(PASTED_TEXT_NAME).to_owned(),

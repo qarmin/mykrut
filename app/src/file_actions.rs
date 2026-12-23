@@ -112,6 +112,7 @@ impl FileManager {
         let Some(dialog) = self.dialog.take() else {
             return Task::none();
         };
+        self.mark_selections();
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
             Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),

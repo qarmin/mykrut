@@ -104,6 +104,7 @@ impl FileManager {
         label: String,
         job: impl FnOnce(&Watch<'_>) -> Msg + Send + 'static,
     ) {
+        self.mark_selections();
         self.next_transfer_id += 1;
         let id = self.next_transfer_id;
         let cancel = CancelFlag::new();

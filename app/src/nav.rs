@@ -111,7 +111,7 @@ impl FileManager {
             (Key::F(5), _) if modifiers.shift => self.apply(Msg::ToOtherPane(false)),
             (Key::F(6), _) if modifiers.shift => self.apply(Msg::ToOtherPane(true)),
             (Key::F(6), _) => self.apply(Msg::StartBulkRename),
-            (Key::F(5), _) | (Key::Char('r'), true) => self.tab_mut().load(),
+            (Key::F(5), _) | (Key::Char('r'), true) => self.apply(Msg::Refresh),
             (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
             (Key::F(10), _) if modifiers.shift => self.open_key_menu(),
             (Key::F(10), _) => self.open_bar_menu(0),

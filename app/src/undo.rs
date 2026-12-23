@@ -205,6 +205,7 @@ impl FileManager {
 
     pub(crate) fn record(&mut self, op: UndoOp) {
         self.follow_paths(&op, false);
+        self.select_results(&op, false);
         self.undo_stack.push(op);
         self.redo_stack.clear();
     }
@@ -218,6 +219,9 @@ impl FileManager {
     }
 
     pub(crate) fn apply_undo(&mut self, msg: Msg) -> Task<Msg> {
+        if matches!(msg, Msg::Undo | Msg::Redo) {
+            self.mark_selections();
+        }
         match msg {
             Msg::Undo => {
                 let Some(op) = self.undo_stack.pop() else {
@@ -265,11 +269,13 @@ impl FileManager {
                     }
                     None if undone => {
                         self.follow_paths(&op, true);
+                        self.select_results(&op, true);
                         self.status_note = Some(tr("Undone").to_owned());
                         self.redo_stack.push(op);
                     }
                     None => {
                         self.follow_paths(&op, false);
+                        self.select_results(&op, false);
                         self.status_note = Some(tr("Redone").to_owned());
                         self.undo_stack.push(op);
                     }

@@ -105,6 +105,8 @@ pub struct Tab {
     pub sort: Sort,
     /// A path to select once the listing being loaded has it (the target of "open item location").
     pub locate: Vec<PathBuf>,
+    /// The item that was current in each folder this tab left, for Back and Forward.
+    pub left_at: std::collections::HashMap<PathBuf, PathBuf>,
     /// The items a grid shows, reported by the view; drives which thumbnails are loaded.
     pub visible: std::ops::Range<usize>,
     pub loading: bool,
@@ -175,6 +177,7 @@ impl Tab {
             scroll_goal: ScrollGoal::default(),
             sort: Sort::default(),
             locate: Vec::new(),
+            left_at: std::collections::HashMap::new(),
             visible: 0..0,
             loading: false,
             partial: false,
@@ -262,6 +265,15 @@ impl Tab {
         })
     }
 
+    /// Lists the folder again; what is shown and selected stays until the new listing is complete.
+    pub fn reload(&mut self) -> Task<Msg> {
+        if self.loading || self.all.is_empty() || self.search.is_some() {
+            self.load()
+        } else {
+            self.reload_quietly()
+        }
+    }
+
     /// [`Self::load`] that keeps showing the current listing until the new one is complete (no partial head of a big
     /// folder, no "Loading" in the status bar), for changes the folder watcher saw.
     pub fn reload_quietly(&mut self) -> Task<Msg> {
@@ -279,6 +291,7 @@ impl Tab {
             self.error = Some(tr("MOCK mode: cannot leave the sandbox").to_owned().into());
             return Task::none();
         }
+        self.remember_item();
         // going up to an ancestor selects the folder it was entered through, like Nautilus and Nemo
         self.locate = self
             .current
@@ -315,7 +328,7 @@ impl Tab {
         match self.back.pop() {
             Some(prev) => {
                 self.forward.push(self.current.clone());
-                self.navigate(prev, false)
+                self.return_into(prev)
             }
             None => Task::none(),
         }
@@ -325,7 +338,7 @@ impl Tab {
         match self.forward.pop() {
             Some(next) => {
                 self.back.push(self.current.clone());
-                self.navigate(next, false)
+                self.return_into(next)
             }
             None => Task::none(),
         }

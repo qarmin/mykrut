@@ -79,6 +79,7 @@ impl FileManager {
             return Task::none();
         };
         let mut failed_folder = None;
+        let spot = target.spot();
         let quiet = target.quiet.take();
         let was_partial = std::mem::take(&mut target.partial);
         target.loading = false;
@@ -119,9 +120,11 @@ impl FileManager {
                     } else {
                         Arc::default()
                     };
-                    match tail_from {
-                        Some(from) => target.merge_from(from, &shown),
-                        None => target.rebuild(&shown),
+                    if let Some(from) = tail_from {
+                        target.merge_from(from, &shown);
+                    } else {
+                        target.rebuild(&shown);
+                        target.return_to(spot);
                     }
                     target.folded = Vec::new();
                     target.select_located();

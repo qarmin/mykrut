@@ -74,13 +74,14 @@ fn duplicate_copies_the_selection_beside_it_and_undo_removes_the_copies() {
     });
     assert_eq!(fs::read(dir.join("a (1).txt")).unwrap(), b"hello");
     assert_eq!(fs::read(dir.join("sub (1)/inner.txt")).unwrap(), b"in");
+    let copies = [dir.join("sub (1)"), dir.join("a (1).txt")];
+    assert_eq!(h.app().tab().selected_paths(), copies, "the copies are selected");
     h.send(Msg::Undo);
     wait_for(&mut h, "copies gone", |app| app.tab().len() == 2);
     assert!(!dir.join("a (1).txt").exists());
     assert!(dir.join("a.txt").exists() && dir.join("sub/inner.txt").exists());
 
-    let item = crate::command::Command::Duplicate.item(h.app());
-    assert!(!item.disabled, "the originals stay selected");
+    assert!(h.app().tab().selected.is_empty());
     fs::remove_dir_all(&dir).unwrap();
 }
 

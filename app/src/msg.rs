@@ -410,6 +410,8 @@ pub enum Msg {
     OpenAsRoot(PathBuf),
     SearchOpen,
     SearchClose,
+    /// Down or Enter in the search field: the first result is selected and hears the keys.
+    SearchToResults,
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
     ShowRecent,
     ShowStarred,

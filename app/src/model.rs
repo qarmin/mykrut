@@ -36,7 +36,7 @@ impl FileManager {
     pub(crate) fn rebuild_all(&mut self) {
         let shown = self.shown();
         for tab in &mut self.tabs {
-            tab.rebuild(&shown);
+            tab.reorder(&shown);
         }
     }
 
@@ -44,7 +44,7 @@ impl FileManager {
         self.trash_full = crate::places::trash_has_items();
         // these listings already see every change the watcher reported so far (mostly our own operation's)
         self.watch_dirty.clear();
-        Task::batch(self.tabs.iter_mut().map(Tab::load))
+        Task::batch(self.tabs.iter_mut().map(Tab::reload))
     }
 
     pub fn status(&self) -> String {
@@ -135,7 +135,7 @@ impl FileManager {
                 self.trash_full = crate::places::trash_has_items();
                 let current = self.tab().current.clone();
                 self.watch_dirty.remove(&current);
-                return self.tab_mut().load();
+                return self.tab_mut().reload();
             }
             Msg::Preview(preview) => self.preview(preview),
             Msg::WindowTick => return self.window_tick(),
@@ -157,7 +157,7 @@ impl FileManager {
                 let shown = self.shown();
                 let tab = self.tab_mut();
                 tab.sort = tab.sort.clicked(key);
-                tab.rebuild(&shown);
+                tab.reorder(&shown);
                 let (folder, sort) = (tab.current.clone(), tab.sort);
                 self.folder_sorts.insert(folder, sort);
                 self.persist();
@@ -393,6 +393,7 @@ impl FileManager {
             }
             Msg::SearchOpen
             | Msg::SearchClose
+            | Msg::SearchToResults
             | Msg::ShowRecent
             | Msg::ShowStarred
             | Msg::SearchEdited(_)

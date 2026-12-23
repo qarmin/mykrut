@@ -51,7 +51,7 @@ impl Tab {
             }
         }
         let target = std::mem::replace(&mut self.current, from);
-        self.navigate(target, false)
+        self.return_into(target)
     }
 }
 

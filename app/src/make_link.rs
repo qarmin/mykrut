@@ -33,11 +33,12 @@ pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, Strin
 }
 
 impl FileManager {
-    pub(crate) fn make_links_task(&self) -> Task<Msg> {
+    pub(crate) fn make_links_task(&mut self) -> Task<Msg> {
         let targets = self.tab().selected_paths();
         if targets.is_empty() {
             return Task::none();
         }
+        self.mark_selections();
         crate::drop_op::links_task(targets, self.tab().current.clone())
     }
 
@@ -67,6 +68,7 @@ impl FileManager {
             self.status_note = Some(crate::i18n::tr("Nothing to paste").to_owned());
             return Task::none();
         }
+        self.mark_selections();
         crate::drop_op::links_task(files, dest)
     }
 }

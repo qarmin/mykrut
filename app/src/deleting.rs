@@ -17,6 +17,7 @@ pub const CANCEL_DELETE_BUTTON: &str = "status-delete-cancel";
 /// A permanent delete still running.
 pub struct Deleting {
     pub removed: u64,
+    paths: Vec<PathBuf>,
     cancel: CancelFlag,
 }
 
@@ -34,6 +35,7 @@ impl Deleting {
     pub fn preview(removed: u64) -> Self {
         Self {
             removed,
+            paths: Vec::new(),
             cancel: CancelFlag::new(),
         }
     }
@@ -59,6 +61,7 @@ impl FileManager {
         let cancel = CancelFlag::new();
         self.deleting = Some(Deleting {
             removed: 0,
+            paths: paths.clone(),
             cancel: cancel.clone(),
         });
         let inbox = self.inbox.clone();
@@ -85,7 +88,12 @@ impl FileManager {
                 Task::none()
             }
             Msg::DeleteDone(end) => {
-                self.deleting = None;
+                if let Some(done) = self.deleting.take()
+                    && !end.cancelled
+                    && end.errors.is_empty()
+                {
+                    self.select_after_deleted(&done.paths);
+                }
                 let note = end_note(&end);
                 self.status_note = Some(note.clone());
                 let notified = self.notify_ended(

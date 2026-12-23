@@ -3,7 +3,7 @@
 
 use mykrut_core::search_filter::{DateFilter, KindFilter, SizeFilter};
 use zelazo::{
-    app::{Element, Space, ViewCx},
+    app::{Element, Key, Space, ViewCx},
     ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow},
     widgets::{ElementExt, button, checkbox, dropdown, muted, text_input},
 };
@@ -125,7 +125,9 @@ impl FileManager {
         )
         .build()
         .with_menu()
-        .on_input(move |text| pane_msg(active, ti, Msg::SearchEdited(text)));
+        .on_input(move |text| pane_msg(active, ti, Msg::SearchEdited(text)))
+        .on_submit(move |_| pane_msg(active, ti, Msg::SearchToResults))
+        .on_key(move |key, _| (key == Key::Down).then(|| pane_msg(active, ti, Msg::SearchToResults)));
         let field = field.map_node(|mut node| {
             node.layout.grow = 1.0;
             node.layout.basis = Dimension::Px(SEARCH_FIELD_PX);

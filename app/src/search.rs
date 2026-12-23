@@ -204,7 +204,24 @@ impl FileManager {
             }
             Msg::ShowRecent => return self.open_collection(Collection::Recent),
             Msg::ShowStarred => return self.open_collection(Collection::Starred),
-            Msg::SearchClose => self.close_search(),
+            Msg::SearchClose => {
+                let picked: Vec<_> = self.tab().selected.paths().cloned().collect();
+                self.close_search();
+                let tab = self.tab_mut();
+                // a result from this very folder stays selected in it
+                tab.locate = picked;
+                tab.select_located();
+            }
+            Msg::SearchToResults => {
+                let tab = self.tab_mut();
+                if tab.len() == 0 {
+                    return Task::none();
+                }
+                if tab.selected.is_empty() {
+                    tab.select_row_keyboard(0, false);
+                }
+                return Task::focus(crate::key_focus::pane_key(self.active));
+            }
             Msg::SearchEdited(text) => return self.restart_search(|search| search.criteria.query = text),
             Msg::SearchKind(input) => {
                 return self.restart_search(|search| {
@@ -254,7 +271,7 @@ impl FileManager {
                     let mut hits = hits;
                     mykrut_core::trash_io::apply_deletion_times(&mut hits);
                     t.all.extend(hits);
-                    t.rebuild(&shown);
+                    t.rebuild_keeping_cursor(&shown);
                 }
             }
             Msg::SearchDone { tab, generation } => {

@@ -57,6 +57,7 @@ impl FileManager {
 
     pub(crate) fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
         self.status_note = None;
+        self.mark_selections();
         self.next_transfer_id += 1;
         let transfer = Transfer::start(self.next_transfer_id, job, dest, self.inbox.clone());
         self.transfers.push(transfer);
@@ -129,6 +130,7 @@ impl FileManager {
             }
             Msg::PasteImageInto(dest, Some(data)) => {
                 self.clipboard.clear();
+                self.mark_selections();
                 return crate::paste_text::paste_image_into(dest, data);
             }
             Msg::PasteImageInto(dest, None) => {

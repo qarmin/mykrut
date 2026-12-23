@@ -354,7 +354,7 @@ impl FileManager {
             Action::NewFolder => self.apply(Msg::StartNewFolder),
             Action::NewFolderWith => self.apply(Msg::StartNewFolderWith),
             Action::NewFile => self.apply(Msg::StartNewFile),
-            Action::Refresh => self.tab_mut().load(),
+            Action::Refresh => self.apply(Msg::Refresh),
             Action::SelectAll => self.apply(Msg::SelectAll),
             Action::SelectMatching => self.apply(Msg::StartSelectPattern),
             Action::InvertSelection => self.apply(Msg::InvertSelection),

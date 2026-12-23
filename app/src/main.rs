@@ -70,6 +70,7 @@ mod init;
 mod key_focus;
 mod key_menu;
 mod keymap;
+mod landing;
 mod list_view;
 mod listing;
 mod location_column;
@@ -278,6 +279,8 @@ mod tests_gaps;
 mod tests_golden;
 #[cfg(test)]
 mod tests_grid;
+#[cfg(test)]
+mod tests_habits;
 #[cfg(test)]
 mod tests_layout;
 #[cfg(test)]

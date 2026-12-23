@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Instant};
+use std::{collections::HashSet, ffi::OsStr, path::PathBuf, time::Instant};
 
 use zelazo::app::Modifiers;
 
@@ -46,10 +46,11 @@ impl Tab {
         if wanted.is_empty() {
             return;
         }
+        let wanted: HashSet<&OsStr> = wanted.iter().map(|p| p.as_os_str()).collect();
         let found: Vec<(usize, PathBuf, Picked)> = self
             .entries()
             .enumerate()
-            .filter(|(_, e)| wanted.contains(&e.path))
+            .filter(|(_, e)| wanted.contains(e.path.as_os_str()))
             .map(|(row, e)| (row, e.path.clone(), Picked::of(e)))
             .collect();
         if let Some((first, ..)) = found.first() {

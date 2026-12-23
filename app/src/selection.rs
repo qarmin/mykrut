@@ -30,6 +30,9 @@ pub struct Selection {
     items: HashMap<PathBuf, Picked>,
     /// Item counts of selected folders, read once per folder while the listing stays: the view asks every frame.
     folder_counts: Mutex<HashMap<PathBuf, usize>>,
+    /// Counts the picks, so an operation can tell at its end whether something else was picked since its start.
+    picks: u64,
+    picks_at_mark: Option<u64>,
 }
 
 impl Selection {
@@ -38,15 +41,27 @@ impl Selection {
     }
 
     pub fn insert(&mut self, path: PathBuf, picked: Picked) {
+        self.picks += 1;
         self.items.insert(path, picked);
     }
 
     pub fn remove(&mut self, path: &Path) -> bool {
+        self.picks += 1;
         self.items.remove(path).is_some()
     }
 
     pub fn clear(&mut self) {
         self.items.clear();
+    }
+
+    /// Remembers the state for [`Self::untouched`].
+    pub fn mark(&mut self) {
+        self.picks_at_mark = Some(self.picks);
+    }
+
+    /// Nothing is selected, or only what already was at the last [`Self::mark`].
+    pub fn untouched(&self) -> bool {
+        self.items.is_empty() || self.picks_at_mark == Some(self.picks)
     }
 
     /// Forgets the folder item counts, after the folder was listed again.

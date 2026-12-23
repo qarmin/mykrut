@@ -175,6 +175,7 @@ impl FileManager {
 
     fn drop_as(&mut self, paths: Vec<PathBuf>, dest: PathBuf, choice: DropOp) -> Task<Msg> {
         if choice == DropOp::Link {
+            self.mark_selections();
             return links_task(paths, dest);
         }
         if mykrut_core::trash_io::trash_files_dir().as_ref() == Some(&dest) {
