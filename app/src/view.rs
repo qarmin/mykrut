@@ -1,8 +1,6 @@
 use zelazo::{
     app::{App, Element, Key, Space, Task, ViewCx},
-    ir::{
-        Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Role, Size, State, Style, Token, tokens::color,
-    },
+    ir::{Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
     widgets::{ElementExt, Split, button, checkbox, row, separator, split_view, text_input, with_tooltip},
 };
 
@@ -26,28 +24,6 @@ pub fn files_key(ti: usize) -> String {
 pub const BODY_KEY: &str = "body";
 const TOOL_ICON: u32 = 18;
 const MIN_PANE: f32 = 220.0;
-/// The + at the end of the tab strip.
-pub const NEW_TAB_BUTTON: &str = "new-tab-button";
-
-fn tab_style(selected: bool) -> Style {
-    let (fill, border) = if selected {
-        (color::SURFACE_VARIANT, Some(Token::new(color::BORDER)))
-    } else {
-        (color::GHOST, None)
-    };
-    Style {
-        fill: Some(Token::new(fill)),
-        border,
-        radius: Some(Token::new(zelazo::ir::tokens::radius::SM)),
-        foreground: Some(Token::new(if selected {
-            color::ON_SURFACE
-        } else {
-            color::ON_SURFACE_MUTED
-        })),
-        ..Style::default()
-    }
-}
-
 pub fn fixed(width: f32) -> LayoutStyle {
     LayoutStyle {
         size: Size {
@@ -134,7 +110,7 @@ impl FileManager {
                 ..Style::default()
             })
             .with_children(self.show_menu_bar.then(|| bar(self.menu_bar(cx), 0.0)))
-            .with_children((self.tabs.len() > 1).then(|| bar(self.tab_strip(cx), 0.0)))
+            .with_children((self.tabs.len() > 1).then(|| self.tab_strip(cx)))
             .with_children([bar(self.toolbar(cx), xs), separator("toolbar-rule")])
             .with_children(self.is_root.then(|| {
                 zelazo::widgets::error_text("root-warning", tr("Running as root: changes affect the whole system"))
@@ -298,95 +274,6 @@ impl FileManager {
         with_tooltip(cx, key, node, tip.to_owned())
     }
 
-    /// Where each tab starts and how wide it is, from the last layout (empty before the first frame).
-    fn tab_spans(&self, cx: &ViewCx) -> Vec<(f32, f32)> {
-        let gap = cx.space(Space::Xs);
-        let mut x = 0.0;
-        (0..self.tabs.len())
-            .map(|i| {
-                let width = cx.size(&format!("tab-{i}")).map_or(0.0, |s| s.width);
-                let span = (x, width);
-                x += width + gap;
-                span
-            })
-            .collect()
-    }
-
-    fn tab_strip(&self, cx: &ViewCx) -> Element<Msg> {
-        /// A long folder name loses its middle past this width instead of pushing the other tabs away.
-        const TAB_LABEL_MAX: f32 = 200.0;
-        let many = self.tabs.len() > 1;
-        let mut items: Vec<Element<Msg>> = Vec::new();
-        for (i, tab) in self.tabs.iter().enumerate() {
-            let selected = i == self.active;
-            let key = format!("tab-{i}");
-            let mut style = tab_style(selected);
-            if self.drop_tab == Some(i) && !selected {
-                style.border = Some(Token::new(zelazo::ir::tokens::color::ACCENT));
-            }
-            let mut label = Element::new(key.as_str(), Role::Tab)
-                .named(tab.title())
-                .state(State {
-                    selected,
-                    ..State::default()
-                })
-                .layout(LayoutStyle {
-                    direction: FlexDirection::Row,
-                    align_items: Align::Center,
-                    gap: cx.space(Space::Xs),
-                    padding: Edges::symmetric(4.0, cx.space(Space::Md)),
-                    ..LayoutStyle::default()
-                })
-                .style(style)
-                .child(icons::themed(format!("{key}-icon"), self.place_icon(&tab.current), 16))
-                .child(
-                    Element::text(format!("{key}-label"), tab.title())
-                        .ellipsis_middle()
-                        .map_node(|mut n| {
-                            n.layout.max_size.width = Dimension::Px(TAB_LABEL_MAX);
-                            n
-                        }),
-                )
-                .on_press(Msg::SelectTab(i))
-                .on_hover(move |over| Msg::TabHover { tab: i, over });
-            if many {
-                label = label
-                    .on_drag(|_| Msg::Nop)
-                    .on_drop(tab_drop_handler(i, self.tab_spans(cx)))
-                    .on_middle_press(move |_| Msg::CloseTab(i))
-                    .on_context_menu(move |p| Msg::TabMenu(p.window_x, p.window_y, i));
-                let close = Element::new(format!("{key}-close"), Role::Button)
-                    .named(tr("Close tab"))
-                    .layout(LayoutStyle {
-                        padding: Edges::all(2.0),
-                        ..LayoutStyle::default()
-                    })
-                    .child(icons::mono::<Msg>(format!("{key}-close-icon"), "close", 12))
-                    .on_press(Msg::CloseTab(i));
-                label = label.child(close);
-            }
-            items.push(label);
-        }
-        // not a toolbar-sized button: the strip keeps the height of its tabs
-        let plus = Element::new(NEW_TAB_BUTTON, Role::Button)
-            .named(tr("New tab"))
-            .layout(LayoutStyle {
-                padding: Edges::all(6.0),
-                ..LayoutStyle::default()
-            })
-            .style(tab_style(false))
-            .child(icons::mono::<Msg>(format!("{NEW_TAB_BUTTON}-icon"), "add", 16))
-            .on_press(Msg::NewTab);
-        items.push(with_tooltip(cx, NEW_TAB_BUTTON, plus, tr("New tab").to_owned()));
-        row(cx, "tab-strip", Space::Xs, items)
-            .map_node(|mut node| {
-                node.role = Role::TabList;
-                node
-            })
-            .on_pinch(|pinch| Msg::TabWheel(pinch.scale))
-            .wheel_zooms()
-    }
-
     fn toolbar(&self, cx: &ViewCx) -> Element<Msg> {
         let location = if self.tab().editing_path {
             let field = text_input(
@@ -453,21 +340,6 @@ impl FileManager {
                 hidden,
             ],
         )
-    }
-}
-
-/// A tab released at `d.x` from its own left edge lands where that point falls in the strip.
-fn tab_drop_handler(
-    from: usize,
-    spans: Vec<(f32, f32)>,
-) -> impl Fn(zelazo::app::DragMove) -> Msg + Send + Sync + 'static {
-    move |d| {
-        let x = spans.get(from).map_or(0.0, |s| s.0) + d.x;
-        let to = spans
-            .iter()
-            .position(|&(start, width)| x < start + width)
-            .unwrap_or_else(|| spans.len().saturating_sub(1));
-        Msg::MoveTab { from, to }
     }
 }
 

@@ -117,6 +117,7 @@ mod tab;
 mod tab_menu;
 mod tab_mgmt;
 mod tab_select;
+mod tab_strip;
 mod theme_mode;
 mod thumb_art;
 mod thumbs;

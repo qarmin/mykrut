@@ -2,7 +2,10 @@ use std::path::{Component, Path, PathBuf};
 
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    ir::{Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
+    ir::{
+        Align, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token,
+        tokens::{color, radius, typography},
+    },
     widgets::{ElementExt, button, row, text_input},
 };
 
@@ -30,10 +33,11 @@ pub fn is_path_field(key: &str) -> bool {
 /// counts hold until the strip has been laid out once and its real width is known.
 const MAX_CRUMBS: usize = 8;
 const MAX_PANE_CRUMBS: usize = 3;
-/// Estimated width of a crumb: its characters plus the button padding and the gap to the next one.
+/// Estimated width of a crumb: its characters plus the button padding and the arrow before it.
 const CRUMB_CHAR_PX: f32 = 7.5;
-const CRUMB_PAD_PX: f32 = 24.0;
-const MORE_CRUMB_PX: f32 = 48.0;
+const CRUMB_PAD_PX: f32 = 36.0;
+const CRUMB_ARROW_PX: u32 = 12;
+const MORE_CRUMB_PX: f32 = 50.0;
 
 /// How many of the last `labels` fit in `width`, leaving room for `...` when some are hidden; at least one.
 fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
@@ -50,6 +54,14 @@ fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
         fit = taken + 1;
     }
     fit.max(1)
+}
+
+fn crumb_arrow(key: String) -> Element<Msg> {
+    crate::icons::mono(key, "forward", CRUMB_ARROW_PX).map_node(|mut n| {
+        n.style.foreground = Some(Token::new(color::ON_SURFACE_MUTED));
+        n.layout.shrink = 0.0;
+        n
+    })
 }
 
 /// One button of the path bar: the index of the path component it ends at (its key), its label and its folder.
@@ -174,21 +186,24 @@ impl FileManager {
                 continue;
             }
             let Crumb { index, label, path } = crumb;
+            if !crumbs.is_empty() {
+                crumbs.push(crumb_arrow(format!("{pre}crumb-arrow-{index}")));
+            }
             let (menu, middle, target) = (path.clone(), path.clone(), path.clone());
             let button = button(cx, format!("{pre}crumb-{index}"), label);
             let ahead = index + 1 > here;
-            let button = if index + 1 == here {
-                button.secondary()
-            } else {
-                button.ghost()
-            };
             let button = button
+                .ghost()
                 .on_press(pane_msg(active, ti, Msg::Go(path)))
                 .on_context_menu(move |p| Msg::CrumbMenu(p.window_x, p.window_y, menu.clone()))
                 .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()))
                 .map_node(|mut n| {
                     if ahead {
                         n.style.foreground = Some(Token::new(color::ON_SURFACE_MUTED));
+                    } else if index + 1 == here {
+                        for label in &mut n.children {
+                            label.style.typography = Some(Token::new(typography::STRONG));
+                        }
                     }
                     n
                 });
@@ -201,6 +216,7 @@ impl FileManager {
             crumbs.push(button);
         }
         let strip = row(cx, &format!("{pre}crumb-strip"), Space::Xs, crumbs).map_node(|mut n| {
+            n.layout.gap = 0.0;
             n.layout.overflow_x = Overflow::Clip;
             n.layout.grow = 1.0;
             n.layout.basis = Dimension::Px(0.0);
@@ -211,6 +227,12 @@ impl FileManager {
                 direction: cx.row_direction(),
                 align_items: Align::Center,
                 ..LayoutStyle::default()
+            })
+            .style(Style {
+                fill: Some(Token::new(crate::palette::ROW_ALT)),
+                border: Some(Token::new(color::BORDER)),
+                radius: Some(Token::new(radius::SM)),
+                ..Style::default()
             })
             .on_pointer_down(move |_| pane_msg(active, ti, Msg::EditPath))
             .child(strip)
@@ -286,7 +308,7 @@ mod tests {
     fn as_many_crumbs_as_the_width_allows_with_room_for_the_ellipsis() {
         let chars = [1, 4, 8, 8, 6];
         assert_eq!(crumbs_that_fit(&chars, 2000.0), 5);
-        assert_eq!(crumbs_that_fit(&chars, 210.0), 2);
+        assert_eq!(crumbs_that_fit(&chars, 260.0), 2);
         assert_eq!(crumbs_that_fit(&chars, 1.0), 1);
     }
 }

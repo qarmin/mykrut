@@ -196,15 +196,38 @@ fn the_plus_at_the_end_of_the_tab_strip_opens_a_new_tab() {
     h.send(Msg::NewTab);
     h.settle();
     assert_eq!(h.app().tabs.len(), 2);
-    h.click(crate::view::NEW_TAB_BUTTON).unwrap();
+    h.click(crate::tab_strip::NEW_TAB_BUTTON).unwrap();
     h.settle();
     assert_eq!(h.app().tabs.len(), 3);
     assert_eq!(h.app().active, 2, "the new tab is the active one");
     let strip = h.rect("tab-strip").unwrap();
-    let plus = h.rect(crate::view::NEW_TAB_BUTTON).unwrap();
+    let plus = h.rect(crate::tab_strip::NEW_TAB_BUTTON).unwrap();
     let last = h.rect("tab-2").unwrap();
     assert!(plus.x >= last.x + last.width, "after the last tab");
     assert!(plus.x + plus.width <= strip.x + strip.width + 0.5);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn only_the_active_tab_and_the_one_under_the_pointer_show_a_close_button() {
+    let dir = fixture("tab-close-hover");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::NewTab);
+    h.settle();
+    let shown = |h: &mut zelazo::test::Harness<crate::model::FileManager>, tab: usize| {
+        h.rect(format!("tab-{tab}-close-icon").as_str()).is_ok()
+    };
+    h.hover("place-0").unwrap();
+    h.settle();
+    assert_eq!([0, 1, 2].map(|i| shown(&mut h, i)), [false, false, true]);
+    h.hover("tab-0").unwrap();
+    h.settle();
+    assert_eq!([0, 1, 2].map(|i| shown(&mut h, i)), [true, false, true]);
+    h.click("tab-0-close").unwrap();
+    h.settle();
+    assert_eq!(h.app().tabs.len(), 2);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
 }
