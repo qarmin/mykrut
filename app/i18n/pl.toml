@@ -685,6 +685,8 @@
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]
 "Moved {n} item" = ["Przeniesiono {n} element", "Przeniesiono {n} elementy", "Przeniesiono {n} elementów"]
+"Undone, but {n} replaced item cannot be brought back" = ["Cofnięto, ale {n} zastąpionego elementu nie da się przywrócić", "Cofnięto, ale {n} zastąpionych elementów nie da się przywrócić", "Cofnięto, ale {n} zastąpionych elementów nie da się przywrócić"]
+"Not undone: {n} replaced item cannot be brought back" = ["Nie cofnięto: {n} zastąpionego elementu nie da się przywrócić", "Nie cofnięto: {n} zastąpionych elementów nie da się przywrócić", "Nie cofnięto: {n} zastąpionych elementów nie da się przywrócić"]
 "{n} skipped" = ["pominięto {n}", "pominięto {n}", "pominięto {n}"]
 "{n} failed: {first}" = ["{n} nieudany: {first}", "{n} nieudane: {first}", "{n} nieudanych: {first}"]
 "Cut {n} item" = ["Wycięto {n} element", "Wycięto {n} elementy", "Wycięto {n} elementów"]

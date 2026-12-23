@@ -5,7 +5,7 @@ use zelazo::app::Task;
 use crate::{
     i18n::tr,
     model::{Dialog, FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 const BULK_OPEN_CONFIRM_AT: usize = 5;
@@ -66,30 +66,25 @@ impl FileManager {
         if paths.is_empty() {
             return Task::none();
         }
-        let note = crate::i18n::trn(
-            paths.len() as u64,
-            "{n} item moved to trash",
-            "{n} items moved to trash",
-            &[],
-        );
         Task::run(move || {
             if let Err(e) = crate::mock_chaos::gate("trash") {
                 return Msg::Finished(Err(e));
             }
-            match mykrut_core::move_to_trash(&paths) {
-                Ok(_) => Msg::Done {
-                    note,
-                    op: Some(UndoOp::Trash { paths }),
-                },
-                Err(e) => {
-                    tracing::warn!(error = %e, "move to trash failed");
-                    let (left, trashed) = paths.into_iter().partition(|p| p.symlink_metadata().is_ok());
-                    Msg::TrashFailed(crate::trash_failed::TrashFailure {
-                        left,
-                        trashed,
-                        why: crate::errors::file_op(&e),
-                    })
-                }
+            let (trashed, refused) = mykrut_core::trash_each(paths);
+            if let Some((_, first)) = refused.first() {
+                let why = crate::errors::file_op(first);
+                let left = refused.into_iter().map(|(path, _)| path).collect();
+                return Msg::TrashFailed(crate::trash_failed::TrashFailure { left, trashed, why });
+            }
+            let note = crate::i18n::trn(
+                trashed.len() as u64,
+                "{n} item moved to trash",
+                "{n} items moved to trash",
+                &[],
+            );
+            Msg::Done {
+                note,
+                op: Some(UndoOp::Trash { paths: trashed }),
             }
         })
     }

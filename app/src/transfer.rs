@@ -14,6 +14,7 @@ use crate::{
     format_util::{human_duration, human_size},
     i18n::{tr, trf, trn},
     model::Msg,
+    undo_op::Transferred,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -56,16 +57,28 @@ pub struct Summary {
     pub cancelled: bool,
     pub errors: Vec<String>,
     pub dests: Vec<(PathBuf, PathBuf)>,
+    /// What an undo needs; `None` when nothing changed.
+    pub undo: Option<Box<Transferred>>,
 }
 
-impl From<CopyOutcome> for Summary {
-    fn from(o: CopyOutcome) -> Self {
+impl Summary {
+    fn of(op: Op, o: CopyOutcome) -> Self {
+        let transferred = Transferred {
+            op,
+            landed: o.dests.iter().map(|(_, dest)| dest.clone()).collect(),
+            made: o.made,
+            merged: o.merged,
+            replaced: o.replaced,
+        };
+        let changed =
+            !(transferred.made.is_empty() && transferred.merged.is_empty() && transferred.replaced.is_empty());
         Self {
             succeeded: o.succeeded,
             skipped: o.skipped,
             cancelled: o.cancelled,
             errors: o.errors.iter().map(crate::errors::copy).collect(),
             dests: o.dests,
+            undo: changed.then(|| Box::new(transferred)),
         }
     }
 }
@@ -245,7 +258,10 @@ fn work(
                 Conflict::Skip
             };
         }
-        if let Some(choice) = &remembered {
+        // an answer given for a file is no leave to throw a whole folder away
+        let takes_folder =
+            |choice: &Conflict| *choice == Conflict::Overwrite && crate::conflict_sides::is_real_dir(existing);
+        if let Some(choice) = remembered.as_ref().filter(|choice| !takes_folder(choice)) {
             return choice.clone();
         }
         let incoming = crate::conflict_sides::incoming_of(sources, dest, existing);
@@ -258,7 +274,7 @@ fn work(
     let report = |p: Progress| inbox.send(Msg::TransferProgress(id, p.into()));
     let mut outcome = copy_progress::run_named(&placed.paths, dest, &placed.names, op, cancel, pause, resolver, report);
     outcome.skipped += placed.skipped;
-    inbox.send(Msg::TransferDone(id, outcome.into()));
+    inbox.send(Msg::TransferDone(id, Summary::of(op, outcome)));
 }
 
 /// Finished transfers the history keeps.

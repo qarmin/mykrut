@@ -5,13 +5,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use mykrut_core::Op;
 use zelazo::app::Task;
 
 use crate::{
     listing::Shown,
     model::{FileManager, Msg},
     tab::Tab,
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 /// The cursor and the anchor by their paths, to be found again in another listing of the folder.
@@ -26,9 +27,10 @@ impl UndoOp {
         match self {
             Self::Rename { from, to } => vec![if undone { from } else { to }],
             Self::Create { path } if !undone => vec![path],
-            Self::Copy { dests } if !undone => dests.iter().map(PathBuf::as_path).collect(),
+            Self::Transfer(t) if !undone => t.landed.iter().map(PathBuf::as_path).collect(),
+            Self::Transfer(t) if t.op == Op::Move => t.made.iter().map(|(from, _)| from.as_path()).collect(),
             Self::Trash { paths } if undone => paths.iter().map(PathBuf::as_path).collect(),
-            Self::Create { .. } | Self::Copy { .. } | Self::Trash { .. } => Vec::new(),
+            Self::Create { .. } | Self::Transfer(_) | Self::Trash { .. } => Vec::new(),
             Self::Move { pairs } => pairs
                 .iter()
                 .map(|(from, to)| if undone { from.as_path() } else { to.as_path() })
@@ -42,8 +44,12 @@ impl UndoOp {
         match self {
             Self::Trash { paths } => paths.iter().map(PathBuf::as_path).collect(),
             Self::Move { pairs } => pairs.iter().map(|(from, _)| from.as_path()).collect(),
+            Self::Transfer(t) if t.op == Op::Move => {
+                let gone = t.made.iter().chain(&t.merged);
+                gone.map(|(from, _)| from.as_path()).collect()
+            }
             Self::Batch(ops) => ops.iter().flat_map(Self::taken).collect(),
-            Self::Rename { .. } | Self::Create { .. } | Self::Copy { .. } => Vec::new(),
+            Self::Rename { .. } | Self::Create { .. } | Self::Transfer(_) => Vec::new(),
         }
     }
 }

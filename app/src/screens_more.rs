@@ -171,7 +171,7 @@ pub const MORE: &[Screen] = &[
             h.send(Msg::Star(true));
             h.send(Msg::SetColumn(Column::Starred, true));
             h.send(Msg::SortBy(crate::listing::SortKey::Starred));
-            h.send(Msg::BackgroundDown);
+            h.send(Msg::BackgroundDown(zelazo::app::Modifiers::NONE));
         },
     },
     Screen {

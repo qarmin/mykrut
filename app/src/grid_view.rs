@@ -202,10 +202,15 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
-            .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_pointer_down(move |p| pane_msg(active, ti, Msg::BackgroundDown(p.modifiers)))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(crate::list_view::drop_message);
-        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
+        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti));
+        let pane = if active {
+            pane
+        } else {
+            pane.on_hover(move |over| Msg::PaneHover { tab: ti, over })
+        };
         let pane = match self.placeholder(cx, ti) {
             Some(note) => pane.child(note),
             None => pane.child(fill(rows)),
@@ -398,7 +403,7 @@ impl FileManager {
         if entry.is_dir() && self.drop_target == Some((ti, index)) {
             style.border = Some(Token::new(color::ACCENT));
         }
-        let landing_hover = entry.is_dir();
+        let landing_hover = entry.is_dir() && !active;
         let cell = Element::new(format!("{pre}cell-{index}"), Role::ListItem)
             .named(entry.name().to_owned())
             .state(State {
@@ -451,7 +456,7 @@ impl FileManager {
                 ti,
                 (cell_x, cell_y),
                 layout,
-                Self::pane_width(cx, ti),
+                crate::band_edge::Viewport::of(cx, &grid_key(ti)),
             ))
             .child(dimmed(frame.child(art), cut))
             .child(dimmed(label, cut))

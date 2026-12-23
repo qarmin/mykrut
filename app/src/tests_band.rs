@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// From the left edge of a list row to the empty part of its name column.
-const BESIDE_NAME: f32 = 200.0;
+pub const BESIDE_NAME: f32 = 200.0;
 
 fn many(name: &str, n: usize) -> std::path::PathBuf {
     let dir = fixture(name);
@@ -61,18 +61,12 @@ fn dragging_from_the_empty_area_below_the_rows_selects_upwards() {
 }
 
 #[test]
-fn ctrl_drag_keeps_the_earlier_selection() {
+fn ctrl_click_keeps_the_earlier_selection() {
     let dir = many("band-ctrl", 20);
     let mut h = harness(&dir);
     h.settle();
     h.send(Msg::SelectAll);
-    h.send(Msg::RowDown {
-        row: 0,
-        modifiers: zelazo::app::Modifiers::CTRL,
-        clicks: 1,
-        origin: (0.0, 0.0),
-        on_item: false,
-    });
+    h.click_with("t0-row-0", zelazo::app::Modifiers::CTRL).unwrap();
     h.settle();
     assert_eq!(h.app().tab().selected.len(), 21);
 }

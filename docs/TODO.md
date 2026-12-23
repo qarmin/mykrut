@@ -4,9 +4,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Reported from use
 
-- A plain click leaves the drag state on (`drag_files` in pointer.rs is set at the press and cleared only by a drag's release in band.rs `drag_end` or a press on the background). Any folder or tab the pointer then rests on for 0.7 s opens by itself (spring.rs), without a button held. Reproduced in a harness test: one click on a folder, pointer moved onto the next one, 1.5 s, the second folder is open. Clear the state on every release and navigation, and let `DropOver` / `TabHover` count only while a drag really moves.
-- Spring-loaded folders and tabs themselves (spring.rs): the user does not want folders to open by hovering; remove, or make it a setting that is off by default. TODO decision.
-- A quick third click opens the next folder: `clicks >= 2` in pointer.rs also takes the third press, which lands on the first row of the folder just opened (reproduced in a harness test). A file is started twice the same way. Act on exactly the second press and ignore presses that belong to a click begun in the folder before.
 - Sidebar: replace the "Places" and "Tree" text buttons at the top (side_tree.rs `sidebar_modes`) with small icon buttons at the bottom of the sidebar, like Nemo.
 - Split view: remove the bar of each pane (pane_bar.rs `pane_bar`). As in Nemo there is one path bar, in the toolbar, and it belongs to the pane clicked last; the active pane still needs a quiet mark. Where the pane bars' view button and the history menus go: the toolbar already has them.
 - Disks: a disk mounted outside `/media`, `/run/media` and `/mnt` (such as an own disk mounted at `~/Projekty` or `/data`) is missing in the sidebar, only `/` is listed: `USER_MOUNTS` in udisks.rs `device_of` drops it. List every real file system with its name, usage strip and mount point, and leave out only what the user never opens (`/boot`, the EFI partition, swap, snap and loop mounts, bind mounts and btrfs subvolumes of a disk already listed).
@@ -16,32 +13,18 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Files can be lost
 
-- Moving a folder to another file system deletes a file that was skipped in a conflict: before removing the source, moving.rs (`EXDEV` branch) checks errors and cancel, not `skipped`. It also removes files that arrived in the source after its names were read. Remove only what was copied and keep a folder that is not empty.
-- Cancelling such a move removes the whole destination folder, also what another transfer merged into it meanwhile (moving.rs, `remove_tree_forcing_own_folders(dest)`).
-- Undo after a merge moves the whole destination folder to the trash (copy) or back to the source (move), with the files it held before (transfer_ui.rs records the folder itself, undo.rs). Undo of "Replace" does not bring the old file back and still says it was undone.
-- A drop beside the list still moves files: band.rs `drag_end` checks only x and `Band::hits` clamps y, so a release on the column header, toolbar or status bar counts as a row, often a folder; in a split view a release on empty sidebar moves the files to the other pane. A drop needs a target under the pointer, else nothing happens.
-- In a split view a drop on a folder of the other pane goes to that pane's current folder although the folder is highlighted (band.rs, the `other_pane` fallback).
-- Escape does not cancel a drag of files, the release still moves them (nav.rs).
 - While a folder loads, the old entries stay listed under the new path (`Tab::navigate` keeps `all` and `order`), so Ctrl+A and Delete in that moment trash files of the old folder.
 - Compressing passes bare file names to `tar` and `7z` (archive.rs `compress`): a name starting with `-` is read as an option, so crafted names such as `--checkpoint-action=exec=...` run a command and `--remove-files` deletes the originals; `7z` also reads `@name` as a list file. Pass `./name` after `--`.
 - Compressing items of search results or expanded folders uses only their names in the current folder: it fails, or silently packs another file of the same name (archive.rs `relative`).
-- "Replace all" answered for a file also replaces whole folders of the same name for good (transfer.rs `remembered`); a folder that would be replaced always needs its own question.
-- When the trash refuses one item, the rest is not tried, and the dialog offers to delete all of them for good (file_actions.rs `trash_paths`, trash_failed.rs).
 - Closing the window during a copy, move or compression ends it without a question and leaves a cut file under its final name (view.rs, model.rs, transfer.rs).
-- The end of a copied file is not synced or checked before a move deletes its source, so a late write error of a network file system can be missed (run_state.rs `copy_file_chunked`). To check on a real mount.
 - Delete inside the trash trashes the item again and loses where it came from; Nemo asks to delete it for good. Ctrl+V, Cut, Rename and new files should be off there, and Shift+Delete leaves the `.trashinfo` behind (nav.rs, file_actions.rs, actions.rs).
-- An undo that fails halfway goes back on the stack whole, fails on its first file from then on and blocks every older step (undo.rs).
 - Two windows overwrite each other's settings, bookmarks, stars, pins and servers: each is read at start and written whole (init.rs, zoom.rs `persist`, bookmarks.rs, path_set.rs, servers.rs). Read again before writing, write only what changed, and watch the files.
 - One syntax error in settings.toml, bookmarks.toml, starred.toml or servers.toml makes the file start empty and the next save overwrites it. Keep the broken file as a copy and say so.
-- The answer to a file conflict carries no transfer id: with two transfers asking, a click can answer the other one (transfer_ui.rs).
 - Bulk rename and F2 write a name that is not valid UTF-8 back with replacement characters even when the rule does not change it (bulk.rs, dialog_start.rs).
 - "Empty trash" reports success when items could not be removed (trash_io.rs, actions.rs); a second permanent delete takes the Cancel button of the first (deleting.rs has one slot).
 
 ## Selecting, dragging and moving around
 
-- Dragging one of several selected files drags only that one, the others lose their selection: `select_row` clears the selection at the press, before the dragged paths are read (pointer.rs; reproduced in a harness test, 5 selected, 1 dragged). Narrow the selection only on a release without a drag.
-- Ctrl or Shift held at the press starts a rubber band instead of dragging the files; in Nemo Ctrl+drag copies (pointer.rs).
-- Ctrl+drag from the empty space clears the selection instead of adding to it (`BackgroundDown` ignores the keys).
 - The first Shift+click or Shift+arrow in a folder, and the first after inverting, sets no anchor, so the range is one item short (tab_select.rs).
 - Files dropped from another program always go into the active pane, not into the pane or folder under the pointer (`DropFiles` carries no place).
 - The scroll position goes over to the next folder, because the list key is that of the tab, and is lost when another tab is shown and left again (list_view.rs, scroll_goal.rs). To look at on the screen; each tab and history step should keep its own.
@@ -87,7 +70,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 ## Interface
 
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
-- Split view: a drop after a tab was switched by springing open under the dragged files is lost, the pane has no stable slot yet (spring.rs).
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
 - Quick preview: no playing of audio and video.
@@ -137,6 +119,7 @@ Written, but only tested against fakes or samples, because the container has non
 - "Show in folder" with a real browser and session bus (`just install-show-in-folder`), tested on a private dbus-daemon.
 - Set as wallpaper on GNOME, Cinnamon, MATE, XFCE, KDE and COSMIC; whether cosmic-bg picks up the changed `source` line live.
 - Undo of moving to the trash against the real trash.
+- A write error that a network file system reports only when the file is closed (`close_checked` in run_state.rs): the copy must fail and a move keep its source.
 - Drag out under X11 and XWayland to a real receiver.
 - A copy onto a real FAT or exFAT mount, for names the file system refuses (`FileOpError::NameNotAllowed`).
 - Removable drives: eject and power-off, disk images, LUKS volumes (a fake UDisks2 service so far).

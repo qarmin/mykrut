@@ -9,7 +9,7 @@ use crate::{
     listing::SortKey,
     model::{FileManager, Msg},
     search::Collection,
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 pub const FILE_NAME: &str = "starred.toml";

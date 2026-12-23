@@ -43,6 +43,7 @@ mod drop_op;
 mod errors;
 mod expand;
 mod file_actions;
+mod file_drag;
 mod file_manager;
 mod film;
 mod film_home;
@@ -143,7 +144,6 @@ mod side_menu;
 mod side_tree;
 mod side_tree_menu;
 mod spawn;
-mod spring;
 mod starred;
 mod status_bar;
 mod streaming;
@@ -167,6 +167,7 @@ mod trash_view;
 mod type_ahead;
 mod udisks;
 mod undo;
+mod undo_op;
 mod usage_bar;
 mod user_actions_ui;
 mod view;
@@ -261,6 +262,8 @@ mod tests_details;
 #[cfg(test)]
 mod tests_dialogs;
 #[cfg(test)]
+mod tests_drag;
+#[cfg(test)]
 mod tests_drag_out;
 #[cfg(test)]
 mod tests_drop_op;
@@ -303,8 +306,6 @@ mod tests_show;
 #[cfg(test)]
 mod tests_side_menu;
 #[cfg(test)]
-mod tests_spring;
-#[cfg(test)]
 mod tests_starred;
 #[cfg(test)]
 mod tests_trash_failed;
@@ -312,6 +313,8 @@ mod tests_trash_failed;
 mod tests_udisks;
 #[cfg(test)]
 mod tests_udisks_crypt;
+#[cfg(test)]
+mod tests_undo;
 #[cfg(test)]
 mod tests_watch;
 #[cfg(test)]

@@ -66,7 +66,7 @@ fn the_menu_of_a_tree_row_acts_on_its_folder() {
 }
 
 #[test]
-fn files_dropped_on_a_tree_row_move_into_its_folder_and_resting_expands_it() {
+fn files_dropped_on_a_tree_row_move_into_its_folder_and_resting_does_not_expand_it() {
     let dir = fixture("side-tree-drop");
     fs::create_dir_all(dir.join("target/inner")).unwrap();
     fs::write(dir.join("a.txt"), b"x").unwrap();
@@ -87,9 +87,8 @@ fn files_dropped_on_a_tree_row_move_into_its_folder_and_resting_expands_it() {
     assert_eq!(h.app().drop_place.as_deref(), Some(dir.join("target").as_path()));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.advance(1_000);
-    wait_for(&mut h, "target expanded", |app| {
-        app.side_tree.pending() == 0 && app.side_tree.row_of(&dir.join("target/inner")).is_some()
-    });
+    h.settle();
+    assert_eq!(h.app().side_tree.row_of(&dir.join("target/inner")), None);
     h.release(Selector::Point(onto.0, onto.1)).unwrap();
     wait_for(&mut h, "moved", |app| {
         app.transfers.is_empty() && dir.join("target/a.txt").exists()

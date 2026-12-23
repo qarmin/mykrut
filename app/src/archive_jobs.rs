@@ -15,7 +15,7 @@ use crate::{
     i18n::{tr, trf, trn},
     model::{FileManager, Msg},
     notice::Ended,
-    undo::UndoOp,
+    undo_op::UndoOp,
     view::fill,
 };
 

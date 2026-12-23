@@ -1,5 +1,5 @@
 //! What the folder tree does besides navigating: a context menu on a row (Nemo's tree offers the same entries) and
-//! dragged files dropped on a row, which spring the folder open when they rest on it.
+//! dragged files dropped on a row.
 
 use std::path::{Path, PathBuf};
 
@@ -50,7 +50,7 @@ impl FileManager {
             })
         }));
         let mut children = vec![tree];
-        if self.drag_files || self.menu_folder().is_some() {
+        if self.press.takes_files() || self.menu_folder().is_some() {
             children.push(self.drop_rows(cx, scroll_y, row_height));
         }
         crate::view::fill(
@@ -89,11 +89,14 @@ impl FileManager {
             let landing =
                 self.drag_files && self.drop_place.as_deref() == Some(path) || self.menu_folder() == Some(path);
             let spot = crate::place_drop::landing_border(spot, landing);
-            if !self.drag_files {
+            if !self.press.takes_files() {
                 return Some(spot);
             }
             let target = path.to_path_buf();
-            Some(spot.on_hover(move |over| Msg::Tree(TreeMsg::DropHover(target.clone(), over))))
+            Some(spot.on_hover(move |over| Msg::PlaceHover {
+                path: target.clone(),
+                over,
+            }))
         });
         let column = Element::container(format!("{DROP_KEY}-rows"))
             .layout(LayoutStyle {
@@ -122,23 +125,6 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .child(column)
-    }
-
-    pub(crate) fn tree_drop_hover(&mut self, path: PathBuf, over: bool) -> Task<Msg> {
-        self.place_hover(&path, over);
-        if over && self.drag_files && !self.drag_paths.iter().any(|p| path.starts_with(p)) {
-            return crate::spring::wait(Msg::Tree(TreeMsg::Spring(path)));
-        }
-        Task::none()
-    }
-
-    /// Files resting on a tree row expand it, so they can be dropped deeper.
-    pub(crate) fn tree_spring(&mut self, path: &Path) -> Task<Msg> {
-        if !self.drag_files || self.drop_place.as_deref() != Some(path) {
-            return Task::none();
-        }
-        let hidden = self.show_hidden;
-        self.side_tree.expand_row(path, hidden)
     }
 
     pub(crate) fn tree_menu(&mut self, row: Option<usize>, at: (f32, f32)) {

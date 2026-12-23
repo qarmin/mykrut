@@ -142,7 +142,7 @@ fn an_operation_that_ends_later_leaves_what_was_selected_meanwhile() {
     select_by_name(&mut h, "f05.txt");
     h.send(Msg::Done {
         note: String::new(),
-        op: Some(crate::undo::UndoOp::Rename { from, to }),
+        op: Some(crate::undo_op::UndoOp::Rename { from, to }),
     });
     idle(&mut h);
     assert!(h.app().tab().entries().any(|e| e.name() == "moved.txt"));

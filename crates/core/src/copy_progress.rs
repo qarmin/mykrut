@@ -23,6 +23,7 @@ use tracing::{info, warn};
 
 mod data;
 mod folder;
+mod journal;
 mod moving;
 mod prescan;
 mod quick_move;
@@ -156,6 +157,13 @@ pub struct CopyOutcome {
     /// Final destination reflects conflict resolution (unique name / overwrite),
     /// so callers (e.g. undo) can reverse the operation precisely.
     pub dests: Vec<(PathBuf, PathBuf)>,
+    /// (source, destination) of what is new at the destination and nothing else, for an undo: a new folder as a
+    /// whole, of a folder merged into one that was there only what it brought. A copy leaves out `replaced`.
+    pub made: Vec<(PathBuf, PathBuf)>,
+    /// (source, destination) of the folders a move emptied into one that was there and removed, parents last.
+    pub merged: Vec<(PathBuf, PathBuf)>,
+    /// Destinations that took the place of an entry which is gone for good.
+    pub replaced: Vec<PathBuf>,
 }
 
 /// Throttle wrapper - only emits at most ~30 events per second so the channel
@@ -384,14 +392,11 @@ where
     if let Some((needed, free)) = space::shortfall(&rest, dest_dir, op, totals, cancel) {
         warn!(needed, free, dest = %dest_dir.display(), "not enough space");
         return CopyOutcome {
-            succeeded: 0,
             errors: vec![CopyError::new(
                 dest_dir.to_path_buf(),
                 FileOpError::NotEnoughSpace { needed, free },
             )],
-            cancelled: false,
-            skipped: 0,
-            dests: Vec::new(),
+            ..CopyOutcome::default()
         };
     }
 
@@ -412,6 +417,11 @@ where
         hard_links: tree::HardLinks::default(),
         max_file_len: space::max_file_len(dest_dir),
         full: false,
+        parent: run_state::Parent::default(),
+        journal: None,
+        made: Vec::new(),
+        merged: Vec::new(),
+        replaced: Vec::new(),
     };
 
     let mut count = 0u64;
@@ -420,6 +430,7 @@ where
     for (src, quick) in srcs.iter().zip(quick) {
         if let Some(dest) = quick {
             count += 1;
+            state.made.push((src.clone(), dest.clone()));
             dests.push((src.clone(), dest));
             continue;
         }
@@ -436,6 +447,7 @@ where
             continue;
         };
 
+        state.parent = run_state::Parent::default();
         let res = match refuse_into_itself(src, dest_dir) {
             Err(err) => Err(err),
             Ok(()) => match op {
@@ -478,5 +490,8 @@ where
         cancelled,
         skipped,
         dests,
+        made: state.made,
+        merged: state.merged,
+        replaced: state.replaced,
     }
 }

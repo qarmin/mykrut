@@ -1,7 +1,7 @@
 //! Rubber-band selection: dragging over rows or cells selects every item the rectangle touches.
 
 use zelazo::{
-    app::{DragMove, Element, Task},
+    app::{DragMove, Element},
     ir::{
         Align, BORDER_WIDTH, Dimension, Edges, FlexDirection, Layer, LayoutStyle, Position, Size, Style, Token,
         tokens::color,
@@ -18,7 +18,6 @@ const GHOST_OFFSET: f32 = 14.0;
 const GHOST_PAD_X: f32 = 8.0;
 const GHOST_PAD_Y: f32 = 3.0;
 const GHOST_GAP: f32 = 6.0;
-const GHOST_ICON: u32 = 16;
 /// A long dragged name ends in an ellipsis instead of stretching the label across the window.
 const GHOST_MAX_WIDTH: f32 = 320.0;
 
@@ -123,7 +122,6 @@ pub fn pane_drag(
     active: bool,
     ti: usize,
     geometry: crate::band_edge::PaneGeometry,
-    pane_w: f32,
 ) -> Element<Msg> {
     let crate::band_edge::PaneGeometry {
         origin,
@@ -133,16 +131,16 @@ pub fn pane_drag(
     element
         .on_pointer_up(pane_msg(active, ti, Msg::BandEnd))
         .on_drag(drag_handler(active, ti, origin, layout, viewport))
-        .on_drop(drop_handler(active, ti, origin, layout, pane_w))
+        .on_drop(drop_handler(active, ti, origin, layout, viewport))
 }
 
-/// The release of a drag of the node that sits at `origin` in the content of a pane `pane_w` wide.
+/// The release of a drag of the node that sits at `origin` in the content of a pane.
 pub fn drop_handler(
     active: bool,
     ti: usize,
     origin: (f32, f32),
     layout: BandLayout,
-    pane_w: f32,
+    viewport: Viewport,
 ) -> impl Fn(DragMove) -> Msg + Send + Sync + 'static {
     move |d| {
         pane_msg(
@@ -151,7 +149,7 @@ pub fn drop_handler(
             Msg::DragEnd {
                 at: (origin.0 + d.x, origin.1 + d.y),
                 layout,
-                pane_w,
+                edge: viewport.edge_at(origin.1 + d.y),
                 held: d.held,
                 local: (d.x, d.y),
             },
@@ -223,98 +221,14 @@ pub fn ghost(at: (f32, f32), icon: Option<Element<Msg>>, text: String) -> Elemen
 }
 
 impl FileManager {
-    /// The ghost of the files being dragged out of pane `ti`, when they are.
-    pub(crate) fn drag_ghost_for(&self, ti: usize) -> Option<Element<Msg>> {
-        let at = self.drag_ghost.filter(|_| self.drag_files && ti == self.active)?;
-        let tab = self.tab_at(ti);
-        let first = self
-            .drag_paths
-            .first()
-            .and_then(|path| tab.entries().find(|e| &e.path == path));
-        let icon =
-            first.map(|entry| crate::icons::for_entry("drag-ghost-icon", entry, GHOST_ICON, self.marks(&entry.path)));
-        let text = match (self.drag_paths.as_slice(), first) {
-            ([_], Some(entry)) => self
-                .drag_op
-                .ghost_label_one(&crate::format_util::display_name(entry.name())),
-            _ => self.drag_op.ghost_label(self.drag_paths.len()),
-        };
-        Some(ghost(at, icon, text))
-    }
-
     pub(crate) fn pane_width(cx: &zelazo::app::ViewCx, ti: usize) -> f32 {
         cx.size(&format!("t{ti}-files-pane")).map_or(0.0, |s| s.width)
     }
 
-    /// Selected files released over the other pane or over a folder go there: moved on the same device, copied
-    /// otherwise.
-    pub(crate) fn drag_end(
-        &mut self,
-        at: (f32, f32),
-        layout: BandLayout,
-        pane_w: f32,
-        held: zelazo::app::Modifiers,
-        window: (f32, f32),
-    ) -> Task<Msg> {
-        let dragging = std::mem::take(&mut self.drag_files);
-        self.drag_op = crate::drop_op::DropOp::Auto;
-        let over_tab = self.drop_tab.take();
-        let over_place = self.drop_place.take();
-        let over_bookmark = std::mem::take(&mut self.drop_bookmark);
-        self.drop_target = None;
-        self.band = None;
-        self.band_edge_stop();
-        if dragging {
-            self.status_note = None;
-        }
-        if !dragging || pane_w <= 0.0 {
-            return Task::none();
-        }
-        let paths = std::mem::take(&mut self.drag_paths);
-        if over_bookmark {
-            self.bookmark_dropped(&paths);
-            return Task::none();
-        }
-        if let Some(place) = over_place {
-            return self.drop_into(paths, place, held, window);
-        }
-        if let Some(tab) = over_tab.filter(|&tab| tab != self.active && tab < self.tabs.len()) {
-            let dest = self.tab_at(tab).current.clone();
-            return self.drop_into(paths, dest, held, window);
-        }
-        if (0.0..=pane_w).contains(&at.0) {
-            let band = Band {
-                origin: at,
-                cur: at,
-                layout,
-            };
-            let folder = band
-                .hits(self.tab().len())
-                .first()
-                .and_then(|&i| self.tab().entry(i))
-                .filter(|e| e.is_dir() && !paths.contains(&e.path));
-            let dest = match folder {
-                Some(folder) => folder.path.clone(),
-                // A folder that sprang open under the drag takes the files on its background too.
-                None if self.tab().current != self.drag_from && !self.tab().in_trash() => self.tab().current.clone(),
-                None => return Task::none(),
-            };
-            return self.drop_into(paths, dest, held, window);
-        }
-        if let Some(other) = self.other_pane() {
-            let dest = self.tab_at(other).current.clone();
-            return self.drop_into(paths, dest, held, window);
-        }
-        Task::none()
-    }
-    pub(crate) fn begin_press(&mut self, ctrl: bool) {
-        self.band = None;
-        self.band_base = ctrl.then(|| self.tab().selected.to_vec());
-    }
-
-    pub(crate) fn band_step(&mut self, at: (f32, f32), delta: (f32, f32), layout: BandLayout) {
+    /// `travel` is the way from the press to `at`.
+    pub(crate) fn band_step(&mut self, at: (f32, f32), travel: (f32, f32), layout: BandLayout) {
         let band = self.band.get_or_insert(Band {
-            origin: (at.0 - delta.0, at.1 - delta.1),
+            origin: (at.0 - travel.0, at.1 - travel.1),
             cur: at,
             layout,
         });

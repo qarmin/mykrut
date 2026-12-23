@@ -7,7 +7,7 @@ use zelazo::app::Task;
 
 use crate::{
     model::{Dialog, FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 /// How a move to the trash ended that did not take everything.

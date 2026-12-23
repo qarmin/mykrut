@@ -72,7 +72,7 @@ impl FileManager {
             Preview::Sidebar(shown) => self.show_sidebar = shown,
             Preview::UndoOffer(to) => {
                 let from = to.with_file_name("old name.txt");
-                self.undo_stack.push(crate::undo::UndoOp::Rename { from, to });
+                self.undo_stack.push(crate::undo_op::UndoOp::Rename { from, to });
                 self.undo_offer = true;
             }
             Preview::Network(state) => self.dialog = Some(Dialog::Network(state)),

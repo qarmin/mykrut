@@ -10,7 +10,7 @@ use zelazo::app::Task;
 use crate::{
     i18n::{tr, trf},
     model::{FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

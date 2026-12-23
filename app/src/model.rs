@@ -175,11 +175,10 @@ impl FileManager {
             | Msg::PlaceHover { .. }
             | Msg::BookmarkSlotHover(_)
             | Msg::DropOver { .. }
-            | Msg::SpringOpen { .. }
-            | Msg::SpringTab(_)
+            | Msg::PaneHover { .. }
             | Msg::DragEnd { .. }
             | Msg::DragOutEnded(_)
-            | Msg::BackgroundDown => return self.apply_pointer(&msg),
+            | Msg::BackgroundDown(_) => return self.apply_pointer(&msg),
             Msg::OpenMenu(x, y, row) => {
                 self.open_menu(x, y, row);
                 return Task::batch([self.probe_clipboard(), self.find_menu_icons()]);

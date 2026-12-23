@@ -170,6 +170,7 @@ pub(crate) fn select(h: &mut Harness<FileManager>, names: &[&str]) {
             origin: (0.0, 0.0),
             on_item: false,
         });
+        h.send(Msg::RowClick(row));
     }
 }
 

@@ -47,10 +47,6 @@ pub enum TreeMsg {
         row: Option<usize>,
         at: (f32, f32),
     },
-    /// Dragged files came onto the drop target of a row's folder or left it.
-    DropHover(PathBuf, bool),
-    /// Dragged files rested on a row's folder long enough to expand it.
-    Spring(PathBuf),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -145,12 +141,6 @@ impl SideTree {
 
     pub fn path_of(&self, row: usize) -> Option<&Path> {
         self.paths.get(row).map(PathBuf::as_path)
-    }
-
-    pub(crate) fn expand_row(&mut self, path: &Path, hidden: bool) -> Task<Msg> {
-        let task = self.expand(path);
-        self.flatten(hidden);
-        task
     }
 
     pub fn pending(&self) -> usize {
@@ -326,8 +316,6 @@ impl FileManager {
                 self.tree_menu(row, at);
                 return self.find_menu_icons();
             }
-            TreeMsg::DropHover(path, over) => return self.tree_drop_hover(path, over),
-            TreeMsg::Spring(path) => return self.tree_spring(&path),
             TreeMsg::Listed(path, children) => {
                 tree.pending.remove(&path);
                 tree.children.insert(path, children.unwrap_or_default());

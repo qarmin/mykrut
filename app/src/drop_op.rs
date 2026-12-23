@@ -208,9 +208,9 @@ pub(crate) fn links_task(targets: Vec<PathBuf>, dir: PathBuf) -> Task<Msg> {
         match crate::make_link::make_links(&targets, &dir) {
             Ok(made) => Msg::Done {
                 note: trn(made.len() as u64, "Created {n} link", "Created {n} links", &[]),
-                op: Some(crate::undo::UndoOp::Batch(
+                op: Some(crate::undo_op::UndoOp::Batch(
                     made.into_iter()
-                        .map(|path| crate::undo::UndoOp::Create { path })
+                        .map(|path| crate::undo_op::UndoOp::Create { path })
                         .collect(),
                 )),
             },

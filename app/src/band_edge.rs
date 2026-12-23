@@ -28,21 +28,33 @@ pub struct Edge {
     /// Signed pixels per tick, 0 outside the edge zones.
     pub speed: f32,
     pub scroll: f64,
+    pub view_w: f32,
     pub view_h: f32,
 }
 
-/// The visible part of a scrolled list: `height` tall, scrolled by `scroll`.
+impl Edge {
+    /// The point of the content is in the visible part of the list.
+    pub fn shows(self, (x, y): (f32, f32)) -> bool {
+        let y = y - self.scroll as f32;
+        (0.0..self.view_w).contains(&x) && (0.0..self.view_h).contains(&y)
+    }
+}
+
+/// The visible part of a scrolled list, scrolled by `scroll`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
     pub scroll: f64,
+    pub width: f32,
     pub height: f32,
 }
 
 impl Viewport {
     pub fn of(cx: &ViewCx, list_key: &str) -> Self {
+        let (width, height) = cx.viewport(list_key).map_or((0.0, 0.0), |s| (s.width, s.height));
         Self {
             scroll: cx.scroll(list_key).y,
-            height: cx.viewport(list_key).map_or(0.0, |s| s.height),
+            width,
+            height,
         }
     }
 
@@ -59,6 +71,7 @@ impl Viewport {
         Edge {
             speed,
             scroll: self.scroll,
+            view_w: self.width,
             view_h: self.height,
         }
     }
@@ -140,6 +153,8 @@ impl FileManager {
             }
             if let Some(ghost) = self.drag_ghost.as_mut().filter(|_| self.drag_files) {
                 ghost.1 += moved;
+                let at = *ghost;
+                self.mark_own_folder(at, (layout, self.band_edge));
             }
             let tab = self.tab_mut();
             tab.scroll_goal = ScrollGoal::Offset(target);
@@ -164,6 +179,7 @@ mod tests {
 
     const VIEW: Viewport = Viewport {
         scroll: 100.0,
+        width: 300.0,
         height: 400.0,
     };
 

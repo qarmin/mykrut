@@ -22,6 +22,7 @@ fn select_row(h: &mut zelazo::test::Harness<crate::model::FileManager>, name: &s
         origin: (0.0, 0.0),
         on_item: false,
     });
+    h.send(Msg::RowClick(row));
     h.settle();
 }
 

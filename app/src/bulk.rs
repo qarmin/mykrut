@@ -17,7 +17,7 @@ use crate::{
     dialogs::NAME_FIELD,
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 pub const DEFAULT_PATTERN: &str = "{name}_{3:idx}{ext.}";

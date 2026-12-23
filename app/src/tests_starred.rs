@@ -6,7 +6,7 @@ use crate::{
     menu::Action,
     model::Msg,
     tests::{fixture, harness, wait_for},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 type H = zelazo::test::Harness<crate::model::FileManager>;

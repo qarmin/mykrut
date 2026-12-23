@@ -35,6 +35,12 @@ impl FileManager {
     }
 
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
+        if self.drag_files {
+            if key == Key::Escape {
+                self.cancel_file_drag();
+            }
+            return Task::none();
+        }
         if self.preview.is_some() {
             if matches!(key, Key::Space | Key::Escape) {
                 self.preview = None;

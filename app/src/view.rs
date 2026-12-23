@@ -238,8 +238,7 @@ impl FileManager {
 
     fn panes(&self, cx: &ViewCx) -> Element<Msg> {
         let Some(pair) = self.split else {
-            // A slot that outlives the tab in it: files dragged onto a tab label that springs open keep a node
-            // to finish their drag on when the pressed row goes away with the old tab.
+            // A slot that outlives the tab in it: a drag keeps a node to end on when another tab is shown meanwhile.
             let ti = self.active;
             let slot = Element::container("files-slot")
                 .layout(LayoutStyle {
@@ -248,7 +247,7 @@ impl FileManager {
                 })
                 .child(fill(self.files(cx, ti)))
                 .with_children(self.type_ahead_chip(ti));
-            let slot = crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
+            let slot = crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti));
             let slot = self.passed_by_tab(cx, slot);
             let area = Element::container("files-area")
                 .layout(LayoutStyle {

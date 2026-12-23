@@ -14,7 +14,7 @@ use tracing::warn;
 
 use super::{
     Conflict, CopyError, Progress, ProgressEmitter,
-    run_state::{RunState, keep_folder_metadata, settle_aside},
+    run_state::{Parent, RunState, keep_folder_metadata, settle_aside},
 };
 use crate::file_ops::FileOpError;
 
@@ -36,6 +36,9 @@ pub(super) struct Folder {
     pub(super) aside: Option<PathBuf>,
     /// Errors recorded before the folder was read; more by the time it is done mean it is incomplete.
     pub(super) errors_before: usize,
+    pub(super) parent: Parent,
+    /// Its position in the journal.
+    pub(super) journal: usize,
 }
 
 /// After `err` from a child of `src` copied or moved into `dest`: the folder that cannot take any more children, so
@@ -133,11 +136,19 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     }
                     let complete = self.errors.len() == done.errors_before;
                     settle_aside(done.aside.as_deref(), &done.dest, complete);
+                    if done.aside.is_some() && complete {
+                        self.parent = done.parent;
+                        self.note_copied(&done.src, &done.dest, true);
+                    }
                 }
                 continue;
             };
             let child_src = folder.src.join(&name);
             let child_dest = folder.dest.join(&name);
+            self.parent = Parent {
+                made: folder.created || folder.parent.made,
+                journal: folder.journal,
+            };
             match self.copy_entry_step(&child_src, &child_dest, emitter) {
                 Ok(Step::Folder(child)) => stack.push(child),
                 Ok(Step::Done(_)) => {}

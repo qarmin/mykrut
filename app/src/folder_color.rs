@@ -16,7 +16,7 @@ use crate::{
     icons::{self, Look, Marks},
     model::{FileManager, Msg},
     side_menu::SideEntry,
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 const FILE_NAME: &str = "folder_colors.toml";

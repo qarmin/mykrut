@@ -81,6 +81,30 @@ where
     Ok(count)
 }
 
+/// Moves what it can to the trash; the paths it took and those it did not with the reason.
+pub fn trash_each(paths: Vec<PathBuf>) -> (Vec<PathBuf>, Vec<(PathBuf, FileOpError)>) {
+    let (mut trashed, mut refused) = (Vec::new(), Vec::new());
+    let mut rest = paths;
+    while !rest.is_empty() {
+        let Err(err) = trash::delete_all(&rest) else {
+            trashed.append(&mut rest);
+            break;
+        };
+        // they go one after the other, so the first one still there is the one refused
+        let at = rest.iter().position(|p| std::fs::symlink_metadata(p).is_ok());
+        let mut after = rest.split_off(at.unwrap_or(rest.len()));
+        trashed.append(&mut rest);
+        if after.is_empty() {
+            break;
+        }
+        let path = after.remove(0);
+        warn!(path = %path.display(), ?err, "not taken by the trash");
+        refused.push((path, err.into()));
+        rest = after;
+    }
+    (trashed, refused)
+}
+
 /// Whether the folder around `path` lets the user take it out, so a delete can work where the trash did not.
 pub fn can_remove(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| crate::copy_progress::removable(path, &meta))

@@ -142,9 +142,11 @@ impl FileManager {
                 self.persist();
                 return self.pump_thumbnails();
             }
-            Msg::RowClick(row) if self.behavior.single_click && self.plain_press => {
-                self.plain_press = false;
-                return self.open_entry(row);
+            Msg::RowClick(row) => {
+                self.click_ended(row);
+                if self.behavior.single_click && std::mem::take(&mut self.plain_press) {
+                    return self.open_entry(row);
+                }
             }
             _ => {}
         }

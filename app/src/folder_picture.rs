@@ -22,7 +22,7 @@ use crate::{
     folder_pick::{Blocked, FolderPick, PickGoal},
     model::{FileManager, Msg},
     thumbs::Ready,
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 const FILE_NAME: &str = "folder_pictures.toml";

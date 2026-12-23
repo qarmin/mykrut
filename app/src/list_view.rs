@@ -248,10 +248,15 @@ impl FileManager {
                 ..LayoutStyle::default()
             })
             .on_context_menu(move |p| pane_msg(active, ti, Msg::OpenMenu(p.window_x, p.window_y, None)))
-            .on_pointer_down(move |_| pane_msg(active, ti, Msg::BackgroundDown))
+            .on_pointer_down(move |p| pane_msg(active, ti, Msg::BackgroundDown(p.modifiers)))
             .on_pinch(move |p| pane_msg(active, ti, Msg::ZoomBy(p.scale)))
             .on_files(drop_message);
-        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti), Self::pane_width(cx, ti));
+        let pane = crate::band::pane_drag(pane, active, ti, self.pane_geometry(cx, ti));
+        let pane = if active {
+            pane
+        } else {
+            pane.on_hover(move |over| Msg::PaneHover { tab: ti, over })
+        };
         let pane = match self.placeholder(cx, ti) {
             Some(note) => pane.child(header).child(note),
             None => pane.child(header).child(fill(rows)),
@@ -350,7 +355,7 @@ impl FileManager {
             border: landing.then(|| Token::new(zelazo::ir::tokens::color::ACCENT)),
             ..Style::default()
         });
-        if entry.is_dir() {
+        if entry.is_dir() && !active {
             element = element.on_hover(move |over| Msg::DropOver {
                 tab: ti,
                 row: index,
@@ -386,7 +391,7 @@ impl FileManager {
                 ti,
                 (0.0, index as f32 * self.row_px),
                 BandLayout::List { row_h: self.row_px },
-                Self::pane_width(cx, ti),
+                crate::band_edge::Viewport::of(cx, &files_key(ti)),
             ))
             .child(crate::held_files::dimmed(name, cut))
             .with_children(self.full_name(

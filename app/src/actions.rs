@@ -186,7 +186,7 @@ impl FileManager {
             Msg::TransferProgress(..)
             | Msg::TransferConflict(..)
             | Msg::ConflictAnswer(..)
-            | Msg::ConflictRenameEdited(_)
+            | Msg::ConflictRenameEdited(..)
             | Msg::TransferCancel(_)
             | Msg::TransferPause(_)
             | Msg::TransferDone(..)

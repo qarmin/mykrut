@@ -53,6 +53,7 @@ impl FileManager {
         self.drag_out = OutDrag::Running;
         self.drag_ghost = None;
         self.drop_target = None;
+        self.drop_pane = None;
         self.drop_tab = None;
         self.drop_place = None;
         self.drop_bookmark = false;
@@ -84,13 +85,8 @@ impl FileManager {
             }
             return Task::none();
         }
-        self.drag_out = OutDrag::Inside;
-        self.drag_files = false;
-        self.drag_ghost = None;
-        self.drag_op = DropOp::Auto;
-        self.status_note = None;
         let from = std::mem::take(&mut self.drag_from);
-        self.drag_paths.clear();
+        self.cancel_file_drag();
         if outcome != DragOutcome::Dropped(DragAction::Move) {
             return Task::none();
         }

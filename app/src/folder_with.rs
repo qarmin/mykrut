@@ -6,7 +6,7 @@ use zelazo::app::Task;
 
 use crate::{
     model::{Dialog, FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 const DEFAULT_NAME: &str = "New folder";
@@ -163,7 +163,7 @@ mod tests {
         assert!(folder.join("a.txt").exists());
         // only the move is undone here: undoing the Create part would put the folder in the real trash
         let UndoOp::Batch(parts) = op else { panic!("{op:?}") };
-        parts.last().unwrap().undo().unwrap();
+        assert_eq!(parts.last().unwrap().clone().undo().error, None);
         assert!(dir.join("a.txt").exists());
         assert!(folder.read_dir().unwrap().next().is_none());
         std::fs::remove_dir_all(&dir).unwrap();

@@ -335,13 +335,13 @@ fn the_conflict_dialog_copies_under_a_typed_name() {
         "a free name is suggested"
     );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    h.send(Msg::ConflictRenameEdited("a.txt".to_owned()));
+    h.send(Msg::ConflictRenameEdited(asking(&h), "a.txt".to_owned()));
     h.settle();
     assert!(
         !h.is_enabled("conflict-rename").unwrap(),
         "the existing name is refused"
     );
-    h.send(Msg::ConflictRenameEdited("copied.txt".to_owned()));
+    h.send(Msg::ConflictRenameEdited(asking(&h), "copied.txt".to_owned()));
     h.settle();
     h.click("conflict-rename").unwrap();
     wait_for(&mut h, "done", |app| app.transfers.is_empty() && !app.tab().loading);
@@ -459,4 +459,8 @@ fn a_long_compression_has_an_entry_and_cancelling_it_leaves_nothing_behind() {
     }
     assert_eq!(seen, ["Compressing big.7z", "Compressing big.tar.xz"]);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+fn asking(h: &zelazo::test::Harness<crate::model::FileManager>) -> u64 {
+    h.app().conflicting().unwrap().id
 }

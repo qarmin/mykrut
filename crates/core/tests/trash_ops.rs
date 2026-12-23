@@ -38,6 +38,7 @@ async fn trash_restore_and_delete() {
     fs::create_dir_all(&work).unwrap();
 
     trash_and_restore_keeps_content(&work);
+    one_refused_item_does_not_keep_the_others_out_of_the_trash(&work);
     restore_makes_a_lost_folder_again(&work);
     restore_refuses_an_occupied_place(&work);
     odd_names_come_back_byte_for_byte(&work);
@@ -50,6 +51,21 @@ async fn trash_restore_and_delete() {
     delete_removes_a_link_not_its_target(&work).await;
     empty_trash_removes_everything(&work);
     a_volume_trash_resolves_relative_paths_and_restores(&root);
+}
+
+fn one_refused_item_does_not_keep_the_others_out_of_the_trash(work: &Path) {
+    let locked = work.join("locked");
+    fs::create_dir(&locked).unwrap();
+    let paths = [work.join("before"), locked.join("stays"), work.join("after")];
+    for path in &paths {
+        fs::write(path, b"x").unwrap();
+    }
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).unwrap();
+    let (trashed, refused) = mykrut_core::trash_each(paths.to_vec());
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(trashed, [paths[0].clone(), paths[2].clone()]);
+    assert_eq!(refused.iter().map(|(path, _)| path).collect::<Vec<_>>(), [&paths[1]]);
+    assert!(paths[1].exists() && !paths[0].exists() && !paths[2].exists());
 }
 
 fn a_volume_trash_resolves_relative_paths_and_restores(root: &Path) {

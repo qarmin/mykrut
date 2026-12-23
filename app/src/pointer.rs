@@ -1,10 +1,123 @@
 //! Presses, rubber bands and file drags on the panes, and the hover targets of a drag.
 
-use zelazo::app::Task;
+use std::path::PathBuf;
+
+use zelazo::app::{Modifiers, Task};
 
 use crate::model::{FileManager, Msg};
 
+/// The pointer has to travel this far with the button held before the press is a drag and no longer a click.
+const DRAG_THRESHOLD: f32 = 4.0;
+
+/// What moving the pointer does while the button of the last press is held.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pull {
+    /// Nothing: no press, or one that has done its work (it opened a folder, or Escape ended its drag).
+    #[default]
+    Nothing,
+    /// The selected files go along.
+    Files,
+    /// A rubber band selects.
+    Band,
+}
+
+/// The last press on a pane.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Press {
+    pub pull: Pull,
+    /// The tab and folder it was made in; what it began ends when another folder is shown.
+    tab: u64,
+    folder: PathBuf,
+    /// The item pressed, by row and path; `None` for the empty space.
+    item: Option<(usize, PathBuf)>,
+    /// The press was on an item already selected: what these keys do to the selection waits for the release, since a
+    /// drag takes the selection as it is.
+    waiting: Option<Modifiers>,
+    travel: (f32, f32),
+}
+
+impl Press {
+    /// The files under the press can still go along, or do already.
+    pub fn takes_files(&self) -> bool {
+        self.pull == Pull::Files
+    }
+}
+
+struct RowPress {
+    row: usize,
+    modifiers: Modifiers,
+    clicks: u8,
+    origin: (f32, f32),
+    on_item: bool,
+}
+
 impl FileManager {
+    /// The folder the last press was made in is still the one shown.
+    fn press_is_current(&self) -> bool {
+        let tab = self.tab();
+        self.press.tab == tab.id && self.press.folder == tab.current
+    }
+
+    fn begin_press(&mut self, pull: Pull, item: Option<(usize, PathBuf)>, modifiers: Modifiers) {
+        let tab = self.tab();
+        self.press = Press {
+            pull,
+            tab: tab.id,
+            folder: tab.current.clone(),
+            item,
+            ..Press::default()
+        };
+        self.band = None;
+        self.band_base = modifiers.ctrl.then(|| self.tab().selected.to_vec());
+    }
+
+    fn row_down(&mut self, press: &RowPress) -> Task<Msg> {
+        self.menu = None;
+        let RowPress { row, modifiers, .. } = *press;
+        let Some(path) = self.tab().entry(row).map(|e| e.path.clone()) else {
+            return Task::none();
+        };
+        self.end_file_drag();
+        let repeated = press.clicks > 1;
+        if repeated && self.press.item.is_some() && !self.press_is_current() {
+            // the click before opened the folder this row belongs to: the rest of it is not meant for the row
+            self.press.pull = Pull::Nothing;
+            self.plain_press = false;
+            return Task::none();
+        }
+        let same_item = self.press.item.as_ref().is_some_and(|(_, pressed)| *pressed == path);
+        let plain = !modifiers.ctrl && !modifiers.shift;
+        let was_selected = self.tab().selected.contains(&path);
+        let waits = was_selected && !modifiers.shift && (modifiers.ctrl || self.tab().selected.len() > 1);
+        if !waits {
+            self.tab_mut().select_row(row, modifiers);
+        }
+        let pull = if was_selected || press.on_item {
+            Pull::Files
+        } else {
+            Pull::Band
+        };
+        self.begin_press(pull, Some((row, path)), modifiers);
+        self.press.waiting = waits.then_some(modifiers);
+        self.drag_origin = press.origin;
+        self.plain_press = plain && !(repeated && same_item);
+        if press.clicks == 2 && same_item && plain && !self.behavior.single_click {
+            self.press.pull = Pull::Nothing;
+            return self.open_entry(row);
+        }
+        Task::none()
+    }
+
+    /// The button was released without a drag: the change of the selection that waited for it is made.
+    pub(crate) fn click_ended(&mut self, row: usize) {
+        if let Some(modifiers) = self.press.waiting.take()
+            && self.press_is_current()
+        {
+            self.tab_mut().select_row(row, modifiers);
+        }
+        self.press.pull = Pull::Nothing;
+    }
+
     pub(crate) fn apply_pointer(&mut self, msg: &Msg) -> Task<Msg> {
         match *msg {
             Msg::RowDown {
@@ -14,28 +127,13 @@ impl FileManager {
                 origin,
                 on_item,
             } => {
-                self.menu = None;
-                let was_selected = self
-                    .tab()
-                    .entry(row)
-                    .is_some_and(|e| self.tab().selected.contains(&e.path));
-                self.tab_mut().select_row(row, modifiers);
-                self.begin_press(modifiers.ctrl);
-                self.drag_files = (was_selected || on_item) && !modifiers.ctrl && !modifiers.shift;
-                self.drag_out = crate::drag_out::OutDrag::Inside;
-                if self.drag_files {
-                    self.drag_paths = self.tab().selected_paths();
-                    self.drag_folders = self.tab().selected.folder_count() > 0;
-                    self.drag_from = self.tab().current.clone();
-                    self.drag_origin = origin;
-                    self.drag_pointer = None;
-                }
-                self.drag_ghost = None;
-                let plain = !modifiers.ctrl && !modifiers.shift;
-                self.plain_press = plain && clicks == 1;
-                if clicks >= 2 && plain && !self.behavior.single_click {
-                    return self.open_entry(row);
-                }
+                return self.row_down(&RowPress {
+                    row,
+                    modifiers,
+                    clicks,
+                    origin,
+                    on_item,
+                });
             }
             Msg::Band {
                 at,
@@ -48,21 +146,25 @@ impl FileManager {
                 if self.drag_out_running() {
                     return Task::none();
                 }
-                if self.drag_files {
-                    self.drag_op = crate::drop_op::DropOp::from_held(held);
-                    let window = self
-                        .drag_pointer
-                        .map_or((self.drag_origin.0 + local.0, self.drag_origin.1 + local.1), |p| {
-                            (p.0 + delta.0, p.1 + delta.1)
-                        });
-                    self.drag_pointer = Some(window);
-                    if let Some(task) = self.drag_out_step(window) {
-                        return task;
+                if !self.press_is_current() {
+                    self.end_file_drag();
+                    self.press.pull = Pull::Nothing;
+                }
+                let travel = &mut self.press.travel;
+                *travel = (travel.0 + delta.0, travel.1 + delta.1);
+                let travel = *travel;
+                let moving = self.drag_files || self.band.is_some();
+                if !moving && travel.0.abs().max(travel.1.abs()) < DRAG_THRESHOLD {
+                    return Task::none();
+                }
+                match self.press.pull {
+                    Pull::Nothing => return Task::none(),
+                    Pull::Files => {
+                        if let Some(task) = self.file_drag_step(at, delta, (layout, edge), held, local) {
+                            return task;
+                        }
                     }
-                    self.drag_ghost = Some(at);
-                    self.status_note = Some(self.drag_op.note(self.drag_paths.len()));
-                } else {
-                    self.band_step(at, delta, layout);
+                    Pull::Band => self.band_step(at, travel, layout),
                 }
                 return self.band_edge_moved(edge, layout);
             }
@@ -73,28 +175,15 @@ impl FileManager {
             }
             Msg::PlaceHover { ref path, over } => self.place_hover(path, over),
             Msg::BookmarkSlotHover(over) => self.bookmark_slot_hover(over),
-            Msg::TabHover { tab, over } => {
-                if over && self.drag_files {
-                    self.drop_tab = Some(tab);
-                    return crate::spring::wait(Msg::SpringTab(tab));
-                } else if self.drop_tab == Some(tab) {
-                    self.drop_tab = None;
-                }
-            }
+            Msg::TabHover { tab, over } => self.drop_tab = self.hovered(self.drop_tab, tab, over),
             Msg::DropOver { tab, row, over } => {
-                if over && self.drag_files {
-                    self.drop_target = Some((tab, row));
-                    return crate::spring::wait(Msg::SpringOpen { tab, row });
-                } else if self.drop_target == Some((tab, row)) {
-                    self.drop_target = None;
-                }
+                self.drop_target = self.hovered(self.drop_target, (tab, row), over);
             }
-            Msg::SpringOpen { tab, row } => return self.spring_open(tab, row),
-            Msg::SpringTab(tab) => self.spring_tab(tab),
+            Msg::PaneHover { tab, over } => self.drop_pane = self.hovered(self.drop_pane, tab, over),
             Msg::DragEnd {
                 at,
                 layout,
-                pane_w,
+                edge,
                 held,
                 local,
             } => {
@@ -102,23 +191,44 @@ impl FileManager {
                     self.band = None;
                     return Task::none();
                 }
+                let pressed = self.press.item.as_ref().map(|(row, _)| *row);
+                let clicked = !self.drag_files && self.band.is_none() && self.press.pull != Pull::Nothing;
+                if let Some(row) = pressed.filter(|_| clicked) {
+                    return self.apply(Msg::RowClick(row));
+                }
                 let window = self
                     .drag_pointer
                     .take()
                     .unwrap_or((self.drag_origin.0 + local.0, self.drag_origin.1 + local.1));
-                return self.drag_end(at, layout, pane_w, held, window);
+                return self.file_drag_dropped(at, (layout, edge), held, window);
             }
             Msg::DragOutEnded(outcome) => return self.drag_out_ended(outcome),
-            Msg::BackgroundDown => {
+            Msg::BackgroundDown(modifiers) => {
                 self.menu = None;
-                self.drag_files = false;
-                self.drag_out = crate::drag_out::OutDrag::Inside;
-                self.drop_target = None;
-                self.begin_press(false);
-                self.tab_mut().selected.clear();
+                self.end_file_drag();
+                if !modifiers.ctrl && !modifiers.shift {
+                    self.tab_mut().selected.clear();
+                }
+                self.begin_press(
+                    Pull::Band,
+                    None,
+                    Modifiers {
+                        ctrl: modifiers.ctrl || modifiers.shift,
+                        ..modifiers
+                    },
+                );
             }
             _ => {}
         }
         Task::none()
+    }
+
+    /// The drop target after the pointer came onto (`over`) or left `target`; only a press on files looks for one.
+    fn hovered<T: PartialEq>(&self, now: Option<T>, target: T, over: bool) -> Option<T> {
+        if over && self.press.takes_files() {
+            Some(target)
+        } else {
+            now.filter(|current| over || *current != target)
+        }
     }
 }

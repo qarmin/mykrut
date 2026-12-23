@@ -7,8 +7,9 @@ use tracing::{debug, warn};
 
 use super::{
     Conflict, CopyError, Progress, ProgressEmitter, counted_len,
+    journal::Journal,
     run_state::{RunState, Target, is_same_entry, rename, settle_aside},
-    tree::{first_mount_point, removable, remove_tree_forcing_own_folders},
+    tree::{first_mount_point, removable},
 };
 use crate::file_ops::FileOpError;
 
@@ -72,6 +73,7 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     self.bytes_done += len;
                 }
                 self.emit(emitter, src, false);
+                self.note_moved(src, &target);
                 Ok(Some(dest.to_path_buf()))
             }
             Err(e) if e.raw_os_error() == Some(libc::EXDEV) => {
@@ -85,33 +87,70 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                     settle_aside(target.aside.as_deref(), dest, false);
                     return Err(err);
                 }
-                let errors_before = self.errors.len();
+                if src_is_dir {
+                    return self.move_folder_by_copy(src, &src_meta, &target, emitter);
+                }
+                // a cancel that came after its last byte still finishes the move of a file
                 let copied = self.copy_to(src, &src_meta, &target, emitter)?;
-                // a folder copy stops between children on a cancel and still answers Some; a file answers Some only
-                // when it is complete, so a cancel that came after its last byte still finishes its move
-                let cancelled_folder = src_is_dir && self.cancel.is_cancelled();
-                // with an entry moved aside, the copy already gave its place back to it
-                if cancelled_folder && copied.is_some() && target.aside.is_none() {
-                    // all or nothing: the copied part would duplicate what stays in the source
-                    if let Err(err) = remove_tree_forcing_own_folders(dest) {
-                        warn!(dest = %dest.display(), ?err, "EXDEV move cancelled: partial copy not removed");
-                    }
+                if copied.is_some() {
+                    std::fs::remove_file(src)?;
+                    self.note_moved(src, &target);
                 }
-                // per-child errors are collected rather than returned, so a grown count means a part of the tree
-                // was not copied and removing the source would lose it
-                if copied.is_none() || cancelled_folder || self.errors.len() != errors_before {
-                    warn!(path = %src.display(), "EXDEV move: copy incomplete, source kept");
-                    Ok(None)
-                } else {
-                    remove_tree_forcing_own_folders(src)?;
-                    Ok(Some(dest.to_path_buf()))
-                }
+                Ok(copied)
             }
             Err(e) => {
                 settle_aside(target.aside.as_deref(), dest, false);
                 Err(e.into())
             }
         }
+    }
+
+    fn note_moved(&mut self, src: &Path, target: &Target) {
+        self.made.push((src.to_path_buf(), target.path.clone()));
+        if target.replaces() {
+            self.replaced.push(target.path.clone());
+        }
+    }
+
+    /// Moves a folder to another file system: a copy, then the source goes, both only as far as the copy went, since
+    /// other programs may change the two folders meanwhile.
+    fn move_folder_by_copy<F: FnMut(Progress)>(
+        &mut self,
+        src: &Path,
+        src_meta: &std::fs::Metadata,
+        target: &Target,
+        emitter: &mut ProgressEmitter<F>,
+    ) -> Result<Option<PathBuf>, FileOpError> {
+        let (errors_before, skipped_before) = (self.errors.len(), self.skipped);
+        self.journal = Some(Journal::default());
+        let copied = self.copy_to(src, src_meta, target, emitter);
+        let journal = self.journal.take().unwrap_or_default();
+        let Some(dest) = copied? else {
+            return Ok(None);
+        };
+        if self.cancel.is_cancelled() {
+            warn!(path = %src.display(), "move cancelled, source kept");
+            // with an entry moved aside, the copy already gave its place back to it
+            if target.aside.is_none() {
+                journal.roll_back();
+            }
+            return Ok(None);
+        }
+        // per-child errors are collected rather than returned, so a grown count means a part of the tree was not
+        // copied; the source stays whole then
+        if self.errors.len() != errors_before {
+            warn!(path = %src.display(), "copy incomplete, source kept");
+            return Ok(None);
+        }
+        journal.remove_sources()?;
+        if std::fs::symlink_metadata(src).is_err() {
+            self.note_moved(src, target);
+            return Ok(Some(dest));
+        }
+        let left = journal.left();
+        self.made.extend(left.files);
+        self.merged.extend(left.folders.into_iter().rev());
+        Ok((self.skipped == skipped_before).then_some(dest))
     }
 
     /// rename cannot merge into an existing folder, so each child is moved on its own (conflicts resolved one by
@@ -144,7 +183,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             }
         }
         match std::fs::remove_dir(src) {
-            Ok(()) => Ok(Some(dest.to_path_buf())),
+            Ok(()) => {
+                self.merged.push((src.to_path_buf(), dest.to_path_buf()));
+                Ok(Some(dest.to_path_buf()))
+            }
             Err(err) if err.raw_os_error() == Some(libc::ENOTEMPTY) => Ok(None),
             Err(err) => Err(err.into()),
         }

@@ -4,6 +4,7 @@ use std::{
     os::unix::{
         ffi::{OsStrExt, OsStringExt},
         fs::{FileTypeExt, MetadataExt},
+        io::IntoRawFd,
     },
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
@@ -16,6 +17,7 @@ use super::{
     CancelFlag, Conflict, CopyError, Op, PauseFlag, Progress, ProgressEmitter,
     data::COPY_CHUNK,
     folder::{Folder, Step},
+    journal::Journal,
     tree::{HardLinks, remove_tree_forcing_own_folders},
     xattrs,
 };
@@ -40,6 +42,23 @@ pub(super) struct RunState<R> {
     pub(super) max_file_len: Option<u64>,
     /// The destination ran out of space (or quota): the run stops, as every following file would fail the same way.
     pub(super) full: bool,
+    /// The folder of the entry being copied.
+    pub(super) parent: Parent,
+    /// Kept while a folder moves by copy.
+    pub(super) journal: Option<Journal>,
+    /// See the fields of `CopyOutcome`.
+    pub(super) made: Vec<(PathBuf, PathBuf)>,
+    pub(super) merged: Vec<(PathBuf, PathBuf)>,
+    pub(super) replaced: Vec<PathBuf>,
+}
+
+/// Where the entry being copied belongs.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Parent {
+    /// This run made the folder (or one above it), so what is copied into it needs no mention of its own.
+    pub(super) made: bool,
+    /// Its position in the journal.
+    pub(super) journal: usize,
 }
 
 impl<R: FnMut(&Path) -> Conflict> RunState<R> {
@@ -194,16 +213,42 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
             // a folder settles what it replaced once its children are copied (`copy_folder`)
             Ok(Step::Folder(mut folder)) => {
                 folder.aside.clone_from(&target.aside);
+                folder.parent = self.parent;
+                if let Some(journal) = &mut self.journal {
+                    folder.journal = journal.folder(src, &folder.dest, folder.created);
+                }
+                if folder.created && folder.aside.is_none() {
+                    self.note_copied(src, &folder.dest, false);
+                }
                 Ok(Step::Folder(folder))
             }
             Ok(Step::Done(done)) => {
                 settle_aside(target.aside.as_deref(), &target.path, done.is_some());
+                if let Some(dest) = &done {
+                    let replaced = target.replaces();
+                    if let Some(journal) = &mut self.journal {
+                        journal.file(self.parent.journal, src, dest, replaced);
+                    }
+                    self.note_copied(src, dest, replaced);
+                }
                 Ok(Step::Done(done))
             }
             Err(err) => {
                 settle_aside(target.aside.as_deref(), &target.path, false);
                 Err(err)
             }
+        }
+    }
+
+    /// A finished copy for the undo; what a move brought is noted once its source is gone.
+    pub(super) fn note_copied(&mut self, src: &Path, dest: &Path, replaced: bool) {
+        if self.op == Op::Move || self.parent.made {
+            return;
+        }
+        if replaced {
+            self.replaced.push(dest.to_path_buf());
+        } else {
+            self.made.push((src.to_path_buf(), dest.to_path_buf()));
         }
     }
 
@@ -251,6 +296,8 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 children,
                 aside: None,
                 errors_before,
+                parent: Parent::default(),
+                journal: 0,
             })));
         }
 
@@ -315,6 +362,10 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
         if let (Ok(accessed), Ok(modified)) = (meta.accessed(), meta.modified()) {
             let _ = output.set_times(FileTimes::new().set_accessed(accessed).set_modified(modified));
         }
+        if let Err(err) = close_checked(output) {
+            let _ = std::fs::remove_file(dest);
+            return Err(err.into());
+        }
         debug!(src = %src.display(), dest = %dest.display(), size = meta.len(), "file copied");
         Ok(true)
     }
@@ -373,6 +424,28 @@ pub(super) struct Target {
     pub(super) replace: bool,
     /// Where the entry this one replaces waits until it is complete.
     pub(super) aside: Option<PathBuf>,
+}
+
+impl Target {
+    /// An entry that was there goes away for this one.
+    pub(super) const fn replaces(&self) -> bool {
+        self.replace || self.aside.is_some()
+    }
+}
+
+/// Network file systems send the last data when the file is closed and report only then that it did not arrive;
+/// dropping a `File` hides that, and a move would go on to delete the source.
+fn close_checked(file: std::fs::File) -> std::io::Result<()> {
+    // SAFETY: the descriptor is owned here and closed once; after EINTR Linux has closed it too.
+    if unsafe { libc::close(file.into_raw_fd()) } == 0 {
+        return Ok(());
+    }
+    let err = std::io::Error::last_os_error();
+    if err.kind() == std::io::ErrorKind::Interrupted {
+        Ok(())
+    } else {
+        Err(err)
+    }
 }
 
 /// Renames `dest` to a hidden name beside it.

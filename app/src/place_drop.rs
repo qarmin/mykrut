@@ -75,7 +75,7 @@ impl FileManager {
     }
 
     pub(crate) fn place_hover(&mut self, path: &Path, over: bool) {
-        if over && self.drag_files {
+        if over && self.press.takes_files() {
             self.drop_place = Some(path.to_path_buf());
         } else if self.drop_place.as_deref() == Some(path) {
             self.drop_place = None;

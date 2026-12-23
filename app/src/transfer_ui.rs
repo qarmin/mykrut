@@ -13,7 +13,7 @@ use crate::{
     model::{Dialog, FileManager, Msg},
     text_fields::FieldMenu,
     transfer::{Finished, HISTORY_LEN, Transfer, summary_text},
-    undo::UndoOp,
+    undo_op::UndoOp,
     view::fill,
 };
 
@@ -41,13 +41,13 @@ impl FileManager {
                     t.ask(path, *sides);
                 }
             }
-            Msg::ConflictRenameEdited(text) => {
-                if let Some(t) = self.transfers.iter_mut().find(|t| t.conflict.is_some()) {
+            Msg::ConflictRenameEdited(id, text) => {
+                if let Some(t) = self.transfer_mut(id) {
                     t.rename_to = text;
                 }
             }
-            Msg::ConflictAnswer(choice, remember) => {
-                if let Some(t) = self.transfers.iter_mut().find(|t| t.conflict.is_some()) {
+            Msg::ConflictAnswer(id, choice, remember) => {
+                if let Some(t) = self.transfer_mut(id) {
                     t.answer(choice, remember);
                 }
             }
@@ -105,16 +105,8 @@ impl FileManager {
             complete,
             format!("{label}\n{result}"),
         );
-        if !summary.dests.is_empty() {
-            self.record(if op == Op::Move {
-                UndoOp::Move {
-                    pairs: summary.dests.clone(),
-                }
-            } else {
-                UndoOp::Copy {
-                    dests: summary.dests.iter().map(|(_, d)| d.clone()).collect(),
-                }
-            });
+        if let Some(undo) = &summary.undo {
+            self.record(UndoOp::Transfer(undo.clone()));
         }
         Task::batch([notified, self.reload_all()])
     }
@@ -186,6 +178,7 @@ impl FileManager {
 
     /// The finished transfers, newest first, each with what went where and how it ended.
     pub(crate) fn conflict_dialog(&self, cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {
+        let id = transfer.id;
         let name = transfer
             .conflict
             .as_ref()
@@ -203,14 +196,14 @@ impl FileManager {
                     text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
                         .build()
                         .with_menu()
-                        .on_input(Msg::ConflictRenameEdited)
-                        .on_submit(move |text| Msg::ConflictAnswer(Conflict::RenameTo(text.trim().into()), false)),
+                        .on_input(move |text| Msg::ConflictRenameEdited(id, text))
+                        .on_submit(move |text| Msg::ConflictAnswer(id, Conflict::RenameTo(text.trim().into()), false)),
                 ),
                 button(cx, "conflict-rename", tr("Rename"))
                     .secondary()
                     .disabled(!can_rename)
                     .build()
-                    .on_press(Msg::ConflictAnswer(Conflict::RenameTo(typed.into()), false)),
+                    .on_press(Msg::ConflictAnswer(id, Conflict::RenameTo(typed.into()), false)),
             ],
         );
         let merge = transfer.sides.merge;
@@ -222,7 +215,7 @@ impl FileManager {
         let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
             button(cx, key, label.to_owned())
                 .secondary()
-                .on_press(Msg::ConflictAnswer(c, remember))
+                .on_press(Msg::ConflictAnswer(id, c, remember))
         };
         let buttons = row(
             cx,

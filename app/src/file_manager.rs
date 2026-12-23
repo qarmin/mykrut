@@ -13,7 +13,7 @@ use crate::{
     tab::{Tab, ViewMode},
     thumbs::Thumbs,
     transfer::Transfer,
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 pub struct FileManager {
@@ -53,24 +53,27 @@ pub struct FileManager {
     pub band_edge_layout: Option<crate::band::BandLayout>,
     /// An edge tick is scheduled; it reschedules itself while the band is held in an edge zone.
     pub band_ticking: bool,
-    /// The press began on an already selected row: dragging moves the selection instead of drawing a band.
+    /// The last press on a pane and what moving the pointer does while it is held.
+    pub press: crate::pointer::Press,
+    /// Files are being dragged now: the button is held and the pointer has moved.
     pub drag_files: bool,
-    /// What a file drag carries and the folder it left, kept apart from the selection: a folder that springs open
-    /// under the drag replaces the listing and the selection with it.
+    /// What a file drag carries and the folder it left.
     pub drag_paths: Vec<std::path::PathBuf>,
     pub drag_from: std::path::PathBuf,
     /// What the dragged files do if released now, from the keys held at the last drag step.
     pub drag_op: crate::drop_op::DropOp,
     /// The window position of the top-left corner of the row a file drag started on (`Msg::RowDown::origin`).
     pub drag_origin: (f32, f32),
-    /// The pointer in window coordinates at the last drag step; later steps add their deltas, since a spring-opened
-    /// folder replaces the row the drag started on and positions relative to it stop meaning anything.
+    /// The pointer in window coordinates at the last drag step; later steps add their deltas, since the row the drag
+    /// started on moves when the list scrolls and positions relative to it stop meaning anything.
     pub drag_pointer: Option<(f32, f32)>,
     /// Where the dragged files are, in the content of the pane they came from; the ghost follows it.
     pub drag_ghost: Option<(f32, f32)>,
     pub drag_out: crate::drag_out::OutDrag,
     /// The folder row (tab, row) the dragged files would land in.
     pub drop_target: Option<(usize, usize)>,
+    /// The other pane of a split view under the dragged files.
+    pub drop_pane: Option<usize>,
     /// The tab label under the dragged files.
     pub drop_tab: Option<usize>,
     /// The sidebar entry (its folder) under the dragged files.
@@ -104,6 +107,8 @@ pub struct FileManager {
     pub themed_text_size: u32,
     pub item_exact: f32,
     pub undo_stack: Vec<UndoOp>,
+    /// What the last undo or redo could not do at all; failing again it is dropped.
+    pub undo_stuck: Option<UndoOp>,
     /// The status bar offers Undo for the step just recorded, for a few seconds (Nautilus' undo toast).
     pub undo_offer: bool,
     pub redo_stack: Vec<UndoOp>,

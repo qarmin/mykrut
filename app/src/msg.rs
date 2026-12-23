@@ -13,7 +13,7 @@ use crate::{
     props::Counts,
     thumbs::Ready,
     transfer::{ProgressView, Summary},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -67,7 +67,7 @@ pub enum Msg {
         /// The press is on the icon or the name, so a drag takes the file even when it was not selected.
         on_item: bool,
     },
-    BackgroundDown,
+    BackgroundDown(Modifiers),
     Band {
         at: (f32, f32),
         delta: (f32, f32),
@@ -79,18 +79,11 @@ pub enum Msg {
     },
     /// The pane scrolls a step under a rubber band held near its edge.
     BandEdgeTick,
-    /// Dragged files rested on folder `row` of tab `tab`: it opens if they are still there.
-    SpringOpen {
-        tab: usize,
-        row: usize,
-    },
-    /// Dragged files rested on the label of tab `tab`: it comes to the front if they are still there.
-    SpringTab(usize),
-    /// A drag that began on a selected row ended `x` pixels from the left edge of a pane `pane_w` wide.
+    /// The button was released after a drag that began on a pane.
     DragEnd {
         at: (f32, f32),
         layout: crate::band::BandLayout,
-        pane_w: f32,
+        edge: crate::band_edge::Edge,
         /// Keys held at the release: they choose copy, move or link (`drop_op::DropOp`).
         held: zelazo::app::Modifiers,
         /// The pointer relative to the pressed node's top-left corner.
@@ -102,6 +95,11 @@ pub enum Msg {
     DropOver {
         tab: usize,
         row: usize,
+        over: bool,
+    },
+    /// The pointer came onto (`over`) or left the pane of tab `tab`, the inactive one of a split view.
+    PaneHover {
+        tab: usize,
         over: bool,
     },
     /// The button that began a rubber band on the background was released: the outline goes away.
@@ -148,7 +146,7 @@ pub enum Msg {
     StartNewFolderWith,
     FolderWithDone {
         folder: PathBuf,
-        op: crate::undo::UndoOp,
+        op: crate::undo_op::UndoOp,
     },
     StartNewFile,
     StartRename,
@@ -194,8 +192,9 @@ pub enum Msg {
     TransferProgress(u64, ProgressView),
     TransferConflict(u64, PathBuf, Box<crate::conflict_sides::Sides>),
     TransferDone(u64, Summary),
-    ConflictAnswer(Conflict, bool),
-    ConflictRenameEdited(String),
+    /// The answer for the transfer with this id, and whether it holds for its other files too.
+    ConflictAnswer(u64, Conflict, bool),
+    ConflictRenameEdited(u64, String),
     TransferCancel(u64),
     TransferPause(u64),
     TrashSelected,
@@ -321,10 +320,10 @@ pub enum Msg {
     DropFiles(Vec<PathBuf>),
     Undo,
     Redo,
+    /// A step was undone (`undone`) or redone.
     UndoDone {
-        op: UndoOp,
+        turned: crate::undo_op::Turned,
         undone: bool,
-        error: Option<String>,
     },
     Done {
         note: String,

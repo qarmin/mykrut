@@ -43,7 +43,7 @@ pub use copy_progress::{
 pub use deep_count::{DeepCountStats, deep_count};
 pub use delete_progress::{DeleteOutcome, DeleteProgress, delete_with_progress};
 pub use file_ops::{
-    FileOpError, create_directory, delete_permanently, move_to_trash, rename_in_place, set_permissions,
+    FileOpError, create_directory, delete_permanently, move_to_trash, rename_in_place, set_permissions, trash_each,
     unique_destination, validate_name,
 };
 pub use icon_map::{icon_for_entry, icon_for_mime, icon_for_xdg_user_dir};

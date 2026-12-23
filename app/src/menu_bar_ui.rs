@@ -92,7 +92,7 @@ impl Command {
     }
 
     fn item_with(self, app: &FileManager, own: Option<String>) -> MenuItem {
-        let step_label = |verb: &'static str, step: &'static str, op: Option<&crate::undo::UndoOp>| match op {
+        let step_label = |verb: &'static str, step: &'static str, op: Option<&crate::undo_op::UndoOp>| match op {
             Some(op) => trf(step, &[("step", tr(op.what()))]),
             None => tr(verb).to_owned(),
         };
@@ -330,8 +330,8 @@ impl FileManager {
             self.clipboard.is_some(),
             self.tabs.len() < 2,
             self.transfer_history.is_empty(),
-            self.undo_stack.last().map(crate::undo::UndoOp::what),
-            self.redo_stack.last().map(crate::undo::UndoOp::what),
+            self.undo_stack.last().map(crate::undo_op::UndoOp::what),
+            self.redo_stack.last().map(crate::undo_op::UndoOp::what),
             self.bookmarks
                 .entries
                 .iter()

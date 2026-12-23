@@ -6,7 +6,7 @@ use zelazo::app::Task;
 use crate::{
     i18n::{trf, trn},
     model::{FileManager, Msg},
-    undo::UndoOp,
+    undo_op::UndoOp,
 };
 
 pub const FILE_NAME: &str = "pinned.toml";
