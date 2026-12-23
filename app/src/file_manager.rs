@@ -41,7 +41,11 @@ pub struct FileManager {
     pub menu: Option<MenuState>,
     pub status_note: Option<String>,
     /// A permanent delete running on a worker thread.
-    pub deleting: Option<crate::deleting::Deleting>,
+    /// The user closes the window and it waits for the work it stopped.
+    pub leaving: bool,
+    /// When the files all windows share last changed.
+    pub shared_stamps: crate::config_file::Stamps,
+    pub deleting: Vec<crate::deleting::Deleting>,
     /// The window has the keyboard focus; a long operation that ends without it notifies the desktop.
     pub window_focused: bool,
     pub last_notice: Option<crate::notice::Notice>,

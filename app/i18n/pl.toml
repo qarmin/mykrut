@@ -96,6 +96,12 @@
 "Extracting cancelled" = "Przerwano rozpakowywanie"
 "Compressing cancelled" = "Przerwano kompresowanie"
 "Stopping..." = "Zatrzymywanie..."
+"Close the window" = "Zamknij okno"
+"Files are still being copied, moved, packed or deleted. Closing the window stops that before it is finished." = "Pliki są jeszcze kopiowane, przenoszone, pakowane albo usuwane. Zamknięcie okna przerwie to przed końcem."
+"Stop and close" = "Przerwij i zamknij"
+"Nothing to compress" = "Nie ma czego spakować"
+"Items in the trash can only be restored or deleted" = "Elementy w koszu można tylko przywrócić albo usunąć"
+"A settings file could not be read, so mykrut starts without it. It was kept as {files}" = "Nie udało się odczytać pliku ustawień, więc mykrut startuje bez niego. Został zachowany jako {files}"
 "{verb} {name}" = "{verb}: {name}"
 "Copy or move" = "Kopiowanie i przenoszenie"
 "Star or pin" = "Gwiazdka, przypięcie, zakładka"
@@ -682,6 +688,7 @@
 "Pinned {n} item to the top" = ["Przypięto na górze {n} element", "Przypięto na górze {n} elementy", "Przypięto na górze {n} elementów"]
 "Unpinned {n} item" = ["Odpięto {n} element", "Odpięto {n} elementy", "Odpięto {n} elementów"]
 "{n} item selected" = ["Zaznaczono {n} element", "Zaznaczono {n} elementy", "Zaznaczono {n} elementów"]
+"{n} item could not be removed from the trash: {first}" = ["{n} elementu nie udało się usunąć z kosza: {first}", "{n} elementów nie udało się usunąć z kosza: {first}", "{n} elementów nie udało się usunąć z kosza: {first}"]
 "Trash emptied ({n} item)" = ["Opróżniono kosz ({n} element)", "Opróżniono kosz ({n} elementy)", "Opróżniono kosz ({n} elementów)"]
 "Copied {n} item" = ["Skopiowano {n} element", "Skopiowano {n} elementy", "Skopiowano {n} elementów"]
 "Moved {n} item" = ["Przeniesiono {n} element", "Przeniesiono {n} elementy", "Przeniesiono {n} elementów"]

@@ -6,7 +6,6 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tracing::{debug, warn};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersistedSettings {
@@ -289,25 +288,14 @@ pub fn seed(file: &Path) -> std::io::Result<()> {
     std::fs::copy(file, target).map(drop)
 }
 
+/// The settings a starting window works with.
+pub fn open() -> PersistedSettings {
+    settings_path().map_or_else(PersistedSettings::default, |path| crate::config_file::open(&path))
+}
+
+/// The settings as the last window saved them, for changing a part of them.
 pub fn load() -> PersistedSettings {
-    let Some(path) = settings_path() else {
-        return PersistedSettings::default();
-    };
-    let waiting = crate::write_later::waiting(&path).map(|text| text.to_string());
-    let Some(text) = waiting.or_else(|| std::fs::read_to_string(&path).ok()) else {
-        debug!("settings file not found, using defaults");
-        return PersistedSettings::default();
-    };
-    match toml::from_str::<PersistedSettings>(&text) {
-        Ok(s) => {
-            debug!(?s, "settings loaded");
-            s
-        }
-        Err(err) => {
-            warn!(?err, "malformed settings.toml, using defaults");
-            PersistedSettings::default()
-        }
-    }
+    settings_path().map_or_else(PersistedSettings::default, |path| crate::config_file::peek(&path))
 }
 
 /// The file is written on a worker (`write_later`); [`load`] already gives what was saved.
@@ -315,10 +303,10 @@ pub fn save(s: &PersistedSettings) -> std::io::Result<()> {
     let Some(path) = settings_path() else {
         return Err(std::io::Error::other("no XDG config dir"));
     };
-    let text = toml::to_string_pretty(s).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
+    let text = crate::config_file::text_for(&path, s, crate::config_file::Lists::Whole)?;
     crate::write_later::write(path, text);
     Ok(())
 }

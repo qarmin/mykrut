@@ -74,7 +74,13 @@ impl FileManager {
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         let depth = self.undo_stack.len();
         let left = (self.tab().current.clone(), self.status_note.clone());
-        let theme = self.apply_msg(msg);
+        let theme = if self.tab().in_trash() && crate::trash_view::not_in_the_trash(&msg) {
+            self.menu = None;
+            self.status_note = Some(tr("Items in the trash can only be restored or deleted").to_owned());
+            Task::none()
+        } else {
+            self.apply_msg(msg)
+        };
         if self.tab().current != left.0 && self.status_note == left.1 {
             // it was about what happened in the folder just left
             self.status_note = None;
@@ -86,6 +92,7 @@ impl FileManager {
             self.details_thumbnail(),
             self.read_folder_pictures(),
             offer,
+            self.left(),
         ])
     }
 
@@ -193,7 +200,7 @@ impl FileManager {
             }
             Msg::BookmarkDragged { .. } | Msg::BookmarkDropped { .. } => return self.apply_bookmark_drag(&msg),
             Msg::TrashFailed(failure) => return self.trash_failed(failure),
-            Msg::DeleteProgress(_) | Msg::CancelDelete | Msg::DeleteDone(_) => return self.apply_deleting(msg),
+            Msg::DeleteProgress(..) | Msg::CancelDelete | Msg::DeleteDone(..) => return self.apply_deleting(msg),
             Msg::WindowFocused(focused) => {
                 self.window_focus(focused);
                 if focused {
@@ -451,7 +458,7 @@ impl FileManager {
             Msg::DetailsMedia { path, rows } => self.details_media.probed(&path, rows),
             Msg::Keys(msg) => return self.apply_keys(msg),
             Msg::Frame(zelazo::widgets::FrameInput::Window(request)) => return Task::window(request),
-            Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return Task::quit(),
+            Msg::Frame(zelazo::widgets::FrameInput::Close) | Msg::Quit => return self.leave(),
             Msg::ShowProperties
             | Msg::CloseProperties
             | Msg::PropsOpenLocation

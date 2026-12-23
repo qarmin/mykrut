@@ -54,6 +54,14 @@ impl FileManager {
         }
         let next = Task::timer("window", TICK, Msg::WindowTick);
         let (trash_full, root_space) = (crate::places::trash_has_items(), crate::places::root_space());
+        if let Some(text) = crate::shared_files::broken_files_text() {
+            self.error = Some(text);
+            return next;
+        }
+        if let Some(task) = self.reread_shared() {
+            (self.trash_full, self.root_space) = (trash_full, root_space);
+            return Task::batch([next, task]);
+        }
         if trash_full == self.trash_full && crate::usage_bar::shows_the_same(root_space, self.root_space) {
             return Task::batch([next, Task::keep_view()]);
         }

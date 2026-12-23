@@ -168,7 +168,7 @@ fn deleting_goes_on_with_the_next_item() {
     key(&mut h, Key::Delete, Modifiers::SHIFT);
     h.click("dialog-ok").unwrap();
     wait_for(&mut h, "the delete", |app| {
-        app.deleting.is_none() && !app.tab().entries().any(|e| e.name() == "f13.txt")
+        app.deleting.is_empty() && !app.tab().entries().any(|e| e.name() == "f13.txt")
     });
     idle(&mut h);
     assert_eq!(selected(&h), ["f14.txt"]);

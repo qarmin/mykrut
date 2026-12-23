@@ -35,7 +35,7 @@ fn what_the_trash_refused_is_deleted_for_good_only_after_asking() {
     h.settle();
     h.click("dialog-ok").unwrap();
     wait_for(&mut h, "the delete", |app| {
-        app.deleting.is_none() && app.tab().len() == 1
+        app.deleting.is_empty() && app.tab().len() == 1
     });
     assert!(!dir.join("a.txt").exists());
     fs::remove_dir_all(&dir).unwrap();

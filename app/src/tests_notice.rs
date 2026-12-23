@@ -46,12 +46,15 @@ fn a_cancelled_delete_in_the_background_says_it_stopped() {
     let dir = fixture("notice-delete");
     let mut h = harness(&dir);
     h.set_window_focused(false);
-    h.send(Msg::DeleteDone(DeleteEnd {
-        deleted: 0,
-        removed: 7,
-        cancelled: true,
-        errors: Vec::new(),
-    }));
+    h.send(Msg::DeleteDone(
+        0,
+        DeleteEnd {
+            deleted: 0,
+            removed: 7,
+            cancelled: true,
+            errors: Vec::new(),
+        },
+    ));
     h.settle();
     assert_eq!(
         h.app().last_notice,

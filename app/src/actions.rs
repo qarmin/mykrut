@@ -8,12 +8,20 @@ use crate::{
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
     Task::run(|| match mykrut_core::trash_io::empty_trash() {
-        Ok(n) => Msg::Finished(Ok(crate::i18n::trn(
-            n as u64,
-            "Trash emptied ({n} item)",
-            "Trash emptied ({n} items)",
-            &[],
-        ))),
+        Ok(emptied) => Msg::Finished(match emptied.left.first() {
+            None => Ok(crate::i18n::trn(
+                emptied.count as u64,
+                "Trash emptied ({n} item)",
+                "Trash emptied ({n} items)",
+                &[],
+            )),
+            Some(first) => Err(crate::i18n::trn(
+                emptied.left.len() as u64,
+                "{n} item could not be removed from the trash: {first}",
+                "{n} items could not be removed from the trash: {first}",
+                &[("first", &crate::errors::copy(first))],
+            )),
+        }),
         Err(e) => Msg::Finished(Err(crate::errors::restoring(&e))),
     })
 }

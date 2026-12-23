@@ -58,8 +58,13 @@ impl FileManager {
         }
     }
 
-    pub(crate) fn trash_selected(&self) -> Task<Msg> {
-        Self::trash_paths(self.tab().selected_paths())
+    /// What lies in the trash already can only be deleted for good, which asks first (as in Nemo).
+    pub(crate) fn trash_selected(&mut self) -> Task<Msg> {
+        let paths = self.tab().selected_paths();
+        if paths.first().is_some_and(|p| crate::trash_view::contains(p)) {
+            return self.apply(Msg::AskDelete);
+        }
+        Self::trash_paths(paths)
     }
 
     pub(crate) fn trash_paths(paths: Vec<std::path::PathBuf>) -> Task<Msg> {
@@ -110,6 +115,7 @@ impl FileManager {
         self.mark_selections();
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
+            Dialog::ConfirmLeave => return self.leave_confirmed(),
             Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
             Dialog::RenameBookmark(path) => {
                 let path = path.clone();
@@ -163,7 +169,13 @@ impl FileManager {
             return self.apply_remote(Msg::RemotePassword(uri, password));
         }
         if let Dialog::Compress(paths) = dialog {
-            let (dir, name) = (self.tab().current.clone(), self.dialog_text.trim().to_owned());
+            // Recent and Starred show no folder of their own, so the archive goes beside the first item
+            let beside = paths
+                .first()
+                .and_then(|p| p.parent())
+                .filter(|_| self.tab().collection().is_some());
+            let dir = beside.unwrap_or(&self.tab().current).to_path_buf();
+            let name = self.dialog_text.trim().to_owned();
             let password = std::mem::take(&mut self.compress_password);
             self.compress_task(dir, name, paths, password);
             return Task::none();
@@ -190,6 +202,12 @@ impl FileManager {
             return Task::none();
         }
         let name = self.dialog_text.trim().to_owned();
+        if let Dialog::Rename(path) = &dialog
+            && path.file_name().is_some_and(|own| own.to_string_lossy() == name)
+        {
+            // also a name that is not UTF-8, which the field cannot show as it is
+            return Task::none();
+        }
         if let Err(e) = mykrut_core::validate_name(&name) {
             self.error = Some(crate::errors::file_op(&e));
             // the dialog stays open with the typed name, so it can be corrected
@@ -225,6 +243,7 @@ impl FileManager {
                 | Dialog::SelectPattern
                 | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
+                | Dialog::ConfirmLeave
                 | Dialog::Network(_)
                 | Dialog::TransferHistory
                 | Dialog::About

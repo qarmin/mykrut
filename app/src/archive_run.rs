@@ -1,7 +1,6 @@
 //! Runs the program behind an archive operation (`7z` or `tar`): how far it is, stopping it, and what it said.
 
 use std::{
-    ffi::OsStr,
     fs::File,
     io::{Read, Write},
     os::unix::process::CommandExt,
@@ -276,7 +275,7 @@ fn read_checkpoints(bytes: &[u8], line: &mut Vec<u8>, total: u64, meter: &Meter)
 }
 
 /// The size of the files among `items` and in them, which is about what `tar` writes before it compresses.
-pub fn size_of(dir: &Path, items: &[&OsStr], cancel: &CancelFlag) -> u64 {
+pub fn size_of(dir: &Path, items: &[&Path], cancel: &CancelFlag) -> u64 {
     items
         .iter()
         .map(|item| {

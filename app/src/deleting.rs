@@ -16,6 +16,7 @@ pub const CANCEL_DELETE_BUTTON: &str = "status-delete-cancel";
 
 /// A permanent delete still running.
 pub struct Deleting {
+    id: u64,
     pub removed: u64,
     paths: Vec<PathBuf>,
     cancel: CancelFlag,
@@ -34,6 +35,7 @@ impl Deleting {
     /// A delete with no worker, for the screens registry.
     pub fn preview(removed: u64) -> Self {
         Self {
+            id: 0,
             removed,
             paths: Vec::new(),
             cancel: CancelFlag::new(),
@@ -59,7 +61,10 @@ impl FileManager {
             return Task::none();
         }
         let cancel = CancelFlag::new();
-        self.deleting = Some(Deleting {
+        self.next_transfer_id += 1;
+        let id = self.next_transfer_id;
+        self.deleting.push(Deleting {
+            id,
             removed: 0,
             paths: paths.clone(),
             cancel: cancel.clone(),
@@ -67,28 +72,29 @@ impl FileManager {
         let inbox = self.inbox.clone();
         std::thread::spawn(move || {
             let live = inbox.clone();
-            let outcome = delete_with_progress(&paths, &cancel, move |p| live.send(Msg::DeleteProgress(p.removed)));
-            inbox.send(Msg::DeleteDone(outcome.into()));
+            let outcome = delete_with_progress(&paths, &cancel, move |p| live.send(Msg::DeleteProgress(id, p.removed)));
+            inbox.send(Msg::DeleteDone(id, outcome.into()));
         });
         Task::none()
     }
 
     pub(crate) fn apply_deleting(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
-            Msg::DeleteProgress(removed) => {
-                if let Some(deleting) = &mut self.deleting {
+            Msg::DeleteProgress(id, removed) => {
+                if let Some(deleting) = self.deleting.iter_mut().find(|d| d.id == id) {
                     deleting.removed = removed;
                 }
                 Task::none()
             }
             Msg::CancelDelete => {
-                if let Some(deleting) = &self.deleting {
+                for deleting in &self.deleting {
                     deleting.cancel.cancel();
                 }
                 Task::none()
             }
-            Msg::DeleteDone(end) => {
-                if let Some(done) = self.deleting.take()
+            Msg::DeleteDone(id, end) => {
+                let at = self.deleting.iter().position(|d| d.id == id);
+                if let Some(done) = at.map(|at| self.deleting.remove(at))
                     && !end.cancelled
                     && end.errors.is_empty()
                 {
@@ -120,22 +126,23 @@ impl FileManager {
 
     /// "Deleting... 1,234 items removed" while a permanent delete runs.
     pub(crate) fn deleting_text(&self) -> Option<String> {
-        self.deleting.as_ref().map(|d| {
+        let removed = self.deleting.iter().map(|d| d.removed).sum();
+        (!self.deleting.is_empty()).then(|| {
             trn(
-                d.removed,
+                removed,
                 "Deleting... {count} item removed",
                 "Deleting... {count} items removed",
-                &[("count", &crate::format_util::grouped_number(d.removed))],
+                &[("count", &crate::format_util::grouped_number(removed))],
             )
         })
     }
 
-    /// Cancel for a running permanent delete; an empty slot otherwise.
+    /// Cancel for all the running permanent deletes; an empty slot otherwise.
     pub(crate) fn cancel_delete_button(&self, cx: &ViewCx) -> Element<Msg> {
-        match self.deleting {
-            Some(_) => status_button(cx, CANCEL_DELETE_BUTTON, tr("Cancel").to_owned(), Msg::CancelDelete),
-            None => Element::container(CANCEL_DELETE_BUTTON),
+        if self.deleting.is_empty() {
+            return Element::container(CANCEL_DELETE_BUTTON);
         }
+        status_button(cx, CANCEL_DELETE_BUTTON, tr("Cancel").to_owned(), Msg::CancelDelete)
     }
 }
 

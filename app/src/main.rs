@@ -24,6 +24,7 @@ mod cli;
 mod column_order;
 mod columns;
 mod command;
+mod config_file;
 mod conflict_sides;
 mod connect_dialog;
 mod connect_recent;
@@ -73,6 +74,7 @@ mod key_focus;
 mod key_menu;
 mod keymap;
 mod landing;
+mod leaving;
 mod list_view;
 mod listing;
 mod location_column;
@@ -136,6 +138,7 @@ mod servers;
 mod session;
 mod settings;
 mod settings_ui;
+mod shared_files;
 mod shares;
 mod shortcuts_ui;
 mod show_request;
@@ -288,6 +291,8 @@ mod tests_habits;
 #[cfg(test)]
 mod tests_layout;
 #[cfg(test)]
+mod tests_leaving;
+#[cfg(test)]
 mod tests_more;
 #[cfg(test)]
 mod tests_pinned;
@@ -307,6 +312,8 @@ mod tests_show;
 mod tests_side_menu;
 #[cfg(test)]
 mod tests_starred;
+#[cfg(test)]
+mod tests_trash;
 #[cfg(test)]
 mod tests_trash_failed;
 #[cfg(test)]

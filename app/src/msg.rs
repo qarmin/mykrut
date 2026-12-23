@@ -284,9 +284,10 @@ pub enum Msg {
     ZoomWheel(f32),
     SideMenu(f32, f32, crate::side_menu::SideEntry),
     /// Entries removed so far by the running permanent delete.
-    DeleteProgress(u64),
+    /// By the id of the delete, since several may run.
+    DeleteProgress(u64, u64),
     CancelDelete,
-    DeleteDone(crate::deleting::DeleteEnd),
+    DeleteDone(u64, crate::deleting::DeleteEnd),
     TrashFailed(crate::trash_failed::TrashFailure),
     /// The window gained (true) or lost the keyboard focus.
     WindowFocused(bool),
@@ -474,6 +475,8 @@ pub enum Dialog {
     NewFromTemplate(PathBuf),
     SelectPattern,
     ConfirmEmptyTrash,
+    /// Closing the window would stop what is running.
+    ConfirmLeave,
     ConfirmOpen(Vec<PathBuf>),
     /// Opening an executable script asks whether to run it.
     RunScript(PathBuf),

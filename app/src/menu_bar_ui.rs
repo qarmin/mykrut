@@ -173,6 +173,9 @@ impl Command {
                 | Self::Quit
         ) || matches!(self, Self::ZoomIn | Self::Location | Self::Recent | Self::Bookmark(0));
         let item = if first_of_group { item.divided() } else { item };
+        if app.tab().in_trash() && crate::trash_view::not_in_the_trash(&self.msg(app)) {
+            return item.disabled(true);
+        }
         item.disabled(match self {
             Self::Rename => self_count(app) != 1,
             Self::Trash | Self::Cut | Self::Copy | Self::CopyTo | Self::MoveTo | Self::MakeLink | Self::Properties => {

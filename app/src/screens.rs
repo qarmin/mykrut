@@ -45,6 +45,7 @@ pub mod id {
     pub const RENAME: &str = "rename";
     pub const DELETE: &str = "delete";
     pub const EMPTY_TRASH: &str = "empty-trash";
+    pub const LEAVE: &str = "leave";
     pub const BULK_RENAME: &str = "bulk-rename";
     pub const COMPRESS: &str = "compress";
     pub const PASSWORD: &str = "password";
@@ -407,6 +408,14 @@ const BASE: &[Screen] = &[
         id: id::EMPTY_TRASH,
         about: "the empty trash confirmation",
         build: |h, _| h.send(Msg::EmptyTrash),
+    },
+    Screen {
+        id: id::LEAVE,
+        about: "closing the window while a permanent delete runs",
+        build: |h, _| {
+            h.send(Msg::Preview(Preview::Deleting(1234)));
+            h.send(Msg::Quit);
+        },
     },
     Screen {
         id: id::BULK_RENAME,

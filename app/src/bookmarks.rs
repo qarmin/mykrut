@@ -7,12 +7,13 @@
 //! path = "/home/user/code"
 //! ```
 //!
-//! Missing/malformed files load as empty - never panic on user data.
+//! A missing file loads as empty, a malformed one too (`config_file` keeps a copy) - never panic on user data.
 
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use tracing::{debug, warn};
+
+use crate::config_file::Lists;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct BookmarkStore {
@@ -76,38 +77,17 @@ pub fn config_dir() -> Option<PathBuf> {
     Some(base.join(env!("CARGO_PKG_NAME").trim_start_matches("fm-")).join("data"))
 }
 
-fn config_file() -> Option<PathBuf> {
+pub fn file() -> Option<PathBuf> {
     config_dir().map(|d| d.join("bookmarks.toml"))
 }
 
 pub fn load() -> BookmarkStore {
-    let Some(path) = config_file() else {
-        return BookmarkStore::default();
-    };
-    debug!(path = %path.display(), "loading bookmarks");
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return BookmarkStore::default();
-    };
-    match toml::from_str(&text) {
-        Ok(store) => store,
-        Err(err) => {
-            warn!(?err, "malformed bookmarks.toml, starting empty");
-            BookmarkStore::default()
-        }
-    }
+    file().map_or_else(BookmarkStore::default, |path| crate::config_file::open(&path))
 }
 
 pub fn save(store: &BookmarkStore) -> std::io::Result<()> {
-    let Some(path) = config_file() else {
-        return Err(std::io::Error::other("no XDG config dir"));
-    };
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = toml::to_string_pretty(store).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-    crate::fs_atomic::write_atomic(&path, text.as_bytes())?;
-    debug!(path = %path.display(), count = store.entries.len(), "bookmarks saved");
-    Ok(())
+    let path = file().ok_or_else(|| std::io::Error::other("no XDG config dir"))?;
+    crate::config_file::save(&path, store, Lists::Entries)
 }
 
 #[cfg(test)]

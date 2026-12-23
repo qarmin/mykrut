@@ -8,6 +8,8 @@ use std::{
 use mykrut_core::{FileEntry, LocalFs, trash_io};
 use tracing::warn;
 
+use crate::model::Msg;
+
 /// How many items of the trash get an original location (each is a file read).
 const MAX_ORIGINS: usize = 5000;
 
@@ -56,6 +58,25 @@ pub fn contains(path: &Path) -> bool {
 /// The trash can as the Trash place shows it, not a folder inside it.
 pub fn is_root(path: &Path) -> bool {
     trash_io::trash_files_dir().is_some_and(|t| path == t)
+}
+
+/// What makes no sense on the items of the trash or beside them; Nemo turns it off there too.
+pub fn not_in_the_trash(msg: &Msg) -> bool {
+    matches!(
+        msg,
+        Msg::Cut
+            | Msg::Paste
+            | Msg::PasteLinks
+            | Msg::Duplicate
+            | Msg::MakeLink
+            | Msg::StartNewFile
+            | Msg::StartNewFolder
+            | Msg::StartNewFolderWith
+            | Msg::StartRename
+            | Msg::StartBulkRename
+            | Msg::StartCompress
+            | Msg::Extract
+    )
 }
 
 /// Where each trashed item of `entries` came from, for the "Original location" column.

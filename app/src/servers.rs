@@ -3,7 +3,8 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use tracing::warn;
+
+use crate::config_file::Lists;
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerStore {
@@ -70,27 +71,17 @@ pub fn scheme_icon(uri: &str) -> &'static str {
     }
 }
 
-fn file() -> Option<PathBuf> {
+pub fn file() -> Option<PathBuf> {
     crate::bookmarks::config_dir().map(|d| d.join("servers.toml"))
 }
 
 pub fn load() -> ServerStore {
-    let Some(text) = file().and_then(|p| std::fs::read_to_string(p).ok()) else {
-        return ServerStore::default();
-    };
-    toml::from_str(&text).unwrap_or_else(|e| {
-        warn!(error = %e, "malformed servers.toml, starting empty");
-        ServerStore::default()
-    })
+    file().map_or_else(ServerStore::default, |path| crate::config_file::open(&path))
 }
 
 pub fn save(store: &ServerStore) -> std::io::Result<()> {
     let path = file().ok_or_else(|| std::io::Error::other("no XDG config dir"))?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = toml::to_string_pretty(store).map_err(std::io::Error::other)?;
-    crate::fs_atomic::write_atomic(&path, text.as_bytes())
+    crate::config_file::save(&path, store, Lists::Entries)
 }
 
 #[cfg(test)]

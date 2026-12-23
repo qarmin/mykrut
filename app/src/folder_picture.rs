@@ -19,6 +19,7 @@ use zelazo::{
 };
 
 use crate::{
+    config_file::Lists,
     folder_pick::{Blocked, FolderPick, PickGoal},
     model::{FileManager, Msg},
     thumbs::Ready,
@@ -148,38 +149,26 @@ impl FolderPictures {
         true
     }
 
-    fn parse(text: &str) -> Result<Self, toml::de::Error> {
-        toml::from_str::<Saved>(text).map(|saved| Self::new(saved.pictures))
-    }
-
-    fn to_toml(&self) -> Result<String, toml::ser::Error> {
-        toml::to_string_pretty(&Saved {
+    fn to_saved(&self) -> Saved {
+        Saved {
             pictures: self.chosen.clone(),
-        })
+        }
     }
 }
 
-fn file() -> Option<PathBuf> {
+pub fn file() -> Option<PathBuf> {
     crate::bookmarks::config_dir().map(|d| d.join(FILE_NAME))
 }
 
 pub fn load() -> FolderPictures {
-    let Some(text) = file().and_then(|path| std::fs::read_to_string(path).ok()) else {
-        return FolderPictures::default();
-    };
-    FolderPictures::parse(&text).unwrap_or_else(|err| {
-        tracing::warn!(?err, "malformed {FILE_NAME}, starting empty");
-        FolderPictures::default()
+    file().map_or_else(FolderPictures::default, |path| {
+        FolderPictures::new(crate::config_file::open::<Saved>(&path).pictures)
     })
 }
 
 fn save(pictures: &FolderPictures) -> std::io::Result<()> {
     let path = file().ok_or_else(|| std::io::Error::other("no XDG config dir"))?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = pictures.to_toml().map_err(std::io::Error::other)?;
-    crate::fs_atomic::write_atomic(&path, text.as_bytes())
+    crate::config_file::save(&path, &pictures.to_saved(), Lists::Whole)
 }
 
 fn read(picture: &Path, shared: &SharedAssets) -> Option<Ready> {
@@ -322,7 +311,7 @@ mod tests {
         let mut pictures = FolderPictures::default();
         assert!(pictures.set(&["/a".into(), "/b \"c\"".into()], Some("/x/cover.png")));
         assert!(!pictures.set(&["/a".into()], Some("/x/cover.png")));
-        let loaded = FolderPictures::parse(&pictures.to_toml().unwrap()).unwrap();
+        let loaded = FolderPictures::new(pictures.to_saved().pictures);
         assert_eq!(loaded.chosen, pictures.chosen);
         assert_eq!(loaded.waiting, [PathBuf::from("/x/cover.png")]);
         assert!(pictures.set(&["/a".into()], None));

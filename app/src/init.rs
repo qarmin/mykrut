@@ -19,7 +19,7 @@ use crate::{
 
 impl FileManager {
     pub fn new(start: PathBuf) -> Self {
-        let persisted = crate::settings::load();
+        let persisted = crate::settings::open();
         crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
         // the programs installed here must not change what the tests see
         #[cfg(not(test))]
@@ -81,7 +81,9 @@ impl FileManager {
             drop_place: None,
             drop_bookmark: false,
             bookmark_drag: None,
-            deleting: None,
+            leaving: false,
+            shared_stamps: crate::config_file::Stamps::default(),
+            deleting: Vec::new(),
             window_focused: true,
             last_notice: None,
             chooser: None,
@@ -176,6 +178,7 @@ impl FileManager {
                 crate::side_tree::SidebarMode::Places
             }),
         };
+        app.shared_stamps = crate::shared_files::stamps();
         app.themed_text_size = app.text_size_sum();
         app
     }

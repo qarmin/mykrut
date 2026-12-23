@@ -155,7 +155,7 @@ fn enter_never_deletes_what_the_dialog_only_asks_about() {
     h.key(Key::Tab).unwrap();
     h.key(Key::Enter).unwrap();
     wait_for(&mut h, "Tab goes on to Delete", |app| {
-        app.dialog.is_none() && app.deleting.is_none() && !path.exists()
+        app.dialog.is_none() && app.deleting.is_empty() && !path.exists()
     });
     let _ = std::fs::remove_dir_all(&dir);
 }

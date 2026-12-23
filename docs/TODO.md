@@ -11,18 +11,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - Several looks to choose from, not only dark and light: a light Nemo style (Mint-like), neon, high contrast and maybe the colors of the first version. In the way: `palette::apply(theme, dark: bool)` and `theme_for(dark, ..)` know two palettes; the choice is stored as two booleans (theme_mode.rs, settings.rs), it should be a style name plus light / dark / system; success, warning and danger colors, shadows and corner radii come from zelazo and are not part of `Palette`; selected text has no color of its own; folder shades (folder_color.rs) and the fills of `app/assets/icons/color/` are fixed; tests_colors.rs, palette.rs and `both_themes` assume two themes. zelazo has `Theme::neon()`, `Theme::high_contrast()` and `Theme::from_toml`, so a style could be a data file.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
-## Files can be lost
-
-- While a folder loads, the old entries stay listed under the new path (`Tab::navigate` keeps `all` and `order`), so Ctrl+A and Delete in that moment trash files of the old folder.
-- Compressing passes bare file names to `tar` and `7z` (archive.rs `compress`): a name starting with `-` is read as an option, so crafted names such as `--checkpoint-action=exec=...` run a command and `--remove-files` deletes the originals; `7z` also reads `@name` as a list file. Pass `./name` after `--`.
-- Compressing items of search results or expanded folders uses only their names in the current folder: it fails, or silently packs another file of the same name (archive.rs `relative`).
-- Closing the window during a copy, move or compression ends it without a question and leaves a cut file under its final name (view.rs, model.rs, transfer.rs).
-- Delete inside the trash trashes the item again and loses where it came from; Nemo asks to delete it for good. Ctrl+V, Cut, Rename and new files should be off there, and Shift+Delete leaves the `.trashinfo` behind (nav.rs, file_actions.rs, actions.rs).
-- Two windows overwrite each other's settings, bookmarks, stars, pins and servers: each is read at start and written whole (init.rs, zoom.rs `persist`, bookmarks.rs, path_set.rs, servers.rs). Read again before writing, write only what changed, and watch the files.
-- One syntax error in settings.toml, bookmarks.toml, starred.toml or servers.toml makes the file start empty and the next save overwrites it. Keep the broken file as a copy and say so.
-- Bulk rename and F2 write a name that is not valid UTF-8 back with replacement characters even when the rule does not change it (bulk.rs, dialog_start.rs).
-- "Empty trash" reports success when items could not be removed (trash_io.rs, actions.rs); a second permanent delete takes the Cancel button of the first (deleting.rs has one slot).
-
 ## Selecting, dragging and moving around
 
 - The first Shift+click or Shift+arrow in a folder, and the first after inverting, sets no anchor, so the range is one item short (tab_select.rs).
@@ -69,6 +57,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Interface
 
+- Another open window takes over changed bookmarks, servers, stars, pins and folder looks (shared_files.rs), but not changed settings and shortcuts: it keeps its own look until it is started again.
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).

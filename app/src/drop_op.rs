@@ -174,11 +174,14 @@ impl FileManager {
     }
 
     fn drop_as(&mut self, paths: Vec<PathBuf>, dest: PathBuf, choice: DropOp) -> Task<Msg> {
-        if choice == DropOp::Link {
+        if choice == DropOp::Link && !crate::trash_view::contains(&dest) {
             self.mark_selections();
             return links_task(paths, dest);
         }
-        if mykrut_core::trash_io::trash_files_dir().as_ref() == Some(&dest) {
+        if crate::trash_view::contains(&dest) {
+            if paths.iter().any(|p| crate::trash_view::contains(p)) {
+                return Task::none();
+            }
             return Self::trash_paths(paths);
         }
         if paths.iter().any(|p| dest.starts_with(p)) {

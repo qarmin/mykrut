@@ -234,7 +234,15 @@ pub fn plan(paths: &[PathBuf], rule: &Rule) -> Result<Vec<(PathBuf, PathBuf)>, S
     let mut pairs = Vec::new();
     for (from, name) in paths.iter().zip(&names) {
         validate_name(name).map_err(|e| crate::errors::file_op(&e))?;
-        let to = from.parent().map_or_else(|| PathBuf::from(name), |p| p.join(name));
+        let unchanged = from
+            .file_name()
+            .is_some_and(|own| own.to_string_lossy() == name.as_str());
+        let to = if unchanged {
+            // not made of `name`, which is no copy of a name that is not UTF-8
+            from.clone()
+        } else {
+            from.parent().map_or_else(|| PathBuf::from(name), |p| p.join(name))
+        };
         if !seen.insert(to.clone()) {
             return Err(trf("\"{name}\" would be used twice", &[("name", name)]));
         }
@@ -310,6 +318,19 @@ mod tests {
         assert_eq!(replace_all("IMG_001.JPG", "img_", "Trip ", true), "IMG_001.JPG");
         assert_eq!(replace_all("a-b-c", "-", "_", true), "a_b_c");
         assert_eq!(replace_all("same", "", "x", false), "same");
+    }
+
+    #[test]
+    fn a_name_that_is_not_utf8_stays_when_the_rule_does_not_change_it() {
+        use std::os::unix::ffi::OsStrExt;
+        let odd = Path::new("/d").join(std::ffi::OsStr::from_bytes(b"caf\xe9.txt"));
+        let rule = Rule::Replace {
+            find: "b".to_owned(),
+            replace: "c".to_owned(),
+            match_case: true,
+        };
+        let pairs = plan(&[odd.clone(), "/d/ab".into()], &rule).unwrap();
+        assert_eq!(pairs, [(odd.clone(), odd), ("/d/ab".into(), "/d/ac".into())]);
     }
 
     #[test]

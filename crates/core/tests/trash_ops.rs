@@ -49,6 +49,8 @@ async fn trash_restore_and_delete() {
     undo_finds_an_item_trashed_through_a_symlinked_folder(&work);
     items_from_another_file_system_come_back(&root);
     delete_removes_a_link_not_its_target(&work).await;
+    a_permanent_delete_in_the_trash_leaves_no_info_file(&work);
+    emptying_tells_what_stayed(&work);
     empty_trash_removes_everything(&work);
     a_volume_trash_resolves_relative_paths_and_restores(&root);
 }
@@ -316,13 +318,44 @@ async fn delete_removes_a_link_not_its_target(work: &Path) {
     assert_eq!(fs::read(target.join("precious.txt")).unwrap(), b"keep");
 }
 
+/// The `files` folder refuses the removal, as one that belongs to somebody else does.
+fn emptying_tells_what_stayed(work: &Path) {
+    fs::write(work.join("stuck.txt"), b"x").unwrap();
+    move_to_trash([work.join("stuck.txt")]).unwrap();
+    let files = trash_io::trash_files_dir().unwrap();
+    fs::set_permissions(&files, fs::Permissions::from_mode(0o555)).unwrap();
+    let emptied = trash_io::empty_trash().unwrap();
+    fs::set_permissions(&files, fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        emptied.left.iter().any(|e| e.path == work.join("stuck.txt")),
+        "{emptied:?}"
+    );
+    assert!(trashed(OsStr::new("stuck.txt")).exists());
+}
+
+fn a_permanent_delete_in_the_trash_leaves_no_info_file(work: &Path) {
+    fs::write(work.join("for-good.txt"), b"x").unwrap();
+    move_to_trash([work.join("for-good.txt")]).unwrap();
+    let item = trashed(OsStr::new("for-good.txt"));
+    let info = trash_io::trash_info_dir().unwrap().join("for-good.txt.trashinfo");
+    assert!(item.exists() && info.exists());
+    let outcome =
+        mykrut_core::delete_with_progress(std::slice::from_ref(&item), &mykrut_core::CancelFlag::new(), |_| {});
+    assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
+    assert!(!item.exists() && !info.exists());
+}
+
 fn empty_trash_removes_everything(work: &Path) {
     let locked = work.join("modcache/pkg@v1");
     fs::create_dir_all(&locked).unwrap();
     fs::write(locked.join("go.mod"), b"module pkg").unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
     move_to_trash([work.join("modcache")]).unwrap();
-    assert!(trash_io::empty_trash().unwrap() >= 1, "taken.txt was still there");
+    let emptied = trash_io::empty_trash().unwrap();
+    assert!(
+        emptied.count >= 1 && emptied.left.is_empty(),
+        "taken.txt was still there"
+    );
     let left: Vec<_> = fs::read_dir(trash_io::trash_files_dir().unwrap()).unwrap().collect();
     assert!(left.is_empty(), "{left:?}");
 }

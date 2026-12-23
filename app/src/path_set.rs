@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::undo_op::UndoOp;
+use crate::{config_file::Lists, undo_op::UndoOp};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PathSet {
@@ -54,28 +54,18 @@ impl PathSet {
         changed
     }
 
-    /// Missing or malformed files load as empty.
+    /// A missing or malformed file loads as empty.
     pub fn load(file_name: &str) -> Self {
-        let Some(text) = file(file_name).and_then(|path| std::fs::read_to_string(path).ok()) else {
-            return Self::default();
-        };
-        toml::from_str(&text).unwrap_or_else(|err| {
-            tracing::warn!(?err, "malformed {file_name}, starting empty");
-            Self::default()
-        })
+        file(file_name).map_or_else(Self::default, |path| crate::config_file::open(&path))
     }
 
     pub fn save(&self, file_name: &str) -> std::io::Result<()> {
         let path = file(file_name).ok_or_else(|| std::io::Error::other("no XDG config dir"))?;
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let text = toml::to_string_pretty(self).map_err(std::io::Error::other)?;
-        crate::fs_atomic::write_atomic(&path, text.as_bytes())
+        crate::config_file::save(&path, self, Lists::Entries)
     }
 }
 
-fn file(file_name: &str) -> Option<PathBuf> {
+pub fn file(file_name: &str) -> Option<PathBuf> {
     crate::bookmarks::config_dir().map(|d| d.join(file_name))
 }
 

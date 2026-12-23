@@ -321,6 +321,8 @@ impl Tab {
         self.anchor = None;
         self.cursor = None;
         self.error = None;
+        // else Ctrl+A and Delete while the folder loads would take the files of the one just left
+        self.clear_listing();
         self.load()
     }
 
@@ -430,6 +432,8 @@ impl Tab {
     pub fn clear_listing(&mut self) {
         self.all.clear();
         self.order.clear();
+        self.folders = 0;
+        self.folded.clear();
     }
 
     /// In listing order. Quick also in a folder of 100 000 files, since every opened menu asks for it.

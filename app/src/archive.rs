@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -14,6 +15,8 @@ const SINGLE: &[&str] = &[
 const EXTRACTING_SUFFIX: &str = ".extracting";
 /// The name of an archive of several items that share no name start.
 const DEFAULT_ARCHIVE: &str = "Archive";
+/// Stops `7z` from reading `*` and `?` in a name as a pattern.
+const LITERAL_NAMES: &str = "-spd";
 const TAR: &[&str] = &[".tar", ".tgz", ".tbz2", ".txz", ".tzst"];
 const DOUBLE: &[&str] = &[".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"];
 
@@ -205,8 +208,27 @@ impl ArchiveFormat {
     }
 }
 
-/// Creates `name` (its extension picks the format) in `dir` from `items` (paths inside `dir`); `password` encrypts a
-/// zip or 7z archive and is ignored for the tar formats. `None` when it was cancelled.
+/// The deepest folder that holds all `items`, and their paths inside it; an item of another one in the list goes with
+/// that one. Items of search results or of expanded folders lie in several folders.
+fn packed(items: &[PathBuf]) -> Option<(PathBuf, Vec<&Path>)> {
+    let parents = items.iter().filter_map(|item| item.parent());
+    let mut base = parents.clone().next()?;
+    for parent in parents {
+        while !parent.starts_with(base) {
+            base = base.parent()?;
+        }
+    }
+    let chosen: HashSet<&Path> = items.iter().map(PathBuf::as_path).collect();
+    let names = items
+        .iter()
+        .filter(|item| !item.ancestors().skip(1).any(|above| chosen.contains(above)))
+        .filter_map(|item| item.strip_prefix(base).ok())
+        .collect();
+    Some((base.to_path_buf(), names))
+}
+
+/// Creates `name` (its extension picks the format) in `dir` from `items`; `password` encrypts a zip or 7z archive and is
+/// ignored for the tar formats. `None` when it was cancelled.
 pub fn compress(
     dir: &Path,
     name: &str,
@@ -215,12 +237,9 @@ pub fn compress(
     watch: &Watch<'_>,
 ) -> Result<Option<PathBuf>, String> {
     let target = unique_destination(dir, name);
-    let target_name = target
-        .file_name()
-        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let format = ArchiveFormat::of_name(&target_name);
+    let format = ArchiveFormat::of_name(name);
     let password = password.filter(|p| !p.is_empty() && format.takes_password());
-    let relative: Vec<&std::ffi::OsStr> = items.iter().filter_map(|p| p.file_name()).collect();
+    let (base, names) = packed(items).ok_or_else(|| crate::i18n::tr("Nothing to compress").to_owned())?;
     let mut command = match format {
         ArchiveFormat::TarGz | ArchiveFormat::TarXz | ArchiveFormat::Tar => {
             let mut c = Command::new("tar");
@@ -229,11 +248,13 @@ pub fn compress(
                 ArchiveFormat::TarXz => "-cJf",
                 _ => "-cf",
             });
+            // a name that starts with a dash is a file, never an option (`--checkpoint-action` runs a command)
+            c.arg(&target).arg("--").args(&names);
             c
         }
         ArchiveFormat::Zip | ArchiveFormat::SevenZ => {
             let mut c = Command::new(seven_zip());
-            c.args(["a", SEVEN_ZIP_PROGRESS])
+            c.args(["a", SEVEN_ZIP_PROGRESS, LITERAL_NAMES])
                 .arg(if format == ArchiveFormat::SevenZ {
                     "-t7z"
                 } else {
@@ -247,11 +268,17 @@ pub fn compress(
                     "-mem=AES256"
                 });
             }
+            // `@name` is a file with a list of names for an old 7z; a longer path would lose its folders behind a `./`
+            let named = |name: &&Path| match name.components().count() {
+                1 => Path::new(".").join(name),
+                _ => name.to_path_buf(),
+            };
+            c.arg("--").arg(&target).args(names.iter().map(named));
             c
         }
     };
-    let tar_bytes = (!format.takes_password()).then(|| size_of(dir, &relative, watch.cancel));
-    command.current_dir(dir).arg(&target_name).args(relative);
+    let tar_bytes = (!format.takes_password()).then(|| size_of(&base, &names, watch.cancel));
+    command.current_dir(&base);
     let input = Input::Text(password.map_or_else(String::new, |p| format!("{p}\n{p}\n")));
     let Err(failure) = run(&mut command, input, tar_bytes, watch) else {
         return Ok(Some(target));
@@ -300,6 +327,62 @@ pub mod tests {
         unwatched(|watch| super::compress(dir, name, items, password, watch))
             .unwrap()
             .unwrap()
+    }
+
+    const FORMATS: [&str; 3] = ["pack.zip", "pack.7z", "pack.tar.gz"];
+
+    #[test]
+    fn names_that_look_like_options_lists_or_patterns_are_packed_as_files() {
+        let dir = crate::tests::fixture("archive-dashes");
+        let names = [
+            "--checkpoint-action=exec=touch pwned",
+            "--checkpoint=1",
+            "--remove-files",
+            "-x",
+            "@list",
+            "a*",
+        ];
+        for name in names {
+            std::fs::write(dir.join(name), name).unwrap();
+        }
+        std::fs::write(dir.join("abc"), "not chosen").unwrap();
+        let items = names.map(|name| dir.join(name));
+        for format in FORMATS {
+            let out = extract(&compress(&dir, format, &items, None), None).ok().unwrap();
+            let mut packed: Vec<_> = std::fs::read_dir(&out)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            packed.sort();
+            assert_eq!(packed, names, "{format}");
+            assert!(!dir.join("pwned").exists(), "{format} ran a command");
+            assert!(items.iter().all(|item| item.exists()), "{format} removed the files");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn items_of_several_folders_are_packed_with_their_place_and_never_mixed_up_with_a_namesake() {
+        let dir = crate::tests::fixture("archive-far");
+        std::fs::create_dir_all(dir.join("sub/deep")).unwrap();
+        std::fs::write(dir.join("sub/a.txt"), "the chosen one").unwrap();
+        std::fs::write(dir.join("sub/deep/b.txt"), "b").unwrap();
+        for format in FORMATS {
+            let one = extract(&compress(&dir, format, &[dir.join("sub/a.txt")], None), None);
+            let one = one.ok().unwrap();
+            assert_eq!(std::fs::read_to_string(&one).unwrap(), "the chosen one", "{format}");
+            std::fs::remove_file(one).unwrap();
+            let items = ["a.txt", "sub/deep", "sub/deep/b.txt"].map(|name| dir.join(name));
+            let out = extract(&compress(&dir, format, &items, None), None).ok().unwrap();
+            assert_eq!(std::fs::read_to_string(out.join("a.txt")).unwrap(), "hello", "{format}");
+            assert_eq!(
+                std::fs::read_to_string(out.join("sub/deep/b.txt")).unwrap(),
+                "b",
+                "{format}"
+            );
+            assert!(!out.join("sub/a.txt").exists());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

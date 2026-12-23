@@ -11,6 +11,8 @@ use crate::copy_progress::human;
 
 /// The longest file name, in bytes, of Linux file systems (ext4, btrfs, xfs, tmpfs).
 const NAME_MAX: usize = 255;
+/// What stands before the last extension of a compressed `tar`.
+const DOUBLE_START: &[u8] = b".tar";
 
 #[derive(Debug, Error)]
 pub enum FileOpError {
@@ -246,11 +248,25 @@ fn path_occupied(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
+/// [`split_name`] that keeps `tar.gz` and its like together: `a.tar (1).gz` would no longer open as an archive.
+fn split_double(name: &[u8]) -> (&[u8], &[u8]) {
+    let (stem, ext) = split_name(name);
+    let bare = stem.len().saturating_sub(DOUBLE_START.len());
+    match (stem.get(bare..), stem.get(..bare), name.get(bare + 1..)) {
+        (Some(start), Some(short), Some(both))
+            if !ext.is_empty() && !short.is_empty() && start.eq_ignore_ascii_case(DOUBLE_START) =>
+        {
+            (short, both)
+        }
+        _ => (stem, ext),
+    }
+}
+
 /// `stem (n).ext`, the stem shortened so the name stays within `NAME_MAX` bytes (a long name would otherwise fail
 /// with ENAMETOOLONG); a cut never splits a UTF-8 sequence. An extension too long to keep counts as part of the stem.
 fn numbered_name(name: &[u8], n: u32) -> Vec<u8> {
     let suffix = format!(" ({n})");
-    let (stem, ext) = match split_name(name) {
+    let (stem, ext) = match split_double(name) {
         (stem, ext) if !ext.is_empty() && suffix.len() + ext.len() + 1 < NAME_MAX => (stem, Some(ext)),
         _ => (name, None),
     };
@@ -354,6 +370,8 @@ mod tests {
         assert!(numbered.ends_with(b"e (3)"));
 
         assert_eq!(numbered_name(b"short.tar", 2), b"short (2).tar");
+        assert_eq!(numbered_name(b"pack.tar.gz", 1), b"pack (1).tar.gz");
+        assert_eq!(numbered_name(b".tar.gz", 1), b".tar (1).gz");
     }
 
     #[tokio::test]

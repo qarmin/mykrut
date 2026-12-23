@@ -8,7 +8,7 @@ use crate::{
     grid_view::grid_key,
     i18n::tr,
     key_focus::{Holder, changes_files, moves_to_files},
-    model::{FileManager, Msg},
+    model::{Dialog, FileManager, Msg},
     nav::Nav,
     palette::{BAR, SIDEBAR, quiet_divider, surface},
     search::Search,
@@ -63,6 +63,10 @@ impl App for FileManager {
 
     fn on_close(&mut self, window: Option<WindowPlacement>) {
         self.save_window(window);
+    }
+
+    fn close_requested(&self) -> Option<Msg> {
+        self.asks_before_leaving()
     }
 
     fn window_focused(&self, focused: bool) -> Option<Msg> {
@@ -163,7 +167,7 @@ impl FileManager {
         if let Some(pick) = &self.folder_pick {
             root = root.child(self.folder_pick_dialog(cx, pick));
         }
-        if let Some(transfer) = self.conflicting() {
+        if let Some(transfer) = self.conflicting().filter(|_| self.dialog != Some(Dialog::ConfirmLeave)) {
             root = root.child(self.conflict_dialog(cx, transfer));
         }
         root.with_children(self.field_menu(cx))

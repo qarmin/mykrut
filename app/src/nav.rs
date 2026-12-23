@@ -61,7 +61,9 @@ impl FileManager {
             || self.open_with.is_some()
         {
             if key == Key::Escape {
-                self.dialog = None;
+                if self.dialog.take() == Some(crate::model::Dialog::ConfirmLeave) {
+                    return Task::none();
+                }
                 self.properties = None;
                 self.settings_open = false;
                 self.open_with = None;

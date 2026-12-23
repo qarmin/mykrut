@@ -168,23 +168,44 @@ fn url_decode(s: &str) -> PathBuf {
     PathBuf::from(std::ffi::OsString::from_vec(crate::uri::percent_decode(s)))
 }
 
-/// Permanently delete every item currently in the trash. Returns how many
-/// top-level items were purged. Uses the `trash` crate's freedesktop-aware
+/// Removes the `.trashinfo` of an item that is no longer in the trash; nothing for any other path.
+pub fn forget(trashed: &Path) {
+    let Ok((_, info)) = info_of(trashed) else {
+        return;
+    };
+    if let Err(e) = std::fs::remove_file(&info)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        warn!(%e, info = %info.display(), "could not remove trashinfo sidecar");
+    }
+}
+
+/// What [`empty_trash`] removed, and what stayed with the reason.
+#[derive(Debug, Default)]
+pub struct Emptied {
+    pub count: usize,
+    pub left: Vec<CopyError>,
+}
+
+/// Permanently delete every item currently in the trash. Uses the `trash` crate's freedesktop-aware
 /// listing so it covers per-volume trash cans, not just the home one.
 ///
 /// Purges one item at a time: a bad entry (a stale `.trashinfo` sidecar whose file is already gone, a file that
-/// cannot be removed) is logged and skipped so the rest of the trash still gets emptied.
-pub fn empty_trash() -> Result<usize> {
+/// cannot be removed) is skipped so the rest of the trash still gets emptied.
+pub fn empty_trash() -> Result<Emptied> {
     let items = trash::os_limited::list().map_err(TrashError::List)?;
-    let mut count = 0;
+    let mut emptied = Emptied::default();
     for item in items {
         match purge(Path::new(&item.id)) {
-            Ok(()) => count += 1,
-            Err(e) => warn!(name = %item.name.to_string_lossy(), ?e, "could not purge trash item, skipping"),
+            Ok(()) => emptied.count += 1,
+            Err(e) => {
+                warn!(name = %item.name.to_string_lossy(), ?e, "could not purge trash item, skipping");
+                emptied.left.push(CopyError::new(item.original_path(), e));
+            }
         }
     }
-    info!(count, "emptied trash");
-    Ok(count)
+    info!(count = emptied.count, left = emptied.left.len(), "emptied trash");
+    Ok(emptied)
 }
 
 /// Removes a trashed item and then its `.trashinfo`. The `trash` crate's `purge_all` stops inside a read-only

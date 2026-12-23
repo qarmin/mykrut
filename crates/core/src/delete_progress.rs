@@ -47,7 +47,10 @@ pub fn delete_with_progress<F: FnMut(DeleteProgress)>(
             break;
         }
         match run.delete_item(path) {
-            Ok(()) => outcome.deleted.push(path.clone()),
+            Ok(()) => {
+                crate::trash_io::forget(path);
+                outcome.deleted.push(path.clone());
+            }
             Err(e) if cancel.is_cancelled() && e.kind() == std::io::ErrorKind::Interrupted => break,
             Err(e) => {
                 warn!(path = %path.display(), %e, "delete failed");

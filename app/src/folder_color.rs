@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use zelazo::app::{Element, Task};
 
 use crate::{
+    config_file::Lists,
     icons::{self, Look, Marks},
     model::{FileManager, Msg},
     side_menu::SideEntry,
@@ -163,48 +164,32 @@ impl FolderColors {
         !moved.is_empty()
     }
 
-    fn parse(text: &str) -> Result<Self, toml::de::Error> {
-        let saved: Saved = toml::from_str(text)?;
-        Ok(Self(
-            saved
-                .colors
-                .into_iter()
-                .filter_map(|(path, id)| Some((path, FolderColor::from_id(&id)?)))
-                .collect(),
-        ))
+    fn of_saved(saved: Saved) -> Self {
+        let known = |(path, id): (String, String)| Some((path, FolderColor::from_id(&id)?));
+        Self(saved.colors.into_iter().filter_map(known).collect())
     }
 
-    fn to_toml(&self) -> Result<String, toml::ser::Error> {
-        let colors = self
-            .0
-            .iter()
-            .map(|(path, color)| (path.clone(), color.id().to_owned()))
-            .collect();
-        toml::to_string_pretty(&Saved { colors })
+    fn to_saved(&self) -> Saved {
+        let named = |(path, color): (&String, &FolderColor)| (path.clone(), color.id().to_owned());
+        Saved {
+            colors: self.0.iter().map(named).collect(),
+        }
     }
 }
 
-fn file() -> Option<PathBuf> {
+pub fn file() -> Option<PathBuf> {
     crate::bookmarks::config_dir().map(|d| d.join(FILE_NAME))
 }
 
 pub fn load() -> FolderColors {
-    let Some(text) = file().and_then(|path| std::fs::read_to_string(path).ok()) else {
-        return FolderColors::default();
-    };
-    FolderColors::parse(&text).unwrap_or_else(|err| {
-        tracing::warn!(?err, "malformed {FILE_NAME}, starting empty");
-        FolderColors::default()
+    file().map_or_else(FolderColors::default, |path| {
+        FolderColors::of_saved(crate::config_file::open(&path))
     })
 }
 
 fn save(colors: &FolderColors) -> std::io::Result<()> {
     let path = file().ok_or_else(|| std::io::Error::other("no XDG config dir"))?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let text = colors.to_toml().map_err(std::io::Error::other)?;
-    crate::fs_atomic::write_atomic(&path, text.as_bytes())
+    crate::config_file::save(&path, &colors.to_saved(), Lists::Whole)
 }
 
 impl FileManager {
@@ -306,8 +291,8 @@ mod tests {
         let mut colors = FolderColors::default();
         assert!(colors.set(&["/a/b \"c\"".into(), "/d".into()], Some(FolderColor::Gray)));
         assert!(!colors.set(&["/d".into()], Some(FolderColor::Gray)));
-        assert_eq!(FolderColors::parse(&colors.to_toml().unwrap()).unwrap(), colors);
-        let foreign = FolderColors::parse("[colors]\n\"/a\" = \"plaid\"\n\"/b\" = \"red\"").unwrap();
+        assert_eq!(FolderColors::of_saved(colors.to_saved()), colors);
+        let foreign = FolderColors::of_saved(toml::from_str("[colors]\n\"/a\" = \"plaid\"\n\"/b\" = \"red\"").unwrap());
         assert_eq!(foreign.get(Path::new("/a")), None);
         assert_eq!(foreign.get(Path::new("/b")), Some(FolderColor::Red));
         assert!(colors.set(&["/d".into()], None));

@@ -76,7 +76,7 @@ impl FileManager {
                 self.undo_offer = true;
             }
             Preview::Network(state) => self.dialog = Some(Dialog::Network(state)),
-            Preview::Deleting(removed) => self.deleting = Some(crate::deleting::Deleting::preview(removed)),
+            Preview::Deleting(removed) => self.deleting = vec![crate::deleting::Deleting::preview(removed)],
             Preview::Chooser(mode) => self.chooser = Some(crate::chooser::Chooser::new(mode)),
             Preview::Archive(work, label, done) => {
                 self.archive_jobs = vec![ArchiveJob::preview(work, label, done)];

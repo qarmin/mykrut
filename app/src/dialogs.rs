@@ -177,6 +177,15 @@ impl FileManager {
                     true,
                 );
             }
+            Dialog::ConfirmLeave => {
+                return Self::confirm_view(
+                    cx,
+                    tr("Close the window"),
+                    tr("Files are still being copied, moved, packed or deleted. Closing the window stops that before it is finished.").to_owned(),
+                    tr("Stop and close"),
+                    true,
+                );
+            }
             Dialog::Network(state) => return Self::network_view(cx, state),
             Dialog::TransferHistory => return self.transfer_history_view(cx),
             Dialog::About => return Self::about_view(cx),
