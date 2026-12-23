@@ -263,6 +263,11 @@ impl FileManager {
             Msg::TypeAheadDone => self.type_ahead_done(),
             Msg::ShowPassword(shown) => self.password_shown = shown,
             Msg::ConnectRecent(uri) => return self.connect_recent_picked(uri),
+            Msg::ConnectAddress(address) => {
+                let focus = crate::text_fields::focus_at_end(crate::dialogs::NAME_FIELD.to_owned(), &address);
+                self.dialog_text = address;
+                return focus;
+            }
             Msg::DialogCancel => self.dialog = None,
             Msg::Finished(result) => {
                 match result {

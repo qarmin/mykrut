@@ -435,6 +435,17 @@ fn connect_dialog_protocol_buttons_set_the_scheme_and_connect_waits_for_a_server
     h.settle();
     h.click("connect-protocol-smb").unwrap();
     h.settle();
+    for c in "nas".chars() {
+        h.press_key(zelazo::app::Key::Char(c), zelazo::app::Modifiers::NONE)
+            .unwrap();
+    }
+    assert!(
+        h.app().dialog_text.ends_with("nas"),
+        "typing goes on: {}",
+        h.app().dialog_text
+    );
+    h.send(Msg::DialogInput(h.app().dialog_text.trim_end_matches("nas").to_owned()));
+    h.settle();
     assert_eq!(h.app().dialog_text, "smb://nas/media");
     assert!(h.is_enabled("dialog-ok").unwrap());
     assert_eq!(h.text("connect-hint").as_deref(), Some("For example smb://host/share"));

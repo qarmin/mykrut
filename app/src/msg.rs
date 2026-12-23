@@ -156,6 +156,8 @@ pub enum Msg {
     ShowPassword(bool),
     /// A double click on a remembered server in the "Connect to server" dialog: connect to it.
     ConnectRecent(String),
+    /// The address after a protocol button; typing goes on behind it.
+    ConnectAddress(String),
     CompressFormat(crate::archive::ArchiveFormat),
     CompressPassword(String),
     DialogOk,

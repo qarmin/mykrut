@@ -86,7 +86,7 @@ impl FileManager {
                 } else {
                     pick.secondary()
                 };
-                pick.on_press(Msg::DialogInput(p.applied_to(&self.dialog_text)))
+                pick.on_press(Msg::ConnectAddress(p.applied_to(&self.dialog_text)))
             }),
         );
         cx.focus_on_show(NAME_FIELD);
