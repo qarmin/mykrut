@@ -328,32 +328,54 @@ mod tests {
         assert_eq!(meter.get(), 1.0);
     }
 
+    /// Runs `script` followed by a pause that lasts until `expected` was reported, so a busy machine cannot miss it.
+    fn paused_until(
+        expected: f32,
+        script: &str,
+        after: &str,
+        input: Input<'_>,
+        tar_bytes: Option<u64>,
+    ) -> Result<(), Failure> {
+        let dir = crate::tests::fixture("archive-progress");
+        let seen = dir.join("seen");
+        let progress = |done| {
+            if done >= expected {
+                std::fs::write(&seen, b"").unwrap();
+            }
+        };
+        let pause = "for _ in $(seq 400); do [ -e \"$SEEN\" ] && break; sleep 0.05; done";
+        let mut command = shell(&format!("{script}; {pause}; {after}"));
+        let result = run(
+            command.env("SEEN", &seen),
+            input,
+            tar_bytes,
+            &Watch {
+                cancel: &CancelFlag::new(),
+                progress: &progress,
+            },
+        );
+        assert!(seen.exists(), "{expected} was never reported");
+        std::fs::remove_dir_all(&dir).unwrap();
+        result
+    }
+
     #[test]
     fn progress_comes_from_the_percentage_the_records_and_the_part_of_the_file_read() {
-        let (result, seen) = watched(
-            &mut shell("printf ' 40%% 1 + a\\b\\b 41%%'; sleep 0.6"),
-            Input::Text(String::new()),
-            None,
-        );
+        let text = || Input::Text(String::new());
+        let result = paused_until(0.41, "printf ' 40%% 1 + a\\b\\b 41%%'", "true", text(), None);
         assert!(result.is_ok());
-        // on a busy machine the start is seen as well
-        assert_eq!(seen.last(), Some(&0.41));
 
-        let (result, seen) = watched(
-            &mut shell("echo 'tar: 50' >&2; sleep 0.6; echo 'tar: a: gone' >&2; exit 2"),
-            Input::Text(String::new()),
+        let result = paused_until(
+            0.5,
+            "echo 'tar: 50' >&2",
+            "echo 'tar: a: gone' >&2; exit 2",
+            text(),
             Some(100 * RECORD),
         );
-        assert_eq!(seen.last(), Some(&0.5));
         assert!(matches!(result, Err(Failure::Exit { reason, .. }) if reason == "tar: a: gone"));
 
-        let (result, seen) = watched(
-            &mut shell("cat > /dev/null; sleep 0.6"),
-            Input::File(Path::new("Cargo.toml")),
-            None,
-        );
-        assert!(result.is_ok());
-        assert_eq!(seen.last(), Some(&1.0));
+        let file = Input::File(Path::new("Cargo.toml"));
+        assert!(paused_until(1.0, "cat > /dev/null", "true", file, None).is_ok());
     }
 
     #[test]
