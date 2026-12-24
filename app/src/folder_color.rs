@@ -90,7 +90,7 @@ impl FolderColor {
     }
 
     /// The back and the front of the folder.
-    const fn shades(self) -> (&'static str, &'static str) {
+    pub(crate) const fn shades(self) -> (&'static str, &'static str) {
         match self {
             Self::Red => ("#b93a36", "#e2605a"),
             Self::Orange => ("#cc5a1c", "#f08243"),

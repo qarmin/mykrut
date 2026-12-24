@@ -105,3 +105,58 @@ fn a_style_is_picked_in_the_settings_and_kept_beside_the_theme_mode() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// How far the darker or the lighter part of a folder icon has to stand out from what it lies on.
+const FOLDER_CONTRAST: f64 = 2.0;
+
+#[test]
+fn folders_are_painted_in_the_color_of_the_style_and_stand_out_from_every_row() {
+    let dir = fixture("theme-folders");
+    std::fs::create_dir(dir.join("a-folder")).unwrap();
+    let mut h = harness(&dir);
+    h.settle();
+    let icon =
+        |h: &mut zelazo::test::Harness<crate::model::FileManager>| h.node_json("t0-row-0-icon").unwrap().to_string();
+    for look in Look::ALL {
+        h.send(Msg::SetLook(look));
+        h.settle();
+        let Some(color) = look.folder_color() else {
+            assert!(icon(&mut h).contains("c-folder"), "{look:?}: {}", icon(&mut h));
+            assert!(!icon(&mut h).contains("c-folder-"), "{look:?}: {}", icon(&mut h));
+            continue;
+        };
+        assert!(
+            icon(&mut h).contains(&format!("c-folder-{}", color.id())),
+            "{look:?}: {}",
+            icon(&mut h)
+        );
+        let shades = <[&str; 2]>::from(color.shades());
+        for dark in [true, false] {
+            let theme = crate::settings_ui::theme_for(look, dark, 1.0);
+            for token in [
+                crate::palette::ROW,
+                crate::palette::ROW_ALT,
+                crate::palette::SIDEBAR,
+                "surface-selected",
+            ] {
+                let under = theme.color[zelazo::ir::tokens::short_name(token)];
+                let best = shades
+                    .map(|shade| zelazo::theme::Color::parse(shade).unwrap().contrast(under))
+                    .into_iter()
+                    .fold(0.0, f64::max);
+                assert!(best >= FOLDER_CONTRAST, "{look:?}, dark {dark}, on {token}: {best:.2}");
+            }
+        }
+    }
+    h.send(Msg::SetLook(Look::Mint));
+    h.context_click("t0-row-0").unwrap();
+    h.settle();
+    h.send(Msg::PaintFolders(Some(crate::folder_color::FolderColor::Yellow)));
+    h.settle();
+    assert!(
+        icon(&mut h).contains("c-folder-yellow"),
+        "a color given to a folder goes first"
+    );
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

@@ -3,6 +3,7 @@
 use zelazo::{app::Task, theme::Theme};
 
 use crate::{
+    folder_color::FolderColor,
     i18n::tr,
     model::{FileManager, Msg},
 };
@@ -50,6 +51,15 @@ impl Look {
         }
     }
 
+    /// The color of folders nobody gave a color to; `None` leaves the bundled icons as they are.
+    pub const fn folder_color(self) -> Option<FolderColor> {
+        match self {
+            Self::Mint => Some(FolderColor::Green),
+            Self::Neon => Some(FolderColor::Teal),
+            Self::Mykrut | Self::Contrast => None,
+        }
+    }
+
     /// The focus ring of the built-in theme has a color of its own, told apart from the accent.
     pub const fn keeps_focus_ring(self, dark: bool) -> bool {
         dark && matches!(self, Self::Neon | Self::Contrast)
@@ -67,6 +77,7 @@ impl std::str::FromStr for Look {
 impl FileManager {
     pub(crate) fn set_look(&mut self, look: Look) -> Task<Msg> {
         self.look = look;
+        crate::icons::set_folder_color(look.folder_color());
         self.persist();
         self.theme_task()
     }

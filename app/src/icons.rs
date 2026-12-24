@@ -56,6 +56,8 @@ static STYLE: AtomicU8 = AtomicU8::new(0);
 
 thread_local! {
     static THREAD_STYLE: Cell<Option<IconStyle>> = const { Cell::new(None) };
+    /// Views are built on the UI thread only, which also sets it.
+    static FOLDERS: Cell<Option<FolderColor>> = const { Cell::new(None) };
 }
 
 /// Presentation setting shared by every icon call site (file rows, grid cells, sidebar). The UI thread keeps its own
@@ -76,6 +78,16 @@ pub fn style() -> IconStyle {
     THREAD_STYLE
         .with(Cell::get)
         .unwrap_or_else(|| IconStyle::from_setting(STYLE.load(Ordering::Relaxed)))
+}
+
+/// The color the bundled folder icons are painted with, given by the style of the window.
+pub fn set_folder_color(color: Option<FolderColor>) {
+    FOLDERS.with(|cell| cell.set(color));
+}
+
+fn is_folder(name: &str) -> bool {
+    name.strip_prefix(PLAIN_FOLDER)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
 }
 
 /// Bundled icons and system theme icons found so far, shared by every window and harness of the process.
@@ -332,6 +344,11 @@ pub fn painted_source(name: &str, color: FolderColor, size: u32) -> String {
 
 /// What an image node names a full-color bundled icon with.
 pub fn colored_source(name: &str, size: u32) -> String {
+    if let Some(color) = FOLDERS.with(Cell::get)
+        && is_folder(name)
+    {
+        return painted_source(name, color, size);
+    }
     SvgSource::new(format!("c-{name}"), size, size).colors().to_string()
 }
 

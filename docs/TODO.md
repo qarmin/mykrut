@@ -4,7 +4,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Reported from use
 
-- Styles (look.rs, palettes.rs): folder shades (folder_color.rs) and the colored icons are the same in every style, so the folders of the Mint style are yellow and not green.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
 ## Foundation and build

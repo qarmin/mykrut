@@ -21,6 +21,8 @@ impl FileManager {
     pub fn new(start: PathBuf) -> Self {
         let persisted = crate::settings::open();
         crate::icons::set_style(crate::icons::IconStyle::from_setting(persisted.icon_style));
+        let look: crate::look::Look = persisted.look.parse().unwrap_or_default();
+        crate::icons::set_folder_color(look.folder_color());
         // the programs installed here must not change what the tests see
         #[cfg(not(test))]
         mykrut_core::thumbnails::use_thumbnailers(crate::mock::is_mock());
@@ -117,7 +119,7 @@ impl FileManager {
             undo_offer: false,
             redo_stack: Vec::new(),
             dark_theme: persisted.dark_theme,
-            look: persisted.look.parse().unwrap_or_default(),
+            look,
             follow_system_theme: persisted.follow_system_theme,
             system_accent: persisted.system_accent,
             thumb_size_index: persisted.thumb_size,
