@@ -102,6 +102,17 @@ impl FileManager {
         self.password_shown = false;
     }
 
+    /// `name`, numbered when the folder shown has it already.
+    pub(crate) fn free_name(&self, name: &str, is_dir: bool) -> String {
+        let folder = &self.tab().current;
+        let free = if is_dir {
+            mykrut_core::unique_folder_destination(folder, name)
+        } else {
+            mykrut_core::unique_destination(folder, name)
+        };
+        free.file_name().unwrap_or_default().to_string_lossy().into_owned()
+    }
+
     /// A dialog asking for a name, opened with the name before its extension selected (all of a folder name).
     pub(crate) fn start_name_dialog(&mut self, dialog: Dialog, name: String, is_dir: bool) -> Task<Msg> {
         let stem = crate::dialogs::stem_chars(&name, is_dir);

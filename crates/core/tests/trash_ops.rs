@@ -92,7 +92,7 @@ fn a_volume_trash_resolves_relative_paths_and_restores(root: &Path) {
     let mut entries = mykrut_core::LocalFs::list_sync(&vol.join("docs")).unwrap();
     entries.extend(mykrut_core::LocalFs::list_sync(&can.join("files")).unwrap());
     let before: Vec<_> = entries.iter().map(|e| e.mtime).collect();
-    trash_io::apply_deletion_times(&mut entries);
+    trash_io::apply_trash_info(&mut entries);
     for (entry, old) in entries.iter().zip(before) {
         let expected = if entry.path == item {
             trash_io::deletion_time(&item).unwrap()

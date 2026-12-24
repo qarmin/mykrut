@@ -96,25 +96,30 @@ pub fn original_path_for(trashed: &Path) -> Result<PathBuf> {
         source,
     })?;
 
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("Path=") {
-            // Spec says URL-encoded. Most desktop apps just escape '%'.
-            return Ok(can.resolve(url_decode(rest)));
-        }
-    }
-    Err(TrashError::NoPathLine(info_path))
+    original_path(&text)
+        .map(|path| can.resolve(path))
+        .ok_or(TrashError::NoPathLine(info_path))
+}
+
+fn original_path(info: &str) -> Option<PathBuf> {
+    // Spec says URL-encoded. Most desktop apps just escape '%'.
+    info.lines().find_map(|line| line.strip_prefix("Path=")).map(url_decode)
 }
 
 /// The `DeletionDate=` of the `.trashinfo` sidecar of a trashed item (written in local time).
 pub fn deletion_time(trashed: &Path) -> Option<SystemTime> {
-    let text = std::fs::read_to_string(info_of(trashed).ok()?.1).ok()?;
-    let stamp = text.lines().find_map(|l| l.strip_prefix("DeletionDate="))?;
+    deletion_date(&std::fs::read_to_string(info_of(trashed).ok()?.1).ok()?)
+}
+
+fn deletion_date(info: &str) -> Option<SystemTime> {
+    let stamp = info.lines().find_map(|l| l.strip_prefix("DeletionDate="))?;
     parse_local_timestamp(stamp.trim())
 }
 
-/// Replaces the modification time of top-level trashed entries with the time they were deleted.
+/// Gives top-level trashed entries the time they were deleted in place of the modification time, and the name they had:
+/// the second `a.txt` in a can is stored as `a.txt.2`, which also hides its type.
 /// Runs on every folder listing, so the can is looked up once per parent folder, not per entry.
-pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
+pub fn apply_trash_info(entries: &mut [crate::FileEntry]) {
     let mut last: Option<(Vec<u8>, bool)> = None;
     for entry in entries {
         let bytes = entry.path.as_os_str().as_bytes();
@@ -130,8 +135,24 @@ pub fn apply_deletion_times(entries: &mut [crate::FileEntry]) {
                 in_can
             }
         };
-        if in_can && let Some(time) = deletion_time(&entry.path) {
+        if !in_can {
+            continue;
+        }
+        let Some(info) = info_of(&entry.path)
+            .ok()
+            .and_then(|(_, info)| std::fs::read_to_string(info).ok())
+        else {
+            continue;
+        };
+        if let Some(time) = deletion_date(&info) {
             entry.mtime = time;
+        }
+        let original = original_path(&info);
+        if let Some(name) = original.as_deref().and_then(Path::file_name)
+            && entry.path.file_name() != Some(name)
+        {
+            entry.display_name = name.to_string_lossy().into_owned();
+            entry.mime = crate::local_fs::mime_for(Path::new(name), entry.file_type, false).or(entry.mime);
         }
     }
 }

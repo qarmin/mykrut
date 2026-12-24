@@ -46,7 +46,7 @@ fn list_all(dirs: Vec<PathBuf>) -> Vec<FileEntry> {
             Err(e) => warn!(dir = %dir.display(), error = %e, "could not list a trash can"),
         }
     }
-    trash_io::apply_deletion_times(&mut entries);
+    trash_io::apply_trash_info(&mut entries);
     entries
 }
 

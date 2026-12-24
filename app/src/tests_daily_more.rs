@@ -149,3 +149,54 @@ fn enter_on_several_items_opens_each_folder_in_a_tab_and_the_files() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_new_file_or_folder_is_offered_a_name_that_is_free() {
+    let dir = fixture("daily-free-name");
+    let mut h = harness(&dir);
+    for (start, offered) in [
+        (Msg::StartNewFile, ["New file.txt", "New file (1).txt"]),
+        (Msg::StartNewFolder, ["New folder", "New folder (1)"]),
+    ] {
+        for name in offered {
+            h.send(start.clone());
+            h.settle();
+            assert_eq!(h.app().dialog_text, name);
+            h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+            idle(&mut h);
+            assert!(dir.join(name).exists(), "{name}");
+        }
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn files_of_one_name_in_the_trash_keep_their_name_and_type() {
+    let dir = fixture("daily-trash-names");
+    let mut h = harness(&dir);
+    for text in ["first", "second"] {
+        fs::write(dir.join("twice.txt"), text).unwrap();
+        h.send(Msg::Refresh);
+        idle(&mut h);
+        select_by_name(&mut h, "twice.txt");
+        h.press_key(Key::Delete, Modifiers::NONE).unwrap();
+        idle(&mut h);
+    }
+    go(&mut h, &mykrut_core::trash_io::trash_files_dir().unwrap());
+    let listed: Vec<_> = h
+        .app()
+        .tab()
+        .entries()
+        .filter(|e| e.path.to_string_lossy().contains("twice"))
+        .map(|e| (e.name().to_owned(), e.mime))
+        .collect();
+    assert_eq!(listed, vec![("twice.txt".to_owned(), Some("text/plain")); 2]);
+    h.press_key(Key::Char('a'), Modifiers::CTRL).unwrap();
+    h.send(Msg::RestoreSelected);
+    wait_for(&mut h, "the refusal", |app| app.error.is_some());
+    assert_eq!(
+        h.app().error.as_deref(),
+        Some("twice.txt: An item with this name already exists")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

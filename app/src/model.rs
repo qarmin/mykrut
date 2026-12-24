@@ -273,8 +273,14 @@ impl FileManager {
                 return Task::batch([step, Task::focus(crate::key_focus::pane_key(self.active))]);
             }
             Msg::TextMenu(input) => return self.apply_field_menu(input),
-            Msg::StartNewFile => return self.start_name_dialog(Dialog::NewFile, tr("New file.txt").to_owned(), false),
-            Msg::StartNewFolder => return self.start_name_dialog(Dialog::NewFolder, tr("New folder").to_owned(), true),
+            Msg::StartNewFile => {
+                let name = self.free_name(tr("New file.txt"), false);
+                return self.start_name_dialog(Dialog::NewFile, name, false);
+            }
+            Msg::StartNewFolder => {
+                let name = self.free_name(tr("New folder"), true);
+                return self.start_name_dialog(Dialog::NewFolder, name, true);
+            }
             Msg::StartNewFolderWith => return self.start_new_folder_with(),
             Msg::FolderWithDone { folder, op } => return self.folder_with_done(folder, op),
             Msg::StartRename

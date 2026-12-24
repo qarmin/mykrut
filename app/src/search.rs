@@ -364,7 +364,7 @@ impl FileManager {
                         .is_some_and(|s| s.generation.load(Ordering::Acquire) == generation)
                 {
                     let mut hits = hits;
-                    mykrut_core::trash_io::apply_deletion_times(&mut hits);
+                    mykrut_core::trash_io::apply_trash_info(&mut hits);
                     t.all.extend(hits);
                     t.rebuild_keeping_cursor(&shown);
                 }

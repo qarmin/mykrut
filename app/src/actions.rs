@@ -200,7 +200,7 @@ impl FileManager {
                         .filter_map(|p| {
                             mykrut_core::trash_io::restore(p)
                                 .err()
-                                .map(|e| crate::errors::at(p, &crate::errors::restoring(&e)))
+                                .map(|e| crate::errors::restoring_at(p, &e))
                         })
                         .collect();
                     match failed.first() {

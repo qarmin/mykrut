@@ -288,7 +288,7 @@ fn exact_join(dir: &Path, name: &std::ffi::OsStr) -> std::path::PathBuf {
     path
 }
 
-fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static str> {
+pub(crate) fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static str> {
     if ft == FileType::Directory {
         return Some(DIRECTORY_MIME);
     }

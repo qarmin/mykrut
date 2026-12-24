@@ -163,6 +163,17 @@ pub fn restoring(e: &TrashError) -> String {
     }
 }
 
+/// [`restoring`] with the name of the item of the trash, unless the reason starts with a name itself.
+pub fn restoring_at(path: &Path, e: &TrashError) -> String {
+    match e {
+        TrashError::NotInTrash(_)
+        | TrashError::DestinationExists(_)
+        | TrashError::Rename { .. }
+        | TrashError::MoveBack { .. } => restoring(e),
+        _ => at(path, &restoring(e)),
+    }
+}
+
 pub fn renaming(e: &BulkApplyError) -> String {
     match e {
         BulkApplyError::Io { path, source } => io_at(path, source),
