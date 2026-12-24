@@ -13,7 +13,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Interface
 
-- Another open window takes over changed bookmarks, servers, stars, pins and folder looks (shared_files.rs), but not changed settings and shortcuts: it keeps its own look until it is started again.
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).

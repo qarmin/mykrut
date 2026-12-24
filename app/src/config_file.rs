@@ -117,8 +117,9 @@ pub fn peek<T: DeserializeOwned + Default>(path: &Path) -> T {
     }
 }
 
-/// The text to write for `value`, with what other windows changed since this one read or wrote the file.
-pub fn text_for<T: Serialize>(path: &Path, value: &T, lists: Lists) -> std::io::Result<String> {
+/// The text to write for `value`, with what other windows changed since this one read or wrote the file; `None` when
+/// the file says the same already.
+pub fn text_for<T: Serialize>(path: &Path, value: &T, lists: Lists) -> std::io::Result<Option<String>> {
     let mine = toml::to_string(value).map_err(std::io::Error::other)?;
     // through the text, since numbers are rounded there
     let mine: Table = toml::from_str(&mine).map_err(std::io::Error::other)?;
@@ -134,10 +135,11 @@ pub fn text_for<T: Serialize>(path: &Path, value: &T, lists: Lists) -> std::io::
     let Some(theirs) = theirs else {
         let text = toml::to_string_pretty(&mine).map_err(std::io::Error::other)?;
         all.insert(path.to_path_buf(), mine);
-        return Ok(text);
+        return Ok(Some(text));
     };
     let known = all.entry(path.to_path_buf()).or_insert_with(|| theirs.clone());
-    let text = toml::to_string_pretty(&merged(known, &mine, &theirs, lists)).map_err(std::io::Error::other)?;
+    let together = merged(known, &mine, &theirs, lists);
+    let changes = together != theirs;
     // a value that only follows the file is not one this window works with
     known.retain(|key, _| mine.contains_key(key) || theirs.contains_key(key));
     for (key, value) in mine {
@@ -145,7 +147,24 @@ pub fn text_for<T: Serialize>(path: &Path, value: &T, lists: Lists) -> std::io::
             known.insert(key, value);
         }
     }
-    Ok(text)
+    if !changes {
+        return Ok(None);
+    }
+    toml::to_string_pretty(&together)
+        .map(Some)
+        .map_err(std::io::Error::other)
+}
+
+/// This window took over what another one wrote: what `value` and the file have in common is from now on what it changes.
+pub fn agree<T: Serialize>(path: &Path, value: &T) {
+    let mine = toml::to_string(value)
+        .ok()
+        .and_then(|text| toml::from_str::<Table>(&text).ok());
+    let (Some(mine), Content::Good(theirs)) = (mine, content(path)) else {
+        return;
+    };
+    let common = mine.into_iter().filter(|(key, value)| theirs.get(key) == Some(value));
+    lock(&KNOWN).entry(path.to_path_buf()).or_default().extend(common);
 }
 
 /// Writes `value` at once, as [`text_for`] puts it together.
@@ -153,8 +172,10 @@ pub fn save<T: Serialize>(path: &Path, value: &T, lists: Lists) -> std::io::Resu
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let text = text_for(path, value, lists)?;
-    crate::fs_atomic::write_atomic(path, text.as_bytes())
+    match text_for(path, value, lists)? {
+        Some(text) => crate::fs_atomic::write_atomic(path, text.as_bytes()),
+        None => Ok(()),
+    }
 }
 
 fn merged(base: &Table, mine: &Table, theirs: &Table, lists: Lists) -> Table {

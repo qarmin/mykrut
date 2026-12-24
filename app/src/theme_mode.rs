@@ -45,13 +45,19 @@ impl FromStr for ThemeMode {
     }
 }
 
+impl ThemeMode {
+    pub const fn of(follow_system: bool, dark: bool) -> Self {
+        match (follow_system, dark) {
+            (true, _) => Self::System,
+            (false, true) => Self::Dark,
+            (false, false) => Self::Light,
+        }
+    }
+}
+
 impl FileManager {
     pub(crate) fn theme_mode(&self) -> ThemeMode {
-        match (self.follow_system_theme, self.dark_theme) {
-            (true, _) => ThemeMode::System,
-            (false, true) => ThemeMode::Dark,
-            (false, false) => ThemeMode::Light,
-        }
+        ThemeMode::of(self.follow_system_theme, self.dark_theme)
     }
 
     pub(crate) fn theme_choice(&self) -> ThemeChoice {

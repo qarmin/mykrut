@@ -87,6 +87,19 @@ impl FileManager {
     }
 
     pub(crate) fn persist(&self) {
+        if let Err(e) = crate::settings::save(&self.settings_now()) {
+            warn!(error = %e, "could not save settings");
+        }
+    }
+
+    /// Settles that this window works with every setting it shares with the file.
+    pub(crate) fn agree_on_settings(&self) {
+        if let Some(path) = crate::settings::settings_path() {
+            crate::config_file::agree(&path, &self.settings_now());
+        }
+    }
+
+    fn settings_now(&self) -> crate::settings::PersistedSettings {
         let mut settings = crate::settings::load();
         settings.show_hidden = self.show_hidden;
         (settings.sort_key, settings.sort_order) = self.default_sort.indexes();
@@ -141,8 +154,6 @@ impl FileManager {
             .iter()
             .map(|(path, mode)| (path.to_string_lossy().into_owned(), mode.index()))
             .collect();
-        if let Err(e) = crate::settings::save(&settings) {
-            warn!(error = %e, "could not save settings");
-        }
+        settings
     }
 }

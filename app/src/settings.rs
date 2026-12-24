@@ -278,7 +278,7 @@ pub fn config_home() -> Option<PathBuf> {
     dirs::config_dir()
 }
 
-fn settings_path() -> Option<PathBuf> {
+pub fn settings_path() -> Option<PathBuf> {
     let dir = config_home()?.join("mykrut").join("data");
     Some(dir.join("settings.toml"))
 }
@@ -310,8 +310,9 @@ pub fn save(s: &PersistedSettings) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let text = crate::config_file::text_for(&path, s, crate::config_file::Lists::Whole)?;
-    crate::write_later::write(path, text);
+    if let Some(text) = crate::config_file::text_for(&path, s, crate::config_file::Lists::Whole)? {
+        crate::write_later::write(path, text);
+    }
     Ok(())
 }
 

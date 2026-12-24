@@ -29,6 +29,10 @@ pub struct Keymap {
     bindings: HashMap<KeyChord, Command>,
 }
 
+pub fn file() -> Option<std::path::PathBuf> {
+    crate::bookmarks::config_dir().map(|dir| dir.join(SHORTCUTS_FILE))
+}
+
 impl Keymap {
     /// Bindings of a `shortcuts.toml` text; a chord or command that is not understood is skipped with a warning.
     pub fn parse(text: &str) -> Self {
