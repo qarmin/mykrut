@@ -126,9 +126,9 @@ pub const PLACES_KEY: &str = "places";
 const MAX_NEW_WINDOWS: usize = 8;
 
 /// The icon of a sidebar entry; only folders have a look of their own.
-struct PlaceIcon<'a> {
-    name: &'a str,
-    look: icons::Look<'a>,
+pub(crate) struct PlaceIcon<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) look: icons::Look<'a>,
 }
 
 impl<'a> From<&'a str> for PlaceIcon<'a> {
@@ -142,13 +142,13 @@ impl<'a> From<&'a str> for PlaceIcon<'a> {
 
 impl FileManager {
     /// Sidebar entry `index` showing where it leads on hover: a long label is cut, and two bookmarks may share a name.
-    fn place_tip(&self, cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Element<Msg> {
+    pub(crate) fn place_tip(&self, cx: &ViewCx, index: usize, entry: Element<Msg>, path: &Path) -> Element<Msg> {
         let home = dirs::home_dir();
         let text = crate::location_column::home_text(path, home.as_deref());
         self.hint(cx, &format!("place-{index}"), entry, text)
     }
 
-    fn place_button<'a>(
+    pub(crate) fn place_button<'a>(
         cx: &ViewCx,
         index: usize,
         name: &str,
@@ -293,7 +293,8 @@ impl FileManager {
             }
         }
         let dragging_folders = self.dragging_folders();
-        if !self.bookmarks.entries.is_empty() || dragging_folders {
+        let gtk_bookmarks = self.gtk_bookmark_items(cx);
+        if !self.bookmarks.entries.is_empty() || !gtk_bookmarks.is_empty() || dragging_folders {
             items.push(section_title(cx, "bookmarks-title", tr("Bookmarks")));
             if dragging_folders {
                 items.push(self.new_bookmark_slot(cx));
@@ -318,6 +319,7 @@ impl FileManager {
                 let bookmark = self.draggable_bookmark(cx, i, self.drop_spot(bookmark, &path));
                 items.push(self.place_tip(cx, crate::bookmark_drag::FIRST_BOOKMARK_PLACE + i, bookmark, &path));
             }
+            items.extend(gtk_bookmarks);
         }
         items.push(section_title(cx, "servers-title", tr("Servers")));
         for (i, server) in self.servers.entries.iter().enumerate() {

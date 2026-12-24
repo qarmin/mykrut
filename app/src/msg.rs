@@ -144,6 +144,12 @@ pub enum Msg {
     /// Tab in the location field: complete the folder name being typed.
     CompletePath,
     PathSubmit(String),
+    /// A typed path was looked up, which on a dead server takes for ever.
+    PathChecked {
+        path: PathBuf,
+        is_dir: bool,
+        open_in: crate::open_in::OpenIn,
+    },
     Shortcut(Key, Modifiers, Nav),
     /// The same with a control focused, which hands the focus over to the files.
     ToFiles(Key, Modifiers, Nav),
@@ -284,6 +290,12 @@ pub enum Msg {
         ready: Option<Ready>,
     },
     ThumbTick,
+    /// How many items selected folders hold, for listing `token` of tab `tab`.
+    SelectedCounted {
+        tab: u64,
+        token: u64,
+        counts: Vec<(usize, PathBuf)>,
+    },
     /// Whether the folder is on a server, which decides about its thumbnails.
     ThumbFolder {
         folder: PathBuf,

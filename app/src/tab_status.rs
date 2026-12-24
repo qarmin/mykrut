@@ -5,10 +5,10 @@ use std::{fmt::Write as _, path::Path};
 use crate::{
     format_util::short_name,
     i18n::{trf, trn},
+    selection::COUNTED_FOLDERS,
     tab::Tab,
 };
 
-const COUNTED_FOLDERS: usize = 20;
 /// Characters of the name of the selected item, so its size after it is always seen.
 const NAME_CHARS: usize = 50;
 
@@ -23,10 +23,10 @@ impl Tab {
         let dirs = self.selected.folder_count();
         let files = self.selected.len() - dirs;
         let bytes = human_size(self.selected.bytes());
-        let inside = (dirs <= COUNTED_FOLDERS).then(|| {
-            let count = self.selected.items_in_folders();
-            trn(count as u64, "containing {n} item", "containing {n} items", &[])
-        });
+        let counted = Some(dirs).filter(|n| *n <= COUNTED_FOLDERS);
+        let inside = counted
+            .and_then(|_| self.selected.items_in_folders())
+            .map(|count| trn(count as u64, "containing {n} item", "containing {n} items", &[]));
         let name = |path: &Path| {
             path.file_name()
                 .map_or_else(String::new, |n| short_name(&n.to_string_lossy(), NAME_CHARS))

@@ -57,6 +57,14 @@ impl FileManager {
             path: PathBuf::from(&b.path),
             icon: FOLDER_ICON,
         });
+        let others = self.other_bookmarks().filter_map(|b| match &b.target {
+            crate::gtk_bookmarks::Target::Folder(path) => Some(Target {
+                name: &b.name,
+                path: path.clone(),
+                icon: FOLDER_ICON,
+            }),
+            crate::gtk_bookmarks::Target::Server(_) => None,
+        });
         let devices = self.devices.iter().filter_map(|d| {
             d.mount.as_ref().map(|mount| Target {
                 name: &d.name,
@@ -64,7 +72,7 @@ impl FileManager {
                 icon: DEVICE_ICON,
             })
         });
-        places.chain(bookmarks).chain(devices).collect()
+        places.chain(bookmarks).chain(others).chain(devices).collect()
     }
 
     pub(crate) fn folder_pick_dialog(&self, cx: &ViewCx, pick: &FolderPick) -> Element<Msg> {

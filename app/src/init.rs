@@ -127,6 +127,7 @@ impl FileManager {
             settings_page: crate::settings_ui::SettingsPage::default(),
             caption_menu: false,
             bookmarks: crate::bookmarks::load(),
+            gtk_bookmarks: crate::gtk_bookmarks::load(),
             starred: crate::path_set::PathSet::load(crate::starred::FILE_NAME),
             pinned: crate::path_set::PathSet::load(crate::pinned::FILE_NAME),
             folder_colors: crate::folder_color::load(),

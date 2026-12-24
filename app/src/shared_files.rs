@@ -14,6 +14,8 @@ use crate::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shared {
     Bookmarks,
+    /// Of Nemo and the GTK file dialogs.
+    GtkBookmarks,
     Servers,
     Starred,
     Pinned,
@@ -22,8 +24,9 @@ enum Shared {
 }
 
 impl Shared {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Bookmarks,
+        Self::GtkBookmarks,
         Self::Servers,
         Self::Starred,
         Self::Pinned,
@@ -34,6 +37,7 @@ impl Shared {
     fn file(self) -> Option<PathBuf> {
         match self {
             Self::Bookmarks => crate::bookmarks::file(),
+            Self::GtkBookmarks => crate::gtk_bookmarks::file(),
             Self::Servers => crate::servers::file(),
             Self::Starred => path_set::file(crate::starred::FILE_NAME),
             Self::Pinned => path_set::file(crate::pinned::FILE_NAME),
@@ -77,6 +81,7 @@ impl FileManager {
         for file in files {
             match file {
                 Shared::Bookmarks => self.bookmarks = crate::bookmarks::load(),
+                Shared::GtkBookmarks => self.gtk_bookmarks = crate::gtk_bookmarks::load(),
                 Shared::Servers => self.servers = crate::servers::load(),
                 Shared::Starred => self.starred = PathSet::load(crate::starred::FILE_NAME),
                 Shared::Pinned => self.pinned = PathSet::load(crate::pinned::FILE_NAME),

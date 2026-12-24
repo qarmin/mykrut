@@ -132,6 +132,7 @@ pub struct FileManager {
     /// The list of grid captions in the settings is open.
     pub caption_menu: bool,
     pub bookmarks: crate::bookmarks::BookmarkStore,
+    pub gtk_bookmarks: Vec<crate::gtk_bookmarks::GtkBookmark>,
     pub starred: crate::path_set::PathSet,
     pub pinned: crate::path_set::PathSet,
     pub folder_colors: crate::folder_color::FolderColors,

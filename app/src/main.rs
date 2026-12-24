@@ -63,6 +63,7 @@ mod gio_mount;
 mod grab;
 mod grid_caption;
 mod grid_view;
+mod gtk_bookmarks;
 mod gvfs;
 mod gvfs_watch;
 mod held_files;

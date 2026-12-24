@@ -1,10 +1,15 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
-    sync::{Mutex, PoisonError},
 };
 
 use mykrut_core::FileEntry;
+use zelazo::app::Task;
+
+use crate::model::{FileManager, Msg};
+
+/// Folders whose items the status bar counts, each of which is read for it.
+pub const COUNTED_FOLDERS: usize = 20;
 
 /// What the status bar needs to know of a selected item without finding it in the listing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,8 +33,10 @@ impl Picked {
 #[derive(Debug, Default)]
 pub struct Selection {
     items: HashMap<PathBuf, Picked>,
-    /// Item counts of selected folders, read once per folder while the listing stays: the view asks every frame.
-    folder_counts: Mutex<HashMap<PathBuf, usize>>,
+    /// Item counts of selected folders, read once per folder while the listing stays; `None` while a worker counts.
+    folder_counts: HashMap<PathBuf, Option<usize>>,
+    /// The picks and the number of items at the last [`Self::uncounted_folders`]: with many selected, looking again takes long.
+    asked_at: Option<(u64, usize)>,
     /// Counts the picks, so an operation can tell at its end whether something else was picked since its start.
     picks: u64,
     picks_at_mark: Option<u64>,
@@ -65,11 +72,9 @@ impl Selection {
     }
 
     /// Forgets the folder item counts, after the folder was listed again.
-    pub fn forget_counts(&self) {
-        self.folder_counts
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clear();
+    pub fn forget_counts(&mut self) {
+        self.folder_counts.clear();
+        self.asked_at = None;
     }
 
     pub fn len(&self) -> usize {
@@ -105,16 +110,26 @@ impl Selection {
         }
     }
 
-    /// How many items the selected folders hold together (each folder is read once and remembered).
-    pub fn items_in_folders(&self) -> usize {
-        let mut counts = self.folder_counts.lock().unwrap_or_else(PoisonError::into_inner);
+    /// How many items the selected folders hold together, once all of them are counted.
+    pub fn items_in_folders(&self) -> Option<usize> {
         self.folders()
-            .map(|dir| {
-                *counts
-                    .entry(dir.clone())
-                    .or_insert_with(|| std::fs::read_dir(dir).map_or(0, Iterator::count))
-            })
+            .map(|dir| self.folder_counts.get(dir).copied().flatten())
             .sum()
+    }
+
+    /// The selected folders nobody counts yet; from now on they are being counted. None when there are too many.
+    fn uncounted_folders(&mut self) -> Vec<PathBuf> {
+        let now = Some((self.picks, self.items.len()));
+        if std::mem::replace(&mut self.asked_at, now) == now || self.folder_count() > COUNTED_FOLDERS {
+            return Vec::new();
+        }
+        let folders: Vec<PathBuf> = self
+            .folders()
+            .filter(|dir| !self.folder_counts.contains_key(*dir))
+            .cloned()
+            .collect();
+        self.folder_counts.extend(folders.iter().map(|dir| (dir.clone(), None)));
+        folders
     }
 
     pub fn to_vec(&self) -> Vec<(PathBuf, Picked)> {
@@ -123,6 +138,38 @@ impl Selection {
 
     pub fn retain(&mut self, keep: impl Fn(&Path) -> bool) {
         self.items.retain(|p, _| keep(p));
+    }
+}
+
+impl FileManager {
+    /// Counts what is in the selected folders on a worker: reading a folder of a dead server never ends.
+    pub(crate) fn count_in_selected(&mut self) -> Task<Msg> {
+        Task::batch(self.tabs.iter_mut().filter_map(|tab| {
+            let folders = tab.selected.uncounted_folders();
+            let (tab, token) = (tab.id, tab.listing_token);
+            (!folders.is_empty()).then(|| {
+                Task::run(move || Msg::SelectedCounted {
+                    tab,
+                    token,
+                    counts: folders
+                        .into_iter()
+                        .map(|dir| (std::fs::read_dir(&dir).map_or(0, Iterator::count), dir))
+                        .collect(),
+                })
+            })
+        }))
+    }
+
+    pub(crate) fn selected_counted(&mut self, id: u64, token: u64, counts: Vec<(usize, PathBuf)>) {
+        // counts of an earlier listing were forgotten with it
+        if let Some(tab) = self
+            .tabs
+            .iter_mut()
+            .find(|tab| tab.id == id && tab.listing_token == token)
+        {
+            let counted = counts.into_iter().map(|(count, dir)| (dir, Some(count)));
+            tab.selected.folder_counts.extend(counted);
+        }
     }
 }
 

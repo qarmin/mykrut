@@ -99,6 +99,7 @@ impl FileManager {
             self.text_theme_task(),
             self.details_thumbnail(),
             self.read_folder_pictures(),
+            self.count_in_selected(),
             offer,
             self.left(),
         ])
@@ -244,15 +245,15 @@ impl FileManager {
             }
             Msg::PathSubmit(text) => {
                 let path = PathBuf::from(self.path_to_open(&text).trim());
-                if path.is_dir() {
-                    return self.tab_mut().navigate(path, true);
-                }
-                self.error = Some(crate::i18n::trf(
-                    "Not a folder: {path}",
-                    &[("path", &path.display().to_string())],
-                ));
                 self.tab_mut().editing_path = false;
+                let open_in = self.this_tab();
+                return Task::run(move || Msg::PathChecked {
+                    is_dir: path.is_dir(),
+                    path,
+                    open_in,
+                });
             }
+            Msg::PathChecked { path, is_dir, open_in } => return self.path_checked(path, is_dir, &open_in),
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
             Msg::ToFiles(key, modifiers, nav) => {
                 let step = self.shortcut(key, modifiers, nav);
@@ -374,6 +375,7 @@ impl FileManager {
             Msg::OpenSelected => return self.open_selected(),
             Msg::Columns(change) => return self.apply_columns(change),
             Msg::DirsCounted { .. } | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
+            Msg::SelectedCounted { tab, token, counts } => self.selected_counted(tab, token, counts),
             Msg::ThumbFolder { folder, network } => {
                 self.thumbs.folder_known(folder, network);
                 return self.pump_thumbnails();

@@ -31,12 +31,11 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 ## Devices and remote
 
 - Tree mode shows no devices, trash, bookmarks, Recent or servers; Recent and a bookmark or tree row can be highlighted at the same time.
-- Bookmarks of GTK (`~/.config/gtk-3.0/bookmarks`), shared by Nemo and the file dialogs, are not read. TODO decision.
 - Every server once connected is saved in the sidebar without asking, and "Servers", "Network" and "Connect to server..." always take three lines.
 
 ## Performance
 
-- Disk access on the UI thread, which freezes the window on a dead network mount: a typed path (`is_dir` in model.rs), a failed bookmark, the counts of selected folders (selection.rs), the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
+- Disk access on the UI thread, which freezes the window on a dead network mount: a failed bookmark, the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
 - Listings, thumbnails and search share one small thread pool, so listing a few folders of a dead mount leaves local ones on "Loading". Connecting to a server has a time limit (90 s) but no Cancel.
 - Thumbnails: "Any size" is the default limit, so big pictures are decoded whole (a PDF above 256 MB is left out).
 - Sorting and selecting everything in a folder of 100k items run on the UI thread (see [`results/PERFORMANCE.md`](results/PERFORMANCE.md)).
