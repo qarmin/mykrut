@@ -407,7 +407,7 @@ impl FileManager {
             .with_children(self.full_name(
                 cx,
                 &format!("{pre}row-{index}"),
-                cx.size(&format!("{pre}row-{index}-name")).map(|label| label.width),
+                || cx.size(&format!("{pre}row-{index}-name")).map(|label| label.width),
                 entry.name(),
                 std::num::NonZeroU8::MIN,
                 &list_text_style(),

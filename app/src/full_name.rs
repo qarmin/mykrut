@@ -77,12 +77,13 @@ fn is_cut(cx: &ViewCx, name: &str, width: f32, lines: NonZeroU8, style: &Style) 
 
 impl FileManager {
     /// The name in whole for the row or cell `key`, which has `room` for its width; `None` while the pointer is
-    /// elsewhere, something else is open or the name is not cut. `style` is the text style of the label.
+    /// elsewhere, something else is open or the name is not cut. `room` is asked only under the pointer: a view that reads the
+    /// size of every cell is built twice whenever one of them changes. `style` is the text style of the label.
     pub(crate) fn full_name(
         &self,
         cx: &ViewCx,
         key: &str,
-        room: Option<f32>,
+        room: impl FnOnce() -> Option<f32>,
         name: &str,
         lines: NonZeroU8,
         style: &Style,
@@ -92,7 +93,7 @@ impl FileManager {
             return None;
         }
         let name = display_name(name);
-        if !is_cut(cx, &name, room?, lines, style) {
+        if !is_cut(cx, &name, room()?, lines, style) {
             return None;
         }
         let width = name_width(&name);

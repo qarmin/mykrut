@@ -467,10 +467,12 @@ impl FileManager {
             .with_children(self.full_name(
                 cx,
                 &format!("{pre}cell-{index}"),
-                if cells.compact {
-                    cx.size(&format!("{pre}cell-{index}-name")).map(|label| label.width)
-                } else {
-                    Some(size as f32)
+                || {
+                    if cells.compact {
+                        cx.size(&format!("{pre}cell-{index}-name")).map(|label| label.width)
+                    } else {
+                        Some(size as f32)
+                    }
                 },
                 entry.name(),
                 if cells.compact { NonZeroU8::MIN } else { NAME_LINES },
