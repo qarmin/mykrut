@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use mykrut_core::user_actions::{self, MenuPlace, Scene, Target, UserAction};
 
-use crate::{devices::DeviceKind, menu::Action, model::FileManager, side_menu::SideEntry};
+use crate::{devices::DeviceKind, menu::Action, model::FileManager, side_menu::SideEntry, spawn::StartError};
 
 const OWN_ACTIONS_SUBDIR: &str = "mykrut/actions";
 const FOLDER_MIME: &str = "inode/directory";
@@ -119,20 +119,12 @@ impl FileManager {
     }
 
     pub(crate) fn run_user_action(&mut self, offered: &Offered) {
-        let started = offered
-            .action
-            .command(&offered.paths, &offered.folder)
-            .is_some_and(|command| {
-                if offered.action.terminal {
-                    crate::spawn::run_command_in_terminal(&command)
-                } else {
-                    crate::spawn::run_command(command, &offered.label)
-                }
-            });
-        self.status_note = Some(if started {
-            crate::i18n::trf("Started {app}", &[("app", &offered.label)])
-        } else {
-            crate::i18n::trf("Could not start {app}", &[("app", &offered.label)])
-        });
+        let command = offered.action.command(&offered.paths, &offered.folder);
+        let started = match command {
+            None => Err(StartError::NoProgram),
+            Some(command) if offered.action.terminal => crate::spawn::run_command_in_terminal(&command),
+            Some(command) => crate::spawn::run_command(command),
+        };
+        self.started_named(started, &offered.label);
     }
 }

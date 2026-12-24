@@ -305,6 +305,29 @@ fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static s
     None
 }
 
+/// The type of a file for choosing its application: by the name, else by the content, text included.
+pub fn mime_of(path: &Path) -> Option<&'static str> {
+    let kind = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file);
+    let sniffed = kind.is_some();
+    mime_for(path, FileType::Regular, sniffed).or_else(|| (sniffed && holds_text(path)).then_some(PLAIN_TEXT))
+}
+
+const PLAIN_TEXT: &str = "text/plain";
+/// How much of a file is looked at to tell text from data.
+const TEXT_SAMPLE: u64 = 1024;
+
+fn holds_text(path: &Path) -> bool {
+    use std::io::Read;
+    let mut sample = Vec::new();
+    let read = std::fs::File::open(path).and_then(|file| file.take(TEXT_SAMPLE).read_to_end(&mut sample));
+    let whole = match std::str::from_utf8(&sample) {
+        Ok(_) => true,
+        // a letter cut by the end of the sample
+        Err(e) => e.error_len().is_none(),
+    };
+    read.is_ok_and(|len| len > 0) && whole && !sample.contains(&0)
+}
+
 /// Extensionless files are recognised by their magic bytes (a file named "C" that is a zip is an archive).
 fn sniff(path: &Path) -> Option<&'static str> {
     infer::get_from_path(path).ok().flatten().map(|kind| kind.mime_type())
@@ -313,6 +336,23 @@ fn sniff(path: &Path) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_without_an_extension_has_the_type_of_its_content() {
+        let dir = crate::test_support::scratch_dir("mime-of");
+        let kinds: [(&str, &[u8], Option<&str>); 4] = [
+            ("notes", "Zażółć".as_bytes(), Some("text/plain")),
+            ("picture", b"\x89PNG\r\n\x1a\n\0\0", Some("image/png")),
+            ("data", &[1, 0, 2, 0xff], None),
+            ("empty", b"", None),
+        ];
+        for (name, bytes, mime) in kinds {
+            std::fs::write(dir.join(name), bytes).unwrap();
+            assert_eq!(mime_of(&dir.join(name)), mime, "{name}");
+        }
+        assert_eq!(mime_of(&dir.join("gone.png")), Some("image/png"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     fn folder_with(count: usize) -> std::path::PathBuf {
         let dir = crate::test_support::scratch_dir(&format!("stream-{count}"));

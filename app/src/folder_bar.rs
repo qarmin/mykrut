@@ -13,7 +13,7 @@ use crate::{
     list_view::pane_msg,
     model::{FileManager, Msg},
     palette::BAR,
-    search::{Collection, CollectionView, Search},
+    search::{Collection, Search},
     text_fields::FieldMenu,
     view::fill,
 };
@@ -49,7 +49,7 @@ impl FileManager {
         let tab = self.tab_at(ti);
         let items = match &tab.search {
             Some(search) => match &search.collection {
-                Some(view) => self.collection_items(cx, ti, view),
+                Some(kind) => self.collection_items(cx, ti, *kind),
                 None => self.search_items(cx, ti, search),
             },
             None if tab.in_trash() => self.trash_items(cx, ti),
@@ -76,9 +76,9 @@ impl FileManager {
             .on_press(pane_msg(ti == self.active, ti, Msg::SearchClose))
     }
 
-    fn collection_items(&self, cx: &ViewCx, ti: usize, view: &CollectionView) -> Vec<Element<Msg>> {
+    fn collection_items(&self, cx: &ViewCx, ti: usize, kind: Collection) -> Vec<Element<Msg>> {
         let count = self.tab_at(ti).len();
-        let clear = (view.kind == Collection::Recent).then(|| {
+        let clear = (kind == Collection::Recent).then(|| {
             let clear = Msg::Recent(crate::recent_edit::RecentMsg::Clear);
             button(cx, key(ti, RECENT_CLEAR), tr("Clear list"))
                 .secondary()
@@ -87,7 +87,7 @@ impl FileManager {
                 .destructive()
         });
         let mut items = vec![
-            fill(muted(&key(ti, COLLECTION_TITLE), view.kind.title()).ellipsis()),
+            fill(muted(&key(ti, COLLECTION_TITLE), kind.title()).ellipsis()),
             muted(
                 &key(ti, COLLECTION_COUNT),
                 trn(count as u64, "{n} file", "{n} files", &[]),

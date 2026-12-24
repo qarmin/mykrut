@@ -377,6 +377,8 @@ pub enum Msg {
     SettingsPage(crate::settings_ui::SettingsPage),
     SetScriptAction(crate::script_prompt::ScriptAction),
     RunScript(crate::script_prompt::ScriptChoice),
+    /// The desktop has no application for this file.
+    NothingOpens(String),
     SetThemeMode(crate::theme_mode::ThemeMode),
     SetLook(crate::look::Look),
     SetSystemAccent(bool),
@@ -436,6 +438,11 @@ pub enum Msg {
     /// Down or Enter in the search field: the first result is selected and hears the keys.
     SearchToResults,
     /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
+    /// Files among the results or the collection of a tab that are not there any more.
+    ResultsGone {
+        tab: u64,
+        gone: Vec<PathBuf>,
+    },
     ShowRecent,
     ShowStarred,
     /// Stars (`true`) or unstars the selected items.

@@ -7,11 +7,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - Styles (look.rs, palettes.rs): folder shades (folder_color.rs) and the colored icons are the same in every style, so the folders of the Mint style are yellow and not green.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
-## Selecting, dragging and moving around
-
-- Recent, Starred and search are not places of their own: Back skips the folder they were opened from, Ctrl+V pastes into the hidden folder behind them, and sorting or the view is saved for that folder.
-- Search results keep deleted and renamed items, and F5 does not search again.
-
 ## Menus, dialogs and shortcuts
 
 - "Open with..." on a folder does nothing (openwith.rs); offer the applications of `inode/directory` or leave it out.
@@ -23,18 +18,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - The conflict dialog has a rename field, five answers and Cancel at once; simplify.
 - Settings: "Grid item size" and "Thumbnail size" are easily confused, and the thumbnail options are on two pages. `--help` lists the developer options among the others.
 - "Clear list" in Recent empties the list of the whole desktop without a question.
-
-## Starting programs
-
-- `Exec` lines are split at spaces, so quoted paths, `--file=%f` and `%%` do not work, neither in the typed command (default_app.rs); the parser of the Nemo actions in core handles quotes.
-- Applications with `Terminal=true` start without a terminal, so nothing is seen.
-- With several files an application that takes one (`%f`, `%u`) gets only the first; start it once per file.
-- The type for "Open with" is guessed from the extension with `mime_guess`, so "Always use" on a `.py` changes all plain text files and a file without an extension has no type; use the shared MIME database that core reads already.
-- The default application is looked up only in `mimeapps.list`: `x-cinnamon-mimeapps.list` and the other desktop files, `/etc/xdg` and `mimeinfo.cache` are missing.
-- A program that cannot start (no terminal, no `pkexec`, a failed `xdg-open`, a broken script) is only logged; say it in the window.
-- Started programs are never waited for and stay as zombies until mykrut ends (spawn.rs, default_app.rs).
-- "Show in folder": mykrut takes the bus name also when Nemo is installed but not running, so browsers open mykrut; off by default. A request with a server address mounts it and saves the server; accept local paths only (show_service.rs, show_request.rs).
-- `mykrut trash:///`, `recent:///` and `computer:///` are taken for servers. To check, may end in a password question.
 
 ## Foundation and build
 

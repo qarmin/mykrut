@@ -2,7 +2,7 @@ use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use zelazo::app::Task;
 
-use crate::{i18n::tr, path_bar::PATH_FIELD, tab::Tab, text_fields::focus_selected};
+use crate::{history_menu::Direction, i18n::tr, path_bar::PATH_FIELD, tab::Tab, text_fields::focus_selected};
 
 pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
@@ -44,7 +44,8 @@ impl FileManager {
         self.trash_full = crate::places::trash_has_items();
         // these listings already see every change the watcher reported so far (mostly our own operation's)
         self.watch_dirty.clear();
-        Task::batch(self.tabs.iter_mut().map(Tab::reload))
+        let check = self.check_results();
+        Task::batch(self.tabs.iter_mut().map(Tab::reload).chain([check]))
     }
 
     pub fn status(&self) -> String {
@@ -78,6 +79,10 @@ impl FileManager {
         let theme = if self.tab().in_trash() && crate::trash_view::not_in_the_trash(&msg) {
             self.menu = None;
             self.status_note = Some(tr("Items in the trash can only be restored or deleted").to_owned());
+            Task::none()
+        } else if self.tab().search.is_some() && crate::search::not_in_a_list(&msg) {
+            self.menu = None;
+            self.status_note = Some(tr("These files are in several folders; open one of the folders first").to_owned());
             Task::none()
         } else {
             self.apply_msg(msg)
@@ -130,8 +135,9 @@ impl FileManager {
                 self.tab_mut().locate = vec![path];
                 return task;
             }
-            Msg::Back => return self.tab_mut().go_back(),
-            Msg::Forward => return self.tab_mut().go_forward(),
+            Msg::Back if self.tab().is_search() => return self.apply_search(Msg::SearchClose),
+            Msg::Back => return self.go_history(Direction::Back, 1),
+            Msg::Forward => return self.go_history(Direction::Forward, 1),
             Msg::Up => return self.tab_mut().go_up(),
             Msg::Home => {
                 if let Some(home) = dirs::home_dir() {
@@ -141,6 +147,9 @@ impl FileManager {
             Msg::Refresh => {
                 if let Some(list) = self.collection() {
                     return self.refresh_collection(list);
+                }
+                if self.tab().is_search() {
+                    return self.search_again();
                 }
                 self.trash_full = crate::places::trash_has_items();
                 let current = self.tab().current.clone();
@@ -168,9 +177,10 @@ impl FileManager {
                 let tab = self.tab_mut();
                 tab.sort = tab.sort.clicked(key);
                 tab.reorder(&shown);
-                let (folder, sort) = (tab.current.clone(), tab.sort);
-                self.folder_sorts.insert(folder, sort);
-                self.persist();
+                if let (Some(place), sort) = (tab.looks_of(), tab.sort) {
+                    self.folder_sorts.insert(place, sort);
+                    self.persist();
+                }
                 return self.pump_thumbnails();
             }
             Msg::RowDown { .. } => {
@@ -328,14 +338,16 @@ impl FileManager {
                     Msg::SetViewMode(mode) => mode,
                     _ => tab.mode.toggled(),
                 };
-                let (folder, mode) = (tab.current.clone(), tab.mode);
+                let (place, mode) = (tab.looks_of(), tab.mode);
                 if mode.is_cells() {
                     // only rows can show what is inside what, and fold it
                     let shown = self.shown();
                     self.tab_mut().fold_all(&shown);
                 }
-                self.folder_views.insert(folder, mode);
-                self.persist();
+                if let Some(place) = place {
+                    self.folder_views.insert(place, mode);
+                    self.persist();
+                }
                 return Task::batch([
                     self.pump_thumbnails(),
                     Task::timer("thumbs", Duration::from_millis(250), Msg::ThumbTick),
@@ -402,12 +414,12 @@ impl FileManager {
             | Msg::RowClick(_) => {
                 return self.apply_behavior(&msg);
             }
-            Msg::SetScriptAction(_) | Msg::RunScript(_) => return self.apply_script(&msg),
+            Msg::SetScriptAction(_) | Msg::RunScript(_) | Msg::NothingOpens(_) => return self.apply_script(&msg),
             Msg::MenuBar(input) => return self.apply_menu_bar(input),
             Msg::ApplyTheme => {
                 return self.theme_task();
             }
-            Msg::OpenAsRoot(folder) => crate::spawn::open_as_root(&folder),
+            Msg::OpenAsRoot(folder) => self.started(crate::spawn::open_as_root(&folder)),
             Msg::AddBookmark | Msg::RemoveBookmark(_) | Msg::OpenInNewTab | Msg::OpenInNewWindow => {
                 return self.apply_places(msg);
             }
@@ -416,6 +428,7 @@ impl FileManager {
             | Msg::SearchToResults
             | Msg::ShowRecent
             | Msg::ShowStarred
+            | Msg::ResultsGone { .. }
             | Msg::SearchEdited(_)
             | Msg::SearchKind(_)
             | Msg::SearchDate(_)

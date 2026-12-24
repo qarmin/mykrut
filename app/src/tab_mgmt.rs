@@ -131,6 +131,9 @@ impl FileManager {
     /// A tab on `path` right after the active one, which stays active (a middle click on a folder, like Nautilus and
     /// Nemo).
     pub(crate) fn open_in_background_tab(&mut self, path: PathBuf) -> Task<Msg> {
+        if crate::search::Collection::at(&path).is_some() {
+            return Task::none();
+        }
         let at = self.active + 1;
         let tab = self.copy_of_tab();
         self.insert_tab(at, tab);

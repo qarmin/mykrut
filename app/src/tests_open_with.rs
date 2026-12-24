@@ -5,7 +5,7 @@ use zelazo::app::{Key, Modifiers};
 use crate::{
     model::Msg,
     openwith::SEARCH_KEY,
-    tests::{fixture, harness},
+    tests::{fixture, harness, wait_for},
 };
 
 fn chosen_name(h: &zelazo::test::Harness<crate::model::FileManager>) -> Option<String> {
@@ -92,5 +92,62 @@ fn open_with_icons_screenshot() {
     for id in ["shot-htop", "shot-vim"] {
         fs::remove_file(apps.join(format!("{id}.desktop"))).unwrap();
     }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Several files with a program that takes one, in quotes and with the code inside a word.
+#[test]
+fn a_typed_command_keeps_its_quotes_and_runs_once_for_each_file() {
+    let dir = fixture("openwith-typed");
+    let log = dir.join("log");
+    fs::write(&log, "").unwrap();
+    let tool = dir.join("my tool.sh");
+    fs::write(&tool, format!("#!/bin/sh\necho \"$#|$1|$2\" >> '{}'\n", log.display())).unwrap();
+    fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    fs::write(dir.join("b c.txt"), "x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    let count = h.app().open_with.as_ref().unwrap().paths.len();
+    h.send(Msg::OpenWithCommand(format!("\"{}\" --in=%f 100%%", tool.display())));
+    h.send(Msg::OpenWithRun);
+    h.settle();
+    assert!(h.app().error.is_none(), "{:?}", h.app().error);
+    let lines = || {
+        fs::read_to_string(&log)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    wait_for(&mut h, "every file", |_| lines().len() == count);
+    assert!(count >= 2);
+    let wanted = format!("2|--in={}|100%", dir.join("b c.txt").display());
+    assert!(lines().contains(&wanted), "{:?}", lines());
+    h.send(Msg::ShowOpenWith);
+    h.send(Msg::OpenWithCommand("/no/such/program".to_owned()));
+    h.send(Msg::OpenWithRun);
+    assert!(h.app().error.as_deref().unwrap().contains("/no/such/program"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_text_editor_is_offered_for_a_script_and_for_a_file_without_an_extension() {
+    let dir = fixture("openwith-kinds");
+    fs::write(dir.join("tool.py"), "print()\n").unwrap();
+    fs::write(dir.join("notes"), "words\n").unwrap();
+    fs::write(dir.join("junk"), [0, 1, 2, 255]).unwrap();
+    for (name, recommended) in [("tool.py", true), ("notes", true), ("junk", false)] {
+        let mime = crate::default_app::mime_for(&dir.join(name));
+        let apps = crate::default_app::apps_for_mime(mime.as_deref());
+        let editor = apps.iter().find(|app| app.name == "Text Editor").unwrap();
+        assert_eq!(editor.recommended, recommended, "{name}: {mime:?}");
+    }
+    assert_ne!(
+        crate::default_app::mime_for(&dir.join("tool.py")).as_deref(),
+        Some("text/plain"),
+        "a default for scripts is not one for every text"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

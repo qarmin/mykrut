@@ -9,8 +9,11 @@ use zelazo::{
 };
 
 use crate::{
+    listing::SortKey,
     model::{FileManager, Msg},
+    tab::ViewMode,
     tests::{fixture, harness, wait_for},
+    tests_ops::select_by_name,
 };
 
 const OLD: Duration = Duration::from_hours(24 * 90);
@@ -194,6 +197,93 @@ fn with_typing_set_to_search_a_letter_over_the_files_starts_a_search_with_it() {
     assert_eq!(hits(&mut h), ["sub/apple.txt"]);
     h.type_text("t0-search", "p").unwrap();
     assert_eq!(h.text("t0-search").as_deref(), Some("app"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn nothing_goes_into_the_folder_behind_a_list_of_files() {
+    let dir = fixture("search-paste");
+    let mut h = harness(&dir);
+    select_by_name(&mut h, "a.txt");
+    h.send(Msg::Copy);
+    for open in [Msg::SearchOpen, Msg::ShowStarred, Msg::ShowRecent] {
+        h.send(open);
+        h.settle();
+        for put in [Msg::Paste, Msg::StartNewFolder, Msg::StartNewFile, Msg::PasteLinks] {
+            h.send(put);
+            h.settle();
+            assert!(h.app().transfers.is_empty() && h.app().dialog.is_none());
+            assert!(
+                h.app()
+                    .status_note
+                    .as_deref()
+                    .unwrap_or_default()
+                    .contains("several folders")
+            );
+        }
+        h.send(Msg::SearchClose);
+        h.settle();
+    }
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 3);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_order_and_the_view_of_a_list_are_not_those_of_the_folder_behind_it() {
+    let dir = fixture("search-looks");
+    let mut h = harness(&dir);
+    let before = h.app().tab().sort;
+    for open in [Msg::SearchOpen, Msg::ShowStarred] {
+        h.send(open.clone());
+        h.settle();
+        h.send(Msg::SortBy(SortKey::Size));
+        h.send(Msg::SetViewMode(ViewMode::Grid));
+        h.settle();
+        h.send(Msg::SearchClose);
+        h.settle();
+        assert_eq!(
+            (h.app().tab().sort, h.app().tab().mode),
+            (before, ViewMode::List),
+            "{open:?}"
+        );
+    }
+    h.send(Msg::ShowStarred);
+    h.settle();
+    let tab = h.app().tab();
+    assert_eq!(
+        (tab.sort.key, tab.mode),
+        (SortKey::Size, ViewMode::Grid),
+        "a place remembers its own"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn results_follow_a_rename_and_lose_what_is_deleted_and_can_be_searched_again() {
+    let dir = fixture("search-follow");
+    fs::write(dir.join("sub/note-one.txt"), b"x").unwrap();
+    fs::write(dir.join("sub/note-two.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("note".to_owned()));
+    assert_eq!(hits(&mut h), ["sub/note-one.txt", "sub/note-two.txt"]);
+    select_by_name(&mut h, "note-one.txt");
+    h.send(Msg::StartRename);
+    h.send(Msg::DialogInput("note-new.txt".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "the new name", |app| {
+        app.tab().entries().any(|e| e.name() == "note-new.txt")
+    });
+    assert_eq!(hits(&mut h), ["sub/note-new.txt", "sub/note-two.txt"]);
+    assert_eq!(h.app().tab().selected_paths(), [dir.join("sub/note-new.txt")]);
+    fs::remove_file(dir.join("sub/note-two.txt")).unwrap();
+    h.send(Msg::Finished(Ok(String::new())));
+    wait_for(&mut h, "the deleted one is gone", |app| app.tab().len() == 1);
+    fs::write(dir.join("sub/note-three.txt"), b"x").unwrap();
+    h.press_key(Key::F(5), Modifiers::NONE).unwrap();
+    wait_for(&mut h, "searched again", |app| app.tab().len() == 2);
+    assert_eq!(hits(&mut h), ["sub/note-new.txt", "sub/note-three.txt"]);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

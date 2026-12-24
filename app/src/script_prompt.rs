@@ -12,7 +12,7 @@ use crate::{
     dialog_fit::dismissable,
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
-    spawn::Runnable,
+    spawn::{Runnable, StartError},
 };
 
 /// Room for four buttons in the longer words of Polish.
@@ -58,18 +58,12 @@ pub enum ScriptChoice {
 impl FileManager {
     /// Opens a file the user activated; an executable script follows the setting instead of running unasked.
     pub(crate) fn open_file(&mut self, path: &Path) {
-        if crate::spawn::runnable(path) != Some(Runnable::Script) {
-            crate::spawn::open_file(path);
-            return;
-        }
-        match self.behavior.scripts {
-            ScriptAction::Ask => self.start_dialog(Dialog::RunScript(path.to_path_buf()), String::new()),
-            ScriptAction::Run => {
-                if !crate::spawn::run_executable(path) {
-                    crate::spawn::open_default(path);
-                }
+        match (crate::spawn::runnable(path), self.behavior.scripts) {
+            (Some(Runnable::Script), ScriptAction::Ask) => {
+                self.start_dialog(Dialog::RunScript(path.to_path_buf()), String::new());
             }
-            ScriptAction::Open => crate::spawn::open_default(path),
+            (Some(Runnable::Script), ScriptAction::Open) | (None, _) => self.open_default(path),
+            (Some(_), _) => self.started(crate::spawn::run_executable(path)),
         }
     }
 
@@ -78,8 +72,39 @@ impl FileManager {
         for path in paths {
             let script = crate::spawn::runnable(path) == Some(Runnable::Script);
             match self.behavior.scripts {
-                ScriptAction::Ask if script => crate::spawn::open_default(path),
+                ScriptAction::Ask if script => self.open_default(path),
                 _ => self.open_file(path),
+            }
+        }
+    }
+
+    fn open_default(&mut self, path: &Path) {
+        let (inbox, name) = (
+            self.inbox.clone(),
+            path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        );
+        let failed = move || inbox.send(Msg::NothingOpens(name));
+        self.started(crate::spawn::open_default(path, failed));
+    }
+
+    /// Says so in the window when a program did not start.
+    pub(crate) fn started(&mut self, result: Result<(), StartError>) {
+        if let Err(e) = result {
+            self.error = Some(trf("Could not start the application: {error}", &[("error", &e.text())]));
+        }
+    }
+
+    /// The same for a script or an action known by its name, whose start is told as well.
+    pub(crate) fn started_named(&mut self, result: Result<(), StartError>, name: &str) {
+        match result {
+            Ok(()) => self.status_note = Some(trf("Started {app}", &[("app", name)])),
+            Err(StartError::MockMode) => self.status_note = Some(trf("Could not start {app}", &[("app", name)])),
+            Err(e) => {
+                let error = e.text();
+                self.error = Some(trf(
+                    "Could not start {app}: {error}",
+                    &[("app", name), ("error", &error)],
+                ));
             }
         }
     }
@@ -95,12 +120,13 @@ impl FileManager {
                     return Task::none();
                 };
                 match choice {
-                    ScriptChoice::Run => {
-                        crate::spawn::run_executable(&path);
-                    }
-                    ScriptChoice::RunInTerminal => crate::spawn::run_in_terminal(&path),
-                    ScriptChoice::Open => crate::spawn::open_default(&path),
+                    ScriptChoice::Run => self.started(crate::spawn::run_executable(&path)),
+                    ScriptChoice::RunInTerminal => self.started(crate::spawn::run_in_terminal(&path)),
+                    ScriptChoice::Open => self.open_default(&path),
                 }
+            }
+            Msg::NothingOpens(ref name) => {
+                self.error = Some(trf("No application could open {name}", &[("name", name)]));
             }
             _ => {}
         }

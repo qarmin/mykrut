@@ -55,6 +55,7 @@ impl FileManager {
         self.follow_pins(op, undone);
         self.follow_colors(op, undone);
         self.follow_pictures(op, undone);
+        self.follow_results(op, undone);
     }
 
     pub(crate) fn apply_undo(&mut self, msg: Msg) -> Task<Msg> {

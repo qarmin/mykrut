@@ -156,7 +156,7 @@ impl FileManager {
                 self.status_note = Some(tr("Could not open a new window").to_owned());
             }
             Action::PasteInto => return self.apply(Msg::PasteInto(path)),
-            Action::OpenInTerminal => crate::spawn::open_terminal(&path),
+            Action::OpenInTerminal => self.started(crate::spawn::open_terminal(&path)),
             Action::AddBookmark => self.bookmark_folder(&path),
             Action::Star => {
                 let star = !self.starred.contains(&path);

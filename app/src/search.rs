@@ -1,4 +1,5 @@
 use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -13,10 +14,12 @@ use mykrut_core::{
 use zelazo::{app::Task, widgets::DropdownState};
 
 use crate::{
+    history_menu::Direction,
     i18n::tr,
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
     search_walk::{Criteria, spawn_walk},
+    tab::Opening,
     text_fields::focus_selected,
 };
 
@@ -27,7 +30,7 @@ const DEBOUNCE: Duration = Duration::from_millis(250);
 
 pub struct Search {
     /// A list of files from all over instead of a query (recent or starred files): no search field.
-    pub collection: Option<CollectionView>,
+    pub collection: Option<Collection>,
     pub criteria: Criteria,
     pub kind_menu: DropdownState,
     pub date_menu: DropdownState,
@@ -48,6 +51,29 @@ pub enum Collection {
 }
 
 impl Collection {
+    const ALL: [Self; 2] = [Self::Recent, Self::Starred];
+
+    /// How it is written where a folder has its path: in the history of a tab and in the settings, and as other file
+    /// managers call it.
+    pub fn address(self) -> &'static Path {
+        Path::new(match self {
+            Self::Recent => "recent:///",
+            Self::Starred => "starred:///",
+        })
+    }
+
+    /// The message that shows it.
+    pub const fn opens(self) -> Msg {
+        match self {
+            Self::Recent => Msg::ShowRecent,
+            Self::Starred => Msg::ShowStarred,
+        }
+    }
+
+    pub fn at(address: &Path) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.address() == address)
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Recent => tr("Recently used files"),
@@ -81,12 +107,6 @@ impl Collection {
     }
 }
 
-/// A collection shown in a tab, with what it replaced to put back when it closes.
-pub struct CollectionView {
-    pub kind: Collection,
-    pub folder_sort: Sort,
-}
-
 impl Search {
     pub fn new(stash: Vec<FileEntry>) -> Self {
         Self {
@@ -118,6 +138,20 @@ impl Search {
     }
 }
 
+/// What puts something into the folder shown, when a list of files from several folders is shown instead.
+pub fn not_in_a_list(msg: &Msg) -> bool {
+    matches!(
+        msg,
+        Msg::Paste
+            | Msg::PasteLinks
+            | Msg::Duplicate
+            | Msg::MakeLink
+            | Msg::StartNewFile
+            | Msg::StartNewFolder
+            | Msg::StartNewFolderWith
+    )
+}
+
 impl FileManager {
     pub(crate) fn search_field(&self) -> String {
         crate::folder_bar::key(self.active, crate::folder_bar::SEARCH_FIELD)
@@ -127,6 +161,9 @@ impl FileManager {
     pub(crate) fn show_search(&mut self) {
         if self.collection().is_some() {
             self.close_search();
+            let tab = self.tab_mut();
+            // the search is of that folder, so Back is not to lead to it once more
+            tab.back.pop_if(|last| *last == tab.current);
         }
         let tab = self.tab_mut();
         if tab.search.is_none() {
@@ -145,21 +182,33 @@ impl FileManager {
     }
 
     fn open_collection(&mut self, kind: Collection) -> Task<Msg> {
+        if self.collection() == Some(kind) {
+            return self.refresh_collection(kind);
+        }
+        let tab = self.tab_mut();
+        tab.back.push(tab.place());
+        tab.forward.clear();
+        self.show_collection(kind)
+    }
+
+    /// Lists the collection in place of the folder, which stays behind it.
+    pub(crate) fn show_collection(&mut self, kind: Collection) -> Task<Msg> {
         self.close_search();
+        let address = kind.address();
+        let sort = self.folder_sorts.get(address).copied().unwrap_or(kind.sort());
+        let mode = self.folder_views.get(address).copied().unwrap_or(self.default_view);
         let starred = self.starred.paths();
         let shown = self.shown();
         let tab = self.tab_mut();
         tab.remember_scroll();
         tab.open_at(0.0);
         let mut search = Search::new(std::mem::take(&mut tab.all));
-        search.collection = Some(CollectionView {
-            kind,
-            folder_sort: tab.sort,
-        });
+        search.collection = Some(kind);
         search.searching = true;
         let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
         tab.search = Some(search);
-        tab.sort = kind.sort();
+        tab.opening = None;
+        (tab.sort, tab.mode) = (sort, mode);
         tab.selected.clear();
         tab.rebuild(&shown);
         let id = tab.id;
@@ -179,24 +228,26 @@ impl FileManager {
 
     /// Reads the list again, in the order it is shown in.
     pub(crate) fn refresh_collection(&mut self, kind: Collection) -> Task<Msg> {
-        let sort = self.tab().sort;
-        let task = self.open_collection(kind);
-        self.tab_mut().sort = sort;
+        let tab = self.tab();
+        let (sort, mode) = (tab.sort, tab.mode);
+        let task = self.show_collection(kind);
+        let tab = self.tab_mut();
+        (tab.sort, tab.mode) = (sort, mode);
         task
     }
 
     pub(crate) fn close_search(&mut self) {
         let shown = self.shown();
+        let folder_sort = self.folder_sorts.get(&self.tab().current).copied();
+        let sort = folder_sort.unwrap_or(self.default_sort);
         let tab = self.tab_mut();
         if let Some(search) = tab.search.take() {
-            if let Some(view) = &search.collection {
-                tab.sort = view.folder_sort;
-            }
+            tab.sort = sort;
             search.generation.fetch_add(1, Ordering::AcqRel);
             tab.all = search.stash;
             tab.selected.clear();
             tab.rebuild(&shown);
-            tab.open_where_left();
+            tab.opening = Some(Opening::Return);
         }
     }
 
@@ -207,11 +258,21 @@ impl FileManager {
                 let query = self.tab().search.as_ref().map_or("", |s| s.criteria.query.as_str());
                 return focus_selected(self.search_field(), query);
             }
+            Msg::ResultsGone { tab, gone } => self.drop_results(tab, &gone),
             Msg::ShowRecent => return self.open_collection(Collection::Recent),
             Msg::ShowStarred => return self.open_collection(Collection::Starred),
             Msg::SearchClose => {
                 let picked: Vec<_> = self.tab().selected.paths().cloned().collect();
+                if self.collection().is_some() {
+                    let task = self.go_history(Direction::Back, 1);
+                    if !picked.is_empty() {
+                        self.tab_mut().locate = picked;
+                    }
+                    return task;
+                }
                 self.close_search();
+                // before the item is found, whose place counts for more than where the folder was left
+                self.settle_opened();
                 let tab = self.tab_mut();
                 // a result from this very folder stays selected in it
                 tab.locate = picked;
@@ -293,6 +354,18 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+
+    /// Searches again with the same criteria, for files that changed since.
+    pub(crate) fn search_again(&mut self) -> Task<Msg> {
+        let Some(search) = self.tab_mut().search.as_mut() else {
+            return Task::none();
+        };
+        if search.criteria.is_empty() {
+            return Task::none();
+        }
+        let criteria = std::mem::take(&mut search.criteria);
+        self.restart_search(|search| search.criteria = criteria)
     }
 
     /// Applies `change` and starts the search again after a pause, unless the criteria stayed the same, as they do

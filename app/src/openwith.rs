@@ -37,13 +37,7 @@ impl OpenWith {
         let mime = paths.first().and_then(|p| default_app::mime_for(p));
         let mut apps = default_app::apps_for_mime(mime.as_deref());
         let custom = crate::settings::load().custom_commands;
-        apps.extend(custom.into_iter().map(|cmd| DesktopApp {
-            id: String::new(),
-            name: cmd.clone(),
-            exec: cmd,
-            recommended: false,
-            icon: None,
-        }));
+        apps.extend(custom.iter().map(|command| DesktopApp::typed(command)));
         let default_id = mime.as_deref().and_then(default_app::default_desktop_id);
         let chosen = default_id
             .as_ref()
@@ -69,8 +63,10 @@ impl OpenWith {
             .iter()
             .enumerate()
             .filter(|(_, app)| {
-                let program = app.exec.split_whitespace().next().unwrap_or_default();
-                query.is_empty() || app.name.to_lowercase().contains(&query) || program.to_lowercase().contains(&query)
+                let program = || mykrut_core::exec_line::program(&app.exec).unwrap_or_default();
+                query.is_empty()
+                    || app.name.to_lowercase().contains(&query)
+                    || program().to_string_lossy().to_lowercase().contains(&query)
             })
             .map(|(i, _)| i)
             .collect()
@@ -192,20 +188,12 @@ impl FileManager {
                     return Task::none();
                 };
                 let command = state.command.trim();
-                let exec = if command.is_empty() {
-                    state.chosen.and_then(|i| state.apps.get(i)).map(|a| a.exec.clone())
-                } else if command.contains('%') {
-                    Some(command.to_owned())
-                } else {
-                    Some(format!("{command} %U"))
+                let typed = (!command.is_empty()).then(|| DesktopApp::typed(command));
+                let Some(app) = typed.or_else(|| state.chosen.and_then(|i| state.apps.get(i)).cloned()) else {
+                    return Task::none();
                 };
-                let Some(exec) = exec else { return Task::none() };
-                if let Err(e) = default_app::launch(&exec, &state.paths) {
-                    warn!(error = %e, "open with failed");
-                    self.error = Some(crate::i18n::trf(
-                        "Could not start the application: {error}",
-                        &[("error", &format!("{e:#}"))],
-                    ));
+                if let Err(e) = default_app::launch(&app, &state.paths) {
+                    self.started(Err(e));
                     return Task::none();
                 }
                 if !command.is_empty() {

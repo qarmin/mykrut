@@ -22,7 +22,8 @@ pub struct FileManager1 {
 
 impl FileManager1 {
     fn ask(&self, kind: ShowKind, targets: Vec<String>) {
-        self.inbox.send(Msg::ShowAsked(ShowRequest { kind, targets }));
+        let request = ShowRequest { kind, targets }.local_only();
+        self.inbox.send(Msg::ShowAsked(request));
     }
 }
 

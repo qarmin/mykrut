@@ -51,7 +51,7 @@ impl FileManager {
             return None;
         }
         if let Some(search) = &tab.search {
-            return Some(match search.collection.as_ref().map(|c| c.kind) {
+            return Some(match search.collection {
                 Some(_) if search.searching => EmptyState::Loading,
                 Some(Collection::Recent) => EmptyState::NoRecent,
                 Some(Collection::Starred) => EmptyState::NoStarred,

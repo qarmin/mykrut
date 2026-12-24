@@ -7,9 +7,10 @@ use std::{
 use zelazo::app::{Key, Modifiers};
 
 use crate::{
+    menu::Action,
     model::{Dialog, FileManager, Msg},
     script_prompt::ScriptAction,
-    spawn::{LAUNCHED, Launch},
+    spawn::{LAUNCHED, Launch, NEXT_START_FAILS, StartError},
     tests::{fixture, harness},
 };
 
@@ -125,5 +126,42 @@ fn opening_several_files_never_runs_a_script_unasked() {
     let got = launched();
     assert!(got.contains(&(Launch::Default, script)), "{got:?}");
     assert!(got.contains(&(Launch::Run, dir.join("prog"))), "{got:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_program_that_does_not_start_is_told_in_the_window() {
+    let (dir, _) = scripts_fixture("scripts-fail");
+    let mut h = harness(&dir);
+    launched();
+    open(&mut h, "run.sh");
+    NEXT_START_FAILS.set(Some(StartError::NoTerminal));
+    h.click("script-terminal").unwrap();
+    h.settle();
+    assert!(h.app().error.as_deref().unwrap().contains("no terminal"));
+    h.send(Msg::OpenMenu(200.0, 200.0, None));
+    let terminal = h
+        .app()
+        .menu
+        .as_ref()
+        .unwrap()
+        .actions
+        .iter()
+        .position(|a| *a == Action::OpenTerminal);
+    NEXT_START_FAILS.set(Some(StartError::NoTerminal));
+    h.send(Msg::MenuPick(terminal.unwrap()));
+    assert!(h.app().error.as_deref().unwrap().contains("no terminal"));
+    assert_eq!(launched().last(), Some(&(Launch::Terminal, dir.clone())));
+    let missing = StartError::Spawn {
+        program: "pkexec".to_owned(),
+        source: std::io::ErrorKind::NotFound.into(),
+    };
+    NEXT_START_FAILS.set(Some(missing));
+    h.send(Msg::OpenAsRoot(dir.clone()));
+    assert!(h.app().error.as_deref().unwrap().contains("polkit"));
+    h.send(Msg::NothingOpens("a.odd".to_owned()));
+    h.settle();
+    assert!(h.app().error.as_deref().unwrap().contains("a.odd"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }

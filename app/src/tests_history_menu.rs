@@ -1,9 +1,12 @@
 use std::fs;
 
+use zelazo::app::{Key, Modifiers};
+
 use crate::{
     history_menu::Direction,
     menu::Action,
     model::Msg,
+    search::Collection,
     tests::{fixture, harness, wait_for},
 };
 
@@ -147,4 +150,61 @@ fn the_mouse_side_buttons_go_back_and_forward_in_the_pane_under_the_pointer() {
     assert_eq!(h.app().tabs[left].current, dir.join("sub"), "the other pane stayed");
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn recent_and_starred_are_places_back_and_forward_return_to() {
+    let dir = fixture("history-lists");
+    let mut h = harness(&dir);
+    h.send(Msg::StarPath(dir.join("a.txt"), true));
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    h.send(Msg::ShowStarred);
+    wait_for(&mut h, "starred listed", |app| app.tab().len() == 1);
+    h.send(Msg::ShowRecent);
+    h.settle();
+    assert_eq!(h.app().collection(), Some(Collection::Recent));
+    h.send(Msg::Back);
+    wait_for(&mut h, "starred again", |app| {
+        app.collection() == Some(Collection::Starred) && app.tab().len() == 1
+    });
+    h.send(Msg::Back);
+    wait_for(&mut h, "the folder it was opened from", |app| !app.tab().loading);
+    assert_eq!((h.app().collection(), &h.app().tab().current), (None, &dir.join("sub")));
+    h.send(Msg::Back);
+    h.settle();
+    assert_eq!(h.app().tab().current, dir);
+    h.send(Msg::Forward);
+    h.send(Msg::Forward);
+    wait_for(&mut h, "starred once more", |app| {
+        app.collection() == Some(Collection::Starred)
+    });
+    // a folder opened from the list, also the one behind it, leads back to the list
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    h.send(Msg::Back);
+    h.settle();
+    assert_eq!(h.app().collection(), Some(Collection::Starred));
+    assert!(!h.app().tab().can_go_up());
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    assert_eq!((h.app().collection(), &h.app().tab().current), (None, &dir.join("sub")));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn back_leaves_a_search_and_stays_in_its_folder() {
+    let dir = fixture("history-search");
+    let mut h = harness(&dir);
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("x".to_owned()));
+    h.settle();
+    h.send(Msg::Back);
+    h.settle();
+    assert!(h.app().tab().search.is_none());
+    assert_eq!(h.app().tab().current, dir.join("sub"));
+    fs::remove_dir_all(&dir).unwrap();
 }

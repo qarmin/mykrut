@@ -227,7 +227,23 @@ impl Tab {
 
     /// The list of files from several folders shown instead of the folder.
     pub fn collection(&self) -> Option<Collection> {
-        self.search.as_ref()?.collection.as_ref().map(|c| c.kind)
+        self.search.as_ref()?.collection
+    }
+
+    /// The results of a search are shown, not a folder or a collection.
+    pub fn is_search(&self) -> bool {
+        self.search.as_ref().is_some_and(|s| s.collection.is_none())
+    }
+
+    /// What Back returns to: the list shown here or the folder.
+    pub fn place(&self) -> PathBuf {
+        let list = self.collection().map(|list| list.address().to_path_buf());
+        list.unwrap_or_else(|| self.current.clone())
+    }
+
+    /// Under what the chosen order and view are kept; results of a search have none of their own.
+    pub fn looks_of(&self) -> Option<PathBuf> {
+        (!self.is_search()).then(|| self.place())
     }
 
     pub fn title(&self) -> String {
@@ -334,12 +350,12 @@ impl Tab {
             .map(|first| path.join(first))
             .into_iter()
             .collect();
-        if record_history && path != self.current {
-            self.back.push(std::mem::replace(&mut self.current, path));
+        let left = self.place();
+        if record_history && path != left {
+            self.back.push(left);
             self.forward.clear();
-        } else {
-            self.current = path;
         }
+        self.current = path;
         if !self.trail.starts_with(&self.current) {
             self.trail = self.current.clone();
         }
@@ -359,26 +375,6 @@ impl Tab {
         self.clear_listing();
         self.opening = Some(Opening::Anew);
         self.load()
-    }
-
-    pub fn go_back(&mut self) -> Task<Msg> {
-        match self.back.pop() {
-            Some(prev) => {
-                self.forward.push(self.current.clone());
-                self.return_into(prev)
-            }
-            None => Task::none(),
-        }
-    }
-
-    pub fn go_forward(&mut self) -> Task<Msg> {
-        match self.forward.pop() {
-            Some(next) => {
-                self.back.push(self.current.clone());
-                self.return_into(next)
-            }
-            None => Task::none(),
-        }
     }
 
     pub fn go_up(&mut self) -> Task<Msg> {
@@ -515,7 +511,7 @@ impl Tab {
     pub fn folder_above(&self) -> Option<&Path> {
         self.current
             .parent()
-            .filter(|_| !crate::trash_view::is_root(&self.current))
+            .filter(|_| self.collection().is_none() && !crate::trash_view::is_root(&self.current))
     }
 
     pub fn can_go_up(&self) -> bool {

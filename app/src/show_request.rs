@@ -8,6 +8,7 @@ use zelazo::app::{Task, path_of_uri};
 use crate::{
     model::{FileManager, Msg},
     props::Properties,
+    search::Collection,
 };
 
 /// Folders opened at once; `mykrut *` in a folder of thousands must not open thousands of tabs.
@@ -56,10 +57,25 @@ pub struct ShowRequest {
 
 enum Target {
     Local(PathBuf),
+    List(Collection),
     Remote(String),
 }
 
+/// The addresses of places other file managers have, told apart by their scheme.
+const TRASH_SCHEME: &str = "trash";
+const COMPUTER_SCHEME: &str = "computer";
+
 fn target(text: &str) -> Target {
+    if let Some(list) = Collection::at(Path::new(text)) {
+        return Target::List(list);
+    }
+    match text.split_once(SCHEME_END).map(|(scheme, _)| scheme) {
+        Some(TRASH_SCHEME) => {
+            return Target::Local(mykrut_core::trash_io::trash_files_dir().unwrap_or_default());
+        }
+        Some(COMPUTER_SCHEME) => return Target::Local(PathBuf::from("/")),
+        _ => {}
+    }
     if let Some(path) = path_of_uri(text) {
         Target::Local(path)
     } else if text.contains(SCHEME_END) && !Path::new(text).exists() {
@@ -118,8 +134,21 @@ impl ShowRequest {
     pub fn remote(&self) -> Option<String> {
         self.targets.iter().find_map(|text| match target(text) {
             Target::Remote(uri) => Some(uri),
-            Target::Local(_) => None,
+            Target::Local(_) | Target::List(_) => None,
         })
+    }
+
+    fn list(&self) -> Option<Collection> {
+        self.targets.iter().find_map(|text| match target(text) {
+            Target::List(list) => Some(list),
+            Target::Local(_) | Target::Remote(_) => None,
+        })
+    }
+
+    /// Without the addresses of servers: another program is not to make this one connect to them.
+    pub fn local_only(mut self) -> Self {
+        self.targets.retain(|text| !matches!(target(text), Target::Remote(_)));
+        self
     }
 }
 
@@ -143,6 +172,9 @@ impl FileManager {
             if let Some(tab) = self.tabs.get_mut(self.active + 1) {
                 tab.locate = place.items;
             }
+        }
+        if let Some(list) = request.list() {
+            tasks.push(self.apply(list.opens()));
         }
         if let Some(uri) = request.remote() {
             tasks.push(self.apply(Msg::RemoteOpen(uri)));
@@ -225,6 +257,20 @@ mod tests {
                 }
             ]
         );
+        let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
+        std::fs::create_dir_all(&trash).unwrap();
+        let uris = ShowRequest {
+            kind: ShowKind::Open,
+            targets: ["trash:///", "recent:///", "computer:///", "sftp://host/"]
+                .map(str::to_owned)
+                .to_vec(),
+        };
+        let opened: Vec<PathBuf> = uris.places().into_iter().map(|p| p.folder).collect();
+        assert_eq!(opened, [trash.canonicalize().unwrap(), PathBuf::from("/")]);
+        assert_eq!(uris.list(), Some(Collection::Recent));
+        assert_eq!(uris.remote().as_deref(), Some("sftp://host/"));
+        let local = uris.local_only();
+        assert_eq!((local.targets.len(), local.remote()), (3, None));
         let selected = request(ShowKind::Select, &[&sub, &file]).places();
         assert_eq!(selected.len(), 1);
         assert_eq!(selected[0].items, [sub, file]);

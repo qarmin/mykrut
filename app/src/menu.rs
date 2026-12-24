@@ -7,7 +7,6 @@ use zelazo::{
 pub use crate::menu_entries::{Action, Group, actions_for};
 use crate::{
     folder_pick::PickMsg,
-    i18n::trf,
     menu_entries::ItemContext,
     model::{Dialog, FileManager, MenuState, Msg},
     recent_edit::RecentMsg,
@@ -20,6 +19,15 @@ const MAX_TEMPLATES: usize = 20;
 const MAX_SCRIPTS: usize = 40;
 /// Applications listed in the Open with submenu; the rest are in the dialog behind "Other application...".
 const MAX_APPS: usize = 12;
+/// What would put something into a folder, which the results of a search are not.
+const NOT_IN_RESULTS: [Action; 6] = [
+    Action::Paste,
+    Action::PasteLinks,
+    Action::NewFolder,
+    Action::NewFolderWith,
+    Action::NewFile,
+    Action::Duplicate,
+];
 const NOT_IN_COLLECTION: [Action; 11] = [
     Action::Paste,
     Action::PasteInto,
@@ -244,6 +252,9 @@ impl FileManager {
         {
             actions.insert(at + 1, Action::SetWallpaper);
         }
+        if self.tab().is_search() {
+            actions.retain(|a| !NOT_IN_RESULTS.contains(a));
+        }
         if let Some(collection) = self.collection() {
             // The files of a collection belong to no folder, so what acts on the current folder is left out.
             actions.retain(|a| !NOT_IN_COLLECTION.contains(a));
@@ -292,22 +303,13 @@ impl FileManager {
 
     fn open_with_app(&mut self, app: &crate::default_app::DesktopApp) {
         let paths = self.tab().selected_paths();
-        if let Err(e) = crate::default_app::launch(&app.exec, &paths) {
-            self.error = Some(trf(
-                "Could not start the application: {error}",
-                &[("error", &format!("{e:#}"))],
-            ));
-        }
+        self.started(crate::default_app::launch(app, &paths));
     }
 
     fn run_script(&mut self, script: &std::path::Path) {
         let selected = self.tab().selected_paths();
         let name = mykrut_core::scripts::label(script);
-        self.status_note = Some(if crate::spawn::run_script(script, &selected, &self.tab().current) {
-            trf("Started {app}", &[("app", &name)])
-        } else {
-            trf("Could not start {app}", &[("app", &name)])
-        });
+        self.started_named(crate::spawn::run_script(script, &selected, &self.tab().current), &name);
     }
 
     /// A single selected folder, otherwise the folder being viewed.
@@ -380,11 +382,11 @@ impl FileManager {
             Action::Compress => self.apply(Msg::StartCompress),
             Action::BulkRename => self.apply(Msg::StartBulkRename),
             Action::OpenTerminal | Action::OpenInTerminal => {
-                crate::spawn::open_terminal(&self.menu_target_dir());
+                self.started(crate::spawn::open_terminal(&self.menu_target_dir()));
                 Task::none()
             }
             Action::OpenAsRoot => {
-                crate::spawn::open_as_root(&self.menu_target_dir());
+                self.started(crate::spawn::open_as_root(&self.menu_target_dir()));
                 Task::none()
             }
             Action::EmptyTrash => self.apply(Msg::EmptyTrash),

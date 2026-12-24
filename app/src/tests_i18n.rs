@@ -186,7 +186,7 @@ fn applications_and_new_links_are_named_in_polish() {
         name: "Viewer".to_owned(),
         exec: "viewer %f".to_owned(),
         recommended: true,
-        icon: None,
+        ..Default::default()
     };
     assert_eq!(app.listed_name(Some("other.desktop")), "Viewer (polecana)");
     assert_eq!(app.listed_name(Some(&app.id)), "Viewer (domyślna)");

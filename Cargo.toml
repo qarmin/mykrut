@@ -27,7 +27,6 @@ jwalk = "0.9"
 dirs = "7"
 mime_guess = "2"
 trash = "5"
-opener = "0.9"
 serde = { version = "1", features = ["derive"] }
 toml = "1.1"
 imagia = { path = "../imagia", features = ["jpeg", "png", "gif", "webp", "tiff", "bmp", "ico", "tga", "qoi", "pnm", "hdr", "exr", "dds", "jxl", "avif", "heif", "svg", "icns", "resize", "catch-panics", "metadata", "raw"] }
