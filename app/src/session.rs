@@ -34,8 +34,11 @@ impl Session {
 
     /// The tabs whose folder still exists, with the active tab and the split mapped onto what is left.
     fn existing(&self) -> Self {
+        let mounts = crate::mount_table::MountTable::read();
+        // whether a server still has its folder is known when it answers
+        let there = |path: &PathBuf| mounts.on_server(path) || path.is_dir();
         let kept: Vec<usize> = (0..self.tabs.len().min(MAX_TABS))
-            .filter(|&i| self.tabs.get(i).is_some_and(|p| p.is_dir()))
+            .filter(|&i| self.tabs.get(i).is_some_and(there))
             .collect();
         let new_index = |old: usize| kept.iter().position(|&k| k == old);
         Self {
@@ -70,8 +73,11 @@ impl FileManager {
     /// Called at start when no folder was named: opens the saved tabs if the setting asks for it, else loads the
     /// folder the window starts in.
     pub(crate) fn restore_session(&mut self) -> Task<Msg> {
+        if !self.behavior.restore_tabs {
+            return self.tab_mut().load();
+        }
         let saved = self.saved_session.existing();
-        if !self.behavior.restore_tabs || saved.tabs.is_empty() {
+        if saved.tabs.is_empty() {
             return self.tab_mut().load();
         }
         self.tabs = saved

@@ -19,6 +19,14 @@ use crate::{
 #[derive(Clone, Debug, PartialEq)]
 pub enum Msg {
     Go(PathBuf),
+    /// A drop without a key held: a worker looked whether the files stay on their disk.
+    DropDecided {
+        op: Op,
+        paths: Vec<PathBuf>,
+        dest: PathBuf,
+    },
+    /// The work goes on in a thread of its own (`apart.rs`) and sends its message when it is done.
+    WentApart,
     Back,
     Forward,
     Up,
@@ -246,6 +254,11 @@ pub enum Msg {
     SidebarResize(f32),
     DevicesTick,
     WindowTick,
+    /// What a worker found out for the sidebar (`window_state.rs`).
+    DiskSeen {
+        trash_full: bool,
+        root_space: Option<mykrut_core::disk_space::DiskSpace>,
+    },
     DevicesChanged,
     EjectDevice(usize),
     DevicesListed(Vec<crate::devices::Device>),
@@ -320,6 +333,8 @@ pub enum Msg {
     /// By the id of the delete, since several may run.
     DeleteProgress(u64, u64),
     CancelDelete,
+    /// The user does not wait for the servers any more that have not answered yet.
+    StopConnecting,
     DeleteDone(u64, crate::deleting::DeleteEnd),
     TrashFailed(crate::trash_failed::TrashFailure),
     /// The window gained (true) or lost the keyboard focus.

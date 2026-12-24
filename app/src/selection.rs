@@ -147,16 +147,15 @@ impl FileManager {
         Task::batch(self.tabs.iter_mut().filter_map(|tab| {
             let folders = tab.selected.uncounted_folders();
             let (tab, token) = (tab.id, tab.listing_token);
-            (!folders.is_empty()).then(|| {
-                Task::run(move || Msg::SelectedCounted {
-                    tab,
-                    token,
-                    counts: folders
-                        .into_iter()
-                        .map(|dir| (std::fs::read_dir(&dir).map_or(0, Iterator::count), dir))
-                        .collect(),
-                })
-            })
+            let first = folders.first()?.clone();
+            Some(crate::apart::run(first, move |_| Msg::SelectedCounted {
+                tab,
+                token,
+                counts: folders
+                    .into_iter()
+                    .map(|dir| (std::fs::read_dir(&dir).map_or(0, Iterator::count), dir))
+                    .collect(),
+            }))
         }))
     }
 

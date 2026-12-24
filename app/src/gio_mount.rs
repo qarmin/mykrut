@@ -5,7 +5,11 @@
 use std::{
     io::{Read, Write},
     process::{ChildStdin, Command, Stdio},
-    sync::mpsc::{Receiver, RecvTimeoutError, channel},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, RecvTimeoutError, channel},
+    },
     time::{Duration, Instant},
 };
 
@@ -17,6 +21,23 @@ use crate::{
 
 /// Printed without a line end in front of a prompt when the input is no terminal.
 const ECHO_WARNING: &str = "Warning! Password will be echoed";
+
+/// How often a server that says nothing is left to see whether the user gave up.
+const GIVE_UP_POLL: Duration = Duration::from_millis(100);
+
+/// Raised when the user does not want to wait for a server any more.
+#[derive(Clone, Debug, Default)]
+pub struct GiveUp(Arc<AtomicBool>);
+
+impl GiveUp {
+    pub fn raise(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_raised(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
 
 /// A password that does not show in logs.
 #[derive(Clone, PartialEq, Eq)]
@@ -61,6 +82,7 @@ pub enum MountStop {
     Login(LoginAsk),
     Question { message: String, choices: Vec<String> },
     Failed(DeviceError),
+    GivenUp,
 }
 
 impl From<DeviceError> for MountStop {
@@ -192,7 +214,7 @@ fn pieces(mut output: impl Read + Send + 'static) -> Receiver<Vec<u8>> {
     receiver
 }
 
-fn talk(mut command: Command, uri: &str, login: &Login, limit: Duration) -> Result<(), MountStop> {
+fn talk(mut command: Command, uri: &str, login: &Login, limit: Duration, give_up: &GiveUp) -> Result<(), MountStop> {
     command.arg("mount");
     if login.anonymous {
         command.arg("-a");
@@ -220,8 +242,13 @@ fn talk(mut command: Command, uri: &str, login: &Login, limit: Duration) -> Resu
     };
     let mut heard = Vec::new();
     loop {
-        match output.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        if give_up.is_raised() {
+            return Err(MountStop::GivenUp);
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        match output.recv_timeout(left.min(GIVE_UP_POLL)) {
             Ok(piece) => heard.extend(piece),
+            Err(RecvTimeoutError::Timeout) if left > GIVE_UP_POLL => continue,
             Err(RecvTimeoutError::Timeout) => return Err(DeviceError::TimedOut.into()),
             Err(RecvTimeoutError::Disconnected) => break,
         }
@@ -246,18 +273,18 @@ fn talk(mut command: Command, uri: &str, login: &Login, limit: Duration) -> Resu
 }
 
 /// Mounts `uri`, which must not hold a password: the arguments of a program are open to every user of the machine.
-pub fn mount(uri: &str, login: &Login) -> Result<(), MountStop> {
+pub fn mount(uri: &str, login: &Login, give_up: &GiveUp) -> Result<(), MountStop> {
     if crate::mock::is_mock() {
         return Err(DeviceError::Other(tr("MOCK mode: remote locations are disabled").to_owned()).into());
     }
-    match talk(gio::command(), uri, login, gio::SERVER_LIMIT) {
+    match talk(gio::command(), uri, login, gio::SERVER_LIMIT, give_up) {
         // refused as nobody: without that wish the server says what it wants to know
         Err(MountStop::Failed(e)) if login.anonymous && !e.is_about_connection() => {
             let named = Login {
                 anonymous: false,
                 ..login.clone()
             };
-            talk(gio::command(), uri, &named, gio::SERVER_LIMIT)
+            talk(gio::command(), uri, &named, gio::SERVER_LIMIT, give_up)
         }
         other => other,
     }
@@ -300,7 +327,13 @@ mod tests {
 
     #[test]
     fn a_server_that_wants_a_login_says_what_it_asks_for() {
-        let asked = talk(fake(SMB), "smb://nas/share", &Login::default(), LIMIT);
+        let asked = talk(
+            fake(SMB),
+            "smb://nas/share",
+            &Login::default(),
+            LIMIT,
+            &GiveUp::default(),
+        );
         let wanted = LoginAsk {
             message: "Enter user and password for\nshare on nas:".to_owned(),
             user: Some("rafal".to_owned()),
@@ -308,7 +341,13 @@ mod tests {
             refused: false,
         };
         assert_eq!(asked, Err(MountStop::Login(wanted.clone())));
-        let wrong = talk(fake(SMB), "smb://nas/share", &password("me", "guess"), LIMIT);
+        let wrong = talk(
+            fake(SMB),
+            "smb://nas/share",
+            &password("me", "guess"),
+            LIMIT,
+            &GiveUp::default(),
+        );
         assert_eq!(
             wrong,
             Err(MountStop::Login(LoginAsk {
@@ -316,7 +355,13 @@ mod tests {
                 ..wanted
             }))
         );
-        let right = talk(fake(SMB), "smb://nas/share", &password("me", "secret"), LIMIT);
+        let right = talk(
+            fake(SMB),
+            "smb://nas/share",
+            &password("me", "secret"),
+            LIMIT,
+            &GiveUp::default(),
+        );
         assert_eq!(
             right,
             Ok(()),
@@ -336,7 +381,7 @@ mod tests {
         let mut login = password("me", "secret");
         let question = "Identity Verification Failed\nThe identity sent is abc.";
         assert_eq!(
-            talk(fake(SSH), "sftp://me@box/", &login, LIMIT),
+            talk(fake(SSH), "sftp://me@box/", &login, LIMIT, &GiveUp::default()),
             Err(MountStop::Question {
                 message: question.to_owned(),
                 choices: vec!["Log In Anyway".to_owned(), "Cancel Login".to_owned()]
@@ -347,34 +392,58 @@ mod tests {
             choice: 0,
         });
         assert!(
-            talk(fake(SSH), "sftp://me@box/", &login, LIMIT).is_err(),
+            talk(fake(SSH), "sftp://me@box/", &login, LIMIT, &GiveUp::default()).is_err(),
             "another key than the one agreed to"
         );
         login.agreed.push(Agreed {
             question: question.to_owned(),
             choice: 0,
         });
-        assert_eq!(talk(fake(SSH), "sftp://me@box/", &login, LIMIT), Ok(()));
+        assert_eq!(
+            talk(fake(SSH), "sftp://me@box/", &login, LIMIT, &GiveUp::default()),
+            Ok(())
+        );
     }
 
     #[test]
     fn failures_keep_their_reason_and_silence_ends_at_the_limit() {
         let refused = fake("echo \"gio: $2: Connection refused\" >&2; exit 2");
         assert_eq!(
-            talk(refused, "sftp://box/", &Login::default(), LIMIT),
+            talk(refused, "sftp://box/", &Login::default(), LIMIT, &GiveUp::default()),
             Err(DeviceError::ConnectionRefused.into())
         );
         let mounted = fake("echo \"gio: $2: Location is already mounted\" >&2; exit 2");
-        assert_eq!(talk(mounted, "sftp://box/", &Login::default(), LIMIT), Ok(()));
+        assert_eq!(
+            talk(mounted, "sftp://box/", &Login::default(), LIMIT, &GiveUp::default()),
+            Ok(())
+        );
         assert_eq!(
             talk(
                 fake("exec sleep 600"),
                 "sftp://box/",
                 &Login::default(),
-                Duration::from_millis(200)
+                Duration::from_millis(200),
+                &GiveUp::default()
             ),
             Err(DeviceError::TimedOut.into())
         );
+    }
+
+    #[test]
+    fn giving_up_ends_the_wait_for_a_silent_server() {
+        let give_up = GiveUp::default();
+        let raised = give_up.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            raised.raise();
+        });
+        let started = Instant::now();
+        let silent = fake("exec sleep 600");
+        assert_eq!(
+            talk(silent, "sftp://box/", &Login::default(), LIMIT, &give_up),
+            Err(MountStop::GivenUp)
+        );
+        assert!(started.elapsed() < LIMIT / 2);
     }
 
     #[test]

@@ -133,6 +133,7 @@ impl FileManager {
             folder_colors: crate::folder_color::load(),
             folder_pictures: crate::folder_picture::load(),
             servers: crate::servers::load(),
+            connecting: Vec::new(),
             properties: None,
             preview: None,
             preview_loads: crate::preview::Loads::default(),
@@ -163,6 +164,7 @@ impl FileManager {
             show_service: None,
             awaits_request: false,
             trash_full: crate::places::trash_has_items(),
+            disk_asked: false,
             text_menu: zelazo::widgets::TextMenuState::default(),
             window_seen: crate::window_state::Seen::default(),
             saved_window: WindowPlacement {

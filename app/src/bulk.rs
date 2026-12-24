@@ -101,7 +101,12 @@ pub enum BulkMsg {
     Case(TextCase),
     Insert(Part),
     FactsRead(FactsOf),
+    /// The names made from the inputs of the dialog opened in this round are checked.
+    Checked(u64, Plan),
 }
+
+/// The old and new path of every item, or why the names cannot be used.
+pub type Plan = Result<Vec<(PathBuf, PathBuf)>, String>;
 
 /// The inputs of the dialog besides the template (kept in `dialog_text`) and the preview computed from them.
 #[derive(Default)]
@@ -114,7 +119,12 @@ pub struct BulkForm {
     pub facts: Arc<FactsOf>,
     /// Workers are reading facts; the preview waits for them.
     pub reading: bool,
-    pub preview: Option<Result<Vec<(PathBuf, PathBuf)>, String>>,
+    /// A worker checks names; what is typed meanwhile is checked after that.
+    checking: bool,
+    check_again: bool,
+    /// Tells the checks of this dialog from those of an earlier one.
+    round: u64,
+    pub preview: Option<Plan>,
 }
 
 /// What a bulk rename does to every name.
@@ -227,7 +237,7 @@ fn taken_by_another(from: &Path, to: &Path) -> bool {
 }
 
 /// The new names for `paths`, or why the rule cannot be applied.
-pub fn plan(paths: &[PathBuf], rule: &Rule) -> Result<Vec<(PathBuf, PathBuf)>, String> {
+pub fn plan(paths: &[PathBuf], rule: &Rule) -> Plan {
     let names = new_names(paths, rule);
     let mut seen = HashSet::new();
     let sources: HashSet<&PathBuf> = paths.iter().collect();
@@ -269,7 +279,10 @@ pub fn apply(paths: &[PathBuf], rule: &Rule) -> Result<Vec<UndoOp>, String> {
 
 impl FileManager {
     pub(crate) fn start_bulk_rename(&mut self, paths: Vec<PathBuf>) -> Task<Msg> {
-        self.bulk = BulkForm::default();
+        self.bulk = BulkForm {
+            round: self.bulk.round + 1,
+            ..BulkForm::default()
+        };
         self.start_dialog(Dialog::BulkRename(paths), DEFAULT_PATTERN.to_owned());
         // a part picked first goes in front of the extension
         let caret = DEFAULT_PATTERN.trim_end_matches("{ext.}").chars().count();
@@ -280,7 +293,8 @@ impl FileManager {
         ])
     }
 
-    /// The preview stats every target, so it is made when an input changes, not in every frame.
+    /// The preview stats every target, which a slow disk takes its time for: a worker makes it when an input changes,
+    /// and the last one stays until then.
     pub(crate) fn refresh_bulk_preview(&mut self) -> Task<Msg> {
         if let Some(reading) = self.missing_facts() {
             self.bulk.preview = None;
@@ -289,8 +303,26 @@ impl FileManager {
         let Some(Dialog::BulkRename(paths)) = &self.dialog else {
             return Task::none();
         };
-        let rule = self.bulk.rule(&self.dialog_text);
-        self.bulk.preview = Some(plan(paths, &rule));
+        if std::mem::replace(&mut self.bulk.checking, true) {
+            self.bulk.check_again = true;
+            return Task::none();
+        }
+        let (paths, rule, round) = (paths.clone(), self.bulk.rule(&self.dialog_text), self.bulk.round);
+        let Some(first) = paths.first().cloned() else {
+            return Task::none();
+        };
+        crate::apart::run(first, move |_| Msg::Bulk(BulkMsg::Checked(round, plan(&paths, &rule))))
+    }
+
+    fn bulk_checked(&mut self, round: u64, plan: Plan) -> Task<Msg> {
+        if round != self.bulk.round {
+            return Task::none();
+        }
+        self.bulk.checking = false;
+        self.bulk.preview = Some(plan);
+        if std::mem::take(&mut self.bulk.check_again) {
+            return self.refresh_bulk_preview();
+        }
         Task::none()
     }
 
@@ -303,6 +335,7 @@ impl FileManager {
             BulkMsg::Case(case) => self.bulk.case = case,
             BulkMsg::Insert(part) => return Self::insert_part(part),
             BulkMsg::FactsRead(facts) => self.add_facts(facts),
+            BulkMsg::Checked(round, plan) => return self.bulk_checked(round, plan),
         }
         self.refresh_bulk_preview()
     }

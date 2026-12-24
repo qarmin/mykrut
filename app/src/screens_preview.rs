@@ -32,6 +32,8 @@ pub enum Preview {
     ScriptsDir(std::path::PathBuf),
     /// A finished rename of this file, offered for undo in the status bar.
     UndoOffer(std::path::PathBuf),
+    /// The server with this address has not answered yet.
+    Connecting(String),
     /// A permanent delete that removed this many entries so far, with no worker.
     Deleting(u64),
     /// The window as a file chooser in this mode.
@@ -76,6 +78,9 @@ impl FileManager {
                 self.undo_offer = true;
             }
             Preview::Network(state) => self.dialog = Some(Dialog::Network(state)),
+            Preview::Connecting(uri) => {
+                self.wait_for_server(&uri);
+            }
             Preview::Deleting(removed) => self.deleting = vec![crate::deleting::Deleting::preview(removed)],
             Preview::Chooser(mode) => self.chooser = Some(crate::chooser::Chooser::new(mode)),
             Preview::Archive(work, label, done) => {

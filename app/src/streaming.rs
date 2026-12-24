@@ -72,7 +72,7 @@ impl FileManager {
         let Some(target) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) else {
             return Task::none();
         };
-        let mut failed_folder = None;
+        let mut gone_folder = None;
         let spot = target.spot();
         let quiet = target.quiet.take();
         let was_shown = quiet.is_some();
@@ -136,11 +136,11 @@ impl FileManager {
             Err(e) => {
                 warn!(error = %e.text, "listing failed");
                 target.clear_listing();
+                gone_folder = e.gone_from.is_some().then(|| target.current.clone());
                 target.error = Some(e);
-                failed_folder = Some(target.current.clone());
             }
         }
-        if let Some(folder) = failed_folder.filter(|f| !f.exists() && self.is_bookmarked(f)) {
+        if let Some(folder) = gone_folder.filter(|folder| self.is_bookmarked(folder)) {
             self.start_dialog(Dialog::MissingBookmark(folder), String::new());
         }
         let missed = self.missed_change(tab);

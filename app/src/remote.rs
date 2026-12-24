@@ -4,15 +4,16 @@
 use std::path::PathBuf;
 
 use tracing::warn;
-use zelazo::app::Task;
+use zelazo::app::{Element, Task, ViewCx};
 
 use crate::{
-    gio_mount::{Login, MountStop, Secret},
+    gio_mount::{GiveUp, Login, MountStop, Secret},
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
     remote_uri::{display_authority, parse_uri, resolve_mounted, split_password},
     server_login::{Connection, ServerLogin, ServerQuestion},
+    status_bar::status_button,
 };
 
 /// How long the question of a server waits for the user to be done with another dialog.
@@ -28,13 +29,23 @@ pub enum Reached {
     Server,
 }
 
-fn reach(connection: &Connection) -> Result<Reached, MountStop> {
+/// Beside what the status bar says while a server has not answered yet.
+pub const STOP_CONNECTING: &str = "status-stop-connecting";
+
+/// An attempt to reach a server that has not ended yet.
+#[derive(Debug)]
+pub struct Attempt {
+    uri: String,
+    give_up: GiveUp,
+}
+
+fn reach(connection: &Connection, give_up: &GiveUp) -> Result<Reached, MountStop> {
     let uri = &connection.uri;
     let whole_server = crate::shares::names_only_a_server(uri);
     if let Some(folder) = resolve_mounted(uri).filter(|_| !whole_server) {
         return Ok(Reached::Folder(folder));
     }
-    crate::gio_mount::mount(uri, &connection.login)?;
+    crate::gio_mount::mount(uri, &connection.login, give_up)?;
     Ok(if whole_server {
         Reached::Server
     } else {
@@ -50,17 +61,48 @@ impl FileManager {
     }
 
     fn connect(&mut self, connection: Connection) {
-        self.status_note = Some(trf(
-            "Connecting to {server}...",
-            &[("server", &display_authority(&connection.uri))],
-        ));
+        let give_up = self.wait_for_server(&connection.uri);
         self.run_waiting(move || Msg::ServerAnswered {
-            result: reach(&connection),
+            result: match reach(&connection, &give_up) {
+                _ if give_up.is_raised() => Err(MountStop::GivenUp),
+                result => result,
+            },
             connection: Box::new(connection),
         });
     }
 
+    /// Says which server is waited for; the user can give it up.
+    pub(crate) fn wait_for_server(&mut self, uri: &str) -> GiveUp {
+        let server = display_authority(uri);
+        self.status_note = Some(trf("Connecting to {server}...", &[("server", &server)]));
+        let give_up = GiveUp::default();
+        self.connecting.push(Attempt {
+            uri: uri.to_owned(),
+            give_up: give_up.clone(),
+        });
+        give_up
+    }
+
+    fn give_up_servers(&mut self) {
+        for attempt in self.connecting.drain(..) {
+            attempt.give_up.raise();
+        }
+        self.status_note = None;
+    }
+
+    pub(crate) fn stop_connecting_button(&self, cx: &ViewCx) -> Option<Element<Msg>> {
+        let label = || tr("Stop connecting").to_owned();
+        (!self.connecting.is_empty()).then(|| status_button(cx, STOP_CONNECTING, label(), Msg::StopConnecting))
+    }
+
     fn server_answered(&mut self, connection: Connection, result: Result<Reached, MountStop>) -> Task<Msg> {
+        if result == Err(MountStop::GivenUp) {
+            // the server may have been mounted just before
+            return self.devices_changed();
+        }
+        if let Some(at) = self.connecting.iter().position(|attempt| attempt.uri == connection.uri) {
+            self.connecting.remove(at);
+        }
         let asks = matches!(
             result,
             Ok(Reached::Server) | Err(MountStop::Login(_) | MountStop::Question { .. })
@@ -101,6 +143,7 @@ impl FileManager {
                 };
                 self.start_dialog(Dialog::ServerQuestion(Box::new(question)), String::new());
             }
+            Err(MountStop::GivenUp) => {}
             Err(MountStop::Failed(e)) => self.error = Some(format!("{server}: {}", e.text())),
         }
         Task::none()
@@ -124,6 +167,7 @@ impl FileManager {
                 self.dialog = None;
                 self.connect(*connection);
             }
+            Msg::StopConnecting => self.give_up_servers(),
             Msg::LoginInput(field, text) => {
                 if let Some(Dialog::ServerLogin(login)) = &mut self.dialog {
                     login.edit(field, text);

@@ -16,6 +16,7 @@ use zelazo::app::Task;
 use crate::{
     listing::SortKey,
     model::{FileManager, Msg},
+    mount_table::MountTable,
     tab::Tab,
 };
 
@@ -197,11 +198,17 @@ impl DirCounts {
             }
             self.in_flight += 1;
             let (generation, mode) = (self.generation, self.mode);
-            jobs.push(Task::run(move || {
+            let Some((first, _)) = folders.first().cloned() else {
+                break;
+            };
+            jobs.push(crate::apart::run(first, move |_| {
+                let mounts = MountTable::read();
                 let counts = folders
                     .into_iter()
                     .map(|(path, modified)| Counted {
-                        count: count_entries(&path, hidden, mode),
+                        count: Some(&path)
+                            .filter(|path| mode != Reach::LocalOnly || !is_network_fs(path, &mounts))
+                            .and_then(|path| count_entries(path, hidden)),
                         path,
                         modified,
                     })
@@ -231,10 +238,7 @@ impl DirCounts {
     }
 }
 
-fn count_entries(path: &Path, hidden: bool, mode: Reach) -> Option<u32> {
-    if mode == Reach::LocalOnly && is_network_fs(path) {
-        return None;
-    }
+fn count_entries(path: &Path, hidden: bool) -> Option<u32> {
     let entries = std::fs::read_dir(path).ok()?;
     let count = entries
         .filter_map(Result::ok)
@@ -257,8 +261,12 @@ const NETWORK_FS_MAGIC: [i64; 9] = [
     0x0BD0_0BD0, // Lustre
 ];
 
-pub(crate) fn is_network_fs(path: &Path) -> bool {
+/// A server in the table of mounts is told without asking it; it may be gone and never answer.
+pub(crate) fn is_network_fs(path: &Path, mounts: &MountTable) -> bool {
     use std::os::unix::ffi::OsStrExt as _;
+    if mounts.on_server(path) {
+        return true;
+    }
     let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_bytes()) else {
         return false;
     };
@@ -366,9 +374,9 @@ mod tests {
         for name in ["a", "b", ".c"] {
             std::fs::write(dir.join(name), b"").unwrap();
         }
-        assert_eq!(count_entries(&dir, false, Reach::All), Some(2));
-        assert_eq!(count_entries(&dir, true, Reach::LocalOnly), Some(3));
-        assert_eq!(count_entries(&dir.join("missing"), true, Reach::All), None);
+        assert_eq!(count_entries(&dir, false), Some(2));
+        assert_eq!(count_entries(&dir, true), Some(3));
+        assert_eq!(count_entries(&dir.join("missing"), true), None);
     }
 
     #[test]

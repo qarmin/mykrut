@@ -7,7 +7,8 @@ use crate::{
     devices::Device,
     gio_mount::{Login, LoginAsk, MountStop, Secret},
     model::{Dialog, FileManager, Msg},
-    remote::Reached,
+    remote::{Reached, STOP_CONNECTING},
+    screens_preview::Preview,
     server_login::{Connection, USER_KEY},
     tests::{fixture, harness, wait_for},
 };
@@ -204,5 +205,57 @@ fn a_password_is_asked_for_only_when_the_server_wants_one() {
     h.settle();
     assert!(h.app().dialog.is_some());
     h.rect(USER_KEY).unwrap_err();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_server_that_does_not_answer_can_be_given_up() {
+    let dir = fixture("give-up-server");
+    let mut h = harness(&dir);
+    assert!(h.app().connecting.is_empty());
+    h.send(Msg::Preview(Preview::Connecting("sftp://box/".into())));
+    h.settle();
+    assert!(h.app().status().contains("Connecting to box"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.click(STOP_CONNECTING).unwrap();
+    h.settle();
+    assert_eq!(h.app().status_note, None);
+    assert!(h.app().connecting.is_empty());
+    let late = connection(&h, "sftp://box/");
+    h.send(answer(&late, Err(MountStop::GivenUp)));
+    h.settle();
+    assert_eq!((&h.app().dialog, &h.app().error), (&None, &None));
+
+    h.send(Msg::Preview(Preview::Connecting("sftp://box/".into())));
+    h.send(answer(&late, Err(DeviceError::HostUnknown.into())));
+    h.settle();
+    assert!(h.app().connecting.is_empty(), "it has answered");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn all_the_right_end_of_the_status_bar_can_show_fits_in_it() {
+    let dir = fixture("status-right");
+    let mut h = harness(&dir);
+    let done = crate::transfer::Finished {
+        op: mykrut_core::Op::Copy,
+        label: "3 items to Documents".into(),
+        result: "Copied 3".into(),
+        incomplete: false,
+        first: None,
+    };
+    h.send(Msg::Preview(Preview::History(vec![done; 6])));
+    h.send(Msg::Preview(Preview::UndoOffer(dir.join("a.txt"))));
+    h.send(Msg::Preview(Preview::Connecting("sftp://demo@example.org/home".into())));
+    for deleting in [false, true] {
+        if deleting {
+            h.send(Msg::Preview(Preview::Deleting(12)));
+        }
+        for width in (740..1100).step_by(7) {
+            h.resize(width, 700);
+            h.settle();
+            assert!(h.diagnostics().unwrap().is_empty(), "{width}: {:?}", h.diagnostics());
+        }
+    }
     fs::remove_dir_all(&dir).unwrap();
 }

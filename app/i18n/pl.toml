@@ -507,6 +507,7 @@
 "Bookmarked {name}" = "Dodano zakładkę {name}"
 "Could not change the recent files: {error}" = "Nie udało się zmienić ostatnich plików: {error}"
 "Connecting to {server}..." = "Łączenie z {server}..."
+"Stop connecting" = "Przerwij łączenie"
 "Mounted, but no folder found for {uri}" = "Zamontowano, ale nie znaleziono katalogu dla {uri}"
 "Could not save the folder colors: {error}" = "Nie udało się zapisać kolorów katalogów: {error}"
 "Could not save the pinned items: {error}" = "Nie udało się zapisać przypiętych elementów: {error}"

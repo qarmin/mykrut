@@ -111,18 +111,18 @@ impl Tab {
 
 /// The listing of `folder`, expanded in tab `tab` while its listing `token` is current.
 pub(crate) fn list_task(tab: u64, token: u64, folder: PathBuf) -> Task<Msg> {
-    Task::run(move || {
+    crate::apart::run(folder, move |folder| {
         let result = crate::mock_chaos::gate("listing")
             .map_err(ListingFailure::from)
             .and_then(|()| {
-                let mut listed = LocalFs::list_sync(&folder).map_err(|e| crate::errors::listing(&e))?;
-                crate::hidden_list::HiddenNames::read(&folder).mark(&mut listed);
+                let mut listed = LocalFs::list_sync(folder).map_err(|e| crate::errors::listing(&e))?;
+                crate::hidden_list::HiddenNames::read(folder).mark(&mut listed);
                 Ok(listed)
             });
         Msg::SubListed {
             tab,
             token,
-            folder,
+            folder: folder.to_path_buf(),
             result,
         }
     })

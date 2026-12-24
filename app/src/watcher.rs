@@ -175,13 +175,15 @@ impl FileManager {
                 if let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab && t.listing_token == token) {
                     tab.changed = changed;
                 }
+                return Task::keep_view();
             }
             Msg::WatchBegun(dir, changed) => {
                 let listed = self.tabs.iter().find(|t| t.current == dir).map(|t| t.id);
                 #[cfg(test)]
                 self.watch.on.insert(dir.clone());
                 self.watch.begun.insert(dir, changed);
-                return listed.map_or_else(Task::none, |tab| self.missed_change(tab));
+                let missed = listed.map_or_else(Task::none, |tab| self.missed_change(tab));
+                return Task::batch([missed, Task::keep_view()]);
             }
             Msg::WatchLost(dir) => {
                 if self.watch.paths.remove(&dir) {

@@ -84,7 +84,7 @@ fn walk(
         criteria,
         now: SystemTime::now(),
     };
-    let left_out = crate::search_mounts::left_out(root);
+    let left_out = crate::mount_table::MountTable::read().left_out(root);
     let mut batch = Vec::new();
     let mut found = 0usize;
     let mut more = false;

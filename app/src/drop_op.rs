@@ -191,12 +191,21 @@ impl FileManager {
         if choice != DropOp::Copy && paths.iter().all(|p| p.parent() == Some(dest.as_path())) {
             return Task::none();
         }
-        let moves = match choice {
-            DropOp::Copy => false,
-            DropOp::Move => true,
-            DropOp::Auto | DropOp::Link | DropOp::Ask => crate::place_drop::same_device(&paths, &dest),
+        let op = match choice {
+            DropOp::Copy => Op::Copy,
+            DropOp::Move => Op::Move,
+            DropOp::Auto | DropOp::Link | DropOp::Ask => {
+                return crate::apart::run(dest, move |dest| Msg::DropDecided {
+                    op: if crate::place_drop::same_device(&paths, dest) {
+                        Op::Move
+                    } else {
+                        Op::Copy
+                    },
+                    paths,
+                    dest: dest.to_path_buf(),
+                });
+            }
         };
-        let op = if moves { Op::Move } else { Op::Copy };
         self.begin_transfer_to(ClipboardJob { paths, op }, dest);
         Task::none()
     }

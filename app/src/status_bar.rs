@@ -14,6 +14,8 @@ use crate::{
 
 /// What the line is high inside its paddings, whatever comes and goes in it.
 pub(crate) const HEIGHT: f32 = 22.0;
+/// What the widths of the parts of an end can gain together when each is rounded to pixels.
+const ROUNDING: f32 = 2.0;
 const NO_BREAK_SPACE: &str = "\u{a0}";
 
 /// An end of the status bar: both take the same share of what the middle leaves, so the middle stays centered.
@@ -22,6 +24,8 @@ fn end(element: Element<Msg>, justify: Justify) -> Element<Msg> {
         node.layout.grow = 1.0;
         node.layout.basis = Dimension::Px(0.0);
         node.layout.justify = justify;
+        node.layout.padding.left = ROUNDING;
+        node.layout.padding.right = ROUNDING;
         node
     })
 }
@@ -56,12 +60,12 @@ impl FileManager {
             cx,
             "status-right",
             Space::Md,
-            [
+            self.stop_connecting_button(cx).into_iter().chain([
                 self.cancel_delete_button(cx),
                 self.undo_offer_button(cx),
                 self.history_button(cx),
                 self.zoom_strip(cx),
-            ],
+            ]),
         );
         row(
             cx,

@@ -272,11 +272,11 @@ impl Tab {
         self.selected.forget_counts();
         let (token, tab, path) = (self.listing_token, self.id, self.current.clone());
         self.changed = None;
-        Task::stream(move |sender| {
+        crate::apart::stream(path, move |path, sender| {
             sender.send(Msg::ListingBegun {
                 tab,
                 token,
-                changed: crate::watcher::changed_at(&path),
+                changed: crate::watcher::changed_at(path),
             });
             Msg::Listed {
                 tab,
@@ -284,8 +284,8 @@ impl Tab {
                 result: crate::mock_chaos::gate("listing")
                     .map_err(ListingFailure::from)
                     .and_then(|()| {
-                        let hidden = crate::hidden_list::HiddenNames::read(&path);
-                        LocalFs::list_streaming(&path, HEAD, |mut chunk| {
+                        let hidden = crate::hidden_list::HiddenNames::read(path);
+                        LocalFs::list_streaming(path, HEAD, |mut chunk| {
                             hidden.mark(&mut chunk);
                             mykrut_core::trash_io::apply_deletion_times(&mut chunk);
                             sender.send(Msg::ListedChunk {
@@ -305,10 +305,10 @@ impl Tab {
                     })
                     .map(|mut listed| {
                         mykrut_core::trash_io::apply_deletion_times(&mut listed.entries);
-                        listed.entries.extend(crate::trash_view::volume_entries(&path));
+                        listed.entries.extend(crate::trash_view::volume_entries(path));
                         Arc::new(listed)
                     }),
-                free_space: mykrut_core::disk_space::query(&path),
+                free_space: mykrut_core::disk_space::query(path),
             }
         })
     }

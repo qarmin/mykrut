@@ -17,9 +17,9 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
-- The menus of the sidebar and the path bar show the keys of the item menu (Ctrl+C beside Copy, Ctrl+I beside Properties), but these keys act on the selection in the files, not on the folder the menu belongs to.
 - Quick preview: no playing of audio and video.
 - Nemo actions: `Comment` is not shown (a menu entry has no tooltip).
+- Status bar: the button to stop connecting, the undo offer and the finished transfers together need a window of 670 px (730 px while files are deleted too), in a narrower one the zoom bars are cut.
 - Compact view scrolls vertically, Nemo's scrolls sideways.
 - Drag out to other applications on native Wayland (drag_out.rs): zelazo answers Unsupported, so the drag stays inside.
 
@@ -31,12 +31,10 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 ## Devices and remote
 
 - Tree mode shows no devices, trash, bookmarks, Recent or servers; Recent and a bookmark or tree row can be highlighted at the same time.
-- Every server once connected is saved in the sidebar without asking, and "Servers", "Network" and "Connect to server..." always take three lines.
 
 ## Performance
 
-- Disk access on the UI thread, which freezes the window on a dead network mount: a failed bookmark, the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
-- Listings, thumbnails and search share one small thread pool, so listing a few folders of a dead mount leaves local ones on "Loading". Connecting to a server has a time limit (90 s) but no Cancel.
+- A link to a folder on a server is not known as such (mount_table.rs reads paths as they are written), so a dead server behind one still takes a thread of the shared pool (apart.rs).
 - Thumbnails: "Any size" is the default limit, so big pictures are decoded whole (a PDF above 256 MB is left out).
 - Sorting and selecting everything in a folder of 100k items run on the UI thread (see [`results/PERFORMANCE.md`](results/PERFORMANCE.md)).
 - No equivalent of the old watchdog for a stalled window (F12 shows frame times).

@@ -26,6 +26,7 @@ pub mod id {
     pub const NETWORK_SHARES: &str = "network-shares";
     pub const SERVER_LOGIN: &str = "server-login";
     pub const SERVER_QUESTION: &str = "server-question";
+    pub const CONNECTING: &str = "connecting";
     pub const DROP_CRUMB: &str = "drop-crumb";
 }
 
@@ -211,6 +212,14 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
                 refused: false,
             };
             answered(h, "smb://nas/public", MountStop::Login(ask));
+        },
+    },
+    Screen {
+        id: id::CONNECTING,
+        about: "a server that has not answered yet, with a button in the status bar to give it up",
+        build: |h, home| {
+            with_selection(h, home, &[]);
+            h.send(Msg::Preview(Preview::Connecting("sftp://box/".to_owned())));
         },
     },
     Screen {

@@ -159,10 +159,8 @@ impl SideTree {
         if !self.pending.insert(path.to_path_buf()) {
             return Task::none();
         }
-        let path = path.to_path_buf();
-        Task::run(move || {
-            let children = list_subfolders(&path);
-            Msg::Tree(TreeMsg::Listed(path, children))
+        crate::apart::run(path.to_path_buf(), |path| {
+            Msg::Tree(TreeMsg::Listed(path.to_path_buf(), list_subfolders(path)))
         })
     }
 

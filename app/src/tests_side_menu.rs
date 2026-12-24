@@ -241,3 +241,23 @@ fn a_folder_has_the_same_entries_wherever_it_is_shown() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn menus_of_folders_outside_the_files_show_no_keys_that_act_on_the_selection() {
+    let dir = fixture("side-menu-keys");
+    let mut h = harness(&dir);
+    let keys = |h: &mut H| -> Vec<String> {
+        (0..h.app().menu.as_ref().unwrap().actions.len())
+            .filter_map(|i| h.text(format!("context-menu-item-{i}-shortcut").as_str()))
+            .collect()
+    };
+    right_click(&mut h, "place-0");
+    assert_eq!(keys(&mut h), Vec::<String>::new());
+    h.send(Msg::CrumbMenu(200.0, 100.0, dir.join("sub")));
+    h.settle();
+    assert_eq!(keys(&mut h), Vec::<String>::new());
+    h.send(Msg::OpenMenu(300.0, 200.0, Some(0)));
+    h.settle();
+    assert!(keys(&mut h).contains(&"Ctrl+C".to_owned()));
+    fs::remove_dir_all(&dir).unwrap();
+}

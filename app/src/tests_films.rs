@@ -18,7 +18,7 @@ const CONTROLS: [&str; 7] = [
 const AIMED: [&str; 3] = ["target", "from", "to"];
 
 /// Controls no film can show, each with the reason. `N` stands for any number.
-const LEFT_OUT: [(&str, &str); 19] = [
+const LEFT_OUT: [(&str, &str); 20] = [
     ("archive-N-cancel", "an archive of the mock home is written at once"),
     ("bookmark-new-drop", "there only while files are dragged"),
     ("chooser-accept", "ends the application"),
@@ -37,6 +37,10 @@ const LEFT_OUT: [(&str, &str); 19] = [
     ),
     ("props-sum", "a field to copy from, nothing to do in it"),
     ("status-delete-cancel", "files of the mock home are deleted at once"),
+    (
+        crate::remote::STOP_CONNECTING,
+        "the made up service of the mock mode answers at once",
+    ),
     ("window-frame-close", "the window of a film has no frame"),
     ("window-frame-maximize", "the window of a film has no frame"),
     ("window-frame-minimize", "the window of a film has no frame"),

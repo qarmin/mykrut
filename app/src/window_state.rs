@@ -3,6 +3,7 @@ use std::{
     time::Duration,
 };
 
+use mykrut_core::disk_space::DiskSpace;
 use zelazo::app::{Task, ViewCx, WindowPlacement};
 
 use crate::{
@@ -53,19 +54,33 @@ impl FileManager {
             save(&settings);
         }
         let next = Task::timer("window", TICK, Msg::WindowTick);
-        let (trash_full, root_space) = (crate::places::trash_has_items(), crate::places::root_space());
         if let Some(text) = crate::shared_files::broken_files_text() {
             self.error = Some(text);
             return next;
         }
         if let Some(task) = self.reread_shared() {
-            (self.trash_full, self.root_space) = (trash_full, root_space);
             return Task::batch([next, task]);
         }
+        Task::batch([next, self.look_at_disk(), Task::keep_view()])
+    }
+
+    /// Asks a worker whether the trash holds something and how full the disk is; one at a time, a disk may hang.
+    pub(crate) fn look_at_disk(&mut self) -> Task<Msg> {
+        if std::mem::replace(&mut self.disk_asked, true) {
+            return Task::none();
+        }
+        Task::run(|| Msg::DiskSeen {
+            trash_full: crate::places::trash_has_items(),
+            root_space: crate::places::root_space(),
+        })
+    }
+
+    pub(crate) fn disk_seen(&mut self, trash_full: bool, root_space: Option<DiskSpace>) -> Task<Msg> {
+        self.disk_asked = false;
         if trash_full == self.trash_full && crate::usage_bar::shows_the_same(root_space, self.root_space) {
-            return Task::batch([next, Task::keep_view()]);
+            return Task::keep_view();
         }
         (self.trash_full, self.root_space) = (trash_full, root_space);
-        next
+        Task::none()
     }
 }

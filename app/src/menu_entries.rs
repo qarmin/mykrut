@@ -1,6 +1,6 @@
 //! The entries of the context menus: what each does, its label, and which entries a menu starts from.
 
-use zelazo::widgets::MenuItem;
+use zelazo::{app::KeyChord, widgets::MenuItem};
 
 use crate::{
     command::Command,
@@ -248,7 +248,10 @@ impl Action {
     /// [`Self::item`] with its icon.
     pub(crate) fn entry(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
         let mut item = self.item(ctx, menu);
+        // the keys act on what is selected in the files, not on the folder this menu is about
+        let elsewhere = menu.folder.is_some() || menu.side.is_some();
         item.shortcut = match item.shortcut {
+            keys if elsewhere => keys.filter(|keys| keys.parse::<KeyChord>().is_err()),
             Some(keys) => ctx.keymap.shown(keys, self.command()),
             None => self.command().and_then(|command| ctx.keymap.chord_for(command)),
         };

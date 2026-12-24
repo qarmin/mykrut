@@ -117,7 +117,7 @@ impl Thumbs {
                 self.network.insert(folder.to_path_buf(), None);
                 let folder = folder.to_path_buf();
                 asked.push(Task::run(move || Msg::ThumbFolder {
-                    network: crate::dir_counts::is_network_fs(&folder),
+                    network: crate::dir_counts::is_network_fs(&folder, &crate::mount_table::MountTable::read()),
                     folder,
                 }));
             }
@@ -258,9 +258,9 @@ impl Thumbs {
     fn job(&self, path: PathBuf) -> Task<Msg> {
         let shared = self.shared.clone();
         let size = self.size;
-        Task::run(move || {
-            let ready = render(&path, size, &shared);
-            Msg::ThumbReady { path, ready }
+        crate::apart::run(path, move |path| Msg::ThumbReady {
+            ready: render(path, size, &shared),
+            path: path.to_path_buf(),
         })
     }
 

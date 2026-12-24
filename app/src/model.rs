@@ -41,11 +41,11 @@ impl FileManager {
     }
 
     pub fn reload_all(&mut self) -> Task<Msg> {
-        self.trash_full = crate::places::trash_has_items();
         // these listings already see every change the watcher reported so far (mostly our own operation's)
         self.watch_dirty.clear();
-        let check = self.check_results();
-        Task::batch(self.tabs.iter_mut().map(Tab::reload).chain([check]))
+        let mut tasks = vec![self.check_results(), self.look_at_disk()];
+        tasks.extend(self.tabs.iter_mut().map(Tab::reload));
+        Task::batch(tasks)
     }
 
     pub fn status(&self) -> String {
@@ -152,13 +152,13 @@ impl FileManager {
                 if self.tab().is_search() {
                     return self.search_again();
                 }
-                self.trash_full = crate::places::trash_has_items();
                 let current = self.tab().current.clone();
                 self.watch_dirty.remove(&current);
-                return self.tab_mut().reload();
+                return Task::batch([self.tab_mut().reload(), self.look_at_disk()]);
             }
             Msg::Preview(preview) => self.preview(preview),
             Msg::WindowTick => return self.window_tick(),
+            Msg::DiskSeen { trash_full, root_space } => return self.disk_seen(trash_full, root_space),
             Msg::Listed {
                 tab,
                 token,
@@ -247,9 +247,9 @@ impl FileManager {
                 let path = PathBuf::from(self.path_to_open(&text).trim());
                 self.tab_mut().editing_path = false;
                 let open_in = self.this_tab();
-                return Task::run(move || Msg::PathChecked {
+                return crate::apart::run(path, move |path| Msg::PathChecked {
                     is_dir: path.is_dir(),
-                    path,
+                    path: path.to_path_buf(),
                     open_in,
                 });
             }
@@ -321,6 +321,10 @@ impl FileManager {
             }
             Msg::HistoryMenu(x, y, direction) => self.open_history_menu(x, y, direction),
             Msg::Nop => {}
+            Msg::DropDecided { op, paths, dest } => {
+                self.begin_transfer_to(crate::transfer::ClipboardJob { paths, op }, dest);
+            }
+            Msg::WentApart => return Task::keep_view(),
             Msg::CopyPath => return self.copy_paths_as_text(),
             Msg::SidebarResize(px) => {
                 self.sidebar_px = px.clamp(120.0, 500.0);
@@ -471,6 +475,7 @@ impl FileManager {
             | Msg::EditServer(_)
             | Msg::Connect(_)
             | Msg::LoginInput(..)
+            | Msg::StopConnecting
             | Msg::ServerAnswered { .. } => {
                 return self.apply_remote(msg);
             }

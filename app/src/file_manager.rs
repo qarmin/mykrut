@@ -138,6 +138,7 @@ pub struct FileManager {
     pub folder_colors: crate::folder_color::FolderColors,
     pub folder_pictures: crate::folder_picture::FolderPictures,
     pub servers: crate::servers::ServerStore,
+    pub connecting: Vec<crate::remote::Attempt>,
     pub properties: Option<Properties>,
     pub preview: Option<crate::preview::Preview>,
     pub preview_loads: crate::preview::Loads,
@@ -173,6 +174,8 @@ pub struct FileManager {
     pub awaits_request: bool,
     /// The trash holds something: the sidebar shows the full trash icon.
     pub trash_full: bool,
+    /// A worker looks at the trash and the free space.
+    pub disk_asked: bool,
     pub text_menu: zelazo::widgets::TextMenuState,
     pub window_seen: crate::window_state::Seen,
     /// Where the last window was closed.

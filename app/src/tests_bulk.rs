@@ -129,3 +129,29 @@ fn a_template_takes_dates_from_the_files_and_a_part_button_writes_at_the_caret()
     assert!(dir.join("2024-05-01 IMG_2.jpg").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_names_are_checked_on_a_worker_and_the_last_ones_typed_win() {
+    use zelazo::app::App as _;
+    let dir = three_files("bulk-worker");
+    fs::write(dir.join("taken.txt"), "").unwrap();
+    let mut app = crate::model::FileManager::new(dir.clone());
+    drop(app.update(Msg::StartBulkRename));
+    app.dialog = Some(Dialog::BulkRename(vec![dir.join("notes.txt")]));
+    app.bulk = crate::bulk::BulkForm::default();
+    drop(app.update(Msg::DialogInput("taken.txt".to_owned())));
+    assert_eq!(app.bulk.preview, None, "the window does not wait for the disk");
+    fs::remove_dir_all(&dir).unwrap();
+
+    let dir = three_files("bulk-last");
+    let mut h = harness(&dir);
+    h.send(Msg::SelectAll);
+    h.send(Msg::StartBulkRename);
+    for text in ["same", "x{idx}", "{idx}-{name}{ext.}"] {
+        h.send(Msg::DialogInput(text.to_owned()));
+    }
+    h.settle();
+    assert_eq!(h.text("bulk-summary").unwrap(), "4 of 4 names change");
+    assert!(h.text("bulk-row-0-to").unwrap().starts_with("1-"));
+    fs::remove_dir_all(&dir).unwrap();
+}

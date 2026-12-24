@@ -3,6 +3,7 @@
 
 mod about;
 mod actions;
+mod apart;
 mod archive;
 mod archive_jobs;
 mod archive_run;
@@ -95,6 +96,7 @@ mod mock;
 mod mock_chaos;
 mod mock_images;
 mod model;
+mod mount_table;
 mod msg;
 mod natural;
 mod nav;
@@ -142,7 +144,6 @@ mod script_prompt;
 mod scroll_goal;
 mod scroll_memory;
 mod search;
-mod search_mounts;
 mod search_results;
 mod search_walk;
 mod selection;

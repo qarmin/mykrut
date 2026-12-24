@@ -9,7 +9,7 @@ use crate::{
     device_error::DeviceError,
     devices::{Device, DeviceIcon, DeviceKind, PHONE_SCHEMES, gvfs_dir},
     gio,
-    gio_mount::{Login, MountStop},
+    gio_mount::{GiveUp, Login, MountStop},
 };
 
 const VOLUME_HEADER: &str = "Volume(";
@@ -96,9 +96,10 @@ pub fn mount(uri: &str) -> Result<PathBuf, DeviceError> {
         anonymous: true,
         ..Login::default()
     };
-    crate::gio_mount::mount(uri, &as_anyone).map_err(|stop| match stop {
+    crate::gio_mount::mount(uri, &as_anyone, &GiveUp::default()).map_err(|stop| match stop {
         MountStop::Failed(e) => e,
         MountStop::Login(_) => DeviceError::NotAllowed,
+        MountStop::GivenUp => DeviceError::TimedOut,
         MountStop::Question { message, .. } => DeviceError::Other(message),
     })?;
     crate::remote_uri::resolve_mounted(uri).ok_or(DeviceError::MountedWithoutFolder)
