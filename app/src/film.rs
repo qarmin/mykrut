@@ -100,7 +100,7 @@ pub enum Internal {
     Release {
         target: String,
     },
-    /// What was started has its answer: folders are read, pictures are ready, nothing in the window is wrong.
+    /// What was started has its answer: folders are read, pictures are ready, copies ended or ask, nothing in the window is wrong.
     Settle,
 }
 
@@ -421,7 +421,10 @@ fn part(h: &mut Ui, internal: &Internal) -> Result<(), String> {
         Internal::Settle => {
             h.settle();
             h.wait_until(screens::WAIT, |app| {
-                app.tabs.iter().all(|tab| !tab.loading) && app.thumbs.in_flight() == 0 && app.counts_pending() == 0
+                app.tabs.iter().all(|tab| !tab.loading)
+                    && app.thumbs.in_flight() == 0
+                    && app.counts_pending() == 0
+                    && app.transfers.iter().all(|t| t.conflict.is_some() || t.paused)
             });
             h.settle();
             let wrong = h.diagnostics().map_err(|error| error.to_string())?;
