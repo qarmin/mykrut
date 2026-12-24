@@ -10,7 +10,7 @@ use std::{
 };
 
 use mykrut_core::{
-    FileEntry, LocalFs,
+    FileEntry, LocalFs, NamePattern,
     search_filter::{DateFilter, KindFilter, SizeFilter, file_contains},
 };
 use walkdir::WalkDir;
@@ -20,6 +20,7 @@ use crate::model::Msg;
 
 const MAX_RESULTS: usize = 5_000;
 const BATCH: usize = 200;
+const WILDCARDS: [char; 2] = ['*', '?'];
 const FLUSH_AFTER: Duration = Duration::from_millis(60);
 
 /// What a search looks for, fixed when the walk starts.
@@ -45,13 +46,17 @@ impl Criteria {
 
 struct Walk<'a> {
     needle: String,
+    /// Set for a query with wildcards, which goes by whole names.
+    pattern: Option<NamePattern>,
     criteria: &'a Criteria,
     now: SystemTime,
 }
 
 impl Walk<'_> {
     fn hit(&self, item: &walkdir::DirEntry) -> Option<FileEntry> {
-        let name_matches = item.file_name().to_string_lossy().to_lowercase().contains(&self.needle);
+        let name = item.file_name().to_string_lossy().to_lowercase();
+        // The plain text counts too: a name may hold a real "?".
+        let name_matches = name.contains(&self.needle) || self.pattern.as_ref().is_some_and(|p| p.matches(&name));
         let search_contents = self.criteria.contents && !self.needle.is_empty();
         if !name_matches && !search_contents {
             return None;
@@ -81,6 +86,11 @@ fn walk(
 ) -> bool {
     let walk = Walk {
         needle: criteria.query.trim().to_lowercase(),
+        pattern: criteria
+            .query
+            .contains(WILDCARDS)
+            .then(|| NamePattern::parse(&criteria.query))
+            .flatten(),
         criteria,
         now: SystemTime::now(),
     };

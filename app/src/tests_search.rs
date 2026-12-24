@@ -326,3 +326,24 @@ fn a_search_says_when_there_is_more_than_it_lists() {
     assert_eq!(h.app().status(), "5000 files");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn wildcards_in_a_search_match_whole_names() {
+    let dir = fixture("search-wildcards");
+    for name in ["one.LOG", "one.log.txt", "what?.md"] {
+        fs::write(dir.join("sub").join(name), b"x").unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    for (query, expected) in [
+        ("*.log", vec!["sub/one.LOG"]),
+        ("o?e*", vec!["sub/one.LOG", "sub/one.log.txt"]),
+        ("*.log; *.md", vec!["sub/one.LOG", "sub/what?.md"]),
+        ("t?.md", vec!["sub/what?.md"]),
+        (".log", vec!["sub/one.LOG", "sub/one.log.txt"]),
+    ] {
+        h.send(Msg::SearchEdited(query.to_owned()));
+        assert_eq!(hits(&mut h), expected, "{query}");
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
