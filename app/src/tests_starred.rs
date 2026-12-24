@@ -5,6 +5,7 @@ use zelazo::widgets::MenuInput;
 use crate::{
     menu::Action,
     model::Msg,
+    mount_table::SERVER_IN_TEST,
     tests::{fixture, harness, wait_for},
     undo_op::UndoOp,
 };
@@ -74,4 +75,23 @@ fn a_starred_file_has_an_emblem_follows_a_rename_and_is_listed_under_starred_unt
     h.settle();
     assert!(h.app().tab().search.is_none());
     let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn starred_files_of_a_server_come_after_those_of_the_disks() {
+    let dir = fixture("starred-server");
+    fs::write(dir.join("sub/far.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    let row = row_of(&h, "a.txt");
+    pick(&mut h, row, Action::Star);
+    h.send(Msg::Go(dir.join("sub")));
+    h.settle();
+    pick(&mut h, 0, Action::Star);
+    SERVER_IN_TEST.set(Some(dir.join("sub")));
+    h.send(Msg::ShowStarred);
+    wait_for(&mut h, "both files", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() == 2
+    });
+    SERVER_IN_TEST.set(None);
+    fs::remove_dir_all(&dir).unwrap();
 }

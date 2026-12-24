@@ -1,10 +1,10 @@
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
 use mykrut_core::{
@@ -18,12 +18,13 @@ use crate::{
     i18n::tr,
     listing::{Sort, SortKey},
     model::{FileManager, Msg},
+    mount_table::MountTable,
     search_walk::{Criteria, spawn_walk},
     tab::Opening,
     text_fields::focus_selected,
 };
 
-/// The recent files view shows at most this many, newest first.
+/// The recent files view shows at most this many from disks, and as many from servers, the newest.
 const MAX_RECENT: usize = 500;
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
@@ -223,20 +224,32 @@ impl FileManager {
         tab.rebuild(&shown);
         let id = tab.id;
         Task::stream(move |sender| {
-            let hits = match kind {
-                Collection::Recent => recent_entries(read_recent()),
-                Collection::Starred => starred.iter().filter_map(|path| collected_entry(path)).collect(),
+            let (files, limit) = match kind {
+                Collection::Recent => (read_recent(), MAX_RECENT),
+                Collection::Starred => (starred.into_iter().map(|path| (path, None)).collect(), usize::MAX),
             };
-            sender.send(Msg::SearchBatch {
+            let table = MountTable::read();
+            let (far, near): (Vec<_>, Vec<_>) = files.into_iter().partition(|(path, _)| table.on_server(path));
+            let batch = move |files| Msg::SearchBatch {
                 tab: id,
                 generation,
-                hits,
-            });
-            Msg::SearchDone {
+                hits: collected(files, limit),
+            };
+            let done = Msg::SearchDone {
                 tab: id,
                 generation,
                 more: false,
+            };
+            sender.send(batch(near));
+            if far.is_empty() {
+                return done;
             }
+            // a server that is gone would keep the thread of the pool
+            std::thread::spawn(move || {
+                sender.send(batch(far));
+                sender.send(done);
+            });
+            Msg::WentApart
         })
     }
 
@@ -415,30 +428,28 @@ impl FileManager {
     }
 }
 
-fn read_recent() -> Vec<mykrut_core::recent::RecentFile> {
-    mykrut_core::recent::list_path()
-        .map(|list| mykrut_core::recent::read(&list, MAX_RECENT))
+/// A file of a collection, with its last use where that dates it.
+type Collected = (PathBuf, Option<SystemTime>);
+
+fn read_recent() -> Vec<Collected> {
+    let files = mykrut_core::recent::list_path()
+        .map(|list| mykrut_core::recent::read(&list))
         .transpose()
         .unwrap_or_else(|e| {
             tracing::warn!(error = %e, "recent files");
             None
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    files.into_iter().map(|file| (file.path, Some(file.used))).collect()
 }
 
-/// The entry of a file of a collection; its folder shows in the location column.
-fn collected_entry(path: &std::path::Path) -> Option<FileEntry> {
-    LocalFs::entry_for(path).ok()
-}
-
-/// Entries of the recent files, dated by their last use.
-fn recent_entries(files: Vec<mykrut_core::recent::RecentFile>) -> Vec<FileEntry> {
-    files
-        .into_iter()
-        .filter_map(|file| {
-            let mut entry = collected_entry(&file.path)?;
-            entry.mtime = file.used;
-            Some(entry)
-        })
-        .collect()
+/// The entries of the files that are still there; their folders show in the location column.
+fn collected(files: Vec<Collected>, limit: usize) -> Vec<FileEntry> {
+    let entries = files.into_iter().filter(|(path, used)| used.is_none() || path.exists());
+    let entries = entries.filter_map(|(path, used)| {
+        let mut entry = LocalFs::entry_for(&path).ok()?;
+        entry.mtime = used.unwrap_or(entry.mtime);
+        Some(entry)
+    });
+    entries.take(limit).collect()
 }

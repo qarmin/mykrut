@@ -228,7 +228,7 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
         .unwrap();
     h.send(crate::model::Msg::MenuPick(forget));
     crate::tests::wait_for(&mut h, "newer.txt forgotten", |app| app.tab().len() == 1);
-    let left = mykrut_core::recent::read(&list, 10).unwrap();
+    let left = mykrut_core::recent::read(&list).unwrap();
     assert_eq!(left.len(), 1);
     assert!(dir.join("newer.txt").exists(), "the file itself stays");
 
@@ -241,7 +241,7 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
     );
     h.click("dialog-ok").unwrap();
     crate::tests::wait_for(&mut h, "list cleared", |app| app.tab().len() == 0);
-    assert!(mykrut_core::recent::read(&list, 10).unwrap().is_empty());
+    assert!(mykrut_core::recent::read(&list).unwrap().is_empty());
     h.click("t0-search-close").unwrap();
     h.settle();
     assert!(h.app().tab().search.is_none());

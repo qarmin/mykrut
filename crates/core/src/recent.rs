@@ -49,9 +49,9 @@ pub fn list_path() -> Option<PathBuf> {
     dirs::data_dir().map(|d| d.join(FILE_NAME))
 }
 
-/// The local files of the list at `path` that still exist, most recently used first, at most `limit` of them. A
-/// missing list is an empty one.
-pub fn read(path: &Path, limit: usize) -> Result<Vec<RecentFile>, RecentError> {
+/// The local files of the list at `path`, most recently used first, also those that are gone: looking for them can hang
+/// on a server. A missing list is an empty one.
+pub fn read(path: &Path) -> Result<Vec<RecentFile>, RecentError> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -66,9 +66,7 @@ pub fn read(path: &Path, limit: usize) -> Result<Vec<RecentFile>, RecentError> {
         path: path.to_path_buf(),
         source,
     })?;
-    files.retain(|f| f.path.exists());
     files.sort_by_key(|f| std::cmp::Reverse(f.used));
-    files.truncate(limit);
     Ok(files)
 }
 
@@ -214,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn existing_local_files_newest_first() {
+    fn local_files_newest_first() {
         let dir = crate::test_support::scratch_dir("recent");
         let (old, new) = (dir.join("old file.txt"), dir.join("new.txt"));
         std::fs::write(&old, b"").unwrap();
@@ -232,21 +230,20 @@ mod tests {
             ]),
         )
         .unwrap();
-        let files = read(&list, 10).unwrap();
+        let files = read(&list).unwrap();
         let paths: Vec<&Path> = files.iter().map(|f| f.path.as_path()).collect();
-        assert_eq!(paths, [new.as_path(), old.as_path()]);
+        assert_eq!(paths, [gone.as_path(), new.as_path(), old.as_path()]);
         let expected = SystemTime::UNIX_EPOCH + Duration::from_secs(1_709_251_199);
-        assert_eq!(files.first().map(|f| f.used), Some(expected));
-        assert_eq!(read(&list, 1).unwrap().len(), 1);
+        assert_eq!(files.get(1).map(|f| f.used), Some(expected));
     }
 
     #[test]
     fn a_missing_list_is_empty_and_a_broken_one_an_error() {
         let dir = crate::test_support::scratch_dir("recent-broken");
-        assert!(read(&dir.join("none.xbel"), 10).unwrap().is_empty());
+        assert!(read(&dir.join("none.xbel")).unwrap().is_empty());
         let broken = dir.join("broken.xbel");
         std::fs::write(&broken, "<xbel><bookmark").unwrap();
-        assert!(matches!(read(&broken, 10), Err(RecentError::Parse { .. })));
+        assert!(matches!(read(&broken), Err(RecentError::Parse { .. })));
     }
 
     #[test]
@@ -267,12 +264,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(forget(&list, |p| p == a).unwrap(), 1);
-        let left: Vec<PathBuf> = read(&list, 10).unwrap().into_iter().map(|f| f.path).collect();
+        let left: Vec<PathBuf> = read(&list).unwrap().into_iter().map(|f| f.path).collect();
         assert_eq!(left, [b]);
         assert!(std::fs::read_to_string(&list).unwrap().contains("example.org"));
         assert_eq!(forget(&list, |_| false).unwrap(), 0);
         assert_eq!(forget(&list, |_| true).unwrap(), 1);
-        assert!(read(&list, 10).unwrap().is_empty());
+        assert!(read(&list).unwrap().is_empty());
         assert_eq!(forget(&dir.join("none.xbel"), |_| true).unwrap(), 0);
     }
 
