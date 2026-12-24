@@ -62,7 +62,7 @@ impl Tab {
 
     /// Lists the folder again; what is shown and selected stays until the new listing is complete.
     pub fn reload(&mut self) -> Task<Msg> {
-        if self.loading || self.all.is_empty() || self.search.is_some() {
+        if self.loading || self.error.is_some() || self.search.is_some() {
             self.load()
         } else {
             self.reload_quietly()

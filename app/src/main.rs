@@ -98,6 +98,7 @@ mod mock_chaos;
 mod mock_images;
 mod model;
 mod mount_table;
+mod moved_folders;
 mod msg;
 mod natural;
 mod nav;

@@ -114,7 +114,9 @@ impl FileManager {
             return Task::none();
         };
         let name = self.dialog_text.trim();
-        let unchanged = path.file_name().is_some_and(|old| old == name);
+        let unchanged = path
+            .file_name()
+            .is_some_and(|old| old.to_string_lossy() == self.dialog_text);
         if !unchanged && let Err(e) = mykrut_core::validate_name(name) {
             self.error = Some(crate::errors::file_op(&e));
             return Task::none();

@@ -131,10 +131,8 @@ fn a_folder_that_cannot_be_listed_offers_to_try_again_or_as_root() {
 fn a_folder_that_is_gone_says_so_without_system_call_names() {
     let dir = fixture("empty-gone");
     let mut h = harness(&dir);
-    h.send(Msg::Go(dir.join("sub")));
-    h.settle();
     fs::remove_dir_all(dir.join("sub")).unwrap();
-    h.send(Msg::Refresh);
+    h.send(Msg::Go(dir.join("sub")));
     wait_for(&mut h, "the failed listing", |app| app.tab().error.is_some());
     assert_eq!(h.app().tab().status(), "This folder no longer exists");
     h.rect("t0-placeholder-root").unwrap_err();

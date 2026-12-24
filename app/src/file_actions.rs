@@ -204,13 +204,15 @@ impl FileManager {
             self.dialog = Some(dialog);
             return Task::none();
         }
-        let name = self.dialog_text.trim().to_owned();
         if let Dialog::Rename(path) = &dialog
-            && path.file_name().is_some_and(|own| own.to_string_lossy() == name)
+            && path
+                .file_name()
+                .is_some_and(|own| own.to_string_lossy() == self.dialog_text)
         {
             // also a name that is not UTF-8, which the field cannot show as it is
             return Task::none();
         }
+        let name = self.dialog_text.trim().to_owned();
         if let Err(e) = mykrut_core::validate_name(&name) {
             self.error = Some(crate::errors::file_op(&e));
             // the dialog stays open with the typed name, so it can be corrected

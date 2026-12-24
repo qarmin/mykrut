@@ -319,3 +319,73 @@ fn the_path_of_a_file_shows_it_in_its_folder() {
     assert_eq!(h.app().tab().current, sub);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_renamed_folder_takes_along_its_tab_bookmark_and_look() {
+    let dir = fixture("daily-follow");
+    let (one, two) = (dir.join("one"), dir.join("two"));
+    fs::create_dir_all(one.join("deep")).unwrap();
+    fs::write(one.join("x.txt"), b"x").unwrap();
+    let mut h = harness(&dir);
+    go(&mut h, &one);
+    h.send(Msg::SetViewMode(crate::tab::ViewMode::Grid));
+    h.press_key(Key::Char('d'), Modifiers::CTRL).unwrap();
+    go(&mut h, &one.join("deep"));
+    h.press_key(Key::Backspace, Modifiers::NONE).unwrap();
+    idle(&mut h);
+    select_by_name(&mut h, "x.txt");
+    h.press_key(Key::Char('t'), Modifiers::CTRL).unwrap();
+    go(&mut h, &dir);
+    let whole = |h: &H, folder: &Path| {
+        let app = h.app();
+        let tab = app.tab_at(0);
+        assert_eq!(tab.current, folder);
+        assert_eq!(tab.selected_paths(), [folder.join("x.txt")]);
+        assert!(tab.back.contains(&folder.join("deep")), "{:?}", tab.back);
+        assert!(app.folder_views.contains_key(folder));
+        let mark = app.bookmarks.entries.last().unwrap();
+        assert_eq!(Path::new(&mark.path), folder);
+        assert_eq!(folder.file_name().unwrap(), mark.name.as_str());
+        assert!(tab.error.is_none() && tab.len() == 2);
+    };
+    whole(&h, &one);
+    rename(&mut h, "one", "two");
+    wait_for(&mut h, "all tabs", |app| app.tabs.iter().all(|t| !t.loading));
+    whole(&h, &two);
+    undo(&mut h);
+    wait_for(&mut h, "the old name", |app| {
+        app.tabs.iter().all(|t| !t.loading) && app.tab_at(0).current == one
+    });
+    whole(&h, &one);
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_empty_folder_removed_while_it_is_shown_gives_way_to_the_one_above() {
+    let dir = fixture("daily-empty-gone");
+    let mut h = harness(&dir);
+    go(&mut h, &dir.join("sub"));
+    fs::remove_dir(dir.join("sub")).unwrap();
+    h.press_key(Key::F(5), Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the folder above", |app| {
+        app.tab().current == dir && !app.tab().loading
+    });
+    told(&mut h, "was removed or renamed");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn enter_on_an_unchanged_name_with_spaces_at_its_ends_changes_nothing() {
+    let dir = fixture("daily-spaces");
+    fs::write(dir.join(" lead.txt "), b"x").unwrap();
+    let mut h = harness(&dir);
+    select_by_name(&mut h, " lead.txt ");
+    h.press_key(Key::F(2), Modifiers::NONE).unwrap();
+    h.settle();
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    idle(&mut h);
+    assert_eq!(names(&dir), [" lead.txt ", "a.txt", "sub"]);
+    assert!(h.app().undo_stack.is_empty() && h.app().dialog.is_none());
+    fs::remove_dir_all(&dir).unwrap();
+}

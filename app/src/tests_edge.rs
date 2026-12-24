@@ -35,14 +35,12 @@ fn navigating_to_a_missing_or_unreadable_folder_keeps_the_app_usable() {
 }
 
 #[test]
-fn a_deleted_current_folder_shows_an_error_and_up_recovers() {
+fn a_folder_deleted_before_it_opens_shows_an_error_and_up_recovers() {
     let dir = fixture("edge-gone");
     let inner = dir.join("sub");
     let mut h = harness(&dir);
-    h.send(Msg::Go(inner.clone()));
-    wait_idle(&mut h);
     fs::remove_dir_all(&inner).unwrap();
-    h.send(Msg::Refresh);
+    h.send(Msg::Go(inner));
     wait_idle(&mut h);
     assert!(h.app().tab().error.is_some());
     assert_eq!(h.app().tab().len(), 0);
