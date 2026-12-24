@@ -283,9 +283,12 @@ impl FileManager {
                 button(cx, "conflict-both", tr("Keep both"))
                     .secondary()
                     .on_press(answer(Conflict::KeepBoth)),
-                button(cx, "conflict-replace", replace)
-                    .primary()
-                    .on_press(answer(Conflict::Overwrite)),
+                if transfer.sides.loses_folder {
+                    button(cx, "conflict-replace", replace).danger()
+                } else {
+                    button(cx, "conflict-replace", replace).primary()
+                }
+                .on_press(answer(Conflict::Overwrite)),
             ],
         );
         crate::dialog_fit::dismissable(
@@ -301,6 +304,12 @@ impl FileManager {
                         muted(
                             "conflict-merge-hint",
                             tr("Files with the same name inside are asked about."),
+                        )
+                    }),
+                    transfer.sides.loses_folder.then(|| {
+                        zelazo::widgets::label(
+                            "conflict-loss",
+                            tr("Replacing it deletes everything in the folder.").to_owned(),
                         )
                     }),
                     crate::conflict_sides::view(self, cx, &transfer.sides),

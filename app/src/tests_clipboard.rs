@@ -161,7 +161,7 @@ fn a_finished_copy_is_listed_in_the_history_from_the_status_bar_until_cleared() 
     );
     h.send(Msg::PasteFilesInto(
         h.app().tab().current.clone(),
-        vec![dir.join("a.txt"), dir.join("missing.txt")],
+        vec![dir.join("a.txt")],
         Op::Copy,
     ));
     wait_for(&mut h, "paste", |app| app.transfers.is_empty() && !app.tab().loading);

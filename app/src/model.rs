@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, path::PathBuf, time::Duration};
+use std::{fmt::Write as _, time::Duration};
 
 use zelazo::app::Task;
 
@@ -120,6 +120,8 @@ impl FileManager {
                 | Msg::Refresh
                 | Msg::NewTab
                 | Msg::SelectTab(_)
+                | Msg::RowDown { .. }
+                | Msg::BackgroundDown(_)
         ) {
             self.error = None;
         }
@@ -249,16 +251,16 @@ impl FileManager {
                 return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
             }
             Msg::PathSubmit(text) => {
-                let path = PathBuf::from(self.path_to_open(&text).trim());
+                let path = self.typed_path(&text);
                 self.tab_mut().editing_path = false;
                 let open_in = self.this_tab();
                 return crate::apart::run(path, move |path| Msg::PathChecked {
-                    is_dir: path.is_dir(),
+                    found: crate::open_in::Found::at(path),
                     path: path.to_path_buf(),
                     open_in,
                 });
             }
-            Msg::PathChecked { path, is_dir, open_in } => return self.path_checked(path, is_dir, &open_in),
+            Msg::PathChecked { path, found, open_in } => return self.path_checked(path, found, &open_in),
             Msg::Shortcut(key, modifiers, nav) => return self.shortcut(key, modifiers, nav),
             Msg::ToFiles(key, modifiers, nav) => {
                 let step = self.shortcut(key, modifiers, nav);
@@ -293,7 +295,10 @@ impl FileManager {
                 self.dialog_text = address;
                 return focus;
             }
-            Msg::DialogCancel => self.dialog = None,
+            Msg::DialogCancel => {
+                self.dialog = None;
+                self.error = None;
+            }
             Msg::Finished(result) => {
                 match result {
                     Ok(note) => self.status_note = Some(note),

@@ -288,6 +288,8 @@ mod tests_connect;
 #[cfg(test)]
 mod tests_counts;
 #[cfg(test)]
+mod tests_daily;
+#[cfg(test)]
 mod tests_details;
 #[cfg(test)]
 mod tests_dialogs;

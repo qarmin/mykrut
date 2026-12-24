@@ -97,6 +97,7 @@ impl FileManager {
             Msg::UndoOfferExpired => self.undo_offer = false,
             Msg::Done { note, op } => {
                 self.status_note = Some(note);
+                self.error = None;
                 if let Some(op) = op {
                     self.record(op);
                 }

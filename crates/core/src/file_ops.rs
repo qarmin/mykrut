@@ -201,7 +201,7 @@ async fn is_case_change_of_itself(src: &Path, existing: &std::fs::Metadata, new_
 /// (suffix " (1)", " (2)", …). Returns the absolute path of the created dir.
 pub async fn create_directory(parent: &Path, name: &str) -> Result<PathBuf, FileOpError> {
     validate_name(name)?;
-    let dest = unique_destination(parent, name);
+    let dest = unique_folder_destination(parent, name);
     fs::create_dir(&dest).await?;
     info!(parent = %parent.display(), name = %name, dest = %dest.display(), "mkdir");
     Ok(dest)
@@ -224,14 +224,29 @@ pub fn set_permissions(path: &Path, mode: u32) -> Result<(), FileOpError> {
 /// Produce a unique destination filename inside `dest_dir` for `src_name`.
 /// Strategy: `name.ext`, `name (1).ext`, `name (2).ext`, ... Names that are not UTF-8 keep their bytes.
 pub fn unique_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
-    let src_name = src_name.as_ref();
+    first_free(dest_dir, src_name.as_ref(), split_double)
+}
+
+/// [`unique_destination`] for a folder, whose name has no extension: `v1.2`, `v1.2 (1)`, ...
+pub fn unique_folder_destination(dest_dir: &Path, src_name: impl AsRef<std::ffi::OsStr>) -> PathBuf {
+    first_free(dest_dir, src_name.as_ref(), |name| (name, &[]))
+}
+
+/// Takes a name apart into its stem and its extension without the dot, which is empty when there is none.
+type Split = fn(&[u8]) -> (&[u8], &[u8]);
+
+fn first_free(dest_dir: &Path, src_name: &std::ffi::OsStr, split: Split) -> PathBuf {
     let direct = dest_dir.join(src_name);
     if !path_occupied(&direct) {
         return direct;
     }
 
     for n in 1..1_000_000 {
-        let p = dest_dir.join(std::ffi::OsString::from_vec(numbered_name(src_name.as_bytes(), n)));
+        let p = dest_dir.join(std::ffi::OsString::from_vec(numbered_name(
+            src_name.as_bytes(),
+            n,
+            split,
+        )));
         if !path_occupied(&p) {
             return p;
         }
@@ -264,9 +279,9 @@ fn split_double(name: &[u8]) -> (&[u8], &[u8]) {
 
 /// `stem (n).ext`, the stem shortened so the name stays within `NAME_MAX` bytes (a long name would otherwise fail
 /// with ENAMETOOLONG); a cut never splits a UTF-8 sequence. An extension too long to keep counts as part of the stem.
-fn numbered_name(name: &[u8], n: u32) -> Vec<u8> {
+fn numbered_name(name: &[u8], n: u32, split: Split) -> Vec<u8> {
     let suffix = format!(" ({n})");
-    let (stem, ext) = match split_double(name) {
+    let (stem, ext) = match split(name) {
         (stem, ext) if !ext.is_empty() && suffix.len() + ext.len() + 1 < NAME_MAX => (stem, Some(ext)),
         _ => (name, None),
     };
@@ -360,18 +375,18 @@ mod tests {
     #[test]
     fn a_numbered_name_stays_within_the_limit_and_whole_utf8() {
         let long = format!("{}.txt", "\u{17c}".repeat(200));
-        let numbered = String::from_utf8(numbered_name(long.as_bytes(), 12)).unwrap();
+        let numbered = String::from_utf8(numbered_name(long.as_bytes(), 12, split_double)).unwrap();
         assert!(numbered.len() <= NAME_MAX, "{}", numbered.len());
         assert!(numbered.ends_with("\u{17c} (12).txt"), "{numbered}");
 
         let odd_ext = format!("a.{}", "e".repeat(250));
-        let numbered = numbered_name(odd_ext.as_bytes(), 3);
+        let numbered = numbered_name(odd_ext.as_bytes(), 3, split_double);
         assert_eq!(numbered.len(), NAME_MAX);
         assert!(numbered.ends_with(b"e (3)"));
 
-        assert_eq!(numbered_name(b"short.tar", 2), b"short (2).tar");
-        assert_eq!(numbered_name(b"pack.tar.gz", 1), b"pack (1).tar.gz");
-        assert_eq!(numbered_name(b".tar.gz", 1), b".tar (1).gz");
+        assert_eq!(numbered_name(b"short.tar", 2, split_double), b"short (2).tar");
+        assert_eq!(numbered_name(b"pack.tar.gz", 1, split_double), b"pack (1).tar.gz");
+        assert_eq!(numbered_name(b".tar.gz", 1, split_double), b".tar (1).gz");
     }
 
     #[tokio::test]

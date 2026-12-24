@@ -11,12 +11,14 @@ use mykrut_core::{
 };
 
 use crate::{
-    format_util::human_size,
+    format_util::{human_size, short_name},
     i18n::{tr, trf},
 };
 
 /// How [`Error`] ends its text for an error of the system: " (os error 13)".
 const OS_CODE: &str = " (os error ";
+/// The longest name shown before a reason.
+const NAME_CHARS: usize = 48;
 
 pub fn io(e: &Error) -> String {
     tracing::warn!(error = %e, "shown to the user");
@@ -49,9 +51,13 @@ fn without_code(text: &str) -> String {
         .map_or_else(|| text.to_owned(), |(reason, _)| reason.to_owned())
 }
 
-/// The error that hit the item at `path`.
+/// The error that hit the item at `path`: only its name, since the status bar is one line and the reason must be seen.
 pub fn at(path: &Path, why: &str) -> String {
-    format!("{}: {why}", path.display())
+    tracing::warn!(path = %path.display(), why, "shown to the user");
+    let name = path
+        .file_name()
+        .map_or_else(|| path.to_string_lossy(), std::ffi::OsStr::to_string_lossy);
+    format!("{}: {why}", short_name(&name, NAME_CHARS))
 }
 
 pub fn io_at(path: &Path, e: &Error) -> String {
@@ -196,11 +202,9 @@ mod tests {
         let path = Path::new("/usb/a:b");
         let failed = CopyError::new(path.to_path_buf(), FileOpError::NameNotAllowed(path.to_path_buf()));
         let text = copy(&failed);
-        assert!(
-            text.starts_with("/usb/a:b: The disk does not allow this name"),
-            "{text}"
-        );
-        assert_eq!(text.matches("/usb").count(), 1);
+        assert!(text.starts_with("a:b: The disk does not allow this name"), "{text}");
+        let long = at(&path.with_file_name("x".repeat(200)), "why");
+        assert!(long.chars().count() < 60 && long.ends_with(": why"), "{long}");
         assert_eq!(
             file_op(&FileOpError::Io(system(libc::ENOSPC))),
             "There is no space left on the disk"

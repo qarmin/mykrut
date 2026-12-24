@@ -4,7 +4,7 @@ use std::{
     process::Command,
 };
 
-use mykrut_core::{FileEntry, unique_destination};
+use mykrut_core::{FileEntry, unique_destination, unique_folder_destination};
 
 use crate::archive_run::{Failure, Input, SEVEN_ZIP_PROGRESS, Watch, checkpoints, run, size_of, tar_compression};
 
@@ -103,7 +103,7 @@ pub fn extract_into(
     password: Option<&str>,
     watch: &Watch<'_>,
 ) -> Result<PathBuf, ExtractError> {
-    let target = unique_destination(parent, stem_of(archive));
+    let target = unique_folder_destination(parent, stem_of(archive));
     std::fs::create_dir_all(&target).map_err(|e| ExtractError::Failed(crate::errors::io(&e)))?;
     let (mut command, input);
     if is_tar(archive) {
@@ -150,7 +150,11 @@ fn hoist_single(target: &Path, parent: &Path) -> PathBuf {
     if mykrut_core::rename_no_replace(target, &aside).is_err() {
         return target.to_path_buf();
     }
-    let dest = unique_destination(parent, &name);
+    let dest = if only.file_type().is_ok_and(|kind| kind.is_dir()) {
+        unique_folder_destination(parent, &name)
+    } else {
+        unique_destination(parent, &name)
+    };
     if mykrut_core::rename_no_replace(&aside.join(&name), &dest).is_err() {
         let _ = mykrut_core::rename_no_replace(&aside, target);
         return target.to_path_buf();

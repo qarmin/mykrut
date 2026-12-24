@@ -156,7 +156,7 @@ pub enum Msg {
     /// A typed path was looked up, which on a dead server takes for ever.
     PathChecked {
         path: PathBuf,
-        is_dir: bool,
+        found: crate::open_in::Found,
         open_in: crate::open_in::OpenIn,
     },
     Shortcut(Key, Modifiers, Nav),

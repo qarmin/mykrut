@@ -49,14 +49,19 @@ impl Side {
 pub struct Sides {
     /// Two real folders: the incoming one is merged into the existing one, not put in its place.
     pub merge: bool,
+    /// Replacing deletes a whole folder with what is in it: a file, or a link, would take its place.
+    pub loses_folder: bool,
     pub existing: Option<Side>,
     pub incoming: Option<Side>,
 }
 
 impl Sides {
     pub fn read(existing: &Path, incoming: Option<&Path>) -> Self {
+        let over_folder = is_real_dir(existing);
+        let merge = over_folder && incoming.is_some_and(is_real_dir);
         Self {
-            merge: incoming.is_some_and(|incoming| is_real_dir(incoming) && is_real_dir(existing)),
+            merge,
+            loses_folder: over_folder && !merge,
             existing: Side::read(existing),
             incoming: incoming.and_then(Side::read),
         }

@@ -478,6 +478,20 @@ const BASE: &[Screen] = &[
         },
     },
     Screen {
+        id: id::CONFLICT_OVER_FOLDER,
+        about: "pasting a file where a folder has its name: replacing would delete the folder",
+        build: |h, home| {
+            let taken = home.join("Desktop/notes.txt");
+            let _ = std::fs::create_dir(&taken);
+            make_old(&taken);
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::Copy);
+            go(h, &home.join("Desktop"));
+            h.send(Msg::Paste);
+            h.wait_until(WAIT, |a| a.conflicting().is_some());
+        },
+    },
+    Screen {
         id: id::CONNECT,
         about: "the connect to server dialog, with remembered servers in the sidebar",
         build: |h, home| {

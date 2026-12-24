@@ -39,6 +39,7 @@ pub const RUN_SCRIPT: &str = "run-script";
 pub const OPEN_WITH: &str = "open-with";
 pub const CONFLICT: &str = "conflict";
 pub const CONFLICT_FOLDER: &str = "conflict-folder";
+pub const CONFLICT_OVER_FOLDER: &str = "conflict-over-folder";
 pub const CONFLICT_MANY: &str = "conflict-many";
 pub const CLEAR_RECENT: &str = "clear-recent";
 pub const OPEN_WITH_FAILED: &str = "open-with-failed";

@@ -200,14 +200,16 @@ impl Transfer {
 
     /// A conflict with `existing` waits for an answer; the rename field starts with a free name beside it.
     pub fn ask(&mut self, existing: PathBuf, sides: crate::conflict_sides::Sides) {
+        let is_folder = sides.incoming.as_ref().is_some_and(|side| side.is_dir);
         self.sides = sides;
         self.renaming = false;
         self.rename_to = match (existing.parent(), existing.file_name()) {
-            (Some(dir), Some(name)) => mykrut_core::unique_destination(dir, name)
-                .file_name()
-                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
-            _ => String::new(),
-        };
+            (Some(dir), Some(name)) if is_folder => mykrut_core::unique_folder_destination(dir, name),
+            (Some(dir), Some(name)) => mykrut_core::unique_destination(dir, name),
+            _ => PathBuf::new(),
+        }
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         self.conflict = Some(existing);
     }
 

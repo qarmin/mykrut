@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mykrut_core::{Conflict, unique_destination, validate_name};
+use mykrut_core::{Conflict, unique_folder_destination, validate_name};
 
 use crate::conflict_sides::is_real_dir;
 
@@ -68,7 +68,7 @@ fn settle(
         match choice {
             MERGE => break,
             Conflict::KeepBoth => {
-                if let Some(free) = unique_destination(dest, &name).file_name() {
+                if let Some(free) = unique_folder_destination(dest, &name).file_name() {
                     name = free.to_owned();
                 }
                 break;

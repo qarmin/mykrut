@@ -1,7 +1,7 @@
 //! Where the folder of a disk or server opens that takes a while to mount: in the tab it was asked for in, if that tab
 //! still shows what it showed then. A tab the user went on with is left alone.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use zelazo::app::Task;
 
@@ -17,7 +17,36 @@ pub struct OpenIn {
     showing: PathBuf,
 }
 
+/// What is at a typed path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Found {
+    Folder,
+    Item,
+    Nothing,
+}
+
+impl Found {
+    pub fn at(path: &Path) -> Self {
+        if path.is_dir() {
+            Self::Folder
+        } else if path.symlink_metadata().is_ok() {
+            Self::Item
+        } else {
+            Self::Nothing
+        }
+    }
+}
+
 impl FileManager {
+    /// The folder or file a text of the location field stands for, also as a `file://` address or relative to the
+    /// folder shown.
+    pub(crate) fn typed_path(&self, text: &str) -> PathBuf {
+        let text = self.path_to_open(text);
+        let text = text.trim();
+        let path = zelazo::app::path_of_uri(text).unwrap_or_else(|| PathBuf::from(text));
+        self.tab().current.join(path)
+    }
+
     pub(crate) fn this_tab(&self) -> OpenIn {
         OpenIn {
             tab: self.tab().id,
@@ -31,14 +60,24 @@ impl FileManager {
             .find(|tab| tab.id == target.tab && tab.place() == target.showing)
     }
 
-    pub(crate) fn path_checked(&mut self, path: PathBuf, is_dir: bool, target: &OpenIn) -> Task<Msg> {
+    /// Opens a typed folder, or the folder of a typed file with the file selected.
+    pub(crate) fn path_checked(&mut self, path: PathBuf, found: Found, target: &OpenIn) -> Task<Msg> {
         let Some(tab) = self.tab_waiting_as(target) else {
             return Task::none();
         };
-        if is_dir {
-            return tab.navigate(path, true);
+        match (found, path.parent()) {
+            (Found::Folder, _) => return tab.navigate(path, true),
+            (Found::Item, Some(parent)) => {
+                let task = tab.navigate(parent.to_path_buf(), true);
+                tab.locate = vec![path];
+                return task;
+            }
+            _ => {}
         }
-        self.error = Some(trf("Not a folder: {path}", &[("path", &path.display().to_string())]));
+        self.error = Some(trf(
+            "There is nothing at {path}",
+            &[("path", &path.display().to_string())],
+        ));
         Task::none()
     }
 

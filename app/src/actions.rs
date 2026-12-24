@@ -96,6 +96,7 @@ impl FileManager {
 
     pub(crate) fn begin_transfer_to(&mut self, job: ClipboardJob, dest: std::path::PathBuf) {
         self.status_note = None;
+        self.error = None;
         self.mark_selections();
         self.next_transfer_id += 1;
         let transfer = Transfer::start(self.next_transfer_id, job, dest, self.inbox.clone());
@@ -177,11 +178,8 @@ impl FileManager {
                 if op == Op::Move {
                     self.clipboard.clear();
                 }
-                // a broken link is there to paste too, so not `exists`
-                let paths: Vec<_> = paths.into_iter().filter(|p| p.symlink_metadata().is_ok()).collect();
-                if !paths.is_empty() {
-                    self.begin_transfer_to(ClipboardJob { paths, op }, dest);
-                }
+                // what is gone meanwhile is reported by the transfer
+                self.begin_transfer_to(ClipboardJob { paths, op }, dest);
             }
             Msg::AskDelete => {
                 let paths = self.tab().selected_tops();

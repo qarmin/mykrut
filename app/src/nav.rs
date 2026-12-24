@@ -222,6 +222,7 @@ impl FileManager {
     }
 
     fn step(&mut self, step: Step, extend: bool, cols: usize) -> Task<Msg> {
+        self.error = None;
         self.tab_mut().step(step, extend, cols);
         self.save_follow_selection();
         Task::none()

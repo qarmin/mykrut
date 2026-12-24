@@ -21,7 +21,7 @@ use super::{
     tree::{HardLinks, remove_tree_forcing_own_folders},
     xattrs,
 };
-use crate::file_ops::{FileOpError, unique_destination};
+use crate::file_ops::{FileOpError, unique_destination, unique_folder_destination};
 
 pub(super) struct RunState<R> {
     pub(super) op: Op,
@@ -106,8 +106,13 @@ impl<R: FnMut(&Path) -> Conflict> RunState<R> {
                 }
                 Conflict::KeepBoth => {
                     let parent = dest.parent().unwrap_or_else(|| Path::new("."));
+                    let name = dest.file_name().unwrap_or_default();
                     Ok(Some(Target {
-                        path: unique_destination(parent, dest.file_name().unwrap_or_default()),
+                        path: if src_is_dir {
+                            unique_folder_destination(parent, name)
+                        } else {
+                            unique_destination(parent, name)
+                        },
                         replace: false,
                         aside: None,
                     }))
