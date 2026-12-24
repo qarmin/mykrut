@@ -12,6 +12,7 @@ use zelazo::app::{Inbox, Task};
 use crate::{
     expand::list_task,
     model::{FileManager, Msg},
+    mount_table::MountTable,
     tab::Tab,
 };
 
@@ -29,16 +30,58 @@ pub fn changes_listing(kind: notify::EventKind) -> bool {
     )
 }
 
-/// Non-recursive watches on the folders shown in the tabs while automatic refresh is on (the default). They are set on a
-/// thread of their own: on a server that does not answer that can take for ever.
+/// Non-recursive watches on the folders shown in the tabs while automatic refresh is on (the default). They are set on
+/// threads of their own: on a server that does not answer that can take for ever, so servers have one apart from disks.
 #[derive(Default)]
 pub struct Watch {
-    worker: Option<Sender<Order>>,
+    disks: Worker,
+    servers: Worker,
     paths: BTreeSet<PathBuf>,
     /// The folders whose watch began, with the time of their last change then, until a listing was compared with it.
     begun: BTreeMap<PathBuf, Option<SystemTime>>,
     #[cfg(test)]
     on: BTreeSet<PathBuf>,
+}
+
+#[derive(Default)]
+struct Worker {
+    orders: Option<Sender<Order>>,
+    paths: BTreeSet<PathBuf>,
+}
+
+impl Worker {
+    fn set(&mut self, wanted: BTreeSet<PathBuf>, inbox: &Inbox<Msg>) {
+        let left = self.paths.difference(&wanted).cloned().map(Order::Leave);
+        let new = wanted.difference(&self.paths).cloned().map(Order::Watch);
+        let orders: Vec<_> = left.chain(new).collect();
+        self.paths = wanted;
+        if self.paths.is_empty() {
+            // ends the thread, and with it every watch
+            self.orders = None;
+            return;
+        }
+        for order in orders {
+            let worker = self.orders.get_or_insert_with(|| {
+                let (sender, orders) = channel();
+                let inbox = inbox.clone();
+                #[cfg(test)]
+                let held = HOLD_NEXT_WORKER.take();
+                std::thread::spawn(move || {
+                    #[cfg(test)]
+                    let _ = held.map(|held| held.recv());
+                    work(&orders, &inbox);
+                });
+                sender
+            });
+            if worker.send(order).is_err() {
+                return;
+            }
+        }
+    }
+
+    fn lost(&mut self, folder: &Path) {
+        self.paths.remove(folder);
+    }
 }
 
 enum Order {
@@ -68,6 +111,12 @@ fn report(event: &notify::Event, inbox: &Inbox<Msg>) {
             inbox.send(Msg::WatchChanged(dir.to_path_buf()));
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The next worker started waits for this before its first order, as on a server that does not answer.
+    pub static HOLD_NEXT_WORKER: std::cell::Cell<Option<Receiver<()>>> = const { std::cell::Cell::new(None) };
 }
 
 fn work(orders: &Receiver<Order>, inbox: &Inbox<Msg>) {
@@ -108,31 +157,28 @@ impl Watch {
     }
 
     fn set(&mut self, wanted: BTreeSet<PathBuf>, inbox: &Inbox<Msg>) {
-        let mut orders = Vec::new();
+        if wanted == self.paths {
+            return;
+        }
         for path in self.paths.difference(&wanted) {
             #[cfg(test)]
             self.on.remove(path);
             self.begun.remove(path);
-            orders.push(Order::Leave(path.clone()));
         }
-        orders.extend(wanted.difference(&self.paths).cloned().map(Order::Watch));
-        self.paths = wanted;
-        if self.paths.is_empty() {
-            // ends the thread, and with it every watch
-            self.worker = None;
-            return;
-        }
-        for order in orders {
-            let worker = self.worker.get_or_insert_with(|| {
-                let (sender, orders) = channel();
-                let inbox = inbox.clone();
-                std::thread::spawn(move || work(&orders, &inbox));
-                sender
-            });
-            if worker.send(order).is_err() {
-                return;
-            }
-        }
+        self.paths.clone_from(&wanted);
+        let table = MountTable::read();
+        let (servers, disks) = wanted.into_iter().partition(|path| table.on_server(path));
+        self.disks.set(disks, inbox);
+        self.servers.set(servers, inbox);
+    }
+
+    /// Whether `folder` was watched; its watch is gone.
+    fn lost(&mut self, folder: &Path) -> bool {
+        self.disks.lost(folder);
+        self.servers.lost(folder);
+        #[cfg(test)]
+        self.on.remove(folder);
+        self.paths.remove(folder)
     }
 }
 
@@ -186,9 +232,7 @@ impl FileManager {
                 return Task::batch([missed, Task::keep_view()]);
             }
             Msg::WatchLost(dir) => {
-                if self.watch.paths.remove(&dir) {
-                    #[cfg(test)]
-                    self.watch.on.remove(&dir);
+                if self.watch.lost(&dir) {
                     // the watch went with the folder; one made anew under the same name gets its own
                     self.sync_watch();
                     return self.apply_watch(Msg::WatchChanged(dir));

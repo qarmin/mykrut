@@ -2,7 +2,9 @@ use std::fs;
 
 use crate::{
     model::Msg,
+    mount_table::SERVER_IN_TEST,
     tests::{fixture, harness_with, wait_for},
+    watcher::HOLD_NEXT_WORKER,
 };
 
 /// More than the head a big folder shows first while the rest streams in.
@@ -151,5 +153,29 @@ fn a_folder_replaced_by_a_new_one_of_its_name_is_still_watched() {
     fs::write(dir.join("sub/two.txt"), b"x").unwrap();
     wait_for(&mut h, "a change of the new folder", |app| app.tab().len() == 2);
     h.send(Msg::SetAutoRefresh(false));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_server_that_hangs_does_not_stop_the_watches_of_disks() {
+    let dir = fixture("watch-server");
+    let server = dir.join("server");
+    fs::create_dir(&server).unwrap();
+    SERVER_IN_TEST.set(Some(server.clone()));
+    let mut h = harness_with(&dir, |_| {});
+    h.send(Msg::Go(server.clone()));
+    wait_for(&mut h, "the listing", |app| {
+        !app.tab().loading && app.tab().current == server
+    });
+    let (release, held) = std::sync::mpsc::channel();
+    HOLD_NEXT_WORKER.set(Some(held));
+    h.send(Msg::SetAutoRefresh(true));
+    h.send(Msg::Go(dir.join("sub")));
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&app.tab().current));
+    fs::write(dir.join("sub/new.txt"), b"x").unwrap();
+    wait_for(&mut h, "the new file", |app| app.tab().len() == 1);
+    drop(release);
+    h.send(Msg::SetAutoRefresh(false));
+    SERVER_IN_TEST.set(None);
     fs::remove_dir_all(&dir).unwrap();
 }
