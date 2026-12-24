@@ -15,7 +15,7 @@ use crate::{
     text_fields::FieldMenu,
 };
 
-/// The protocols offered as buttons; `remote::REMOTE_SCHEMES` accepts a few more typed by hand.
+/// The protocols offered as buttons; `remote_uri::REMOTE_SCHEMES` accepts a few more typed by hand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Protocol {
     Sftp,
@@ -99,7 +99,7 @@ impl FileManager {
             .on_submit(|_| Msg::DialogOk);
         let hint = match chosen {
             Some(p) => trf("For example {address}", &[("address", p.example())]),
-            None if crate::remote::is_remote_uri(&self.dialog_text) => String::new(),
+            None if crate::remote_uri::is_remote_uri(&self.dialog_text) => String::new(),
             None => tr("Start the address with a protocol, such as sftp:// or smb://").to_owned(),
         };
         let buttons = crate::dialogs::footer(
@@ -111,7 +111,7 @@ impl FileManager {
                     .on_press(Msg::DialogCancel),
                 button(cx, "dialog-ok", tr("Connect"))
                     .primary()
-                    .disabled(!crate::remote::names_a_server(&self.dialog_text))
+                    .disabled(!crate::remote_uri::names_a_server(&self.dialog_text))
                     .on_press(Msg::DialogOk),
             ],
         );

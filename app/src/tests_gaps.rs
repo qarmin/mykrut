@@ -212,10 +212,14 @@ fn a_server_without_a_named_share_leads_to_the_list_of_its_shares() {
     };
     let dir = fixture("shares");
     let mut h = harness(&dir);
-    h.send(Msg::RemoteMountDone {
+    let connection = crate::server_login::Connection {
         uri: "smb://no-such-server.invalid/".into(),
-        anonymous: true,
-        result: Ok(()),
+        login: crate::gio_mount::Login::default(),
+        open_in: h.app().this_tab(),
+    };
+    h.send(Msg::ServerAnswered {
+        connection: Box::new(connection),
+        result: Ok(crate::remote::Reached::Server),
     });
     wait_for(&mut h, "the answer of gio", |app| {
         matches!(app.dialog, Some(Dialog::Network(NetworkState::Failed(_))))

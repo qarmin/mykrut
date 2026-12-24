@@ -225,13 +225,10 @@ impl FileManager {
             return self.connect_dialog(cx);
         }
         let title = match dialog_kind {
-            Dialog::RemotePassword { uri, retry } => {
-                let host = crate::remote::display_authority(uri);
-                return self.password_dialog(cx, &host, *retry, PasswordKind::Remote);
-            }
-            Dialog::UnlockDevice { index, retry } => {
-                let name = self.devices.get(*index).map_or_else(String::new, |d| d.name.clone());
-                return self.password_dialog(cx, &name, *retry, PasswordKind::Disk);
+            Dialog::ServerLogin(login) => return self.server_login_dialog(cx, login),
+            Dialog::ServerQuestion(asked) => return Self::server_question_dialog(cx, asked),
+            Dialog::UnlockDevice { device, retry, .. } => {
+                return self.password_dialog(cx, &device.name, *retry, PasswordKind::Disk);
             }
             Dialog::ExtractPassword { archives, retry, .. } => {
                 let name = archives

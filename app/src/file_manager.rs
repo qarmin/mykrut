@@ -164,6 +164,8 @@ pub struct FileManager {
     pub watch_dirty: std::collections::BTreeSet<PathBuf>,
     pub devices: Vec<crate::devices::Device>,
     pub devices_watched: bool,
+    /// The list of devices is being read.
+    pub devices_listing: bool,
     pub show_service: Option<crate::show_service::ShowService>,
     /// The bus started this window for a request that is on its way: it is answered here.
     pub awaits_request: bool,

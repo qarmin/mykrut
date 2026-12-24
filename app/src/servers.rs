@@ -40,7 +40,7 @@ impl ServerStore {
         if self.entries.iter().any(|e| e.uri == uri) {
             return false;
         }
-        let name = format!("{} ({})", crate::remote::display_authority(&uri), scheme_of(&uri));
+        let name = format!("{} ({})", crate::remote_uri::display_authority(&uri), scheme_of(&uri));
         self.entries.push(ServerEntry { name, uri });
         true
     }

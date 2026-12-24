@@ -30,21 +30,14 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Devices and remote
 
-- The list of devices probably renews itself for ever: listing reads the gvfs folder, whose watch does not filter access events, so every listing starts the next one after 250 ms with a `gio` process (devices.rs, phones.rs). To check on a desktop with gvfs, `pgrep -n gio`; watcher.rs already filters such events.
-- A password typed inside a server address becomes an argument of `gio mount`, visible in the process list, and can show up in an error (remote.rs). Take it out and pass it on the input.
-- The login dialog has no user and domain fields and does not show the question about an unknown ssh host key; the password is sent as the first answer whatever was asked (remote.rs, password_dialog.rs).
-- The unlock dialog keeps the position of the disk, not its id, so a stick plugged in meanwhile can get the passphrase (devices.rs).
-- A mounted `sftp://me@host` also opens for `sftp://root@host` or `ftp://host`: user, port and protocol are not compared (remote.rs).
-- A slow server or phone opens in whatever tab is active when the mount ends.
 - Tree mode shows no devices, trash, bookmarks, Recent or servers; Recent and a bookmark or tree row can be highlighted at the same time.
 - Bookmarks of GTK (`~/.config/gtk-3.0/bookmarks`), shared by Nemo and the file dialogs, are not read. TODO decision.
 - Every server once connected is saved in the sidebar without asking, and "Servers", "Network" and "Connect to server..." always take three lines.
-- Watching the gvfs directory works only if it exists at startup.
 
 ## Performance
 
 - Disk access on the UI thread, which freezes the window on a dead network mount: a typed path (`is_dir` in model.rs), a failed bookmark, `statfs` before thumbnails (thumbs.rs), adding watches, the counts of selected folders (selection.rs), the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
-- Listings, thumbnails, search and `gio` share one small thread pool, and `gio` has no time limit or Cancel: a few attempts on a dead server leave local folders on "Loading".
+- Listings, thumbnails and search share one small thread pool, so listing a few folders of a dead mount leaves local ones on "Loading". Connecting to a server has a time limit (90 s) but no Cancel.
 - Search enters `/proc`, `/sys`, other disks and network mounts, reads a named pipe for ever with Contents on, goes on after its tab is closed, and stops at 5000 results without saying so (search_walk.rs).
 - Thumbnails: no size limit by default (a 2 GB PDF is read whole), `ffmpegthumbnailer` has no time limit, "Local only" looks at the folder of the tab, so it does not hold in Recent, Starred and search; an edited picture keeps its old thumbnail until the settings change or a restart; 512 px files are made while at most 256 px are shown, and thumbnails other programs made in another size are not reused (thumbs.rs, thumb_limit.rs, core thumbnails).
 - Quick preview: a slow load that ends late can blank the picture shown now, and holding an arrow key loads every file passed (preview.rs).
@@ -70,6 +63,7 @@ Written, but only tested against fakes or samples, because the container has non
 - A copy onto a real FAT or exFAT mount, for names the file system refuses (`FileOpError::NameNotAllowed`).
 - The list of internal disks on a real machine (udisks.rs `list_from`): a disk mounted at a folder of the home, an unmounted Windows partition that a click mounts (UDisks2 may ask for a password), a locked internal LUKS volume, btrfs subvolumes.
 - Removable drives: eject and power-off, disk images, LUKS volumes (a fake UDisks2 service so far).
+- Logging in to real servers through gvfs (gio_mount.rs, a fake `gio` so far): smb with user and domain, ssh with an unknown host key, ftp, dav; and that the list of devices follows mounts made by Nemo (gvfs_watch.rs, a private bus so far) and starts no `gio` process while nothing changes (`pgrep -n gio`).
 - A phone or camera over MTP and PTP (phones.rs, sample output so far).
 - Scanning the network with avahi (network.rs) and the list of shares of a Samba server (shares.rs), sample output so far.
 - Thumbnails through ffmpegthumbnailer and through real installed thumbnailers inside bubblewrap (gnome-epub-thumbnailer, gsf-office-thumbnailer, a font thumbnailer).

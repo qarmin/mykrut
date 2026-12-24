@@ -1,16 +1,15 @@
 //! Phones and cameras that gvfs sees on USB but has not mounted yet: the volumes of `gio mount -li` with an `mtp://`
 //! or `gphoto2://` activation root. Opening one runs `gio mount` and browses its FUSE folder like any gvfs mount.
 
-use std::{
-    path::{Path, PathBuf},
-    process::Command,
-};
+use std::path::{Path, PathBuf};
 
 use tracing::warn;
 
 use crate::{
     device_error::DeviceError,
     devices::{Device, DeviceIcon, DeviceKind, PHONE_SCHEMES, gvfs_dir},
+    gio,
+    gio_mount::{Login, MountStop},
 };
 
 const VOLUME_HEADER: &str = "Volume(";
@@ -68,20 +67,20 @@ pub fn volume_device(name: &str, uri: &str) -> Device {
 fn unmounted_in(listing: &str, gvfs_root: &Path) -> Vec<Device> {
     parse_volumes(listing)
         .into_iter()
-        .filter(|v| crate::remote::resolve_mounted_in(gvfs_root, &v.uri).is_none())
+        .filter(|v| crate::remote_uri::resolve_mounted_in(gvfs_root, &v.uri).is_none())
         .map(as_device)
         .collect()
 }
 
 pub fn unmounted() -> Vec<Device> {
-    let out = match Command::new("gio").args(["mount", "-li"]).output() {
+    let out = match gio::output(&["mount", "-li"], gio::LOCAL_LIMIT) {
         Ok(out) if out.status.success() => out,
         Ok(out) => {
             warn!(status = %out.status, "gio mount -li failed, unmounted phones are not listed");
             return Vec::new();
         }
         Err(e) => {
-            warn!(error = %e, "no gio, unmounted phones are not listed");
+            warn!(error = ?e, "no answer of gio, unmounted phones are not listed");
             return Vec::new();
         }
     };
@@ -93,8 +92,16 @@ pub fn volume_uri(device: &Device) -> Option<&str> {
 }
 
 pub fn mount(uri: &str) -> Result<PathBuf, DeviceError> {
-    crate::remote::gio_mount(uri, None)?;
-    crate::remote::resolve_mounted(uri).ok_or(DeviceError::MountedWithoutFolder)
+    let as_anyone = Login {
+        anonymous: true,
+        ..Login::default()
+    };
+    crate::gio_mount::mount(uri, &as_anyone).map_err(|stop| match stop {
+        MountStop::Failed(e) => e,
+        MountStop::Login(_) => DeviceError::NotAllowed,
+        MountStop::Question { message, .. } => DeviceError::Other(message),
+    })?;
+    crate::remote_uri::resolve_mounted(uri).ok_or(DeviceError::MountedWithoutFolder)
 }
 
 #[cfg(test)]

@@ -239,7 +239,7 @@ impl FileManager {
                 self.show_path_field();
                 return focus_selected(PATH_FIELD.to_owned(), &self.tab().path_text);
             }
-            Msg::PathSubmit(text) if crate::remote::is_remote_uri(&text) => {
+            Msg::PathSubmit(text) if crate::remote_uri::is_remote_uri(&text) => {
                 return self.apply_remote(Msg::RemoteOpen(text.trim().to_owned()));
             }
             Msg::PathSubmit(text) => {
@@ -452,9 +452,9 @@ impl FileManager {
             | Msg::MountDevice(_)
             | Msg::UnmountDevice(_)
             | Msg::MountImage
-            | Msg::UnlockNeedsPassword { .. }
+            | Msg::UnlockRefused { .. }
             | Msg::DeviceReleased { .. }
-            | Msg::DeviceMounted(_) => return self.apply_devices(msg),
+            | Msg::DeviceMounted { .. } => return self.apply_devices(msg),
             Msg::RemoteOpen(_)
             | Msg::StartConnect
             | Msg::StartNetwork
@@ -463,8 +463,9 @@ impl FileManager {
             | Msg::NetworkOpen(_)
             | Msg::RemoveServer(_)
             | Msg::EditServer(_)
-            | Msg::RemotePassword(..)
-            | Msg::RemoteMountDone { .. } => {
+            | Msg::Connect(_)
+            | Msg::LoginInput(..)
+            | Msg::ServerAnswered { .. } => {
                 return self.apply_remote(msg);
             }
             Msg::ShowOpenWith

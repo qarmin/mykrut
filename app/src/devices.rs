@@ -1,6 +1,5 @@
 use std::{
     path::{Path, PathBuf},
-    process::Command,
     time::Duration,
 };
 
@@ -10,14 +9,19 @@ use zelazo::app::{Inbox, Task};
 
 use crate::{
     device_error::DeviceError,
+    gio,
     gvfs::MountName,
+    i18n::trf,
     model::{Dialog, FileManager, Msg},
+    open_in::OpenIn,
     udisks,
 };
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 const USB_BUS_DIR: &str = "/dev/bus/usb";
 const USB_SETTLE: Duration = Duration::from_secs(2);
+/// A listing asked for while one is still being made waits for it.
+const LISTING_AGAIN: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DeviceKind {
@@ -79,7 +83,7 @@ fn gvfs_name(dir_name: &str) -> String {
             .unwrap_or(dir_name)
     };
     match mount.kind {
-        "smb-share" => crate::remote::share_name(&field("share"), &field("server")),
+        "smb-share" => crate::remote_uri::share_name(&field("share"), &field("server")),
         phone if PHONE_SCHEMES.contains(&phone) => {
             format!("{} ({})", host().replace('_', " "), phone.to_uppercase())
         }
@@ -143,24 +147,30 @@ fn list_devices() -> Vec<Device> {
     devices
 }
 
-/// Watches `UDisks2` signals and the gvfs mount directory and tells the application when the list may have changed;
-/// runs on its own thread for the life of the process.
+/// Calls `plugged` when something is plugged in or out; programs that only look at the USB devices do not count.
+fn watch_usb(folder: &Path, plugged: impl Fn() + Send + 'static) -> Option<notify::RecommendedWatcher> {
+    use notify::Watcher;
+    let report = move |event: notify::Result<notify::Event>| {
+        if event.is_ok_and(|e| crate::watcher::changes_listing(e.kind)) {
+            plugged();
+        }
+    };
+    let mut watcher = notify::recommended_watcher(report).ok()?;
+    watcher.watch(folder, notify::RecursiveMode::Recursive).ok()?;
+    Some(watcher)
+}
+
+/// Watches `UDisks2`, gvfs and the USB devices and tells the application when the list may have changed; runs on threads
+/// of its own for the life of the process.
 fn start_watching(inbox: Inbox<Msg>) {
     let spawned = std::thread::Builder::new()
         .name("devices-watch".to_owned())
         .spawn(move || {
             let notify = |inbox: &Inbox<Msg>| inbox.send(Msg::DevicesChanged);
             let gvfs_inbox = inbox.clone();
-            let _gvfs_watch = notify::recommended_watcher(move |_| notify(&gvfs_inbox))
-                .ok()
-                .and_then(|mut w| {
-                    use notify::Watcher;
-                    w.watch(&gvfs_dir(), notify::RecursiveMode::NonRecursive)
-                        .ok()
-                        .map(|()| w)
-                });
+            crate::gvfs_watch::start(move || notify(&gvfs_inbox));
             let usb_inbox = inbox.clone();
-            let _usb_watch = notify::recommended_watcher(move |_| {
+            let _usb_watch = watch_usb(Path::new(USB_BUS_DIR), move || {
                 notify(&usb_inbox);
                 let later = usb_inbox.clone();
                 // gvfs adds the phone's volume a moment after the USB device node appears
@@ -168,13 +178,6 @@ fn start_watching(inbox: Inbox<Msg>) {
                     std::thread::sleep(USB_SETTLE);
                     notify(&later);
                 });
-            })
-            .ok()
-            .and_then(|mut w| {
-                use notify::Watcher;
-                w.watch(Path::new(USB_BUS_DIR), notify::RecursiveMode::Recursive)
-                    .ok()
-                    .map(|()| w)
             });
             loop {
                 let watched = udisks::block_on(async {
@@ -194,10 +197,7 @@ fn start_watching(inbox: Inbox<Msg>) {
 }
 
 fn gio_unmount(path: &str) -> Result<(), DeviceError> {
-    let out = Command::new("gio")
-        .args(["mount", "-u", path])
-        .output()
-        .map_err(|e| DeviceError::from_gio_start(&e))?;
+    let out = gio::output(&["mount", "-u", path], gio::SERVER_LIMIT)?;
     if out.status.success() {
         Ok(())
     } else {
@@ -281,15 +281,36 @@ impl FileManager {
         }))
     }
 
-    pub(crate) fn unlock_task(&self, index: usize, password: String) -> Task<Msg> {
-        let Some(device) = self.devices.get(index).cloned() else {
-            return Task::none();
-        };
-        Task::run(move || match unlock_device(&device, &password) {
-            Ok(path) => Msg::DeviceMounted(Some(path)),
-            Err(DeviceError::WrongPassphrase) => Msg::UnlockNeedsPassword { index, retry: true },
+    pub(crate) fn unlock(&self, device: Box<Device>, open_in: OpenIn, password: String) {
+        self.run_waiting(move || match unlock_device(&device, &password) {
+            Ok(folder) => Msg::DeviceMounted {
+                name: device.name,
+                folder,
+                open_in,
+            },
+            Err(DeviceError::WrongPassphrase) => Msg::UnlockRefused { device, open_in },
             Err(e) => Msg::Finished(Err(e.text())),
-        })
+        });
+    }
+
+    /// The passphrase typed for a disk must not go to another one plugged in at its place.
+    fn drop_unlock_of_gone_device(&mut self) {
+        if let Some(Dialog::UnlockDevice { device, .. }) = &self.dialog
+            && !self.devices.contains(device)
+        {
+            self.error = Some(trf("{device} is gone", &[("device", &device.name)]));
+            self.dialog = None;
+            self.dialog_text.clear();
+        }
+    }
+
+    /// Reads the list again after a change made here, which gvfs may tell late.
+    pub(crate) fn devices_changed(&self) -> Task<Msg> {
+        if self.devices_watched {
+            Task::timer("devices", DEBOUNCE, Msg::DevicesTick)
+        } else {
+            Task::none()
+        }
     }
 
     pub(crate) fn apply_devices(&mut self, msg: Msg) -> Task<Msg> {
@@ -299,15 +320,21 @@ impl FileManager {
                     self.devices_watched = true;
                     start_watching(self.inbox.clone());
                 }
-                return Task::run(|| Msg::DevicesListed(list_devices()));
+                if self.devices_listing {
+                    return Task::timer("devices", LISTING_AGAIN, Msg::DevicesTick);
+                }
+                self.devices_listing = true;
+                self.run_waiting(|| Msg::DevicesListed(list_devices()));
             }
             Msg::DevicesChanged => return Task::timer("devices", DEBOUNCE, Msg::DevicesTick),
             Msg::DevicesListed(devices) => {
+                self.devices_listing = false;
                 let gone: Vec<PathBuf> = std::mem::replace(&mut self.devices, devices)
                     .into_iter()
                     .filter_map(|old| old.mount)
                     .filter(|mount| !self.devices.iter().any(|d| d.mount.as_ref() == Some(mount)) && !mount.is_dir())
                     .collect();
+                self.drop_unlock_of_gone_device();
                 return self.leave_folders(&gone);
             }
             Msg::DeviceReleased { mounts, note } => {
@@ -323,13 +350,23 @@ impl FileManager {
                     return self.tab_mut().navigate(mount, true);
                 }
                 if device.locked {
-                    self.start_dialog(Dialog::UnlockDevice { index, retry: false }, String::new());
+                    let dialog = Dialog::UnlockDevice {
+                        device: Box::new(device),
+                        open_in: self.this_tab(),
+                        retry: false,
+                    };
+                    self.start_dialog(dialog, String::new());
                     return Task::none();
                 }
                 // a phone can take seconds to mount over MTP
-                self.status_note = Some(crate::i18n::trf("Mounting {device}...", &[("device", &device.name)]));
-                return Task::run(move || match mount_device(&device) {
-                    Ok(path) => Msg::DeviceMounted(Some(path)),
+                self.status_note = Some(trf("Mounting {device}...", &[("device", &device.name)]));
+                let open_in = self.this_tab();
+                self.run_waiting(move || match mount_device(&device) {
+                    Ok(folder) => Msg::DeviceMounted {
+                        name: device.name,
+                        folder,
+                        open_in,
+                    },
                     Err(e) => Msg::Finished(Err(e.text())),
                 });
             }
@@ -337,11 +374,11 @@ impl FileManager {
                 let Some(device) = self.devices.get(index).cloned() else {
                     return Task::none();
                 };
-                self.status_note = Some(crate::i18n::trf("Mounting {device}...", &[("device", &device.name)]));
-                return Task::run(move || {
+                self.status_note = Some(trf("Mounting {device}...", &[("device", &device.name)]));
+                self.run_waiting(move || {
                     Msg::Finished(
                         mount_device(&device)
-                            .map(|_| crate::i18n::trf("Mounted {device}", &[("device", &device.name)]))
+                            .map(|_| trf("Mounted {device}", &[("device", &device.name)]))
                             .map_err(|e| e.text()),
                     )
                 });
@@ -351,28 +388,37 @@ impl FileManager {
                     [only] if is_disk_image(&only.path) => only.path.clone(),
                     _ => return Task::none(),
                 };
-                return Task::run(move || match mount_image(&image) {
-                    Ok(path) => Msg::DeviceMounted(Some(path)),
+                let open_in = self.this_tab();
+                self.run_waiting(move || match mount_image(&image) {
+                    Ok(folder) => Msg::DeviceMounted {
+                        name: crate::tab::folder_title(&image),
+                        folder,
+                        open_in,
+                    },
                     Err(e) => Msg::Finished(Err(e.text())),
                 });
             }
-            Msg::UnlockNeedsPassword { index, retry } => {
-                self.start_dialog(Dialog::UnlockDevice { index, retry }, String::new());
-            }
-            Msg::DeviceMounted(path) => {
-                self.status_note = None;
-                return match path {
-                    Some(p) => self.tab_mut().navigate(p, true),
-                    None => Task::none(),
+            Msg::UnlockRefused { device, open_in } => {
+                let dialog = Dialog::UnlockDevice {
+                    device,
+                    open_in,
+                    retry: true,
                 };
+                self.start_dialog(dialog, String::new());
+                self.drop_unlock_of_gone_device();
+            }
+            Msg::DeviceMounted { name, folder, open_in } => {
+                self.status_note = None;
+                let open = self.open_in(&open_in, folder, &name);
+                return Task::batch([open, self.devices_changed()]);
             }
             Msg::UnmountDevice(index) => {
                 let Some(device) = self.devices.get(index).cloned() else {
                     return Task::none();
                 };
-                return Task::run(move || match unmount_device(&device) {
+                self.run_waiting(move || match unmount_device(&device) {
                     Ok(()) => Msg::DeviceReleased {
-                        note: crate::i18n::trf(
+                        note: trf(
                             if device.mount.is_some() {
                                 "Unmounted {device}"
                             } else {
@@ -390,9 +436,9 @@ impl FileManager {
                     return Task::none();
                 };
                 let siblings = self.devices.clone();
-                return Task::run(move || match eject_device(&device, &siblings) {
+                self.run_waiting(move || match eject_device(&device, &siblings) {
                     Ok(()) => Msg::DeviceReleased {
-                        note: crate::i18n::trf("{device} can be removed", &[("device", &device.name)]),
+                        note: trf("{device} can be removed", &[("device", &device.name)]),
                         mounts: siblings
                             .into_iter()
                             .filter(|d| d.drive == device.drive)
@@ -433,6 +479,23 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Phone (MTP)");
         assert!(found[0].device.starts_with("gvfs:"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_program_that_only_looks_at_the_devices_is_no_change() {
+        let root = crate::tests::test_root().join(format!("mykrut-usb-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("001")).unwrap();
+        std::fs::write(root.join("001/002"), "x").unwrap();
+        let (sender, seen) = std::sync::mpsc::channel();
+        let _watch = watch_usb(&root, move || sender.send(()).unwrap_or_default()).unwrap();
+        for _ in 0..3 {
+            std::fs::read_dir(root.join("001")).unwrap().count();
+            std::fs::read(root.join("001/002")).unwrap();
+        }
+        assert!(seen.recv_timeout(Duration::from_millis(500)).is_err());
+        std::fs::write(root.join("001/003"), "x").unwrap();
+        seen.recv_timeout(Duration::from_secs(20)).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

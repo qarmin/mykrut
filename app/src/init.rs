@@ -157,6 +157,7 @@ impl FileManager {
             watch_dirty: std::collections::BTreeSet::new(),
             devices: Vec::new(),
             devices_watched: false,
+            devices_listing: false,
             show_service: None,
             awaits_request: false,
             trash_full: crate::places::trash_has_items(),

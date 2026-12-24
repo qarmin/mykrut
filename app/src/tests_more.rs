@@ -34,21 +34,30 @@ fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() 
     use crate::{devices::Device, model::Dialog};
     let dir = fixture("locked");
     let mut h = harness(&dir);
+    let open_in = h.app().this_tab();
     let locked = Device {
         device: "/dev/sdc1".into(),
         name: "Vault".into(),
         locked: true,
         ..Device::default()
     };
-    h.send(Msg::DevicesListed(vec![locked]));
+    h.send(Msg::DevicesListed(vec![locked.clone()]));
     h.send(Msg::OpenDevice(0));
     h.settle();
-    assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: false }));
+    let asks = |retry| Dialog::UnlockDevice {
+        device: Box::new(locked.clone()),
+        open_in: open_in.clone(),
+        retry,
+    };
+    assert_eq!(h.app().dialog, Some(asks(false)));
     h.rect("dialog-ok").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
-    h.send(Msg::UnlockNeedsPassword { index: 0, retry: true });
+    h.send(Msg::UnlockRefused {
+        device: Box::new(locked.clone()),
+        open_in: open_in.clone(),
+    });
     h.settle();
-    assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: true }));
+    assert_eq!(h.app().dialog, Some(asks(true)));
     assert!(!h.is_enabled("dialog-ok").unwrap(), "nothing typed yet");
     assert_eq!(
         h.text(crate::password_dialog::ERROR_KEY).as_deref(),

@@ -246,16 +246,20 @@ pub enum Msg {
     OpenDevice(usize),
     MountDevice(usize),
     UnmountDevice(usize),
-    DeviceMounted(Option<PathBuf>),
+    DeviceMounted {
+        name: String,
+        folder: PathBuf,
+        open_in: crate::open_in::OpenIn,
+    },
     /// Unmounted or ejected: the folders that are gone and what to tell the user.
     DeviceReleased {
         mounts: Vec<PathBuf>,
         note: String,
     },
     MountImage,
-    UnlockNeedsPassword {
-        index: usize,
-        retry: bool,
+    UnlockRefused {
+        device: Box<crate::devices::Device>,
+        open_in: crate::open_in::OpenIn,
     },
     ShowOpenWith,
     CloseOpenWith,
@@ -397,11 +401,11 @@ pub enum Msg {
     StartConnect,
     RemoveServer(String),
     EditServer(String),
-    RemotePassword(String, String),
-    RemoteMountDone {
-        uri: String,
-        anonymous: bool,
-        result: Result<(), crate::device_error::DeviceError>,
+    Connect(Box<crate::server_login::Connection>),
+    LoginInput(crate::server_login::LoginField, String),
+    ServerAnswered {
+        connection: Box<crate::server_login::Connection>,
+        result: Result<crate::remote::Reached, crate::gio_mount::MountStop>,
     },
     SetIconStyle(crate::icons::IconStyle),
     SetLanguage(crate::i18n::LanguageChoice),
@@ -517,10 +521,8 @@ pub enum Dialog {
     ConfirmOpen(Vec<PathBuf>),
     /// Opening an executable script asks whether to run it.
     RunScript(PathBuf),
-    RemotePassword {
-        uri: String,
-        retry: bool,
-    },
+    ServerLogin(Box<crate::server_login::ServerLogin>),
+    ServerQuestion(Box<crate::server_login::ServerQuestion>),
     Rename(PathBuf),
     ConfirmDelete(Vec<PathBuf>),
     /// These did not go to the trash because of `why`; asks whether to delete them for good.
@@ -539,8 +541,10 @@ pub enum Dialog {
     EditServer(String),
     MissingBookmark(PathBuf),
     RenameBookmark(PathBuf),
+    /// `device` as it was listed when it was asked for.
     UnlockDevice {
-        index: usize,
+        device: Box<crate::devices::Device>,
+        open_in: crate::open_in::OpenIn,
         retry: bool,
     },
     Network(crate::network::NetworkState),

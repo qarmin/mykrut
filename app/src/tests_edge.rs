@@ -194,8 +194,8 @@ fn unreachable_remote_location_asks_for_a_password_or_reports_a_missing_gio() {
     wait_for(&mut h, "remote answer", |app| {
         app.dialog.is_some() || app.error.is_some()
     });
-    if let Some(crate::model::Dialog::RemotePassword { retry, .. }) = &h.app().dialog {
-        assert!(!retry);
+    if let Some(crate::model::Dialog::ServerLogin(login)) = &h.app().dialog {
+        assert!(!login.ask.refused);
         h.send(Msg::DialogInput("secret".to_owned()));
         h.rect("dialog-name").unwrap();
         assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());

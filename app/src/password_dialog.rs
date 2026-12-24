@@ -17,35 +17,41 @@ use crate::{
 pub const SHOW_KEY: &str = "dialog-show-password";
 pub const ERROR_KEY: &str = "dialog-error";
 
-#[derive(Clone, Copy)]
 pub enum PasswordKind {
     Archive,
     Disk,
-    Remote,
+    /// `hint` is what the server says, `above` the fields for what else it asks.
+    Remote {
+        hint: Option<String>,
+        above: Vec<Element<Msg>>,
+    },
 }
 
 impl PasswordKind {
-    fn prompt(self, name: &str) -> String {
+    fn prompt(&self, name: &str) -> String {
         let name = [("name", name)];
         match self {
             Self::Archive => trf("{name} is encrypted. Enter its password to extract it.", &name),
             Self::Disk => trf("{name} is encrypted. Enter its passphrase to unlock it.", &name),
-            Self::Remote => trf("{name} refused anonymous access. Enter the password to connect.", &name),
+            Self::Remote { hint: Some(hint), .. } => hint.clone(),
+            Self::Remote { hint: None, .. } => {
+                trf("{name} refused anonymous access. Enter the password to connect.", &name)
+            }
         }
     }
 
-    fn wrong(self) -> &'static str {
+    fn wrong(&self) -> &'static str {
         match self {
             Self::Archive | Self::Disk => tr("Wrong password, try again."),
-            Self::Remote => tr("Could not connect, check the password."),
+            Self::Remote { .. } => tr("Could not connect, check the password."),
         }
     }
 
-    fn action(self) -> &'static str {
+    fn action(&self) -> &'static str {
         match self {
             Self::Archive => tr("Extract"),
             Self::Disk => tr("Unlock"),
-            Self::Remote => tr("Connect"),
+            Self::Remote { .. } => tr("Connect"),
         }
     }
 }
@@ -53,7 +59,6 @@ impl PasswordKind {
 impl FileManager {
     /// `name` is the archive, the disk or the server the password is for.
     pub(crate) fn password_dialog(&self, cx: &ViewCx, name: &str, retry: bool, kind: PasswordKind) -> Element<Msg> {
-        cx.focus_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, tr("Password"), self.dialog_text.clone())
             .masked(!self.password_shown)
             .placeholder(tr("Password"))
@@ -72,13 +77,23 @@ impl FileManager {
                     .on_press(Msg::DialogCancel),
                 button(cx, "dialog-ok", kind.action())
                     .primary()
-                    .disabled(self.dialog_text.is_empty())
+                    // a server may have users without a password
+                    .disabled(self.dialog_text.is_empty() && !matches!(kind, PasswordKind::Remote { .. }))
                     .on_press(Msg::DialogOk),
             ],
         );
-        let mut body = vec![muted("dialog-hint", kind.prompt(name)), field];
+        let mut body = vec![muted("dialog-hint", kind.prompt(name))];
+        let wrong = kind.wrong();
+        match kind {
+            PasswordKind::Remote { above, .. } if !above.is_empty() => {
+                cx.focus_on_show(crate::server_login::USER_KEY);
+                body.extend(above);
+            }
+            _ => cx.focus_on_show(NAME_FIELD),
+        }
+        body.push(field);
         if retry {
-            body.push(error_text(ERROR_KEY, kind.wrong()));
+            body.push(error_text(ERROR_KEY, wrong));
         }
         body.extend([show, buttons]);
         dismissable(dialog(cx, "dialog", tr("Password required"), body), Msg::DialogCancel)

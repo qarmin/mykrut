@@ -159,7 +159,11 @@ fn a_dialog_that_asks_for_text_can_be_typed_into_at_once() {
         }
         seen += 1;
         let focused = nodes.iter().find(|node| node.focused).map(|node| node.key.as_str());
-        if focused != Some(NAME_FIELD) {
+        // a login begins with the name of the user when the server asks for it
+        let first = [crate::server_login::USER_KEY, NAME_FIELD]
+            .into_iter()
+            .find(|key| nodes.iter().any(|node| node.key.as_str() == *key));
+        if focused != first {
             problems.push(format!("{}: {focused:?}", screen.id));
         }
     }

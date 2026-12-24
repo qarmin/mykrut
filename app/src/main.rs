@@ -58,10 +58,13 @@ mod folder_with;
 mod format_util;
 mod fs_atomic;
 mod full_name;
+mod gio;
+mod gio_mount;
 mod grab;
 mod grid_caption;
 mod grid_view;
 mod gvfs;
+mod gvfs_watch;
 mod held_files;
 mod hidden_list;
 mod hint;
@@ -96,6 +99,7 @@ mod natural;
 mod nav;
 mod network;
 mod notice;
+mod open_in;
 mod openwith;
 mod palette;
 mod palettes;
@@ -119,6 +123,7 @@ mod props_tabs;
 mod props_view;
 mod recent_edit;
 mod remote;
+mod remote_uri;
 mod rename_popover;
 mod screens;
 mod screens_edit;
@@ -139,6 +144,7 @@ mod search;
 mod search_results;
 mod search_walk;
 mod selection;
+mod server_login;
 mod servers;
 mod session;
 mod settings;
@@ -240,6 +246,8 @@ mod tests_pick;
 mod tests_place_drop;
 #[cfg(test)]
 mod tests_props;
+#[cfg(test)]
+mod tests_remote;
 #[cfg(test)]
 mod tests_rename;
 #[cfg(test)]

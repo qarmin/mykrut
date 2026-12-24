@@ -516,11 +516,10 @@ fn connect_dialog_lists_recent_servers_a_click_fills_the_address_and_a_double_cl
     assert!(h.app().dialog.is_some(), "a single click only fills the field");
     h.double_click("connect-recent-1").unwrap();
     h.settle();
-    assert!(
-        matches!(&h.app().dialog, Some(crate::model::Dialog::RemotePassword { uri, .. }) if uri == "smb://nas/share"),
-        "a double click connects (the share then asks for a password): {:?}",
-        h.app().dialog
-    );
+    assert_eq!(h.app().dialog, None);
+    crate::tests::wait_for(&mut h, "the answer about the share a double click connects to", |app| {
+        app.dialog.is_some() || app.error.as_ref().is_some_and(|e| e.contains("share on nas"))
+    });
     fs::remove_dir_all(&dir).unwrap();
 }
 

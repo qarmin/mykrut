@@ -110,7 +110,7 @@ impl FileManager {
         let hidden = self.show_hidden;
         let tab = self.tab_mut();
         let text = tab.path_text.clone();
-        if crate::remote::is_remote_uri(&text) || !text.contains(SEPARATOR) && !text.starts_with('~') {
+        if crate::remote_uri::is_remote_uri(&text) || !text.contains(SEPARATOR) && !text.starts_with('~') {
             tab.suggest = Suggestions::default();
             return Task::none();
         }

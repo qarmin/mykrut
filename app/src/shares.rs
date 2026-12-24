@@ -1,16 +1,13 @@
 //! The shared folders of one Windows (Samba) server: an address without a share has no folder of its own to open, so its
 //! shares are listed for the user to pick one.
 
-use std::process::Command;
-
-use zelazo::app::Task;
-
 use crate::{
     device_error::DeviceError,
+    gio,
     gvfs::decoded,
     model::Msg,
     network::{NetworkHost, NetworkState},
-    remote::{display_authority, parse_uri},
+    remote_uri::{display_authority, parse_uri},
 };
 
 /// Windows ends the names of administrative shares (`C$`, `IPC$`) with it and does not show them either.
@@ -21,27 +18,23 @@ pub fn names_only_a_server(uri: &str) -> bool {
     parse_uri(uri).is_some_and(|parsed| parsed.is_smb() && parsed.share.is_none())
 }
 
-pub fn task(uri: String) -> Task<Msg> {
-    Task::run(move || {
-        let state = match list(&uri) {
-            Ok(shares) => NetworkState::Shares {
-                server: display_authority(&uri),
-                shares,
-            },
-            Err(e) => NetworkState::Failed(e.text()),
-        };
-        Msg::SharesListed(state)
-    })
+/// Reads the shares of the mounted server `uri`.
+pub fn read(uri: &str) -> Msg {
+    let state = match list(uri) {
+        Ok(shares) => NetworkState::Shares {
+            server: display_authority(uri),
+            shares,
+        },
+        Err(e) => NetworkState::Failed(e.text()),
+    };
+    Msg::SharesListed(state)
 }
 
 fn list(uri: &str) -> Result<Vec<NetworkHost>, DeviceError> {
     if crate::mock::is_mock() {
         return Err(DeviceError::MockMode);
     }
-    let out = Command::new("gio")
-        .args(["list", "-u", uri])
-        .output()
-        .map_err(|e| DeviceError::from_gio_start(&e))?;
+    let out = gio::output(&["list", "-u", uri], gio::SERVER_LIMIT)?;
     if out.status.success() {
         Ok(parse(&String::from_utf8_lossy(&out.stdout)))
     } else {

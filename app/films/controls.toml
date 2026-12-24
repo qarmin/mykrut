@@ -41,6 +41,12 @@ step = [
     { after_ms = 900, action = "press", target = "conflict-skip" },
 
     { after_ms = 900, action = "caption", text = "A locked disk" },
+    { after_ms = 300, action = "screen", id = "server-login" },
+    { after_ms = 600, action = "press", target = "login-domain" },
+    { after_ms = 500, action = "press", target = "login-user" },
+    { after_ms = 900, action = "press", target = "dialog-cancel" },
+    { after_ms = 500, action = "screen", id = "server-question" },
+    { after_ms = 1200, action = "press", target = "server-choice-0" },
     { after_ms = 300, action = "screen", id = "unlock" },
     { after_ms = 700, action = "press", target = "dialog-show-password" },
     { after_ms = 900, action = "press", target = "dialog-cancel" },

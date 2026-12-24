@@ -149,7 +149,7 @@ impl FileManager {
         }
         if dialog == Dialog::ConnectServer {
             let uri = self.dialog_text.trim().to_owned();
-            if !crate::remote::names_a_server(&uri) {
+            if !crate::remote_uri::names_a_server(&uri) {
                 self.dialog = Some(dialog);
                 return Task::none();
             }
@@ -162,13 +162,14 @@ impl FileManager {
             self.save_servers();
             return Task::none();
         }
-        if let Dialog::UnlockDevice { index, .. } = dialog {
+        if let Dialog::UnlockDevice { device, open_in, .. } = dialog {
             let password = std::mem::take(&mut self.dialog_text);
-            return self.unlock_task(index, password);
+            self.unlock(device, open_in, password);
+            return Task::none();
         }
-        if let Dialog::RemotePassword { uri, .. } = dialog {
+        if let Dialog::ServerLogin(login) = dialog {
             let password = std::mem::take(&mut self.dialog_text);
-            return self.apply_remote(Msg::RemotePassword(uri, password));
+            return self.apply_remote(Msg::Connect(Box::new(login.with_password(password))));
         }
         if let Dialog::Compress(paths) = dialog {
             // Recent and Starred show no folder of their own, so the archive goes beside the first item
@@ -236,7 +237,8 @@ impl FileManager {
                 | Dialog::BulkRename(_)
                 | Dialog::NewFolderWith(_)
                 | Dialog::Compress(_)
-                | Dialog::RemotePassword { .. }
+                | Dialog::ServerLogin(_)
+                | Dialog::ServerQuestion(_)
                 | Dialog::ExtractPassword { .. }
                 | Dialog::UnlockDevice { .. }
                 | Dialog::MissingBookmark(_)

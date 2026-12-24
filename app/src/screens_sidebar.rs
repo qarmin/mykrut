@@ -5,11 +5,13 @@ use zelazo::test::Selector;
 use crate::{
     folder_color::FolderColor,
     folder_pick::PickMsg,
+    gio_mount::{Login, LoginAsk, MountStop},
     menu::Group,
     model::Msg,
     network::{NetworkHost, NetworkState},
     screens::{Screen, go, with_selection},
     screens_preview::Preview,
+    server_login::Connection,
 };
 
 pub mod id {
@@ -22,6 +24,8 @@ pub mod id {
     pub const FOLDER_PICTURE_PICK: &str = "folder-picture-pick";
     pub const NETWORK: &str = "network";
     pub const NETWORK_SHARES: &str = "network-shares";
+    pub const SERVER_LOGIN: &str = "server-login";
+    pub const SERVER_QUESTION: &str = "server-question";
     pub const DROP_CRUMB: &str = "drop-crumb";
 }
 
@@ -36,6 +40,19 @@ fn colored_home(h: &mut zelazo::test::Harness<crate::model::FileManager>, home: 
         crate::screens::select(h, &[name]);
         h.send(Msg::PaintFolders(Some(color)));
     }
+}
+
+/// An answer of the server at `uri`, as it comes from gvfs.
+fn answered(h: &mut zelazo::test::Harness<crate::model::FileManager>, uri: &str, stop: MountStop) {
+    let connection = Connection {
+        uri: uri.to_owned(),
+        login: Login::default(),
+        open_in: h.app().this_tab(),
+    };
+    h.send(Msg::ServerAnswered {
+        connection: Box::new(connection),
+        result: Err(stop),
+    });
 }
 
 fn hosts(named: &[(&str, &str)]) -> Vec<NetworkHost> {
@@ -180,6 +197,33 @@ pub const SIDEBAR_SCREENS: &[Screen] = &[
                 ("Media server (smb)", "smb://media.local/"),
                 ("Raspberry Pi (sftp)", "sftp://pi.local/"),
             ])))));
+        },
+    },
+    Screen {
+        id: id::SERVER_LOGIN,
+        about: "a Samba server asking for a user, a domain and a password",
+        build: |h, home| {
+            go(h, home);
+            let ask = LoginAsk {
+                message: "Authentication Required\nEnter user and password for share \u{201c}public\u{201d} on \u{201c}nas\u{201d}:".to_owned(),
+                user: Some("me".to_owned()),
+                domain: Some("WORKGROUP".to_owned()),
+                refused: false,
+            };
+            answered(h, "smb://nas/public", MountStop::Login(ask));
+        },
+    },
+    Screen {
+        id: id::SERVER_QUESTION,
+        about: "the question whether an unknown ssh server is trusted",
+        build: |h, home| {
+            go(h, home);
+            let message = "Can\u{2019}t verify the identity of \u{201c}box.local\u{201d}.\nThis happens when you log in to a computer the first time.\nThe identity sent by the remote computer is \u{201c}SHA256:7Kx0iUaP1mY8b3nGq5cXv2ZtRwLs9DfHjEo4NpBkMiA\u{201d}. If you want to be absolutely sure it is safe to continue, contact the system administrator.";
+            let question = MountStop::Question {
+                message: message.to_owned(),
+                choices: vec!["Log In Anyway".to_owned(), "Cancel Login".to_owned()],
+            };
+            answered(h, "sftp://me@box.local/", question);
         },
     },
     Screen {

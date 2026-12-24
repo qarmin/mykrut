@@ -100,7 +100,10 @@ fn a_locked_volume_asks_for_its_passphrase_from_the_menu() {
     );
     h.click(zelazo::test::Find::text("Unlock...")).unwrap();
     h.settle();
-    assert_eq!(h.app().dialog, Some(Dialog::UnlockDevice { index: 0, retry: false }));
+    assert!(matches!(
+        h.app().dialog,
+        Some(Dialog::UnlockDevice { retry: false, .. })
+    ));
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -176,31 +179,6 @@ fn a_disk_pulled_out_sends_its_tab_home_but_a_mount_folder_that_stays_does_not()
     h.send(Msg::DevicesListed(Vec::new()));
     h.settle();
     assert_eq!(h.app().tab().current, dirs::home_dir().unwrap());
-}
-
-#[test]
-fn a_password_is_asked_for_only_when_the_server_answered() {
-    use crate::{device_error::DeviceError, model::Dialog};
-    let dir = fixture("server-gone");
-    let mut h = harness(&dir);
-    let done = |why| Msg::RemoteMountDone {
-        uri: "sftp://no-such-server/".into(),
-        anonymous: true,
-        result: Err(why),
-    };
-    h.send(done(DeviceError::HostUnknown));
-    h.settle();
-    assert_eq!(h.app().dialog, None);
-    assert_eq!(
-        h.app().error.as_deref(),
-        Some("no-such-server: There is no server with this name")
-    );
-    h.send(done(DeviceError::Other("Permission denied".into())));
-    h.settle();
-    assert!(matches!(
-        h.app().dialog,
-        Some(Dialog::RemotePassword { retry: false, .. })
-    ));
 }
 
 #[test]

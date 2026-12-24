@@ -21,7 +21,7 @@ const BIG_FOLDER_DEBOUNCE: Duration = Duration::from_secs(2);
 const BIG_FOLDER: usize = 5000;
 
 /// Opening or reading a file (thumbnails, type sniffing, previews) changes nothing shown, and would reload forever.
-fn changes_listing(kind: notify::EventKind) -> bool {
+pub fn changes_listing(kind: notify::EventKind) -> bool {
     use notify::event::{EventKind, MetadataKind, ModifyKind};
     !matches!(
         kind,

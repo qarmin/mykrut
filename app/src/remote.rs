@@ -1,151 +1,45 @@
-//! Remote locations (ssh/sftp/smb/ftp/dav/nfs) through GVFS: `gio mount` the URI, then browse its FUSE directory under
+//! Servers (ssh/sftp/smb/ftp/dav/nfs) through GVFS: `gio mount` the address, then browse its FUSE directory under
 //! `/run/user/<uid>/gvfs`, which is an ordinary local folder for the rest of the app.
 
-use std::{
-    io::Write,
-    path::{Path, PathBuf},
-    process::{Command, Stdio},
-};
+use std::path::PathBuf;
 
 use tracing::warn;
 use zelazo::app::Task;
 
 use crate::{
-    device_error::DeviceError,
-    gvfs::{MountName, decoded},
+    gio_mount::{Login, MountStop, Secret},
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
     network::NetworkState,
+    remote_uri::{display_authority, parse_uri, resolve_mounted, split_password},
+    server_login::{Connection, ServerLogin, ServerQuestion},
 };
 
-const REMOTE_SCHEMES: [&str; 8] = [
-    "ssh://", "sftp://", "smb://", "ftp://", "ftps://", "dav://", "davs://", "nfs://",
-];
+/// How long the question of a server waits for the user to be done with another dialog.
+const DIALOG_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
-const SMB: &str = "smb";
-
-pub fn is_remote_uri(text: &str) -> bool {
-    let text = text.trim();
-    REMOTE_SCHEMES.iter().any(|scheme| text.starts_with(scheme))
+/// What a server that let in leads to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reached {
+    Folder(PathBuf),
+    /// Mounted, but gvfs shows no folder for it.
+    NoFolder,
+    /// A Samba server without a share named: its shares are to be listed.
+    Server,
 }
 
-/// A remote address with a server name after its scheme, so connecting can be tried.
-pub fn names_a_server(text: &str) -> bool {
-    is_remote_uri(text) && parse_uri(text).is_some()
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct ParsedUri {
-    scheme: String,
-    host: String,
-    /// The first path segment of an smb URI.
-    pub(crate) share: Option<String>,
-    /// The path below the mount root, without a leading slash.
-    subpath: Option<String>,
-}
-
-impl ParsedUri {
-    pub(crate) fn is_smb(&self) -> bool {
-        self.scheme == SMB
+fn reach(connection: &Connection) -> Result<Reached, MountStop> {
+    let uri = &connection.uri;
+    let whole_server = crate::shares::names_only_a_server(uri);
+    if let Some(folder) = resolve_mounted(uri).filter(|_| !whole_server) {
+        return Ok(Reached::Folder(folder));
     }
-}
-
-pub(crate) fn parse_uri(uri: &str) -> Option<ParsedUri> {
-    let (scheme, rest) = uri.trim().split_once("://")?;
-    let scheme = scheme.to_lowercase();
-    let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
-    let host_port = authority.rsplit('@').next().unwrap_or(authority);
-    let host = host_port.split(':').next().unwrap_or(host_port).to_owned();
-    if host.is_empty() {
-        return None;
-    }
-    let non_empty = |s: &str| (!s.is_empty()).then(|| decoded(s));
-    let (share, subpath) = if scheme == SMB {
-        let (share, sub) = path.split_once('/').unwrap_or((path, ""));
-        (non_empty(share), non_empty(sub))
+    crate::gio_mount::mount(uri, &connection.login)?;
+    Ok(if whole_server {
+        Reached::Server
     } else {
-        (None, non_empty(path))
-    };
-    Some(ParsedUri {
-        scheme,
-        host,
-        share,
-        subpath,
+        resolve_mounted(uri).map_or(Reached::NoFolder, Reached::Folder)
     })
-}
-
-/// The FUSE folder of an already mounted `uri` below `root`, including the sub-path of the URI.
-pub(crate) fn resolve_mounted_in(root: &Path, uri: &str) -> Option<PathBuf> {
-    let parsed = parse_uri(uri)?;
-    let host_key = if parsed.is_smb() { "server" } else { "host" };
-    let mounted = std::fs::read_dir(root).ok()?.flatten().find(|entry| {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let mount = MountName::parse(&name);
-        mount.is(host_key, &parsed.host) && parsed.share.as_ref().is_none_or(|share| mount.is("share", share))
-    })?;
-    Some(match &parsed.subpath {
-        Some(sub) => mounted.path().join(sub),
-        None => mounted.path(),
-    })
-}
-
-pub(crate) fn resolve_mounted(uri: &str) -> Option<PathBuf> {
-    // SAFETY: getuid has no preconditions and cannot fail.
-    let uid = unsafe { libc::getuid() };
-    resolve_mounted_in(&PathBuf::from(format!("/run/user/{uid}/gvfs")), uri)
-}
-
-/// Anonymous (`gio mount -a`) without a password, otherwise the password goes to the prompt on stdin.
-pub(crate) fn gio_mount(uri: &str, password: Option<&str>) -> Result<(), DeviceError> {
-    if crate::mock::is_mock() {
-        return Err(DeviceError::Other(
-            tr("MOCK mode: remote locations are disabled").to_owned(),
-        ));
-    }
-    let mut command = Command::new("gio");
-    command.arg("mount");
-    command.stdin(if password.is_some() {
-        Stdio::piped()
-    } else {
-        Stdio::null()
-    });
-    if password.is_none() {
-        command.arg("-a");
-    }
-    let mut child = command
-        .arg(uri)
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| DeviceError::from_gio_start(&e))?;
-    if let (Some(password), Some(mut stdin)) = (password, child.stdin.take()) {
-        let _ = stdin.write_all(format!("{password}\n\n").as_bytes());
-    }
-    let out = child.wait_with_output().map_err(|e| DeviceError::from_gio_start(&e))?;
-    if out.status.success() {
-        Ok(())
-    } else {
-        match DeviceError::from_gio(&String::from_utf8_lossy(&out.stderr), uri) {
-            DeviceError::AlreadyMounted => Ok(()),
-            e => Err(e),
-        }
-    }
-}
-
-pub fn share_name(share: &str, server: &str) -> String {
-    trf("{share} on {server}", &[("share", share), ("server", server)])
-}
-
-pub fn display_authority(uri: &str) -> String {
-    match parse_uri(uri) {
-        Some(ParsedUri {
-            share: Some(share),
-            host,
-            ..
-        }) => share_name(&share, &host),
-        Some(parsed) => parsed.host,
-        None => uri.to_owned(),
-    }
 }
 
 impl FileManager {
@@ -155,61 +49,90 @@ impl FileManager {
         }
     }
 
-    fn mount_task(uri: String, password: Option<String>) -> Task<Msg> {
-        Task::run(move || {
-            let result = gio_mount(&uri, password.as_deref());
-            Msg::RemoteMountDone {
-                uri,
-                anonymous: password.is_none(),
-                result,
+    fn connect(&mut self, connection: Connection) {
+        self.status_note = Some(trf(
+            "Connecting to {server}...",
+            &[("server", &display_authority(&connection.uri))],
+        ));
+        self.run_waiting(move || Msg::ServerAnswered {
+            result: reach(&connection),
+            connection: Box::new(connection),
+        });
+    }
+
+    fn server_answered(&mut self, connection: Connection, result: Result<Reached, MountStop>) -> Task<Msg> {
+        let asks = matches!(
+            result,
+            Ok(Reached::Server) | Err(MountStop::Login(_) | MountStop::Question { .. })
+        );
+        if asks && self.dialog.is_some() {
+            // what is typed in the open dialog must not be lost
+            let connection = Box::new(connection);
+            return Task::after(DIALOG_WAIT, Msg::ServerAnswered { connection, result });
+        }
+        self.status_note = None;
+        let uri = &connection.uri;
+        let server = display_authority(uri);
+        if result.is_ok() && self.servers.remember(uri) {
+            self.save_servers();
+        }
+        match result {
+            Ok(Reached::Folder(folder)) => {
+                let open = self.open_in(&connection.open_in, folder, &server);
+                return Task::batch([open, self.devices_changed()]);
             }
-        })
+            Ok(Reached::NoFolder) => {
+                self.error = Some(trf("Mounted, but no folder found for {uri}", &[("uri", uri)]));
+            }
+            Ok(Reached::Server) => {
+                self.start_dialog(Dialog::Network(NetworkState::ReadingShares), String::new());
+                let uri = connection.uri;
+                self.run_waiting(move || crate::shares::read(&uri));
+            }
+            Err(MountStop::Login(ask)) => {
+                let login = ServerLogin::new(connection, ask);
+                self.start_dialog(Dialog::ServerLogin(Box::new(login)), String::new());
+            }
+            Err(MountStop::Question { message, choices }) => {
+                let question = ServerQuestion {
+                    connection,
+                    message,
+                    choices,
+                };
+                self.start_dialog(Dialog::ServerQuestion(Box::new(question)), String::new());
+            }
+            Err(MountStop::Failed(e)) => self.error = Some(format!("{server}: {}", e.text())),
+        }
+        Task::none()
     }
 
     pub(crate) fn apply_remote(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
-            Msg::RemoteOpen(uri) => {
-                let whole_server = crate::shares::names_only_a_server(&uri);
-                if let Some(local) = resolve_mounted(&uri).filter(|_| !whole_server) {
-                    return self.tab_mut().navigate(local, true);
-                }
+            Msg::RemoteOpen(address) => {
+                let (uri, password) = split_password(&address);
                 self.tab_mut().editing_path = false;
-                self.status_note = Some(trf(
-                    "Connecting to {server}...",
-                    &[("server", &display_authority(&uri))],
-                ));
-                return Self::mount_task(uri, None);
+                let named = parse_uri(&uri).is_some_and(|parsed| parsed.names_a_user());
+                let login = Login {
+                    anonymous: password.is_none() && !named,
+                    password: password.map(Secret),
+                    ..Login::default()
+                };
+                let open_in = self.this_tab();
+                self.connect(Connection { uri, login, open_in });
             }
-            Msg::RemoteMountDone { uri, anonymous, result } => {
-                self.status_note = None;
-                if result.is_ok() && self.servers.remember(&uri) {
-                    self.save_servers();
-                }
-                match (result, resolve_mounted(&uri)) {
-                    (Ok(()), _) if crate::shares::names_only_a_server(&uri) => {
-                        self.start_dialog(Dialog::Network(NetworkState::ReadingShares), String::new());
-                        return crate::shares::task(uri);
-                    }
-                    (Ok(()), Some(local)) => return self.tab_mut().navigate(local, true),
-                    (Ok(()), None) => {
-                        self.error = Some(trf("Mounted, but no folder found for {uri}", &[("uri", &uri)]));
-                    }
-                    (Err(e), _) if e.is_about_connection() => {
-                        let server = display_authority(&uri);
-                        self.error = Some(format!("{server}: {}", e.text()));
-                    }
-                    (Err(_), _) if anonymous => {
-                        self.start_dialog(Dialog::RemotePassword { uri, retry: false }, String::new());
-                    }
-                    (Err(e), _) => {
-                        self.error = Some(e.text());
-                        self.start_dialog(Dialog::RemotePassword { uri, retry: true }, String::new());
-                    }
+            Msg::Connect(connection) => {
+                self.dialog = None;
+                self.connect(*connection);
+            }
+            Msg::LoginInput(field, text) => {
+                if let Some(Dialog::ServerLogin(login)) = &mut self.dialog {
+                    login.edit(field, text);
                 }
             }
+            Msg::ServerAnswered { connection, result } => return self.server_answered(*connection, result),
             Msg::StartNetwork => {
                 self.start_dialog(Dialog::Network(NetworkState::Scanning), String::new());
-                return Task::run(|| {
+                self.run_waiting(|| {
                     Msg::NetworkScanned(if crate::mock::is_mock() {
                         Err(tr("Network browsing is off in mock mode.").to_owned())
                     } else {
@@ -257,68 +180,8 @@ impl FileManager {
                     self.start_dialog(Dialog::EditServer(uri), name);
                 }
             }
-            Msg::RemotePassword(uri, password) => return Self::mount_task(uri, Some(password)),
             _ => {}
         }
         Task::none()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn detects_remote_schemes() {
-        assert!(
-            is_remote_uri("ssh://192.168.0.1") && is_remote_uri("smb://nas/share") && is_remote_uri(" sftp://u@h/d")
-        );
-        assert!(!is_remote_uri("/home/user") && !is_remote_uri("trash:///"));
-    }
-
-    #[test]
-    fn parses_sftp_and_smb() {
-        let p = parse_uri("ssh://user@192.168.0.5:22/home/user/docs").unwrap();
-        assert_eq!(
-            (p.host.as_str(), p.share, p.subpath.as_deref()),
-            ("192.168.0.5", None, Some("home/user/docs"))
-        );
-        let p = parse_uri("smb://nas/public/movies").unwrap();
-        assert_eq!(
-            (p.share.as_deref(), p.subpath.as_deref()),
-            (Some("public"), Some("movies"))
-        );
-        let p = parse_uri("smb://server").unwrap();
-        assert_eq!((p.share, p.subpath), (None, None));
-        assert!(parse_uri("ssh:///nohost").is_none());
-        assert_eq!(display_authority("smb://nas/public"), "public on nas");
-    }
-
-    #[test]
-    fn mounted_share_is_found_in_the_gvfs_directory() {
-        let root = crate::tests::test_root().join(format!("mykrut-gvfs-{}", std::process::id()));
-        std::fs::create_dir_all(root.join("sftp:host=10.0.0.5,user=me")).unwrap();
-        std::fs::create_dir_all(root.join("smb-share:server=NAS,share=public")).unwrap();
-        assert_eq!(
-            resolve_mounted_in(&root, "sftp://me@10.0.0.5/etc"),
-            Some(root.join("sftp:host=10.0.0.5,user=me/etc"))
-        );
-        assert_eq!(
-            resolve_mounted_in(&root, "smb://nas/public"),
-            Some(root.join("smb-share:server=NAS,share=public"))
-        );
-        assert_eq!(resolve_mounted_in(&root, "smb://nas/other"), None);
-        assert_eq!(
-            resolve_mounted_in(&root, "smb://nas/pub"),
-            None,
-            "the start of a share's name is another share"
-        );
-        let spaced = root.join("smb-share:server=nas,share=my%20music");
-        std::fs::create_dir_all(&spaced).unwrap();
-        for typed in ["smb://nas/My%20Music/new", "smb://nas/my music/new"] {
-            assert_eq!(resolve_mounted_in(&root, typed), Some(spaced.join("new")));
-        }
-        assert_eq!(resolve_mounted_in(&root, "sftp://elsewhere/"), None);
-        std::fs::remove_dir_all(&root).unwrap();
     }
 }
