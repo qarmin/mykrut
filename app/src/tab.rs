@@ -432,6 +432,17 @@ impl Tab {
         }
     }
 
+    /// The selected paths without what lies inside a selected folder and goes with it: search results and expanded
+    /// folders list both, and a file of a folder moved a moment before is not found any more.
+    pub fn selected_tops(&self) -> Vec<PathBuf> {
+        let mut paths = self.selected_paths();
+        if self.search.is_some() || !self.expanded.is_empty() {
+            let folders: HashSet<&Path> = self.selected.folders().map(PathBuf::as_path).collect();
+            paths.retain(|path| !path.ancestors().skip(1).any(|above| folders.contains(above)));
+        }
+        paths
+    }
+
     pub fn in_trash(&self) -> bool {
         crate::trash_view::contains(&self.current)
     }

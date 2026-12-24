@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mykrut_core::{CancelFlag, Op, trash_io::restore_by_original};
+use mykrut_core::{CancelFlag, Op, bulk_apply::levels, trash_io::restore_by_original};
 use tracing::warn;
 
 use crate::{errors, i18n::tr};
@@ -209,7 +209,7 @@ impl UndoOp {
 
     /// Where the step took `path`, itself or inside a folder it renamed or moved (`undone`: where undoing it did).
     pub fn relocated(&self, path: &Path, undone: bool) -> Option<PathBuf> {
-        let step = |from: &Path, to: &Path| {
+        let step = |path: &Path, from: &Path, to: &Path| {
             let (from, to) = if undone { (to, from) } else { (from, to) };
             let inside = path.strip_prefix(from).ok()?;
             // Path::join("") would add a trailing slash.
@@ -220,17 +220,28 @@ impl UndoOp {
             })
         };
         match self {
-            Self::Rename { from, to } => step(from, to),
-            Self::Move { pairs } => pairs.iter().find_map(|(from, to)| step(from, to)),
+            Self::Rename { from, to } => step(path, from, to),
+            Self::Move { pairs } => pairs.iter().find_map(|(from, to)| step(path, from, to)),
             Self::Transfer(t) if t.op == Op::Move => {
                 let merged = t
                     .merged
                     .iter()
                     .filter(|(from, to)| path == if undone { to } else { from });
-                t.made.iter().chain(merged).find_map(|(from, to)| step(from, to))
+                t.made.iter().chain(merged).find_map(|(from, to)| step(path, from, to))
             }
             // a bulk rename happens at once: in 1 -> 2, 2 -> 3 the first file does not end up as 3
-            Self::Batch(ops) if rename_pairs(ops).is_some() => ops.iter().find_map(|op| op.relocated(path, undone)),
+            Self::Batch(ops) if let Some(pairs) = rename_pairs(ops) => {
+                let follow = |at: Option<PathBuf>, level: &[(PathBuf, PathBuf)]| {
+                    let path = at.as_deref().unwrap_or(path);
+                    let next = level.iter().find_map(|(from, to)| step(path, from, to));
+                    next.or(at)
+                };
+                if undone {
+                    levels(&pairs).rev().fold(None, follow)
+                } else {
+                    levels(&pairs).fold(None, follow)
+                }
+            }
             Self::Batch(ops) => {
                 let follow =
                     |at: Option<PathBuf>, op: &Self| op.relocated(at.as_deref().unwrap_or(path), undone).or(at);
@@ -276,7 +287,7 @@ impl UndoOp {
             Self::Transfer(transferred) => transferred.undo(),
             Self::Batch(ops) => match rename_pairs(&ops) {
                 Some(pairs) => {
-                    let back: Vec<_> = pairs.into_iter().map(|(from, to)| (to, from)).collect();
+                    let back: Vec<_> = pairs.into_iter().rev().map(|(from, to)| (to, from)).collect();
                     Turned::whole(Self::Batch(ops), rename_all(&back))
                 }
                 None => turn_batch(ops, true),

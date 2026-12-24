@@ -17,7 +17,7 @@ const PREFIX_TRIM: &[char] = &[' ', '-', '_', '.', '(', '['];
 
 impl FileManager {
     pub(crate) fn start_new_folder_with(&mut self) -> Task<Msg> {
-        let paths = self.tab().selected_paths();
+        let paths = self.tab().selected_tops();
         if paths.is_empty() || self.tab().search.is_some() {
             return Task::none();
         }

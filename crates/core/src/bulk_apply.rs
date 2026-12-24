@@ -22,9 +22,34 @@ pub enum BulkApplyError {
     Exists(PathBuf),
 }
 
-/// Renames every `(from, to)` pair. On an error the files already moved get their original names back (as far as the
-/// file system lets them) and the first error is returned.
+/// The runs of pairs that lie equally deep. A folder and an item inside it cannot be renamed at once, as one name is
+/// part of the path of the other: the item comes first in `pairs`, or last when names are given back.
+pub fn levels(pairs: &[(PathBuf, PathBuf)]) -> impl DoubleEndedIterator<Item = &[(PathBuf, PathBuf)]> {
+    pairs.chunk_by(|(a, _), (b, _)| depth(a) == depth(b))
+}
+
+pub fn depth(path: &Path) -> usize {
+    path.components().count()
+}
+
+/// Renames every `(from, to)` pair, one of the [`levels`] after the other. On an error the files already moved get
+/// their original names back (as far as the file system lets them) and the first error is returned.
 pub fn apply(pairs: &[(PathBuf, PathBuf)]) -> Result<(), BulkApplyError> {
+    for (done, level) in levels(pairs).enumerate() {
+        if let Err(err) = apply_level(level) {
+            for level in levels(pairs).take(done).collect::<Vec<_>>().into_iter().rev() {
+                let back: Vec<_> = level.iter().map(|(from, to)| (to.clone(), from.clone())).collect();
+                if let Err(err) = apply_level(&back) {
+                    warn!(?err, "bulk rename rollback");
+                }
+            }
+            return Err(err);
+        }
+    }
+    Ok(())
+}
+
+fn apply_level(pairs: &[(PathBuf, PathBuf)]) -> Result<(), BulkApplyError> {
     let mut staged: Vec<(&Path, PathBuf, &Path)> = Vec::with_capacity(pairs.len());
     for (from, to) in pairs {
         let temp = temp_beside(from);
@@ -131,6 +156,21 @@ mod tests {
         assert!(matches!(result, Err(BulkApplyError::Io { .. })), "{result:?}");
         assert_eq!(names(&dir), ["one", "ro", "two"]);
         assert_eq!(fs::read(dir.join("one")).unwrap(), b"1");
+    }
+
+    #[test]
+    fn an_item_gets_its_old_name_back_when_the_folder_around_it_cannot_be_renamed() {
+        let dir = crate::test_support::scratch_dir("bulk-nested");
+        fs::create_dir_all(dir.join("box")).unwrap();
+        fs::write(dir.join("box/one"), b"1").unwrap();
+        fs::write(dir.join("taken"), b"keep").unwrap();
+        let inner = (dir.join("box/one"), dir.join("box/uno"));
+        let outer = |to: &str| (dir.join("box"), dir.join(to));
+        let result = apply(&[inner.clone(), outer("taken")]);
+        assert!(matches!(result, Err(BulkApplyError::Exists(_))), "{result:?}");
+        assert_eq!(names(&dir.join("box")), ["one"]);
+        apply(&[inner, outer("crate")]).unwrap();
+        assert_eq!(names(&dir.join("crate")), ["uno"]);
     }
 
     #[test]

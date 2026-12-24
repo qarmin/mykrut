@@ -1,12 +1,14 @@
 //! Renaming several items at once: a template, find and replace, or a change of letter case, with a preview.
 
 use std::{
+    cmp::Reverse,
     collections::HashSet,
     path::{Path, PathBuf},
     sync::Arc,
 };
 
 use mykrut_core::{
+    bulk_apply::{self, depth},
     bulk_rename::{Facts, parse, render},
     validate_name,
 };
@@ -266,11 +268,12 @@ pub fn plan(paths: &[PathBuf], rule: &Rule) -> Plan {
 
 /// Renames through temporary names so that names may be exchanged inside the batch; a failure restores every name.
 pub fn apply(paths: &[PathBuf], rule: &Rule) -> Result<Vec<UndoOp>, String> {
-    let pairs: Vec<_> = plan(paths, rule)?.into_iter().filter(|(f, t)| f != t).collect();
+    let mut pairs: Vec<_> = plan(paths, rule)?.into_iter().filter(|(f, t)| f != t).collect();
+    pairs.sort_by_key(|(from, _)| Reverse(depth(from)));
     if pairs.is_empty() {
         return Err(tr("No name changes").to_owned());
     }
-    mykrut_core::bulk_apply::apply(&pairs).map_err(|e| crate::errors::renaming(&e))?;
+    bulk_apply::apply(&pairs).map_err(|e| crate::errors::renaming(&e))?;
     Ok(pairs
         .into_iter()
         .map(|(from, to)| UndoOp::Rename { from, to })

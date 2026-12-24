@@ -34,7 +34,7 @@ impl FileManager {
             }
             Msg::MakeLink => return self.make_links_task(),
             Msg::StartCompress => {
-                let paths = self.tab().selected_paths();
+                let paths = self.tab().selected_tops();
                 if !paths.is_empty() {
                     let name = crate::archive::default_archive_name(&paths);
                     self.compress_password.clear();

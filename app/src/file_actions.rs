@@ -60,7 +60,7 @@ impl FileManager {
 
     /// What lies in the trash already can only be deleted for good, which asks first (as in Nemo).
     pub(crate) fn trash_selected(&mut self) -> Task<Msg> {
-        let paths = self.tab().selected_paths();
+        let paths = self.tab().selected_tops();
         if paths.first().is_some_and(|p| crate::trash_view::contains(p)) {
             return self.apply(Msg::AskDelete);
         }

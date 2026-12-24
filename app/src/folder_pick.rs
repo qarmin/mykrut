@@ -237,7 +237,7 @@ impl FileManager {
         match msg {
             PickMsg::Start(_) | PickMsg::StartExtract | PickMsg::StartPicture(_) => {
                 let (goal, paths) = match msg {
-                    PickMsg::Start(op) => (PickGoal::Transfer(op), self.tab().selected_paths()),
+                    PickMsg::Start(op) => (PickGoal::Transfer(op), self.tab().selected_tops()),
                     PickMsg::StartPicture(folders) => (PickGoal::Picture, folders),
                     _ => (PickGoal::Extract, self.selected_archives()),
                 };

@@ -28,7 +28,7 @@ pub(crate) fn empty_trash_task() -> Task<Msg> {
 
 impl FileManager {
     fn set_clipboard(&mut self, op: Op) -> Task<Msg> {
-        self.hold_files(self.tab().selected_paths(), op)
+        self.hold_files(self.tab().selected_tops(), op)
     }
 
     /// Puts `paths` on the clipboard, to be copied or moved by a paste.
@@ -138,7 +138,7 @@ impl FileManager {
             Msg::Cut => return self.set_clipboard(Op::Move),
             Msg::Paste => return self.paste(),
             Msg::ToOtherPane(is_move) => {
-                let paths = self.tab().selected_paths();
+                let paths = self.tab().selected_tops();
                 if let (Some(other), false) = (self.other_pane(), paths.is_empty()) {
                     let dest = self.tab_at(other).current.clone();
                     let op = if is_move { Op::Move } else { Op::Copy };
@@ -151,7 +151,7 @@ impl FileManager {
             Msg::PasteLinks => return self.paste_links(),
             Msg::PasteLinksTo(dest, files) => return self.paste_links_to(dest, files),
             Msg::Duplicate => {
-                let paths = self.tab().selected_paths();
+                let paths = self.tab().selected_tops();
                 if !paths.is_empty() && self.can_duplicate() {
                     self.begin_transfer(ClipboardJob { paths, op: Op::Copy });
                 }
@@ -184,7 +184,7 @@ impl FileManager {
                 }
             }
             Msg::AskDelete => {
-                let paths = self.tab().selected_paths();
+                let paths = self.tab().selected_tops();
                 if !paths.is_empty() {
                     self.menu = None;
                     self.dialog = Some(Dialog::ConfirmDelete(paths));

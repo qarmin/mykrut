@@ -21,7 +21,7 @@ impl FileManager {
     fn start_file_drag(&mut self) {
         self.drag_files = true;
         self.drag_out = crate::drag_out::OutDrag::Inside;
-        self.drag_paths = self.tab().selected_paths();
+        self.drag_paths = self.tab().selected_tops();
         self.drag_folders = self.tab().selected.folder_count() > 0;
         self.drag_from = self.tab().current.clone();
         self.drag_pointer = None;

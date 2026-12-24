@@ -236,6 +236,8 @@ mod tests_link;
 #[cfg(test)]
 mod tests_menus;
 #[cfg(test)]
+mod tests_nested;
+#[cfg(test)]
 mod tests_notice;
 #[cfg(test)]
 mod tests_open_with;
