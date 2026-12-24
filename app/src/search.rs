@@ -42,6 +42,8 @@ pub struct Search {
     pub more: bool,
     /// The folder listing that was replaced by the results.
     pub stash: Vec<FileEntry>,
+    /// Results whose files were deleted, for when that is undone.
+    pub gone: Vec<FileEntry>,
 }
 
 /// The lists of files from several folders a tab can show instead of a folder.
@@ -131,6 +133,7 @@ impl Search {
             searching: false,
             more: false,
             stash,
+            gone: Vec::new(),
         }
     }
 
@@ -284,7 +287,7 @@ impl FileManager {
                 let query = self.tab().search.as_ref().map_or("", |s| s.criteria.query.as_str());
                 return focus_selected(self.search_field(), query);
             }
-            Msg::ResultsGone { tab, gone } => self.drop_results(tab, &gone),
+            Msg::ResultsChecked { tab, gone, back } => self.results_checked(tab, &gone, &back),
             Msg::ShowRecent => return self.open_collection(Collection::Recent),
             Msg::ShowStarred => return self.open_collection(Collection::Starred),
             Msg::SearchClose => {
@@ -413,6 +416,7 @@ impl FileManager {
         search.more = false;
         let searching = search.searching;
         tab.all.clear();
+        search.gone.clear();
         tab.rebuild(&shown);
         if !searching {
             return Task::none();

@@ -1,4 +1,4 @@
-//! Tabs, bookmarks and the remembered looks of folders go along when mykrut renames or moves a folder, or takes that
+//! Tabs, bookmarks, the remembered looks of folders and the files copied or cut go along when mykrut renames or moves a folder, or takes that
 //! back, as Nemo follows the file itself.
 
 use std::{
@@ -89,6 +89,15 @@ impl FileManager {
         for tab in &mut self.tabs {
             tab.follow(&relocate);
         }
+        for tab in &mut self.closed_tabs {
+            for path in std::iter::once(&mut tab.current)
+                .chain(&mut tab.back)
+                .chain(&mut tab.forward)
+            {
+                follow(path, &relocate);
+            }
+        }
+        self.clipboard.follow(relocate);
         if self.bookmarks.follow(&relocate) {
             self.save_bookmarks();
         }

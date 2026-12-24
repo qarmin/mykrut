@@ -11,9 +11,9 @@ const MAX_CLOSED_TABS: usize = 20;
 #[derive(Clone, Debug)]
 pub struct ClosedTab {
     index: usize,
-    current: PathBuf,
-    back: Vec<PathBuf>,
-    forward: Vec<PathBuf>,
+    pub current: PathBuf,
+    pub back: Vec<PathBuf>,
+    pub forward: Vec<PathBuf>,
 }
 
 impl FileManager {
@@ -134,6 +134,15 @@ impl FileManager {
         self.tabs.insert(at, tab);
         self.active = moved(self.active);
         self.split = self.split.map(|pair| pair.map(moved));
+    }
+
+    /// Each folder in a new tab, the last of them shown.
+    pub(crate) fn open_in_tabs(&mut self, folders: Vec<PathBuf>) -> Task<Msg> {
+        let loads = folders.into_iter().map(|path| {
+            self.new_tab();
+            self.tab_mut().navigate(path, false)
+        });
+        Task::batch(loads.collect::<Vec<_>>())
     }
 
     /// A tab on `path` right after the active one, which stays active (a middle click on a folder, like Nautilus and

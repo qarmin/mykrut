@@ -2,7 +2,7 @@
 
 use std::{collections::HashSet, path::PathBuf};
 
-use mykrut_core::LocalFs;
+use mykrut_core::{FileEntry, LocalFs};
 use zelazo::app::Task;
 
 use crate::{
@@ -45,27 +45,46 @@ impl FileManager {
         }
     }
 
-    /// Asks which results are gone after an operation.
+    /// Asks which results are gone after an operation, and which are back after it was undone.
     pub(crate) fn check_results(&self) -> Task<Msg> {
-        let checks = self.tabs.iter().filter(|t| t.search.is_some() && !t.all.is_empty());
-        Task::batch(checks.map(|tab| {
-            let id = tab.id;
-            let paths: Vec<PathBuf> = tab.all.iter().map(|e| e.path.clone()).collect();
-            Task::run(move || Msg::ResultsGone {
-                tab: id,
-                gone: paths.into_iter().filter(|p| p.symlink_metadata().is_err()).collect(),
+        let there = |path: &PathBuf| path.symlink_metadata().is_ok();
+        let checks = self.tabs.iter().filter_map(|tab| {
+            let search = tab.search.as_ref()?;
+            let paths = |entries: &[FileEntry]| entries.iter().map(|e| e.path.clone()).collect::<Vec<_>>();
+            let (id, listed, missing) = (tab.id, paths(&tab.all), paths(&search.gone));
+            (listed.len() + missing.len() > 0).then(|| {
+                Task::run(move || Msg::ResultsChecked {
+                    tab: id,
+                    gone: listed.into_iter().filter(|p| !there(p)).collect(),
+                    back: missing.into_iter().filter(there).collect(),
+                })
             })
-        }))
+        });
+        Task::batch(checks)
     }
 
-    pub(crate) fn drop_results(&mut self, tab: u64, gone: &[PathBuf]) {
+    pub(crate) fn results_checked(&mut self, tab: u64, gone: &[PathBuf], back: &[PathBuf]) {
+        if gone.is_empty() && back.is_empty() {
+            return;
+        }
         let shown = self.shown();
-        let results = self.tabs.iter_mut().find(|t| t.id == tab && t.search.is_some());
-        let Some(tab) = results.filter(|_| !gone.is_empty()) else {
+        let Some(tab) = self.tabs.iter_mut().find(|t| t.id == tab) else {
             return;
         };
-        let gone: HashSet<&PathBuf> = gone.iter().collect();
-        tab.all.retain(|e| !gone.contains(&e.path));
+        let Some(search) = &mut tab.search else {
+            return;
+        };
+        let (gone, back): (HashSet<&PathBuf>, HashSet<&PathBuf>) = (gone.iter().collect(), back.iter().collect());
+        let mut returned: Vec<_> = search.gone.extract_if(.., |e| back.contains(&e.path)).collect();
+        returned.retain(|e| !tab.all.iter().any(|listed| listed.path == e.path));
+        search.gone.extend(tab.all.extract_if(.., |e| gone.contains(&e.path)));
+        if !returned.is_empty() {
+            tab.selected.clear();
+        }
+        for entry in &returned {
+            tab.selected.insert(entry.path.clone(), Picked::of(entry));
+        }
+        tab.all.extend(returned);
         let spot = tab.spot();
         tab.rebuild(&shown);
         tab.return_to(spot);

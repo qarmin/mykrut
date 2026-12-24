@@ -286,7 +286,8 @@ fn opening_many_files_asks_for_confirmation() {
     h.send(Msg::SelectAll);
     h.press_key(Key::Enter, zelazo::app::Modifiers::NONE).unwrap();
     h.settle();
-    assert!(matches!(h.app().dialog, Some(crate::model::Dialog::ConfirmOpen(ref p)) if p.len() == 7));
+    let asked = matches!(&h.app().dialog, Some(crate::model::Dialog::ConfirmOpen { files, folders }) if files.len() == 7 && folders.len() == 1);
+    assert!(asked);
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.click("dialog-cancel").unwrap();
     assert!(h.app().dialog.is_none());

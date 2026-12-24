@@ -17,7 +17,10 @@ pub enum Dialog {
     ConfirmClearRecent,
     /// Closing the window would stop what is running.
     ConfirmLeave,
-    ConfirmOpen(Vec<PathBuf>),
+    ConfirmOpen {
+        files: Vec<PathBuf>,
+        folders: Vec<PathBuf>,
+    },
     /// Opening an executable script asks whether to run it.
     RunScript(PathBuf),
     ServerLogin(Box<crate::server_login::ServerLogin>),

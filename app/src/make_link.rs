@@ -68,7 +68,7 @@ impl FileManager {
         let files = if files.is_empty() {
             self.clipboard.paths()
         } else {
-            files
+            self.clipboard.now_at(files)
         };
         if files.is_empty() {
             self.status_note = Some(crate::i18n::tr("Nothing to paste").to_owned());

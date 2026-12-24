@@ -460,7 +460,7 @@ impl FileManager {
             | Msg::SearchToResults
             | Msg::ShowRecent
             | Msg::ShowStarred
-            | Msg::ResultsGone { .. }
+            | Msg::ResultsChecked { .. }
             | Msg::SearchEdited(_)
             | Msg::SearchKind(_)
             | Msg::SearchDate(_)

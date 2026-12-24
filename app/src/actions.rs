@@ -175,6 +175,7 @@ impl FileManager {
             Msg::ClipboardSeen(files) => self.clipboard.compare_with_system(&files),
             Msg::PasteFilesInto(dest, paths, op) => {
                 self.clipboard.compare_with_system(&paths);
+                let paths = self.clipboard.now_at(paths);
                 if op == Op::Move {
                     self.clipboard.clear();
                 }

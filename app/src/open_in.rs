@@ -1,7 +1,7 @@
 //! Where the folder of a disk or server opens that takes a while to mount: in the tab it was asked for in, if that tab
 //! still shows what it showed then. A tab the user went on with is left alone.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use zelazo::app::Task;
 
@@ -37,6 +37,22 @@ impl Found {
     }
 }
 
+/// `path` without `.`, `..` and doubled slashes, as the path bar and everything kept by folder need it. Above a link is
+/// the folder the link is in, as in a shell.
+fn plain(path: &Path) -> PathBuf {
+    let mut plain = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                plain.pop();
+            }
+            part => plain.push(part),
+        }
+    }
+    plain
+}
+
 impl FileManager {
     /// The folder or file a text of the location field stands for, also as a `file://` address or relative to the
     /// folder shown.
@@ -44,7 +60,7 @@ impl FileManager {
         let text = self.path_to_open(text);
         let text = text.trim();
         let path = zelazo::app::path_of_uri(text).unwrap_or_else(|| PathBuf::from(text));
-        self.tab().current.join(path)
+        plain(&self.tab().current.join(path))
     }
 
     pub(crate) fn this_tab(&self) -> OpenIn {

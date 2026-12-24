@@ -421,12 +421,7 @@ impl FileManager {
             }
             Msg::OpenInNewTab => {
                 let folders = self.selected_folders();
-                let mut loads = Vec::new();
-                for path in folders {
-                    self.new_tab();
-                    loads.push(self.tab_mut().navigate(path, false));
-                }
-                return Task::batch(loads);
+                return self.open_in_tabs(folders);
             }
             Msg::OpenInNewWindow => {
                 self.menu = None;

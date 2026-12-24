@@ -199,14 +199,14 @@ impl FileManager {
             Dialog::TransferHistory => return self.transfer_history_view(cx),
             Dialog::About => return Self::about_view(cx),
             Dialog::RunScript(path) => return Self::script_dialog(cx, path),
-            Dialog::ConfirmOpen(paths) => {
+            Dialog::ConfirmOpen { files, folders } => {
                 return Self::confirm_view(
                     cx,
-                    tr("Open files"),
+                    tr("Open many items"),
                     trn(
-                        paths.len() as u64,
-                        "Open {n} file at once?",
-                        "Open {n} files at once?",
+                        (files.len() + folders.len()) as u64,
+                        "Open {n} item at once?",
+                        "Open {n} items at once?",
                         &[],
                     ),
                     tr("Open"),

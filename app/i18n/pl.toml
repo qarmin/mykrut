@@ -292,7 +292,7 @@
 "Bookmark unavailable" = "Zakładka niedostępna"
 "The bookmarked folder {folder} cannot be opened. Remove the bookmark?" = "Nie można otworzyć katalogu z zakładki {folder}. Usunąć zakładkę?"
 "Permanently delete everything in the trash?" = "Trwale usunąć całą zawartość kosza?"
-"Open files" = "Otwórz pliki"
+"Open many items" = "Otwórz wiele elementów"
 "New folder with selection" = "Nowy katalog z zaznaczonymi"
 "New document" = "Nowy dokument"
 "Select items matching" = "Zaznacz pasujące"
@@ -715,7 +715,7 @@
 "Loading {folder} ({n} item so far)..." = ["Wczytywanie {folder} (na razie {n} element)...", "Wczytywanie {folder} (na razie {n} elementy)...", "Wczytywanie {folder} (na razie {n} elementów)..."]
 "Delete {n} item permanently instead? This cannot be undone." = ["Trwale usunąć {n} element zamiast tego? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementy zamiast tego? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementów zamiast tego? Tej operacji nie można cofnąć."]
 "Permanently delete {n} item? This cannot be undone." = ["Trwale usunąć {n} element? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementy? Tej operacji nie można cofnąć.", "Trwale usunąć {n} elementów? Tej operacji nie można cofnąć."]
-"Open {n} file at once?" = ["Otworzyć {n} plik naraz?", "Otworzyć {n} pliki naraz?", "Otworzyć {n} plików naraz?"]
+"Open {n} item at once?" = ["Otworzyć {n} element naraz?", "Otworzyć {n} elementy naraz?", "Otworzyć {n} elementów naraz?"]
 "Dragging {n} item: release on a folder, the other pane or a sidebar place" = ["Przeciąganie {n} elementu: upuść na katalog, drugi panel lub miejsce w panelu bocznym", "Przeciąganie {n} elementów: upuść na katalog, drugi panel lub miejsce w panelu bocznym", "Przeciąganie {n} elementów: upuść na katalog, drugi panel lub miejsce w panelu bocznym"]
 "Rename {n} item" = ["Zmień nazwę {n} elementu", "Zmień nazwy {n} elementów", "Zmień nazwy {n} elementów"]
 "Starred {n} item" = ["Oznaczono gwiazdką {n} element", "Oznaczono gwiazdką {n} elementy", "Oznaczono gwiazdką {n} elementów"]

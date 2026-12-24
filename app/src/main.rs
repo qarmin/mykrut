@@ -291,6 +291,8 @@ mod tests_counts;
 #[cfg(test)]
 mod tests_daily;
 #[cfg(test)]
+mod tests_daily_more;
+#[cfg(test)]
 mod tests_details;
 #[cfg(test)]
 mod tests_dialogs;

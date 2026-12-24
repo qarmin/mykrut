@@ -18,9 +18,9 @@ use crate::{
     tests_ops::{go, select_by_name},
 };
 
-type H = Harness<FileManager>;
+pub(crate) type H = Harness<FileManager>;
 
-const CTRL_SHIFT: Modifiers = Modifiers {
+pub(crate) const CTRL_SHIFT: Modifiers = Modifiers {
     ctrl: true,
     shift: true,
     ..Modifiers::NONE
@@ -28,14 +28,14 @@ const CTRL_SHIFT: Modifiers = Modifiers {
 const REFUSED: &str = "You do not have permission to do this";
 const GONE: &str = "The file or folder no longer exists";
 
-fn idle(h: &mut H) {
+pub(crate) fn idle(h: &mut H) {
     wait_for(h, "the end of the work", |app| {
         app.transfers.is_empty() && !app.tab().loading
     });
     h.settle();
 }
 
-fn names(dir: &Path) -> Vec<String> {
+pub(crate) fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
@@ -45,22 +45,22 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
-fn copy(h: &mut H, name: &str) {
+pub(crate) fn copy(h: &mut H, name: &str) {
     select_by_name(h, name);
     h.press_key(Key::Char('c'), Modifiers::CTRL).unwrap();
 }
 
-fn paste(h: &mut H) {
+pub(crate) fn paste(h: &mut H) {
     h.press_key(Key::Char('v'), Modifiers::CTRL).unwrap();
     idle(h);
 }
 
-fn undo(h: &mut H) {
+pub(crate) fn undo(h: &mut H) {
     h.press_key(Key::Char('z'), Modifiers::CTRL).unwrap();
     idle(h);
 }
 
-fn rename(h: &mut H, name: &str, new: &str) {
+pub(crate) fn rename(h: &mut H, name: &str, new: &str) {
     select_by_name(h, name);
     h.press_key(Key::F(2), Modifiers::NONE).unwrap();
     h.settle();
@@ -77,7 +77,7 @@ fn new_folder(h: &mut H, name: &str) {
     idle(h);
 }
 
-fn told(h: &mut H, text: &str) {
+pub(crate) fn told(h: &mut H, text: &str) {
     wait_for(h, text, |app| app.status().contains(text));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
 }
@@ -287,7 +287,7 @@ fn an_error_of_a_refused_name_goes_with_its_dialog() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-fn submit_path(h: &mut H, text: &str) {
+pub(crate) fn submit_path(h: &mut H, text: &str) {
     h.press_key(Key::Char('l'), Modifiers::CTRL).unwrap();
     h.settle();
     h.send(Msg::PathEdited(text.to_owned()));
@@ -387,41 +387,5 @@ fn enter_on_an_unchanged_name_with_spaces_at_its_ends_changes_nothing() {
     idle(&mut h);
     assert_eq!(names(&dir), [" lead.txt ", "a.txt", "sub"]);
     assert!(h.app().undo_stack.is_empty() && h.app().dialog.is_none());
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn a_note_about_search_results_goes_with_them() {
-    let dir = fixture("daily-search-note");
-    let mut h = harness(&dir);
-    h.send(Msg::SearchOpen);
-    h.send(Msg::SearchEdited("a.txt".to_owned()));
-    wait_for(&mut h, "the results", |app| {
-        app.tab().search.as_ref().is_some_and(|s| !s.searching)
-    });
-    h.send(Msg::Paste);
-    let refused = "These files are in several folders";
-    told(&mut h, refused);
-    h.send(Msg::SearchClose);
-    idle(&mut h);
-    assert!(!h.app().status().contains(refused), "{}", h.app().status());
-    fs::remove_dir_all(&dir).unwrap();
-}
-
-#[test]
-fn opening_a_broken_link_or_a_file_that_is_gone_says_so() {
-    let dir = fixture("daily-broken-link");
-    std::os::unix::fs::symlink("nowhere", dir.join("dead")).unwrap();
-    let mut h = harness(&dir);
-    fs::remove_file(dir.join("a.txt")).unwrap();
-    for (name, text) in [
-        ("dead", "The link dead is broken: there is nothing at nowhere"),
-        ("a.txt", "a.txt no longer exists"),
-    ] {
-        select_by_name(&mut h, name);
-        h.press_key(Key::Enter, Modifiers::NONE).unwrap();
-        told(&mut h, text);
-    }
-    assert!(crate::spawn::LAUNCHED.with_borrow(Vec::is_empty));
     fs::remove_dir_all(&dir).unwrap();
 }

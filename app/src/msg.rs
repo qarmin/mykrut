@@ -482,12 +482,13 @@ pub enum Msg {
     SearchClose,
     /// Down or Enter in the search field: the first result is selected and hears the keys.
     SearchToResults,
-    /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
-    /// Files among the results or the collection of a tab that are not there any more.
-    ResultsGone {
+    /// Files among the results or the collection of a tab that are not there any more, and those that are back.
+    ResultsChecked {
         tab: u64,
         gone: Vec<PathBuf>,
+        back: Vec<PathBuf>,
     },
+    /// Shows the recently used files (the freedesktop list) in place of the folder, like search results.
     ShowRecent,
     ShowStarred,
     /// Stars (`true`) or unstars the selected items.

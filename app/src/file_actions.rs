@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use mykrut_core::FileEntry;
 use zelazo::app::Task;
 
 use crate::{
@@ -39,21 +40,21 @@ impl FileManager {
             [] => Task::none(),
             [row] => self.open_entry(*row),
             many => {
-                let files: Vec<PathBuf> = many
+                let (folders, files): (Vec<_>, Vec<_>) = many
                     .iter()
                     .filter_map(|r| self.tab().entry(*r))
-                    .filter(|e| !e.is_dir())
-                    .map(|e| e.path.clone())
-                    .collect();
+                    .partition(|e| e.is_dir());
+                let paths = |entries: Vec<&FileEntry>| entries.iter().map(|e| e.path.clone()).collect::<Vec<_>>();
+                let (folders, files) = (paths(folders), paths(files));
                 if let Some(task) = self.chooser_opened_many(&files) {
                     return task;
                 }
-                if files.len() >= BULK_OPEN_CONFIRM_AT {
-                    self.dialog = Some(Dialog::ConfirmOpen(files));
-                } else {
-                    self.open_files(&files);
+                if files.len() + folders.len() >= BULK_OPEN_CONFIRM_AT {
+                    self.dialog = Some(Dialog::ConfirmOpen { files, folders });
+                    return Task::none();
                 }
-                Task::none()
+                self.open_files(&files);
+                self.open_in_tabs(folders)
             }
         }
     }
@@ -122,9 +123,9 @@ impl FileManager {
                 let path = path.clone();
                 return self.rename_bookmark(&path);
             }
-            Dialog::ConfirmOpen(paths) => {
-                self.open_files(paths);
-                return Task::none();
+            Dialog::ConfirmOpen { files, folders } => {
+                self.open_files(files);
+                return self.open_in_tabs(folders.clone());
             }
             Dialog::RunScript(_) => {
                 self.dialog = Some(dialog);
@@ -254,7 +255,7 @@ impl FileManager {
                 | Dialog::Network(_)
                 | Dialog::TransferHistory
                 | Dialog::About
-                | Dialog::ConfirmOpen(_)
+                | Dialog::ConfirmOpen { .. }
                 | Dialog::RunScript(_) => Ok((String::new(), None)),
             };
             match result {

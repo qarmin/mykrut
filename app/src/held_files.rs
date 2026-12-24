@@ -28,6 +28,8 @@ const BADGE_INSET: f32 = 4.0;
 pub struct HeldFiles {
     job: Option<ClipboardJob>,
     cut: HashSet<PathBuf>,
+    /// The files as the system clipboard names them; those of `job` may have been renamed or moved since.
+    given: Vec<PathBuf>,
 }
 
 impl HeldFiles {
@@ -36,6 +38,7 @@ impl HeldFiles {
             Op::Move => job.paths.iter().cloned().collect(),
             Op::Copy => HashSet::new(),
         };
+        self.given.clone_from(&job.paths);
         self.job = Some(job);
     }
 
@@ -58,13 +61,13 @@ impl HeldFiles {
 
     /// `text` is what copied files are on the clipboard as text: their paths, one per line.
     pub fn is_text_of_held(&self, text: &str) -> bool {
-        self.job.as_ref().is_some_and(|job| {
-            let mut lines = text.lines();
-            job.paths
+        let mut lines = text.lines();
+        self.is_some()
+            && self
+                .given
                 .iter()
                 .all(|path| lines.next().is_some_and(|line| path.as_os_str() == line))
-                && lines.next().is_none()
-        })
+            && lines.next().is_none()
     }
 
     /// Copied and cut files alike: linking to them leaves them where they are.
@@ -84,19 +87,32 @@ impl HeldFiles {
 
     /// The system clipboard holds `files`: other ones mean that a program copied something after us.
     pub fn compare_with_system(&mut self, files: &[PathBuf]) {
-        if !files.is_empty() && self.job.as_ref().is_some_and(|job| job.paths != files) {
+        if !files.is_empty() && self.is_some() && self.given != files {
             self.clear();
         }
     }
 
-    /// `moved` left their places in some other way than a paste.
-    pub fn forget_moved<'a>(&mut self, mut moved: impl Iterator<Item = &'a PathBuf>) {
-        if self
-            .job
-            .as_ref()
-            .is_some_and(|job| moved.any(|path| job.paths.contains(path)))
-        {
-            self.clear();
+    /// `files` of the system clipboard where they are now, if they are the ones held here.
+    pub fn now_at(&self, files: Vec<PathBuf>) -> Vec<PathBuf> {
+        match &self.job {
+            Some(job) if self.given == files => job.paths.clone(),
+            _ => files,
+        }
+    }
+
+    /// The files were renamed or moved in some other way than by a paste.
+    pub fn follow(&mut self, relocate: impl Fn(&Path) -> Option<PathBuf>) {
+        let Some(job) = &mut self.job else {
+            return;
+        };
+        for path in &mut job.paths {
+            let Some(new) = relocate(path) else {
+                continue;
+            };
+            if self.cut.remove(path) {
+                self.cut.insert(new.clone());
+            }
+            *path = new;
         }
     }
 }
@@ -190,12 +206,15 @@ mod tests {
     }
 
     #[test]
-    fn a_move_of_other_files_leaves_the_held_ones() {
+    fn held_files_are_found_where_they_were_moved_to() {
         let mut held = HeldFiles::default();
-        held.hold(job(Op::Copy, &["/a", "/b"]));
-        held.forget_moved(["/c".into()].iter());
-        assert!(held.is_some());
-        held.forget_moved(["/b".into()].iter());
-        assert!(held.is_none());
+        let given = vec![PathBuf::from("/a"), "/b".into()];
+        held.hold(job(Op::Move, &["/a", "/b"]));
+        held.follow(|path| (path == "/b").then(|| "/c".into()));
+        held.compare_with_system(&given);
+        assert!(held.is_cut(Path::new("/c")) && !held.is_cut(Path::new("/b")));
+        assert_eq!(held.now_at(given), [PathBuf::from("/a"), "/c".into()]);
+        assert_eq!(held.now_at(vec!["/x".into()]), [PathBuf::from("/x")]);
+        assert!(held.is_text_of_held("/a\n/b"));
     }
 }
