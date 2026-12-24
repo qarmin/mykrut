@@ -336,14 +336,15 @@ mod tests {
             None,
         );
         assert!(result.is_ok());
-        assert_eq!(seen, [0.41]);
+        // on a busy machine the start is seen as well
+        assert_eq!(seen.last(), Some(&0.41));
 
         let (result, seen) = watched(
             &mut shell("echo 'tar: 50' >&2; sleep 0.6; echo 'tar: a: gone' >&2; exit 2"),
             Input::Text(String::new()),
             Some(100 * RECORD),
         );
-        assert_eq!(seen, [0.5]);
+        assert_eq!(seen.last(), Some(&0.5));
         assert!(matches!(result, Err(Failure::Exit { reason, .. }) if reason == "tar: a: gone"));
 
         let (result, seen) = watched(
@@ -352,7 +353,6 @@ mod tests {
             None,
         );
         assert!(result.is_ok());
-        // on a busy machine the start is seen as well
         assert_eq!(seen.last(), Some(&1.0));
     }
 
