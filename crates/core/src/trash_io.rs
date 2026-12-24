@@ -208,15 +208,25 @@ pub struct Emptied {
     pub left: Vec<CopyError>,
 }
 
-/// Permanently delete every item currently in the trash. Uses the `trash` crate's freedesktop-aware
-/// listing so it covers per-volume trash cans, not just the home one.
+/// The trash cans [`empty_trash`] empties.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cans {
+    /// The home one and those of all mounted volumes.
+    All,
+    /// Only the one below `XDG_DATA_HOME`, for a sandbox: the cans of the volumes are always the real ones.
+    Home,
+}
+
+/// Permanently delete every item currently in the trash, listed by the `trash` crate.
 ///
 /// Purges one item at a time: a bad entry (a stale `.trashinfo` sidecar whose file is already gone, a file that
 /// cannot be removed) is skipped so the rest of the trash still gets emptied.
-pub fn empty_trash() -> Result<Emptied> {
+pub fn empty_trash(cans: Cans) -> Result<Emptied> {
     let items = trash::os_limited::list().map_err(TrashError::List)?;
+    let home = trash_info_dir();
+    let wanted = |item: &trash::TrashItem| cans == Cans::All || Path::new(&item.id).parent() == home.as_deref();
     let mut emptied = Emptied::default();
-    for item in items {
+    for item in items.into_iter().filter(wanted) {
         match purge(Path::new(&item.id)) {
             Ok(()) => emptied.count += 1,
             Err(e) => {

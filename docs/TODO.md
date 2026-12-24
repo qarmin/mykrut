@@ -35,6 +35,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 ## Mock mode and tests
 
 - No in-memory backend (a service trait), so no `--scenario` replay; fake devices are only listed, opening one is refused; in-process tests cannot use the mock mode, `enter()` sets environment variables.
+- The app tests share one trash, so `emptying_the_trash_asks_first` can take the file of a test beside it that trashes and undoes (seen once in 40 runs of the trash tests alone).
 - `--explore` is not wired, and `--screen` renders headless only, not in a window.
 
 ## Verify

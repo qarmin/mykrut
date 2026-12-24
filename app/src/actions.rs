@@ -1,4 +1,4 @@
-use mykrut_core::copy_progress::Op;
+use mykrut_core::{copy_progress::Op, trash_io::Cans};
 use zelazo::app::{ClipboardAction, Task};
 
 use crate::{
@@ -7,7 +7,13 @@ use crate::{
 };
 
 pub(crate) fn empty_trash_task() -> Task<Msg> {
-    Task::run(|| match mykrut_core::trash_io::empty_trash() {
+    // the mock sandbox and the tests have a home can of their own, those of the volumes are the user's
+    let cans = if cfg!(test) || crate::mock::is_mock() {
+        Cans::Home
+    } else {
+        Cans::All
+    };
+    Task::run(move || match mykrut_core::trash_io::empty_trash(cans) {
         Ok(emptied) => Msg::Finished(match emptied.left.first() {
             None => Ok(crate::i18n::trn(
                 emptied.count as u64,

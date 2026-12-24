@@ -14,7 +14,7 @@ use std::{
 
 use mykrut_core::{
     file_ops::{delete_permanently, move_to_trash},
-    trash_io::{self, TrashError},
+    trash_io::{self, Cans, TrashError},
 };
 
 fn root() -> PathBuf {
@@ -299,6 +299,15 @@ fn items_from_another_file_system_come_back(root: &Path) {
         Err(TrashError::DestinationExists(_))
     ));
     assert_eq!(fs::read(away.join("docs/away.txt")).unwrap(), b"far");
+
+    // the can of that volume, which may be the user's own one
+    let kept = away.join("kept.txt");
+    fs::write(&kept, b"keep").unwrap();
+    move_to_trash([&kept]).unwrap();
+    assert!(!kept.exists());
+    trash_io::empty_trash(Cans::Home).unwrap();
+    trash_io::restore_by_original(&kept).unwrap();
+    assert_eq!(fs::read(&kept).unwrap(), b"keep");
     fs::remove_dir_all(&away).unwrap();
 }
 
@@ -324,7 +333,7 @@ fn emptying_tells_what_stayed(work: &Path) {
     move_to_trash([work.join("stuck.txt")]).unwrap();
     let files = trash_io::trash_files_dir().unwrap();
     fs::set_permissions(&files, fs::Permissions::from_mode(0o555)).unwrap();
-    let emptied = trash_io::empty_trash().unwrap();
+    let emptied = trash_io::empty_trash(Cans::Home).unwrap();
     fs::set_permissions(&files, fs::Permissions::from_mode(0o755)).unwrap();
     assert!(
         emptied.left.iter().any(|e| e.path == work.join("stuck.txt")),
@@ -351,7 +360,7 @@ fn empty_trash_removes_everything(work: &Path) {
     fs::write(locked.join("go.mod"), b"module pkg").unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
     move_to_trash([work.join("modcache")]).unwrap();
-    let emptied = trash_io::empty_trash().unwrap();
+    let emptied = trash_io::empty_trash(Cans::Home).unwrap();
     assert!(
         emptied.count >= 1 && emptied.left.is_empty(),
         "taken.txt was still there"
