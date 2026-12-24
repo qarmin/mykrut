@@ -30,6 +30,15 @@ const HEADER_MENU_AT: (f32, f32) = (700.0, 112.0);
 
 pub const MORE: &[Screen] = &[
     Screen {
+        id: id::OPEN_MANY,
+        about: "the question before many files and folders are opened at once",
+        build: |h, home| {
+            crate::screens::documents(h, home);
+            h.send(Msg::SelectAll);
+            let _ = h.press_key(zelazo::app::Key::Enter, zelazo::app::Modifiers::NONE);
+        },
+    },
+    Screen {
         id: id::NEW_FOLDER_WITH,
         about: "the name dialog of New folder with selection, named after what three selected pictures share",
         build: |h, home| {
