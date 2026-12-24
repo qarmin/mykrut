@@ -30,9 +30,14 @@ impl FileManager {
         self.transfers.iter_mut().find(|t| t.id == id)
     }
 
-    /// The transfer whose question about an existing file is shown; the others wait for theirs.
+    /// The transfer whose question about an existing file is the next one; the others wait for theirs.
     pub(crate) fn conflicting(&self) -> Option<&Transfer> {
         self.transfers.iter().find(|t| t.conflict.is_some())
+    }
+
+    /// The transfer whose question is on the screen: it waits until the dialog in use is closed.
+    pub(crate) fn asking(&self) -> Option<&Transfer> {
+        self.conflicting().filter(|_| !self.in_dialog())
     }
 
     pub(crate) fn apply_transfer_event(&mut self, msg: Msg) -> Task<Msg> {

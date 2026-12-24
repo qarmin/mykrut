@@ -34,6 +34,20 @@ impl FileManager {
         }
     }
 
+    /// Escape closes one thing, in the opposite order to the one they are drawn in.
+    fn close_topmost(&mut self) -> Task<Msg> {
+        if let Some(id) = self.asking().map(|t| t.id) {
+            return self.apply(Msg::TransferCancel(id));
+        }
+        if self.open_with.take().is_none() && self.properties.take().is_none() {
+            if self.settings_open {
+                return self.apply(Msg::CloseSettings);
+            }
+            self.dialog = None;
+        }
+        Task::none()
+    }
+
     pub(crate) fn shortcut(&mut self, key: Key, modifiers: Modifiers, nav: Nav) -> Task<Msg> {
         if self.drag_files {
             if key == Key::Escape {
@@ -51,28 +65,15 @@ impl FileManager {
                 _ => Task::none(),
             };
         }
-        if self.folder_pick.is_some() && self.conflicting().is_none() {
+        if self.folder_pick.is_some() {
             return self.pick_key(key, modifiers);
         }
-        if self.dialog.is_some()
-            || self.conflicting().is_some()
-            || self.properties.is_some()
-            || self.settings_open
-            || self.open_with.is_some()
-        {
-            if key == Key::Escape {
-                if self.dialog.take() == Some(crate::model::Dialog::ConfirmLeave) {
-                    return Task::none();
-                }
-                self.properties = None;
-                self.settings_open = false;
-                self.open_with = None;
-                return match self.conflicting().map(|t| t.id) {
-                    Some(id) => self.apply(Msg::TransferCancel(id)),
-                    None => Task::none(),
-                };
-            }
-            return Task::none();
+        if self.in_dialog() || self.asking().is_some() {
+            return if key == Key::Escape {
+                self.close_topmost()
+            } else {
+                Task::none()
+            };
         }
         if self.menu_bar_state.open.is_some() || self.menu.is_some() {
             return self.menu_key(key);

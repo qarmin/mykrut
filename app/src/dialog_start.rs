@@ -20,7 +20,17 @@ const fn asks_by_itself(msg: &Msg) -> bool {
 
 impl FileManager {
     pub(crate) fn has_to_wait(&self, msg: &Msg) -> bool {
-        self.dialog.is_some() && asks_by_itself(msg)
+        asks_by_itself(msg) && (self.in_dialog() || self.conflicting().is_some())
+    }
+
+    /// The user is busy with something over the files that was opened on purpose.
+    pub(crate) fn in_dialog(&self) -> bool {
+        self.dialog.is_some()
+            || self.settings_open
+            || self.properties.is_some()
+            || self.preview.is_some()
+            || self.open_with.is_some()
+            || self.folder_pick.is_some()
     }
 
     pub(crate) fn apply_start(&mut self, msg: Msg) -> Task<Msg> {

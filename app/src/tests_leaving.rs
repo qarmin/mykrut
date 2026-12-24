@@ -80,3 +80,43 @@ fn closing_while_a_step_is_being_undone_asks_first() {
     assert_eq!(app.close_requested(), Some(Msg::Quit));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn the_question_of_a_transfer_waits_for_the_open_dialog_and_escape_closes_one_thing() {
+    let dir = fixture("question-later");
+    let dest = dir.join("sub");
+    fs::write(dest.join("a.txt"), b"old").unwrap();
+    let mut h = harness(&dest);
+    h.send(Msg::StartNewFolder);
+    h.settle();
+    h.send(Msg::DialogInput("made".to_owned()));
+    h.send(Msg::PasteFilesInto(dest.clone(), vec![dir.join("a.txt")], Op::Move));
+    wait_for(&mut h, "the question", |app| app.conflicting().is_some());
+    h.settle();
+    assert!(h.rect("conflict-replace").is_err(), "not over the dialog in use");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the new folder", |_| dest.join("made").is_dir());
+    assert_eq!(
+        fs::read(dest.join("a.txt")).unwrap(),
+        b"old",
+        "Enter was for the dialog"
+    );
+    h.settle();
+    h.rect("conflict-replace").unwrap();
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the end", |app| app.transfers.is_empty());
+
+    h.send(Msg::PasteFilesInto(dest.clone(), vec![dir.join("a.txt")], Op::Move));
+    h.send(Msg::OpenSettings);
+    wait_for(&mut h, "the question", |app| app.conflicting().is_some());
+    h.settle();
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    h.settle();
+    assert!(!h.app().settings_open);
+    assert!(h.app().conflicting().is_some(), "Escape was for the settings");
+    h.rect("conflict-replace").unwrap();
+    h.press_key(Key::Escape, Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the end", |app| app.transfers.is_empty());
+    fs::remove_dir_all(&dir).unwrap();
+}

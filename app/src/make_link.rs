@@ -17,8 +17,9 @@ fn link_target(target: &Path, dir: &Path) -> PathBuf {
     }
 }
 
+/// A link for every target, or none.
 pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut made = Vec::with_capacity(targets.len());
+    let mut made: Vec<PathBuf> = Vec::with_capacity(targets.len());
     for target in targets {
         let Some(name) = target.file_name() else {
             continue;
@@ -26,7 +27,12 @@ pub fn make_links(targets: &[PathBuf], dir: &Path) -> Result<Vec<PathBuf>, Strin
         let mut link_name = std::ffi::OsString::from(crate::i18n::tr(LINK_PREFIX));
         link_name.push(name);
         let link = mykrut_core::unique_destination(dir, link_name);
-        std::os::unix::fs::symlink(link_target(target, dir), &link).map_err(|e| crate::errors::io_at(&link, &e))?;
+        if let Err(e) = std::os::unix::fs::symlink(link_target(target, dir), &link) {
+            for link in &made {
+                let _ = std::fs::remove_file(link);
+            }
+            return Err(crate::errors::io_at(&link, &e));
+        }
         made.push(link);
     }
     Ok(made)

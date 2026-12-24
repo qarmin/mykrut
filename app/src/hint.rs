@@ -15,7 +15,7 @@ impl FileManager {
         self.menu.is_some()
             || self.menu_bar_state.open.is_some()
             || (self.dialog.is_some() && self.rename_anchor().is_none())
-            || self.conflicting().is_some()
+            || self.asking().is_some()
             || self.properties.is_some()
             || self.settings_open
             || self.open_with.is_some()

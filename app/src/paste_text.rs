@@ -54,7 +54,11 @@ fn write_new(dest: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
         .create_new(true)
         .open(&path)
         .map_err(|e| crate::errors::io_at(&path, &e))?;
-    file.write_all(bytes).map_err(|e| crate::errors::io_at(&path, &e))?;
+    if let Err(e) = file.write_all(bytes) {
+        // a part of a picture on a full disk is of no use
+        let _ = std::fs::remove_file(&path);
+        return Err(crate::errors::io_at(&path, &e));
+    }
     Ok(path)
 }
 

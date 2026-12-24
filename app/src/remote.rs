@@ -105,7 +105,7 @@ impl FileManager {
             result,
             Ok(Reached::Server) | Err(MountStop::Login(_) | MountStop::Question { .. })
         );
-        if asks && self.dialog.is_some() {
+        if asks && self.in_dialog() {
             // what is typed in the open dialog must not be lost
             let connection = Box::new(connection);
             return Task::after(DIALOG_WAIT, Msg::ServerAnswered { connection, result });

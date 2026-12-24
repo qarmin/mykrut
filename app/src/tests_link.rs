@@ -124,3 +124,13 @@ fn paste_as_link_prefers_files_another_program_copied_later() {
     assert_eq!(fs::read_link(dest.join("Link to b.txt")).unwrap(), dir.join("b.txt"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn links_are_made_for_all_the_items_or_for_none() {
+    let dir = fixture("links-all");
+    let long = dir.join("n".repeat(250));
+    crate::make_link::make_links(&[dir.join("a.txt"), long], &dir)
+        .expect_err("the name of the second link is too long");
+    dir.join("Link to a.txt").symlink_metadata().unwrap_err();
+    fs::remove_dir_all(&dir).unwrap();
+}
