@@ -199,7 +199,9 @@ impl FileManager {
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         let text = crate::i18n::trf("\"{name}\" already exists in the destination.", &[("name", &name)]);
         let typed = transfer.rename_to.trim().to_owned();
-        let can_rename = !typed.is_empty() && typed != name && mykrut_core::validate_name(&typed).is_ok();
+        let taken = name.clone();
+        let fits = move |new: &str| !new.is_empty() && new != taken && mykrut_core::validate_name(new).is_ok();
+        let can_rename = fits(&typed);
         let rename = transfer.renaming.then(|| {
             row(
                 cx,
@@ -212,7 +214,11 @@ impl FileManager {
                             .with_menu()
                             .on_input(move |text| Msg::ConflictRenameEdited(id, text))
                             .on_submit(move |text| {
-                                Msg::ConflictAnswer(id, Conflict::RenameTo(text.trim().into()), false)
+                                if fits(text.trim()) {
+                                    Msg::ConflictAnswer(id, Conflict::RenameTo(text.trim().into()), false)
+                                } else {
+                                    Msg::ConflictRenameEdited(id, text.to_owned())
+                                }
                             }),
                     ),
                     button(cx, "conflict-rename", tr("Rename"))

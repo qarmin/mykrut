@@ -344,6 +344,19 @@ fn the_conflict_dialog_copies_under_a_typed_name() {
         !h.is_enabled("conflict-rename").unwrap(),
         "the existing name is refused"
     );
+    for refused in ["", "a.txt", "x/y"] {
+        h.send(Msg::ConflictRenameEdited(asking(&h), refused.to_owned()));
+        h.settle();
+        h.click("conflict-name").unwrap();
+        h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+        h.settle();
+        let asking = h.app().conflicting().map(|t| t.rename_to.clone());
+        assert_eq!(
+            asking.as_deref(),
+            Some(refused),
+            "Enter answers no more than the button"
+        );
+    }
     h.send(Msg::ConflictRenameEdited(asking(&h), "copied.txt".to_owned()));
     h.settle();
     h.click("conflict-rename").unwrap();
