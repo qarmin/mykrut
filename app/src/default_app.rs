@@ -257,6 +257,12 @@ pub enum DefaultAppError {
         #[source]
         source: std::io::Error,
     },
+    #[error("read {}: {source}", path.display())]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
     #[error("write {}: {source}", path.display())]
     Write {
         path: PathBuf,

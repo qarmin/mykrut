@@ -133,7 +133,7 @@ impl AppDirs {
         })?;
         for name in self.list_names() {
             let path = dir.join(&name);
-            let existing = std::fs::read_to_string(&path).unwrap_or_default();
+            let existing = existing_list(&path)?;
             let known = !ids_of(&existing, DEFAULTS, mime).is_empty();
             if known || name == LIST_NAME {
                 write_list(&path, &upsert_default_app(&existing, mime, id))?;
@@ -143,8 +143,21 @@ impl AppDirs {
     }
 }
 
+/// Empty when there is none; one that cannot be read must not be taken for that, or it would be written over.
+fn existing_list(path: &Path) -> Result<String, DefaultAppError> {
+    match std::fs::read_to_string(path) {
+        Err(source) if source.kind() != std::io::ErrorKind::NotFound => Err(DefaultAppError::Read {
+            path: path.to_path_buf(),
+            source,
+        }),
+        read => Ok(read.unwrap_or_default()),
+    }
+}
+
 fn write_list(path: &Path, text: &str) -> Result<(), DefaultAppError> {
-    std::fs::write(path, text).map_err(|source| DefaultAppError::Write {
+    // a list kept elsewhere behind a link stays there
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    crate::fs_atomic::write_atomic(&target, text.as_bytes()).map_err(|source| DefaultAppError::Write {
         path: path.to_path_buf(),
         source,
     })
@@ -343,5 +356,16 @@ mod tests {
             upsert_default_app("", "c/d", "z.desktop"),
             "[Default Applications]\nc/d=z.desktop\n"
         );
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_read_is_not_written_over() {
+        let s = scene("mime-apps-unreadable");
+        let list = s.root.join("home/config/mimeapps.list");
+        let theirs = b"[Default Applications]\nimage/png=caf\xe9.desktop\n";
+        fs::write(&list, theirs).unwrap();
+        s.dirs.set_default("text/plain", "edit.desktop").unwrap_err();
+        assert_eq!(fs::read(&list).unwrap(), theirs);
+        fs::remove_dir_all(&s.root).unwrap();
     }
 }
