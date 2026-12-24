@@ -134,3 +134,119 @@ fn letters_go_to_a_folder_of_the_tree_by_its_name() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn folders_made_or_removed_elsewhere_show_in_the_expanded_parts_of_the_tree() {
+    let dir = fixture("side-tree-watch");
+    fs::create_dir_all(dir.join("sub/inner")).unwrap();
+    fs::create_dir(dir.join("other")).unwrap();
+    let mut h = tree_harness(&dir);
+    h.send(Msg::Go(dir.join("other")));
+    h.send(Msg::SetAutoRefresh(true));
+    let sub = h.app().side_tree.row_of(&dir.join("sub")).unwrap();
+    h.click(format!("side-tree-row-{sub}-mark").as_str()).unwrap();
+    wait_for(&mut h, "sub expanded", |app| {
+        app.side_tree.row_of(&dir.join("sub/inner")).is_some()
+    });
+    wait_for(&mut h, "the watch", |app| app.watch.is_on(&dir.join("sub")));
+    fs::create_dir(dir.join("sub/later")).unwrap();
+    wait_for(&mut h, "the new folder", |app| {
+        app.side_tree.row_of(&dir.join("sub/later")).is_some()
+    });
+    fs::remove_dir_all(dir.join("sub")).unwrap();
+    wait_for(&mut h, "the removed folder to go", |app| {
+        app.side_tree.row_of(&dir.join("sub")).is_none()
+    });
+    h.send(Msg::SetAutoRefresh(false));
+    assert!(
+        !h.app().watch.is_on(&dir),
+        "nothing is watched without automatic refresh"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_expanded_again_is_read_again_and_a_name_that_is_not_utf8_opens() {
+    use std::os::unix::ffi::OsStrExt as _;
+    let dir = fixture("side-tree-again");
+    let odd = dir.join(std::ffi::OsStr::from_bytes(b"od\xffd"));
+    fs::create_dir(&odd).unwrap();
+    let mut h = tree_harness(&dir);
+    let row = h.app().side_tree.row_of(&odd).expect("the tree knows the real name");
+    h.click(format!("side-tree-row-{row}").as_str()).unwrap();
+    wait_for(&mut h, "the odd folder", |app| {
+        app.tab().current == odd && !app.tab().loading
+    });
+    assert_eq!(h.app().error, None);
+    h.click("side-tree-row-0-mark").unwrap();
+    fs::create_dir(dir.join("later")).unwrap();
+    h.click("side-tree-row-0-mark").unwrap();
+    wait_for(&mut h, "the folder made while folded", |app| {
+        app.side_tree.row_of(&dir.join("later")).is_some()
+    });
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn recent_files_leave_no_folder_marked_in_the_sidebar() {
+    let dir = fixture("side-tree-recent");
+    let mut h = tree_harness(&dir);
+    assert_eq!(h.app().side_tree.selected_row(), Some(0));
+    h.send(Msg::ShowRecent);
+    wait_for(&mut h, "recent files", |app| app.collection().is_some());
+    h.settle();
+    assert_eq!(h.app().side_tree.selected_row(), None);
+    h.send(Msg::Go(dir.clone()));
+    wait_for(&mut h, "the folder", |app| app.collection().is_none());
+    h.settle();
+    assert_eq!(h.app().side_tree.selected_row(), Some(0));
+
+    h.send(Msg::AddBookmark);
+    h.send(Msg::Tree(crate::side_tree::TreeMsg::Mode(SidebarMode::Places)));
+    let marked = |h: &mut H| {
+        let tree = h.tree().unwrap();
+        let places = tree.nodes.iter().filter(|n| n.key.as_str().starts_with("place-"));
+        places.filter(|n| n.state.selected).count()
+    };
+    h.settle();
+    assert_eq!(marked(&mut h), 1, "the bookmark");
+    h.send(Msg::ShowRecent);
+    wait_for(&mut h, "recent files", |app| app.collection().is_some());
+    h.settle();
+    assert_eq!(marked(&mut h), 1, "Recent alone");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_mounted_device_is_a_root_of_the_tree_while_it_is_there() {
+    use crate::devices::{Device, DeviceIcon};
+    let dir = fixture("side-tree-device");
+    let stick = fixture("side-tree-stick");
+    let device = |name: &str, mount: Option<std::path::PathBuf>| Device {
+        device: format!("/dev/{name}"),
+        name: name.to_owned(),
+        mount,
+        ..Device::default()
+    };
+    let mut h = tree_harness(&dir);
+    h.send(Msg::DevicesListed(vec![
+        device("system", Some(dir.clone())),
+        device("Unmounted", None),
+        device("Stick", Some(stick.clone())),
+    ]));
+    h.settle();
+    let roots: Vec<_> = labels(&h).into_iter().filter(|(depth, _)| *depth == 0).collect();
+    assert_eq!(roots, [(0, "Root".to_owned()), (0, "Stick".to_owned())]);
+    assert_eq!(h.app().side_tree.device_icon(&stick), Some(DeviceIcon::Disk));
+    let row = h.app().side_tree.row_of(&stick).unwrap();
+    h.click(format!("side-tree-row-{row}").as_str()).unwrap();
+    wait_for(&mut h, "the stick", |app| {
+        app.tab().current == stick && app.side_tree.row_of(&stick.join("sub")).is_some()
+    });
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::DevicesListed(Vec::new()));
+    h.settle();
+    assert_eq!(h.app().side_tree.row_of(&stick), None);
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&stick).unwrap();
+}

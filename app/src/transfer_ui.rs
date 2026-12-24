@@ -4,6 +4,7 @@
 use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
+    ir::{Dimension, Overflow},
     widgets::{ElementExt, button, checkbox, column, dialog_with_width, muted, progress_bar, row, text_input},
 };
 
@@ -17,6 +18,9 @@ use crate::{
     view::fill,
 };
 
+const PANEL: &str = "transfers";
+/// Two entries and the head of the third; the others are scrolled to, so that the files keep their room.
+const PANEL_HEIGHT: f32 = 160.0;
 const CONFLICT_NAME: &str = "conflict-name";
 /// Wide enough for the four answers in one line.
 const CONFLICT_WIDTH: f32 = 420.0;
@@ -128,7 +132,13 @@ impl FileManager {
     pub(crate) fn transfer_panel(&self, cx: &ViewCx) -> Option<Element<Msg>> {
         let transfers = self.transfers.iter().map(|t| Self::transfer_entry(cx, t));
         let entries: Vec<_> = transfers.chain(self.archive_entries(cx)).collect();
-        (!entries.is_empty()).then(|| column(cx, "transfers", Space::Sm, entries))
+        (!entries.is_empty()).then(|| {
+            column(cx, PANEL, Space::Sm, entries).map_node(|mut node| {
+                node.layout.max_size.height = Dimension::Px(PANEL_HEIGHT);
+                node.layout.overflow_y = Overflow::Scroll;
+                node
+            })
+        })
     }
 
     fn transfer_entry(cx: &ViewCx, transfer: &Transfer) -> Element<Msg> {

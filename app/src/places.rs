@@ -182,7 +182,7 @@ impl FileManager {
     }
 
     fn device_item(&self, cx: &ViewCx, i: usize, d: &Device, current: &std::path::Path) -> Element<Msg> {
-        let active = d.mount.as_deref().is_some_and(|m| current.starts_with(m));
+        let active = self.collection().is_none() && d.mount.as_deref().is_some_and(|m| current.starts_with(m));
         let entry = SideEntry::Device(d.device.clone());
         let menu_open = self.side_menu_open(&entry);
         let main = Self::place_button(
@@ -311,7 +311,7 @@ impl FileManager {
                         name: "folder",
                         look: self.folder_look(&path),
                     },
-                    &path == current,
+                    &path == current && collection.is_none(),
                     Msg::Go(path.clone()),
                     Some(entry),
                 );

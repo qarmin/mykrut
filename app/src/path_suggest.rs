@@ -88,7 +88,7 @@ fn read(text: &str, show_hidden: bool) -> Suggestions {
 }
 
 /// `~` and `~/...` typed in the location field stand for the home folder, as in a shell.
-fn expand_home(typed: &str, home: Option<&std::path::Path>) -> String {
+pub fn expand_home(typed: &str, home: Option<&std::path::Path>) -> String {
     let trimmed = typed.trim();
     match (trimmed.strip_prefix('~'), home) {
         (Some(rest), Some(home)) if rest.is_empty() || rest.starts_with(SEPARATOR) => {
@@ -115,7 +115,8 @@ impl FileManager {
             return Task::none();
         }
         let id = tab.id;
-        Task::run(move || Msg::PathSuggested(id, read(&text, hidden)))
+        let place = expand_home(&text, dirs::home_dir().as_deref());
+        crate::apart::run(place.into(), move |_| Msg::PathSuggested(id, read(&text, hidden)))
     }
 
     pub(crate) fn path_suggested(&mut self, id: u64, found: Suggestions) {

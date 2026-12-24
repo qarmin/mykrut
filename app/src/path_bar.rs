@@ -1,5 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
+use mykrut_core::completion::PathCompletion;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{
@@ -12,6 +13,7 @@ use zelazo::{
 use crate::{
     i18n::tr,
     model::{FileManager, Msg},
+    path_suggest::expand_home,
     place_names::NamedRoot,
     search::Collection,
 };
@@ -292,12 +294,24 @@ impl FileManager {
         tab.suggest = crate::path_suggest::Suggestions::default();
     }
 
-    /// Completes the folder name at the end of the location text and puts the caret after it.
-    pub(crate) fn complete_path(&mut self) -> Task<Msg> {
-        let home = dirs::home_dir();
-        let hidden = self.show_hidden;
+    /// Completes the folder name at the end of the location text.
+    pub(crate) fn complete_path(&self) -> Task<Msg> {
+        let (tab, hidden) = (self.tab(), self.show_hidden);
+        let (id, typed) = (tab.id, tab.path_text.clone());
+        let place = expand_home(&typed, dirs::home_dir().as_deref());
+        crate::apart::run(place.into(), move |_| {
+            let done = mykrut_core::completion::complete_path(&typed, dirs::home_dir().as_deref(), hidden);
+            Msg::PathCompleted(id, typed, done)
+        })
+    }
+
+    /// Takes the completion of `typed`, unless more was typed meanwhile, and puts the caret after it.
+    pub(crate) fn path_completed(&mut self, id: u64, typed: &str, done: Option<PathCompletion>) -> Task<Msg> {
         let tab = self.tab_mut();
-        let Some(done) = mykrut_core::completion::complete_path(&tab.path_text, home.as_deref(), hidden) else {
+        if tab.id != id || !tab.editing_path || tab.path_text != typed {
+            return Task::none();
+        }
+        let Some(done) = done else {
             self.status_note = Some(tr("No folder matches").to_owned());
             return Task::none();
         };

@@ -76,3 +76,31 @@ fn a_slash_typed_in_the_folder_opens_the_location_field_with_it() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn tab_completes_the_typed_folder_and_names_the_ones_it_cannot_choose_between() {
+    let dir = fixture("path-complete");
+    for name in ["photos", "projects", "music"] {
+        fs::create_dir(dir.join(name)).unwrap();
+    }
+    let mut h = harness(&dir);
+    h.press_key(Key::Char('l'), Modifiers::CTRL).unwrap();
+    h.settle();
+    typed(&mut h, &format!("{}/m", dir.display()));
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    let music = format!("{}/music/", dir.display());
+    wait_for(&mut h, "the completion", |app| app.tab().path_text == music);
+    typed(&mut h, &format!("{}/p", dir.display()));
+    h.press_key(Key::Tab, Modifiers::NONE).unwrap();
+    wait_for(&mut h, "the candidates", |app| {
+        app.status_note.as_deref() == Some("photos, projects")
+    });
+    let late = Msg::PathCompleted(h.app().tab().id, music, None);
+    h.send(late);
+    assert_eq!(
+        h.app().status_note.as_deref(),
+        Some("photos, projects"),
+        "more was typed since"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}

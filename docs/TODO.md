@@ -14,7 +14,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 ## Interface
 
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
-- Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
+- Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
 - Quick preview: no playing of audio and video.
 - Nemo actions: `Comment` is not shown (a menu entry has no tooltip).
@@ -26,10 +26,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 - Still English: rarer texts passed through from tools and services (gio and udisks where `DeviceError` has no case, archive tools), system errors `errors.rs` has no words for, and the full date format (ISO in every language).
 - No language other than English and Polish.
-
-## Devices and remote
-
-- Tree mode shows no devices, trash, bookmarks, Recent or servers; Recent and a bookmark or tree row can be highlighted at the same time.
 
 ## Performance
 

@@ -150,6 +150,8 @@ pub enum Msg {
     PathSuggestOpen(usize),
     /// Tab in the location field: complete the folder name being typed.
     CompletePath,
+    /// The completion of the text typed in the tab with the id.
+    PathCompleted(u64, String, Option<mykrut_core::completion::PathCompletion>),
     PathSubmit(String),
     /// A typed path was looked up, which on a dead server takes for ever.
     PathChecked {

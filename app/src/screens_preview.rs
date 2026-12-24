@@ -14,7 +14,7 @@ use crate::{
 pub enum Preview {
     Loading,
     Error(crate::errors::ListingFailure),
-    Transfer(ProgressView),
+    Transfers(Vec<ProgressView>),
     /// An archive on its way: what is done with it, its name and the finished percentage.
     Archive(ArchiveWork, String, u8),
     Network(NetworkState),
@@ -86,11 +86,15 @@ impl FileManager {
             Preview::Archive(work, label, done) => {
                 self.archive_jobs = vec![ArchiveJob::preview(work, label, done)];
             }
-            Preview::Transfer(progress) => {
-                let mut transfer = Transfer::preview(Op::Copy, progress);
-                transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);
-                transfer.label = format!("{} items to Backup", transfer.progress.files_total);
-                self.transfers = vec![transfer];
+            Preview::Transfers(running) => {
+                let preview = |(id, progress)| {
+                    let mut transfer = Transfer::preview(Op::Copy, progress);
+                    transfer.id = id;
+                    transfer.meter = mykrut_core::RateMeter::with_speed(PREVIEW_SPEED);
+                    transfer.label = format!("{} items to Backup", transfer.progress.files_total);
+                    transfer
+                };
+                self.transfers = (0..).zip(running).map(preview).collect();
             }
         }
     }

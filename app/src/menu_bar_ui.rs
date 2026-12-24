@@ -322,7 +322,7 @@ impl FileManager {
             self.show_hidden,
             self.side_tree.mode,
             self_count(self).min(2),
-            self.clipboard.is_some(),
+            self.can_paste(),
             self.tabs.len() < 2,
             self.transfer_history.is_empty(),
             self.undo_stack.last().map(crate::undo_op::UndoOp::what),

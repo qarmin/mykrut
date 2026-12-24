@@ -10,6 +10,7 @@ use zelazo::{
     widgets::DropdownInput,
 };
 
+pub(crate) use crate::screen_ids as id;
 pub use crate::screens_preview::Preview;
 use crate::{
     menu::{Action, Group},
@@ -17,87 +18,6 @@ use crate::{
     settings_ui::SettingsPage,
     transfer::ProgressView,
 };
-
-pub mod id {
-    pub const LIST: &str = "list";
-    pub const GRID: &str = "grid";
-    pub const EMPTY: &str = "empty";
-    pub const LOADING: &str = "loading";
-    pub const ERROR: &str = "error";
-    pub const TRASH: &str = "trash";
-    pub const SPLIT: &str = "split";
-    pub const LIGHT: &str = "light";
-    pub const DEVICES: &str = "devices";
-    pub const CONTEXT_MENU: &str = "context-menu";
-    pub const SORT_SUBMENU: &str = "sort-submenu";
-    pub const COPY_SUBMENU: &str = "copy-submenu";
-    pub const ARCHIVE_PROGRESS: &str = "archive-progress";
-    pub const FULL_NAME: &str = "full-name";
-    pub const OPEN_WITH_SUBMENU: &str = "open-with-submenu";
-    pub const SCRIPTS_SUBMENU: &str = "scripts-submenu";
-    pub const CRUMB_MENU: &str = "crumb-menu";
-    pub const NO_SIDEBAR: &str = "no-sidebar";
-    pub const UNDO_OFFER: &str = "undo-offer";
-    pub const NEW_FOLDER: &str = "new-folder";
-    pub const SELECT_PATTERN: &str = "select-pattern";
-    pub const RECENT: &str = "recent";
-    pub const SEARCH_FILTERS: &str = "search-filters";
-    pub const RENAME: &str = "rename";
-    pub const DELETE: &str = "delete";
-    pub const EMPTY_TRASH: &str = "empty-trash";
-    pub const LEAVE: &str = "leave";
-    pub const BULK_RENAME: &str = "bulk-rename";
-    pub const COMPRESS: &str = "compress";
-    pub const PASSWORD: &str = "password";
-    pub const UNLOCK: &str = "unlock";
-    pub const PROPERTIES: &str = "properties";
-    pub const SETTINGS: &str = "settings";
-    pub const SETTINGS_VIEWS: &str = "settings-views";
-    pub const SETTINGS_BEHAVIOR: &str = "settings-behavior";
-    pub const RUN_SCRIPT: &str = "run-script";
-    pub const OPEN_WITH: &str = "open-with";
-    pub const CONFLICT: &str = "conflict";
-    pub const CONFLICT_FOLDER: &str = "conflict-folder";
-    pub const CONFLICT_MANY: &str = "conflict-many";
-    pub const CLEAR_RECENT: &str = "clear-recent";
-    pub const OPEN_WITH_FAILED: &str = "open-with-failed";
-    pub const PROGRESS: &str = "progress";
-    pub const CONNECT: &str = "connect";
-    pub const SYSTEM_ICONS: &str = "system-icons";
-    pub const TRANSFER_HISTORY: &str = "transfer-history";
-    pub const MENU_BAR: &str = "menu-bar";
-    pub const COMPACT: &str = "compact";
-    pub const COPY_TO: &str = "copy-to";
-    pub const COPY_TO_NEW: &str = "copy-to-new";
-    pub const DROP_PLACE: &str = "drop-place";
-    pub const DEVICE_MENU: &str = "device-menu";
-    pub const BOOKMARK_MENU: &str = "bookmark-menu";
-    pub const RENAME_BOOKMARK: &str = "rename-bookmark";
-    pub const PROPERTIES_PERMISSIONS: &str = "properties-permissions";
-    pub const PROPERTIES_OPEN_WITH: &str = "properties-open-with";
-    pub const PROPERTIES_CHECKSUM: &str = "properties-checksum";
-    pub const BULK_REPLACE: &str = "bulk-replace";
-    pub const BULK_CASE: &str = "bulk-case";
-    pub const SIDE_TREE: &str = "side-tree";
-    pub const SIDE_TREE_MENU: &str = "side-tree-menu";
-    pub const SIDE_TREE_DROP: &str = "side-tree-drop";
-    pub const RECENT_MENU: &str = "recent-menu";
-    pub const SETTINGS_SHORTCUTS: &str = "settings-shortcuts";
-    pub const EXTRACT_TO: &str = "extract-to";
-    pub const LIST_COLUMNS: &str = "list-columns";
-    pub const LIST_STAR_COLUMN: &str = "list-star-column";
-    pub const LIST_TIME_COLUMNS: &str = "list-time-columns";
-    pub const HEADER_MENU: &str = "header-menu";
-    pub const PROPERTIES_FOLDER_PERMISSIONS: &str = "properties-folder-permissions";
-    pub const WINDOW_FRAME: &str = "window-frame";
-    pub const STARRED: &str = "starred";
-    pub const NEW_FOLDER_WITH: &str = "new-folder-with";
-    pub const PROPERTIES_MULTI_PERMISSIONS: &str = "properties-multi-permissions";
-    pub const GRID_STARRED: &str = "grid-starred";
-    pub const PINNED: &str = "pinned";
-    pub const DETAILS_PANE: &str = "details-pane";
-    pub const DETAILS_IMAGE: &str = "details-image";
-}
 
 pub struct Screen {
     pub id: &'static str,
@@ -120,6 +40,7 @@ impl Screen {
 pub fn all() -> impl Iterator<Item = &'static Screen> {
     BASE.iter()
         .chain(crate::screens_more::MORE)
+        .chain(crate::screens_tree::TREE_SCREENS)
         .chain(crate::screens_i18n::LOCALIZED)
         .chain(crate::screens_tabs::TABS_SCREENS)
         .chain(crate::screens_sidebar::SIDEBAR_SCREENS)
@@ -191,6 +112,16 @@ pub(crate) fn photos(h: &mut Harness<FileManager>, home: &Path) {
     go(h, &home.join("Pictures/set"));
     h.send(Msg::ToggleView);
     h.wait_until(WAIT, |a| a.thumbs.in_flight() == 0 && a.thumbs.used_bytes() > 0);
+}
+
+fn some_way(home: &Path) -> ProgressView {
+    ProgressView {
+        current: home.join("Downloads/big.iso"),
+        files_done: 3,
+        files_total: 12,
+        bytes_done: 5_000_000,
+        bytes_total: 20_000_000,
+    }
 }
 
 /// Surely older than what is copied onto it, whatever second the sandbox was made in.
@@ -559,13 +490,15 @@ const BASE: &[Screen] = &[
         about: "a copy in progress",
         build: |h, home| {
             documents(h, home);
-            h.send(Msg::Preview(Preview::Transfer(ProgressView {
-                current: home.join("Downloads/big.iso"),
-                files_done: 3,
-                files_total: 12,
-                bytes_done: 5_000_000,
-                bytes_total: 20_000_000,
-            })));
+            h.send(Msg::Preview(Preview::Transfers(vec![some_way(home)])));
+        },
+    },
+    Screen {
+        id: id::PROGRESS_MANY,
+        about: "five copies at once: the panel shows two and scrolls",
+        build: |h, home| {
+            documents(h, home);
+            h.send(Msg::Preview(Preview::Transfers(vec![some_way(home); 5])));
         },
     },
 ];

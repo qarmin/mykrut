@@ -237,6 +237,7 @@ impl FileManager {
                 }
             }
             Msg::CompletePath => return self.complete_path(),
+            Msg::PathCompleted(id, typed, done) => return self.path_completed(id, &typed, done),
             Msg::EditPath => {
                 self.show_path_field();
                 return focus_selected(PATH_FIELD.to_owned(), &self.tab().path_text);

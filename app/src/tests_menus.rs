@@ -475,3 +475,26 @@ fn the_view_menu_ticks_what_is_on() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn paste_in_the_open_menu_bar_follows_what_the_clipboard_turns_out_to_hold() {
+    let dir = fixture("menubar-paste");
+    let mut h = harness(&dir);
+    let paste = crate::menu_bar_ui::EDIT
+        .iter()
+        .position(|command| *command == crate::command::Command::Paste)
+        .unwrap();
+    let paste = format!("menubar-1-menu-item-{paste}");
+    let disabled = |h: &mut Harness<FileManager>| {
+        let tree = h.tree().unwrap();
+        let item = tree.nodes.iter().find(|n| n.key.as_str() == paste);
+        item.unwrap().state.disabled
+    };
+    h.click("menubar-1").unwrap();
+    h.settle();
+    assert!(disabled(&mut h));
+    h.send(Msg::ClipboardProbed(crate::paste_text::ClipboardKind::Files, true));
+    h.settle();
+    assert!(!disabled(&mut h), "files copied in another program can be pasted");
+    fs::remove_dir_all(&dir).unwrap();
+}

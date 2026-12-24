@@ -13,6 +13,7 @@ use crate::{
     expand::list_task,
     model::{FileManager, Msg},
     mount_table::MountTable,
+    side_tree::TreeMsg,
     tab::Tab,
 };
 
@@ -108,6 +109,9 @@ fn report(event: &notify::Event, inbox: &Inbox<Msg>) {
             inbox.send(Msg::WatchLost(path.clone()));
         }
         if let Some(dir) = path.parent() {
+            if moved_or_gone || matches!(event.kind, EventKind::Create(_)) {
+                inbox.send(Msg::Tree(TreeMsg::Changed(dir.to_path_buf())));
+            }
             inbox.send(Msg::WatchChanged(dir.to_path_buf()));
         }
     }
@@ -188,6 +192,7 @@ impl FileManager {
             self.tabs
                 .iter()
                 .flat_map(|t| t.expanded.iter().chain([&t.current]))
+                .chain(self.side_tree.to_watch())
                 .cloned()
                 .collect()
         } else {

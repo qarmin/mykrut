@@ -363,3 +363,26 @@ fn a_narrow_window_keeps_the_current_folder_and_the_settings_in_the_toolbar() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn many_transfers_leave_room_for_the_files() {
+    use mykrut_core::copy_progress::Op;
+
+    use crate::transfer::{ProgressView, Transfer};
+    let dir = crate::tests::fixture("layout-transfers");
+    let mut h = harness_with(&dir, |app| {
+        app.transfers = (0..12)
+            .map(|id| {
+                let mut transfer = Transfer::preview(Op::Copy, ProgressView::default());
+                transfer.id = id;
+                transfer.label = format!("item {id} to Documents");
+                transfer
+            })
+            .collect();
+    });
+    h.settle();
+    let files = h.rect(crate::view::files_key(0).as_str()).unwrap();
+    assert!(files.height > 200.0, "{files:?}");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    std::fs::remove_dir_all(&dir).unwrap();
+}

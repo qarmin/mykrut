@@ -334,6 +334,7 @@ impl FileManager {
                     .filter_map(|old| old.mount)
                     .filter(|mount| !self.devices.iter().any(|d| d.mount.as_ref() == Some(mount)) && !mount.is_dir())
                     .collect();
+                self.tree_devices();
                 self.drop_unlock_of_gone_device();
                 return self.leave_folders(&gone);
             }
