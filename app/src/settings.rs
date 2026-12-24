@@ -168,7 +168,7 @@ fn default_thumb_mem_budget_mb() -> u32 {
 }
 
 fn default_thumb_size() -> u8 {
-    2 // X-Large (512px), matches the previous hard-coded value
+    1 // Large (256 px), the most a tile of the grid shows
 }
 
 pub const DEFAULT_GRID_PX: u32 = 128;

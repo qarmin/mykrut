@@ -5,14 +5,14 @@
 use std::{
     io::{Read, Write},
     os::unix::fs::OpenOptionsExt,
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::SystemTime,
 };
 
 use imagia::Image;
 
-use super::{Result, ThumbnailError};
+use super::{Result, ThumbSize, ThumbnailError, cache_path_for};
 
 const KEY_URI: &str = "Thumb::URI";
 const KEY_MTIME: &str = "Thumb::MTime";
@@ -58,6 +58,14 @@ pub fn is_cache_fresh(thumb: &Path, source_mtime: SystemTime) -> bool {
         .any(|(key, value)| key == KEY_MTIME && value.trim() == expected)
 }
 
+/// The thumbnail in the cache for the source at `uri`, in `size` or bigger: other programs made theirs in the size they
+/// show.
+pub(super) fn fresh_in_cache(uri: &str, size: ThumbSize, source_mtime: SystemTime) -> Option<PathBuf> {
+    size.and_bigger()
+        .filter_map(|size| cache_path_for(uri, size))
+        .find(|thumb| is_cache_fresh(thumb, source_mtime))
+}
+
 /// Encodes `image` with the origin chunks and puts it at `target` atomically.
 pub(super) fn write_png(image: &Image, target: &Path, origin: Origin<'_>) -> Result<()> {
     let mtime = unix_seconds(origin.mtime).to_string();
@@ -77,7 +85,7 @@ pub(super) fn write_png(image: &Image, target: &Path, origin: Origin<'_>) -> Res
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
-    let temp = std::path::PathBuf::from(name);
+    let temp = PathBuf::from(name);
     let written = std::fs::OpenOptions::new()
         .write(true)
         .create(true)

@@ -374,6 +374,10 @@ impl FileManager {
             Msg::OpenSelected => return self.open_selected(),
             Msg::Columns(change) => return self.apply_columns(change),
             Msg::DirsCounted { .. } | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
+            Msg::ThumbFolder { folder, network } => {
+                self.thumbs.folder_known(folder, network);
+                return self.pump_thumbnails();
+            }
             Msg::ThumbReady { path, ready } => {
                 self.thumbs.finished(path, ready);
                 return self.pump_thumbnails();

@@ -33,9 +33,10 @@ mod external;
 mod media;
 #[cfg(test)]
 mod tests;
+mod tool;
 
-use cache_file::write_png;
 pub use cache_file::{Origin, is_cache_fresh};
+use cache_file::{fresh_in_cache, write_png};
 pub use display::display_thumbnail;
 pub use external::{has_thumbnailer, use_thumbnailers};
 pub use media::{generate_audio, generate_pdf, generate_video, render_pdf_page, video_frame};
@@ -58,6 +59,8 @@ pub enum ThumbnailError {
     ToolMissing(&'static str),
     #[error("pdf parse: {0}")]
     PdfParse(String),
+    #[error("too big to be read whole: {0} bytes")]
+    TooBig(u64),
     #[error("pdf has no pages")]
     PdfNoPages,
     #[error("no embedded picture in audio file")]
@@ -105,6 +108,13 @@ pub enum ThumbSize {
 }
 
 impl ThumbSize {
+    const ALL: [Self; 4] = [Self::Normal, Self::Large, Self::XLarge, Self::XxLarge];
+
+    /// This size and the bigger ones.
+    fn and_bigger(self) -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().skip_while(move |size| *size != self)
+    }
+
     pub fn pixels(self) -> u32 {
         match self {
             Self::Normal => 128,
@@ -223,9 +233,9 @@ pub(crate) fn image_thumbnail(src: &Path, size: ThumbSize) -> Result<Made> {
         return Ok(Made::Found(canonical));
     }
 
-    if is_cache_fresh(&target, src_mtime) {
-        debug!(target = %target.display(), "cache hit");
-        return Ok(Made::Found(target));
+    if let Some(found) = fresh_in_cache(&uri, size, src_mtime) {
+        debug!(found = %found.display(), "cache hit");
+        return Ok(Made::Found(found));
     }
 
     let dim = size.pixels();

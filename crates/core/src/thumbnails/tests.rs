@@ -311,3 +311,29 @@ fn a_jpeg_2000_codestream_gets_a_thumbnail() {
     let opened = imagia::decode_file(&thumb).unwrap();
     assert_eq!((opened.width(), opened.height()), (128, 85));
 }
+
+#[test]
+fn a_bigger_thumbnail_of_another_program_is_used_but_a_smaller_one_is_not() {
+    let dir = tmp();
+    let src = dir.join("reused.png");
+    let image = Image::from_u8(900, 600, ColorType::Rgb, vec![90; 900 * 600 * 3]).unwrap();
+    fs::write(&src, image.to_png().unwrap()).unwrap();
+    let bigger = generate_image(&src, ThumbSize::XLarge).unwrap();
+    assert_eq!(generate_image(&src, ThumbSize::Large).unwrap(), bigger);
+    let biggest = generate_image(&src, ThumbSize::XxLarge).unwrap();
+    assert_ne!(biggest, bigger);
+    let _ = fs::remove_file(&bigger);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_huge_pdf_is_not_read() {
+    let src = tmp().join("huge.pdf");
+    let file = fs::File::create(&src).unwrap();
+    file.set_len(3 << 30).unwrap();
+    assert!(matches!(
+        render_pdf_page(&src, 1.0),
+        Err(ThumbnailError::TooBig(size)) if size == 3 << 30
+    ));
+    fs::remove_file(&src).unwrap();
+}

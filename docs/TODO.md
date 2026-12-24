@@ -36,11 +36,9 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Performance
 
-- Disk access on the UI thread, which freezes the window on a dead network mount: a typed path (`is_dir` in model.rs), a failed bookmark, `statfs` before thumbnails (thumbs.rs), adding watches, the counts of selected folders (selection.rs), the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
+- Disk access on the UI thread, which freezes the window on a dead network mount: a typed path (`is_dir` in model.rs), a failed bookmark, the counts of selected folders (selection.rs), the name check of the bulk rename at every key, the check at a drop (place_drop.rs), the trash and the free space every 2 s (window_state.rs).
 - Listings, thumbnails and search share one small thread pool, so listing a few folders of a dead mount leaves local ones on "Loading". Connecting to a server has a time limit (90 s) but no Cancel.
-- Search enters `/proc`, `/sys`, other disks and network mounts, reads a named pipe for ever with Contents on, goes on after its tab is closed, and stops at 5000 results without saying so (search_walk.rs).
-- Thumbnails: no size limit by default (a 2 GB PDF is read whole), `ffmpegthumbnailer` has no time limit, "Local only" looks at the folder of the tab, so it does not hold in Recent, Starred and search; an edited picture keeps its old thumbnail until the settings change or a restart; 512 px files are made while at most 256 px are shown, and thumbnails other programs made in another size are not reused (thumbs.rs, thumb_limit.rs, core thumbnails).
-- Quick preview: a slow load that ends late can blank the picture shown now, and holding an arrow key loads every file passed (preview.rs).
+- Thumbnails: "Any size" is the default limit, so big pictures are decoded whole (a PDF above 256 MB is left out).
 - Sorting and selecting everything in a folder of 100k items run on the UI thread (see [`results/PERFORMANCE.md`](results/PERFORMANCE.md)).
 - No equivalent of the old watchdog for a stalled window (F12 shows frame times).
 

@@ -134,6 +134,7 @@ impl FileManager {
             servers: crate::servers::load(),
             properties: None,
             preview: None,
+            preview_loads: crate::preview::Loads::default(),
             columns: crate::columns::shown_in(&persisted),
             col_widths: crate::columns::widths_in(&persisted),
             column_order: crate::column_order::order_in(&persisted),

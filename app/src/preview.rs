@@ -16,7 +16,8 @@ use crate::{
     thumbs::Ready,
 };
 
-const ASSET: &str = "preview:current";
+/// Previews loading at a time; a slow one does not hold up the next.
+const MAX_LOADING: u8 = 2;
 const IMAGE_PX: u32 = 1280;
 const PDF_SCALE: f32 = 1.6;
 const TEXT_BYTES: usize = 64 * 1024;
@@ -56,21 +57,37 @@ struct Target {
 pub struct Preview {
     pub path: PathBuf,
     pub body: Option<Body>,
+    /// Tells this preview from earlier ones that are still loading.
+    token: u64,
+    /// What is still to be loaded, while too many others are.
+    waiting: Option<Target>,
     shared: SharedAssets,
 }
 
 impl Drop for Preview {
     fn drop(&mut self) {
-        self.shared.remove(ASSET);
+        self.shared.remove(&asset(self.token));
     }
+}
+
+/// Every preview has a picture of its own, so one that ends late replaces nothing.
+fn asset(token: u64) -> String {
+    format!("preview:{token}")
+}
+
+/// The previews this window asked for.
+#[derive(Debug, Default)]
+pub struct Loads {
+    last: u64,
+    running: u8,
 }
 
 const PDF_MIME: &str = "application/pdf";
 
-fn shown(shared: &SharedAssets, image: imagia::Image) -> Ready {
+fn shown(shared: &SharedAssets, token: u64, image: imagia::Image) -> Ready {
     let (width, height) = (image.width(), image.height());
     let data = image.into_rgba8();
-    let source = shared.replace(ASSET, Rgba8Image { width, height, data });
+    let source = shared.replace(&asset(token), Rgba8Image { width, height, data });
     Ready { source, width, height }
 }
 
@@ -98,7 +115,7 @@ fn text_of(path: &Path) -> Option<String> {
     Some(text.lines().take(TEXT_LINES).collect::<Vec<_>>().join("\n"))
 }
 
-fn load(target: Target, shared: &SharedAssets) -> Body {
+fn load(target: Target, shared: &SharedAssets, token: u64) -> Body {
     let Target {
         path,
         mime,
@@ -118,7 +135,7 @@ fn load(target: Target, shared: &SharedAssets) -> Body {
     }
     let kind = mime.unwrap_or_default();
     if let Some(image) = picture_of(&path, kind) {
-        return Body::Image(shown(shared, image));
+        return Body::Image(shown(shared, token, image));
     }
     let audio = kind.starts_with("audio/");
     if !audio && let Some(text) = text_of(&path) {
@@ -126,7 +143,8 @@ fn load(target: Target, shared: &SharedAssets) -> Body {
     }
     facts.rows.extend(probe(&path, mime).rows);
     if audio {
-        facts.cover = display_thumbnail(&path, ThumbSize::Large, APP_NAME, COVER_PX).map(|image| shown(shared, image));
+        facts.cover =
+            display_thumbnail(&path, ThumbSize::Large, APP_NAME, COVER_PX).map(|image| shown(shared, token, image));
     }
     Body::Facts(facts)
 }
@@ -192,16 +210,31 @@ impl FileManager {
         let Some(target) = self.preview_target() else {
             return Task::none();
         };
-        let shared = self.thumbs.shared.clone();
+        self.preview_loads.last += 1;
         self.preview = Some(Preview {
             path: target.path.clone(),
             body: None,
-            shared: shared.clone(),
+            token: self.preview_loads.last,
+            waiting: Some(target),
+            shared: self.thumbs.shared.clone(),
         });
-        Task::run(move || {
-            let path = target.path.clone();
-            Msg::PreviewLoaded(path, load(target, &shared))
-        })
+        self.load_preview()
+    }
+
+    /// Loads what is shown now. A held arrow key passes many files; those left before their turn are never read.
+    fn load_preview(&mut self) -> Task<Msg> {
+        if self.preview_loads.running >= MAX_LOADING {
+            return Task::none();
+        }
+        let Some(preview) = &mut self.preview else {
+            return Task::none();
+        };
+        let Some(target) = preview.waiting.take() else {
+            return Task::none();
+        };
+        self.preview_loads.running += 1;
+        let (token, shared) = (preview.token, preview.shared.clone());
+        Task::run(move || Msg::PreviewLoaded(token, load(target, &shared, token)))
     }
 
     pub(crate) fn apply_preview(&mut self, msg: Msg) -> Task<Msg> {
@@ -215,10 +248,15 @@ impl FileManager {
                     return self.open_entry(row);
                 }
             }
-            Msg::PreviewLoaded(path, body) => {
-                if let Some(p) = self.preview.as_mut().filter(|p| p.path == path) {
-                    p.body = Some(body);
+            Msg::PreviewLoaded(token, body) => {
+                self.preview_loads.running = self.preview_loads.running.saturating_sub(1);
+                match self.preview.as_mut().filter(|p| p.token == token) {
+                    Some(preview) => preview.body = Some(body),
+                    None => {
+                        self.thumbs.shared.remove(&asset(token));
+                    }
                 }
+                return self.load_preview();
             }
             _ => {}
         }

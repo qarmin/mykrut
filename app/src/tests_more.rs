@@ -425,3 +425,25 @@ fn the_button_that_does_what_a_dialog_asks_is_named_after_it_and_stands_last_at_
     assert_eq!(h.text("dialog-ok-label").as_deref(), Some("Create"));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
 }
+
+#[test]
+fn a_preview_that_ends_late_changes_nothing_and_a_held_arrow_reads_only_what_is_shown_last() {
+    use crate::preview::Body;
+    let dir = fixture("preview-held");
+    for i in 0..30 {
+        fs::write(dir.join(format!("n{i:02}.txt")), format!("text {i}")).unwrap();
+    }
+    let mut h = harness(&dir);
+    open_preview(&mut h, "n00.txt");
+    h.send(Msg::PreviewLoaded(0, Body::Text("of an earlier preview".into())));
+    let body = |app: &crate::model::FileManager| match &app.preview.as_ref()?.body {
+        Some(Body::Text(text)) => Some(text.clone()),
+        _ => None,
+    };
+    assert_eq!(body(h.app()).as_deref(), Some("text 0"));
+    for _ in 0..29 {
+        h.send(Msg::StepPreview(false));
+    }
+    wait_for(&mut h, "the last file", |app| body(app).as_deref() == Some("text 29"));
+    fs::remove_dir_all(&dir).unwrap();
+}

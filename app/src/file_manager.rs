@@ -139,6 +139,7 @@ pub struct FileManager {
     pub servers: crate::servers::ServerStore,
     pub properties: Option<Properties>,
     pub preview: Option<crate::preview::Preview>,
+    pub preview_loads: crate::preview::Loads,
     /// Visibility and width of the optional list columns, by `columns::Column::index`.
     pub columns: [bool; crate::columns::COUNT],
     pub col_widths: [f32; crate::columns::COUNT],

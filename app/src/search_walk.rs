@@ -70,6 +70,7 @@ impl Walk<'_> {
     }
 }
 
+/// Sends what it finds below `root`; whether it stopped with more to find.
 fn walk(
     root: &Path,
     criteria: &Criteria,
@@ -77,29 +78,35 @@ fn walk(
     generation: &AtomicU64,
     mine: u64,
     send: &dyn Fn(Vec<FileEntry>),
-) {
+) -> bool {
     let walk = Walk {
         needle: criteria.query.trim().to_lowercase(),
         criteria,
         now: SystemTime::now(),
     };
+    let left_out = crate::search_mounts::left_out(root);
     let mut batch = Vec::new();
     let mut found = 0usize;
+    let mut more = false;
     let mut last = Instant::now();
     let walker = WalkDir::new(root)
         .min_depth(1)
         .into_iter()
-        .filter_entry(|e| show_hidden || !e.file_name().to_string_lossy().starts_with('.'));
+        .filter_entry(|e| show_hidden || !e.file_name().to_string_lossy().starts_with('.'))
+        .filter_entry(|e| !left_out.contains(e.path()));
     for item in walker.filter_map(Result::ok) {
-        if generation.load(Ordering::Acquire) != mine || found >= MAX_RESULTS {
-            break;
+        if generation.load(Ordering::Acquire) != mine {
+            return false;
         }
-        let Some(entry) = walk.hit(&item) else {
-            continue;
-        };
-        batch.push(entry);
-        found += 1;
-        if batch.len() >= BATCH || last.elapsed() > FLUSH_AFTER {
+        if let Some(entry) = walk.hit(&item) {
+            if found >= MAX_RESULTS {
+                more = true;
+                break;
+            }
+            batch.push(entry);
+            found += 1;
+        }
+        if batch.len() >= BATCH || !batch.is_empty() && last.elapsed() > FLUSH_AFTER {
             send(std::mem::take(&mut batch));
             last = Instant::now();
         }
@@ -107,6 +114,7 @@ fn walk(
     if generation.load(Ordering::Acquire) == mine && !batch.is_empty() {
         send(batch);
     }
+    more
 }
 
 pub fn spawn_walk(
@@ -118,13 +126,17 @@ pub fn spawn_walk(
     tab: u64,
 ) -> Task<Msg> {
     Task::stream(move |sender| {
-        walk(&root, &criteria, hidden, &generation, mine, &|hits| {
+        let more = walk(&root, &criteria, hidden, &generation, mine, &|hits| {
             sender.send(Msg::SearchBatch {
                 tab,
                 generation: mine,
                 hits,
             });
         });
-        Msg::SearchDone { tab, generation: mine }
+        Msg::SearchDone {
+            tab,
+            generation: mine,
+            more,
+        }
     })
 }

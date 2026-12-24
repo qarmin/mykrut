@@ -4,11 +4,13 @@ use imagia::{ColorType, Image};
 use tracing::debug;
 
 use super::{
-    Origin, Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, is_cache_fresh, write_fitted, write_png,
+    Origin, Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, fresh_in_cache, tool, write_fitted, write_png,
 };
 
 /// Seconds into a video the preview frame is taken from, when the video is that long.
 const VIDEO_FRAME_SEEK_SECS: &str = "1";
+/// Four thumbnails are made at a time, so the memory taken is several times this.
+const MAX_PDF_BYTES: u64 = 256 << 20;
 
 /// One frame of a video, fitted into `max_side` pixels, through `ffmpeg` (if installed). The frame is taken a second in,
 /// the first frame of a video is often black; a video shorter than that gives its first frame.
@@ -23,10 +25,8 @@ pub fn video_frame(src: &Path, max_side: u32) -> Result<Image> {
         command
             .arg("-i")
             .arg(src)
-            .args(["-frames:v", "1", "-vf", &fit, "-f", "image2pipe", "-vcodec", "png", "-"])
-            .stdin(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null());
-        match command.output() {
+            .args(["-frames:v", "1", "-vf", &fit, "-f", "image2pipe", "-vcodec", "png", "-"]);
+        match tool::output(&mut command, tool::TIME_LIMIT) {
             Ok(out) if out.status.success() => Ok(out.stdout),
             Ok(out) => Err(ThumbnailError::ToolFailed {
                 tool: "ffmpeg",
@@ -58,6 +58,11 @@ pub fn render_pdf_page(src: &Path, scale: f32) -> Result<Image> {
         vello_cpu::{color::palette::css::WHITE, peniko::ImageAlphaType},
     };
 
+    // hayro needs the whole file in memory
+    let bytes_long = std::fs::metadata(src)?.len();
+    if bytes_long > MAX_PDF_BYTES {
+        return Err(ThumbnailError::TooBig(bytes_long));
+    }
     let bytes = std::fs::read(src)?;
     let pdf = Pdf::new(bytes).map_err(|e| ThumbnailError::PdfParse(format!("{e:?}")))?;
     let pages = pdf.pages();
@@ -94,8 +99,8 @@ pub fn generate_pdf(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
-    if is_cache_fresh(&target, src_mtime) {
-        return Ok(target);
+    if let Some(found) = fresh_in_cache(&uri, size, src_mtime) {
+        return Ok(found);
     }
     if let Some(p) = target.parent() {
         std::fs::create_dir_all(p)?;
@@ -130,8 +135,8 @@ pub fn generate_audio(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
-    if is_cache_fresh(&target, src_mtime) {
-        return Ok(target);
+    if let Some(found) = fresh_in_cache(&uri, size, src_mtime) {
+        return Ok(found);
     }
     if let Some(p) = target.parent() {
         std::fs::create_dir_all(p)?;
@@ -181,8 +186,8 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let src_mtime = std::fs::metadata(&canonical)?.modified()?;
-    if is_cache_fresh(&target, src_mtime) {
-        return Ok(target);
+    if let Some(found) = fresh_in_cache(&uri, size, src_mtime) {
+        return Ok(found);
     }
     if let Some(p) = target.parent() {
         std::fs::create_dir_all(p)?;
@@ -191,7 +196,8 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
     let mut frame = target.as_os_str().to_owned();
     frame.push(".frame.png");
     let frame = PathBuf::from(frame);
-    let status = std::process::Command::new("ffmpegthumbnailer")
+    let mut command = std::process::Command::new("ffmpegthumbnailer");
+    command
         .arg("-i")
         .arg(&canonical)
         .arg("-o")
@@ -203,10 +209,8 @@ pub fn generate_video(src: &Path, size: ThumbSize) -> Result<PathBuf> {
         .arg("-c")
         .arg("png")
         .arg("-t")
-        .arg("10%")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
+        .arg("10%");
+    let status = tool::run(&mut command, tool::TIME_LIMIT);
 
     let origin = Origin {
         uri: &uri,

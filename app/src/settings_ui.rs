@@ -33,12 +33,8 @@ fn section_title(key: &str, text: &str) -> Element<Msg> {
     })
 }
 
-const THUMB_SIZES: [ThumbSize; 4] = [
-    ThumbSize::Normal,
-    ThumbSize::Large,
-    ThumbSize::XLarge,
-    ThumbSize::XxLarge,
-];
+/// Bigger ones, which earlier settings may hold, would be made but never shown.
+const THUMB_SIZES: [ThumbSize; 2] = [ThumbSize::Normal, ThumbSize::Large];
 
 /// Height of the tallest page, so the dialog does not change size when another tab is chosen.
 const PAGE_HEIGHT: f32 = 440.0;
@@ -71,10 +67,7 @@ impl SettingsPage {
 }
 
 pub fn thumb_size_from_index(index: u8) -> ThumbSize {
-    THUMB_SIZES
-        .get(usize::from(index))
-        .copied()
-        .unwrap_or(ThumbSize::XLarge)
+    THUMB_SIZES.get(usize::from(index)).copied().unwrap_or(ThumbSize::Large)
 }
 
 /// Name of the text token (`type.list`) the file list is drawn in; only it follows the zoom of the list.
@@ -350,8 +343,8 @@ impl FileManager {
             cx,
             "set-thumbs",
             tr("Resolution of thumbnails"),
-            ["128", "256", "512", "1024"],
-            Some(usize::from(self.thumb_size_index)),
+            ["128", "256"],
+            THUMB_SIZES.iter().position(|size| *size == self.thumbs.size),
         )
         .horizontal()
         .on_select(|i| Msg::SetThumbSize(i as u8));

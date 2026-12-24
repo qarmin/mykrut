@@ -37,6 +37,8 @@ pub struct Search {
     pub size_menu: DropdownState,
     pub generation: Arc<AtomicU64>,
     pub searching: bool,
+    /// The search ended at the most results it lists.
+    pub more: bool,
     /// The folder listing that was replaced by the results.
     pub stash: Vec<FileEntry>,
 }
@@ -126,6 +128,7 @@ impl Search {
             },
             generation: Arc::new(AtomicU64::new(0)),
             searching: false,
+            more: false,
             stash,
         }
     }
@@ -135,6 +138,13 @@ impl Search {
         [self.kind_menu, self.date_menu, self.size_menu]
             .iter()
             .any(|menu| menu.open)
+    }
+}
+
+/// A search nobody sees any more ends, also that of a closed tab.
+impl Drop for Search {
+    fn drop(&mut self) {
+        self.generation.fetch_add(1, Ordering::AcqRel);
     }
 }
 
@@ -222,7 +232,11 @@ impl FileManager {
                 generation,
                 hits,
             });
-            Msg::SearchDone { tab: id, generation }
+            Msg::SearchDone {
+                tab: id,
+                generation,
+                more: false,
+            }
         })
     }
 
@@ -241,10 +255,9 @@ impl FileManager {
         let folder_sort = self.folder_sorts.get(&self.tab().current).copied();
         let sort = folder_sort.unwrap_or(self.default_sort);
         let tab = self.tab_mut();
-        if let Some(search) = tab.search.take() {
+        if let Some(mut search) = tab.search.take() {
             tab.sort = sort;
-            search.generation.fetch_add(1, Ordering::AcqRel);
-            tab.all = search.stash;
+            tab.all = std::mem::take(&mut search.stash);
             tab.selected.clear();
             tab.rebuild(&shown);
             tab.opening = Some(Opening::Return);
@@ -340,7 +353,7 @@ impl FileManager {
                     t.rebuild_keeping_cursor(&shown);
                 }
             }
-            Msg::SearchDone { tab, generation } => {
+            Msg::SearchDone { tab, generation, more } => {
                 if let Some(s) = self
                     .tabs
                     .iter_mut()
@@ -349,6 +362,7 @@ impl FileManager {
                     && s.generation.load(Ordering::Acquire) == generation
                 {
                     s.searching = false;
+                    s.more = more;
                 }
             }
             _ => {}
@@ -383,6 +397,7 @@ impl FileManager {
         }
         let generation = search.generation.fetch_add(1, Ordering::AcqRel) + 1;
         search.searching = !search.criteria.is_empty();
+        search.more = false;
         let searching = search.searching;
         tab.all.clear();
         tab.rebuild(&shown);

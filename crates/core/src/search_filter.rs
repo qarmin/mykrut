@@ -2,6 +2,7 @@
 
 use std::{
     io::Read,
+    os::unix::fs::OpenOptionsExt,
     path::Path,
     time::{Duration, SystemTime},
 };
@@ -209,7 +210,12 @@ pub fn file_contains(path: &Path, needle_lower: &str) -> bool {
     if needle_lower.is_empty() {
         return false;
     }
-    let Ok(file) = std::fs::File::open(path) else {
+    // without waiting for the other end of a named pipe
+    let opened = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path);
+    let Ok(file) = opened else {
         return false;
     };
     if file
@@ -311,5 +317,9 @@ mod tests {
         assert!(!file_contains(&binary, "invoice"));
         assert!(!file_contains(&dir, "invoice"), "a folder has no contents to search");
         assert!(!file_contains(&text, ""));
+        let pipe = dir.join("pipe");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status().unwrap();
+        assert!(made.success());
+        assert!(!file_contains(&pipe, "invoice"), "and no waiting for a writer");
     }
 }

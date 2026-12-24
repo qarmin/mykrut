@@ -7,23 +7,22 @@
 use std::{
     collections::HashMap,
     ffi::OsString,
-    os::unix::{
-        fs::DirBuilderExt,
-        process::{CommandExt, ExitStatusExt},
-    },
+    os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
-    process::{Command, ExitStatus, Stdio},
+    process::Command,
     sync::{
         OnceLock,
         atomic::{AtomicU64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use tracing::debug;
 
 use super::{
-    Origin, Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, is_cache_fresh, is_marked_failed, write_fitted,
+    Origin, Result, ThumbSize, ThumbnailError, cache_path_for, file_uri, fresh_in_cache, is_marked_failed,
+    tool::{TIME_LIMIT, run},
+    write_fitted,
 };
 use crate::{
     mime_db::{data_dirs, mime_by_name},
@@ -32,9 +31,6 @@ use crate::{
 
 const EXTENSION: &str = "thumbnailer";
 const SECTION: &str = "Thumbnailer Entry";
-/// A thumbnailer still running after this long is stuck on its file.
-const TIME_LIMIT: Duration = Duration::from_secs(20);
-const POLL: Duration = Duration::from_millis(10);
 const SANDBOX: &str = "bwrap";
 /// Where the sandbox shows the file and the folder for the picture.
 const SANDBOX_IN: &str = "/run/thumbnailer/in";
@@ -161,8 +157,8 @@ pub(super) fn make(words: &[String], src: &Path, size: ThumbSize, limit: Duratio
     let uri = file_uri(&canonical);
     let target = cache_path_for(&uri, size).ok_or(ThumbnailError::NoCacheDir)?;
     let mtime = std::fs::metadata(&canonical)?.modified()?;
-    if is_cache_fresh(&target, mtime) {
-        return Ok(target);
+    if let Some(found) = fresh_in_cache(&uri, size, mtime) {
+        return Ok(found);
     }
     let Some(program) = words.first() else {
         return Err(ThumbnailError::ToolMissing("thumbnailer"));
@@ -272,30 +268,6 @@ fn sandbox_works() -> bool {
     })
 }
 
-/// Runs `command` and everything it starts for at most `limit`.
-fn run(command: &mut Command, limit: Duration) -> std::io::Result<ExitStatus> {
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()?;
-    let started = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(status);
-        }
-        if started.elapsed() >= limit {
-            // SAFETY: kill takes plain numbers; the group is that of the child, which was not waited for yet, so its
-            // id cannot belong to anything else.
-            unsafe { libc::kill(-(child.id() as i32), libc::SIGKILL) };
-            child.wait()?;
-            return Ok(ExitStatus::from_raw(libc::SIGKILL));
-        }
-        std::thread::sleep(POLL);
-    }
-}
-
 /// A private folder a thumbnailer writes its picture into, removed at the end.
 struct WorkDir(PathBuf);
 
@@ -382,7 +354,7 @@ mod tests {
             let (dir, found) = data_dir(name, body);
             let file = dir.join("a.odt");
             fs::write(&file, "odt").unwrap();
-            let started = Instant::now();
+            let started = std::time::Instant::now();
             let error = make(found.words(&file).unwrap(), &file, ThumbSize::Normal, limit).unwrap_err();
             assert!(matches!(error, ThumbnailError::Thumbnailer { .. }), "{name}: {error}");
             assert!(started.elapsed() < Duration::from_secs(10), "{name}");

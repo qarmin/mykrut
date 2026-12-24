@@ -141,6 +141,7 @@ mod script_prompt;
 mod scroll_goal;
 mod scroll_memory;
 mod search;
+mod search_mounts;
 mod search_results;
 mod search_walk;
 mod selection;

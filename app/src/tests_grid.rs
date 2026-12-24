@@ -57,6 +57,30 @@ fn grid_mode_loads_thumbnails_and_draws_them() {
 }
 
 #[test]
+fn an_edited_picture_gets_a_new_thumbnail() {
+    let dir = grid_fixture("grid-edited", 2);
+    let mut h = harness(&dir);
+    h.send(Msg::ToggleView);
+    let edited = dir.join("img001.png");
+    wait_for(&mut h, "the first thumbnail", |app| app.thumbs.ready(&edited).is_some());
+    let wide = imagia::Image::from_u8(60, 20, imagia::ColorType::Rgb, vec![200; 60 * 20 * 3]).unwrap();
+    fs::write(&edited, wide.to_png().unwrap()).unwrap();
+    let later = std::time::SystemTime::now() + std::time::Duration::from_secs(5);
+    fs::File::options()
+        .write(true)
+        .open(&edited)
+        .unwrap()
+        .set_modified(later)
+        .unwrap();
+    h.send(Msg::Refresh);
+    wait_for(&mut h, "the thumbnail of the edited picture", |app| {
+        app.thumbs.ready(&edited).is_some_and(|t| t.width == 3 * t.height)
+    });
+    assert_eq!(h.app().thumbs.in_flight(), 0);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn list_rows_show_thumbnails_in_place_of_icons_and_compact_view_keeps_icons() {
     let dir = grid_fixture("list-thumbs", 3);
     let mut h = harness(&dir);

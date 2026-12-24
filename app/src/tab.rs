@@ -361,9 +361,7 @@ impl Tab {
         }
         self.path_text = self.current.display().to_string();
         self.editing_path = false;
-        if let Some(search) = self.search.take() {
-            search.generation.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-        }
+        self.search = None;
         self.selected.clear();
         self.expanded.clear();
         self.origins = Arc::default();

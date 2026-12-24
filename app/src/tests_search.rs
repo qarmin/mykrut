@@ -287,3 +287,42 @@ fn results_follow_a_rename_and_lose_what_is_deleted_and_can_be_searched_again() 
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_search_ends_when_its_tab_is_closed() {
+    use std::sync::atomic::Ordering;
+    let dir = fixture("search-closed");
+    let mut h = harness(&dir);
+    h.send(Msg::NewTab);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("a".to_owned()));
+    let generation = h.app().tab().search.as_ref().unwrap().generation.clone();
+    let mine = generation.load(Ordering::Acquire);
+    h.send(Msg::CloseTab(h.app().active));
+    assert_ne!(
+        generation.load(Ordering::Acquire),
+        mine,
+        "the walk sees that nobody waits for it"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_search_says_when_there_is_more_than_it_lists() {
+    let dir = fixture("search-more");
+    let many = dir.join("many");
+    fs::create_dir(&many).unwrap();
+    for i in 0..5001 {
+        fs::File::create(many.join(format!("hit{i}"))).unwrap();
+    }
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("hit".to_owned()));
+    assert_eq!(hits(&mut h).len(), 5000);
+    assert_eq!(h.app().status(), "the first 5000 results, there are more");
+    fs::remove_file(many.join("hit0")).unwrap();
+    h.send(Msg::SearchEdited("hi".to_owned()));
+    assert_eq!(hits(&mut h).len(), 5000);
+    assert_eq!(h.app().status(), "5000 files");
+    fs::remove_dir_all(&dir).unwrap();
+}

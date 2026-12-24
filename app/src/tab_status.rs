@@ -78,7 +78,12 @@ impl Tab {
         }
         let folders = self.folders;
         let files = self.len() - folders;
-        let mut text = count_contents(folders, files);
+        let mut text = if self.search.as_ref().is_some_and(|search| search.more) {
+            let n = self.len().to_string();
+            trf("the first {n} results, there are more", &[("n", &n)])
+        } else {
+            count_contents(folders, files)
+        };
         if let Some(summary) = self.selection_summary() {
             let _ = write!(text, " | {summary}");
         }

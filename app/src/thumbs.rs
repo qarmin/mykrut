@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    time::SystemTime,
 };
 
 use mykrut_core::{FileEntry, ThumbSize, display_thumbnail};
@@ -19,8 +20,9 @@ const APP_NAME: &str = "mykrut";
 const MAX_IN_FLIGHT: usize = 4;
 /// Rows beyond the visible ones that are loaded ahead (and protected from eviction).
 const MARGIN_ITEMS: usize = 60;
-/// Folders whose file system kind is remembered; past this the memory starts over.
-const MAX_REMEMBERED_FOLDERS: usize = 64;
+/// Folders whose file system kind is remembered; past this the memory starts over. Far more than the files a window
+/// shows at once, each of which may be in a folder of its own in results.
+const MAX_REMEMBERED_FOLDERS: usize = 8192;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Ready {
@@ -36,9 +38,16 @@ enum Slot {
     Failed,
 }
 
+#[derive(Debug)]
+struct Held {
+    slot: Slot,
+    /// When the file was last changed as its thumbnail was asked for; one changed since gets another.
+    of: SystemTime,
+}
+
 pub struct Thumbs {
     pub shared: SharedAssets,
-    slots: HashMap<PathBuf, Slot>,
+    slots: HashMap<PathBuf, Held>,
     used_bytes: usize,
     budget_bytes: usize,
     in_flight: usize,
@@ -46,8 +55,8 @@ pub struct Thumbs {
     /// Which folders get thumbnails: those on local file systems, all, or none.
     pub reach: Reach,
     pub limit: ThumbLimit,
-    /// Folder -> on a network file system, so `statfs` runs once per folder and not on every message.
-    network: HashMap<PathBuf, bool>,
+    /// Folder -> on a network file system; `None` while a worker finds out, since that can take for ever.
+    network: HashMap<PathBuf, Option<bool>>,
 }
 
 fn asset_name(path: &Path) -> String {
@@ -85,22 +94,39 @@ impl Thumbs {
         }
     }
 
-    fn reaches(&mut self, folder: &Path) -> bool {
+    fn reaches(&self, folder: &Path) -> bool {
         match self.reach {
             Reach::All => true,
             Reach::Never => false,
-            Reach::LocalOnly => {
-                if let Some(&network) = self.network.get(folder) {
-                    return !network;
-                }
-                if self.network.len() >= MAX_REMEMBERED_FOLDERS {
-                    self.network.clear();
-                }
-                let network = crate::dir_counts::is_network_fs(folder);
-                self.network.insert(folder.to_path_buf(), network);
-                !network
+            Reach::LocalOnly => self.network.get(folder) == Some(&Some(false)),
+        }
+    }
+
+    /// Asks for the kind of file system of the folders of `entries` that are not known yet. Results of a search and
+    /// Recent have files from all over.
+    fn ask_folders<'a>(&mut self, entries: impl Iterator<Item = &'a FileEntry>) -> Vec<Task<Msg>> {
+        if self.reach != Reach::LocalOnly {
+            return Vec::new();
+        }
+        if self.network.len() >= MAX_REMEMBERED_FOLDERS {
+            self.network.clear();
+        }
+        let mut asked = Vec::new();
+        for folder in entries.filter_map(|entry| entry.path.parent()) {
+            if !self.network.contains_key(folder) {
+                self.network.insert(folder.to_path_buf(), None);
+                let folder = folder.to_path_buf();
+                asked.push(Task::run(move || Msg::ThumbFolder {
+                    network: crate::dir_counts::is_network_fs(&folder),
+                    folder,
+                }));
             }
         }
+        asked
+    }
+
+    pub fn folder_known(&mut self, folder: PathBuf, network: bool) {
+        self.network.insert(folder, Some(network));
     }
 
     pub fn with_size(mut self, size: ThumbSize) -> Self {
@@ -119,11 +145,43 @@ impl Thumbs {
     }
 
     fn wants(&self, entry: &FileEntry) -> bool {
-        self.limit.allows(entry) && has_thumbnail(entry)
+        self.limit.allows(entry)
+            && has_thumbnail(entry)
+            && entry.path.parent().is_some_and(|folder| self.reaches(folder))
+            && match self.slots.get(&entry.path) {
+                None => true,
+                Some(Held {
+                    slot: Slot::Loading, ..
+                }) => false,
+                // Recent dates its files by their use, which is later: with `!=` two panes would ask in turns for ever
+                Some(held) => entry.mtime > held.of,
+            }
+    }
+
+    fn start(&mut self, entry: &FileEntry) -> Task<Msg> {
+        self.forget(&entry.path);
+        let held = Held {
+            slot: Slot::Loading,
+            of: entry.mtime,
+        };
+        self.slots.insert(entry.path.clone(), held);
+        self.in_flight += 1;
+        self.job(entry.path.clone())
+    }
+
+    fn forget(&mut self, path: &Path) {
+        if let Some(Held {
+            slot: Slot::Ready { bytes, .. },
+            ..
+        }) = self.slots.remove(path)
+        {
+            self.used_bytes = self.used_bytes.saturating_sub(bytes);
+            self.shared.remove(&asset_name(path));
+        }
     }
 
     pub fn ready(&self, path: &Path) -> Option<&Ready> {
-        match self.slots.get(path) {
+        match self.slots.get(path).map(|held| &held.slot) {
             Some(Slot::Ready { ready, .. }) => Some(ready),
             _ => None,
         }
@@ -150,7 +208,7 @@ impl Thumbs {
     pub fn pump(&mut self, panes: &[(usize, &Tab)]) -> Task<Msg> {
         let mut visible_first: Vec<&FileEntry> = Vec::new();
         let mut margins: Vec<&FileEntry> = Vec::new();
-        for (_, tab) in panes.iter().filter(|(_, tab)| self.reaches(&tab.current)) {
+        for (_, tab) in panes {
             let total = tab.len();
             let visible = if tab.visible.is_empty() {
                 0..total.min(MARGIN_ITEMS)
@@ -167,32 +225,34 @@ impl Thumbs {
             );
         }
         self.evict(&visible_first.iter().chain(&margins).map(|e| e.path.as_path()).collect());
-        let mut jobs = Vec::new();
+        let mut jobs = self.ask_folders(
+            visible_first
+                .iter()
+                .chain(&margins)
+                .copied()
+                .filter(|entry| has_thumbnail(entry)),
+        );
         for entry in visible_first.into_iter().chain(margins) {
             if self.in_flight >= MAX_IN_FLIGHT {
                 break;
             }
-            if !self.wants(entry) || self.slots.contains_key(&entry.path) {
-                continue;
+            if self.wants(entry) {
+                jobs.push(self.start(entry));
             }
-            self.slots.insert(entry.path.clone(), Slot::Loading);
-            self.in_flight += 1;
-            jobs.push(self.job(entry.path.clone()));
         }
         Task::batch(jobs)
     }
 
     /// Starts loading the thumbnail of one entry outside the grid (the details pane) when it has none yet.
     pub fn want(&mut self, entry: &FileEntry) -> Task<Msg> {
-        if !self.wants(entry) || self.in_flight >= MAX_IN_FLIGHT || self.slots.contains_key(&entry.path) {
+        if !has_thumbnail(entry) {
             return Task::none();
         }
-        if !entry.path.parent().is_some_and(|folder| self.reaches(folder)) {
-            return Task::none();
+        let asked = self.ask_folders(std::iter::once(entry));
+        if self.in_flight >= MAX_IN_FLIGHT || !self.wants(entry) {
+            return Task::batch(asked);
         }
-        self.slots.insert(entry.path.clone(), Slot::Loading);
-        self.in_flight += 1;
-        self.job(entry.path.clone())
+        self.start(entry)
     }
 
     fn job(&self, path: PathBuf) -> Task<Msg> {
@@ -206,16 +266,16 @@ impl Thumbs {
 
     pub fn finished(&mut self, path: PathBuf, ready: Option<Ready>) {
         self.in_flight = self.in_flight.saturating_sub(1);
-        match ready {
+        let of = self.slots.get(&path).map_or(SystemTime::UNIX_EPOCH, |held| held.of);
+        let slot = match ready {
             Some(ready) => {
                 let bytes = ready.width as usize * ready.height as usize * 4;
                 self.used_bytes += bytes;
-                self.slots.insert(path, Slot::Ready { ready, bytes });
+                Slot::Ready { ready, bytes }
             }
-            None => {
-                self.slots.insert(path, Slot::Failed);
-            }
-        }
+            None => Slot::Failed,
+        };
+        self.slots.insert(path, Held { slot, of });
     }
 
     fn evict(&mut self, protected: &std::collections::HashSet<&Path>) {
@@ -225,17 +285,14 @@ impl Thumbs {
         let victims: Vec<PathBuf> = self
             .slots
             .iter()
-            .filter(|(p, s)| matches!(s, Slot::Ready { .. }) && !protected.contains(p.as_path()))
+            .filter(|(p, held)| matches!(held.slot, Slot::Ready { .. }) && !protected.contains(p.as_path()))
             .map(|(p, _)| p.clone())
             .collect();
         for path in victims {
             if self.used_bytes <= self.budget_bytes {
                 break;
             }
-            if let Some(Slot::Ready { bytes, .. }) = self.slots.remove(&path) {
-                self.used_bytes = self.used_bytes.saturating_sub(bytes);
-                self.shared.remove(&asset_name(&path));
-            }
+            self.forget(&path);
         }
     }
 }

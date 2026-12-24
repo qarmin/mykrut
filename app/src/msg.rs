@@ -284,6 +284,11 @@ pub enum Msg {
         ready: Option<Ready>,
     },
     ThumbTick,
+    /// Whether the folder is on a server, which decides about its thumbnails.
+    ThumbFolder {
+        folder: PathBuf,
+        network: bool,
+    },
     ToggleDetails,
     OpenSelected,
     DirsCounted {
@@ -333,7 +338,7 @@ pub enum Msg {
     StepPreview(bool),
     ClosePreview,
     OpenPreviewed,
-    PreviewLoaded(PathBuf, crate::preview::Body),
+    PreviewLoaded(u64, crate::preview::Body),
     /// Files of another program over the pane of `tab`, over the item `row` of it.
     FilesOver {
         tab: usize,
@@ -500,6 +505,8 @@ pub enum Msg {
     SearchDone {
         tab: u64,
         generation: u64,
+        /// There are more results than the most that are listed.
+        more: bool,
     },
     /// "Copy to..." and "Move to...".
     Pick(crate::folder_pick::PickMsg),

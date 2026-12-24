@@ -465,6 +465,7 @@
 "{size} volume" = "Wolumin {size}"
 "Mounted {device}" = "Zamontowano {device}"
 "{device} is gone" = "Urządzenia {device} już nie ma"
+"the first {n} results, there are more" = "pierwsze wyniki ({n}), jest ich więcej"
 "User name" = "Nazwa użytkownika"
 "Domain" = "Domena"
 "{server} asks" = "Pytanie serwera {server}"

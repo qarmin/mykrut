@@ -81,8 +81,6 @@ step = [
     { after_ms = 450, action = "press", target = "set-thumb-limit-2" },
     { after_ms = 450, action = "press", target = "set-thumbs-0" },
     { after_ms = 450, action = "press", target = "set-thumbs-1" },
-    { after_ms = 450, action = "press", target = "set-thumbs-3" },
-    { after_ms = 450, action = "press", target = "set-thumbs-2" },
 
     { after_ms = 900, action = "caption", text = "A shortcut of your own" },
     { after_ms = 500, action = "press", target = "set-pages-tab-3" },
