@@ -75,6 +75,28 @@ fn shadow_edge(problem: &str) -> bool {
     problem.contains("E-RENDER-003") && problem.contains("within 1x")
 }
 
+/// Random clicks and keys from the screen `id` on, inside the jail set before.
+fn explore_screen(id: &str, seed: u64, home: &Path) {
+    let mut h = harness(home);
+    screens::find(id).unwrap().show(&mut h, home);
+    let plan = Explore::new(seed)
+        .steps(60)
+        .blind_percent(0)
+        .themes(crate::settings_ui::both_themes())
+        .keep_going()
+        .max_seconds(30);
+    let report = h.explore(&plan).unwrap();
+    let faults: Vec<_> = report
+        .errors()
+        .filter(|problem| !shadow_edge(&problem.detail))
+        .collect();
+    assert!(
+        faults.is_empty(),
+        "{id}, seed {seed}: {}\n{faults:#?}",
+        report.summary()
+    );
+}
+
 #[test]
 fn the_explorer_survives_the_screens_inside_a_jail() {
     let (root, home) = sandbox("explore");
@@ -101,24 +123,37 @@ fn the_explorer_survives_the_screens_inside_a_jail() {
         // last: its mode switch saves the sidebar mode for the screens built after it
         screens::id::SIDE_TREE,
     ] {
-        let mut h = harness(&home);
-        screens::find(id).unwrap().show(&mut h, &home);
-        let plan = Explore::new(7)
-            .steps(60)
-            .blind_percent(0)
-            .themes(crate::settings_ui::both_themes())
-            .keep_going()
-            .max_seconds(30);
-        let report = h.explore(&plan).unwrap();
-        let faults: Vec<_> = report
-            .errors()
-            .filter(|problem| !shadow_edge(&problem.detail))
-            .collect();
-        assert!(faults.is_empty(), "{id}: {}\n{faults:#?}", report.summary());
+        explore_screen(id, 7, &home);
     }
     set_jail(None);
     let _ = std::fs::remove_dir_all(&root);
     assert!(Path::new("/").exists());
+}
+
+#[test]
+#[ignore = "about ten minutes; EXPLORE_SEED picks another walk"]
+fn the_explorer_survives_every_screen() {
+    let seed = std::env::var("EXPLORE_SEED")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(11);
+    // a click there would have gio look for the servers
+    let servers = [
+        screens::id::CONNECT,
+        crate::screens_sidebar::id::NETWORK,
+        crate::screens_sidebar::id::NETWORK_SHARES,
+        crate::screens_sidebar::id::SERVER_LOGIN,
+        crate::screens_sidebar::id::SERVER_QUESTION,
+        crate::screens_sidebar::id::CONNECTING,
+    ];
+    for screen in screens::all().filter(|s| !servers.contains(&s.id)) {
+        // what the walk before deleted is there again
+        let (root, home) = sandbox("explore-every");
+        set_jail(Some(root.clone()));
+        explore_screen(screen.id, seed, &home);
+        set_jail(None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
 /// A hovered menu entry with a submenu opens it, and the submenu is drawn beside the entry it belongs to: the sweep

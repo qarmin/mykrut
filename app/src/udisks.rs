@@ -73,6 +73,10 @@ pub fn block_on<T>(future: impl std::future::Future<Output = T>) -> Result<T, De
 }
 
 pub async fn system_connection() -> Result<Connection, DeviceError> {
+    // a test (the explorer clicks everywhere) never lists, unmounts or ejects a disk of the machine it runs on
+    if cfg!(test) {
+        return Err(DeviceError::MockMode);
+    }
     Ok(Connection::system().await?)
 }
 

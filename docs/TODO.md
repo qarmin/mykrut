@@ -36,7 +36,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 - No in-memory backend (a service trait), so no `--scenario` replay; fake devices are only listed, opening one is refused; in-process tests cannot use the mock mode, `enter()` sets environment variables.
 - `--explore` is not wired, and `--screen` renders headless only, not in a window.
-- Explorer seeds that start on a screen cover 4 screens.
 
 ## Verify
 

@@ -134,6 +134,9 @@ fn list_devices() -> Vec<Device> {
     if crate::mock::is_mock() {
         return crate::mock::devices();
     }
+    if cfg!(test) {
+        return Vec::new();
+    }
     let listed = udisks::block_on(async { udisks::list(&udisks::system_connection().await?).await }).and_then(|r| r);
     let mut devices = match listed {
         Ok(found) => with_usage(found),
