@@ -25,6 +25,8 @@ from window_control import Control, bottom, check, launch, stop, wait_for
 ROOT = Path(__file__).resolve().parent.parent
 # longer than the period of every timer of the application
 IDLE_SECONDS = 5.0
+# a frame that shows how much room is left on the disk is work, not idle drawing
+FREE_SPACE_TEXTS = {"root-usage-text", "status-free"}
 SETTLE_TIMEOUT = 30.0
 X_CASES = [
     # width, height, scale
@@ -90,12 +92,13 @@ def idle_frames(name: str, control: Control) -> int:
     seen, last = texts(control), max((entry["seq"] for entry in control.call("log")), default=0)
     time.sleep(IDLE_SECONDS)
     drawn = control.call("window")["presented_frames"] - before
-    print(f"{'FAIL' if drawn else 'ok  '} {name} idle: {drawn} frames in {IDLE_SECONDS:g} s", flush=True)
+    changed = {key: text for key, text in texts(control).items() if seen.get(key) != text}
+    fault = drawn > 1 or (drawn == 1 and not (changed and changed.keys() <= FREE_SPACE_TEXTS))
+    print(f"{'FAIL' if fault else 'ok  '} {name} idle: {drawn} frames in {IDLE_SECONDS:g} s", flush=True)
     if drawn:
-        changed = {key: text for key, text in texts(control).items() if seen.get(key) != text}
         print("       messages:", [entry["message"][:80] for entry in control.call("log", after=last)])
-        print("       texts that changed (free space does while something fills the disk):", changed, flush=True)
-    return int(drawn > 0)
+        print("       texts that changed:", changed, flush=True)
+    return int(fault)
 
 
 def resized(name: str, control: Control, env: dict, scale: float) -> int:
