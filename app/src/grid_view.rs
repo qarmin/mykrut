@@ -1,3 +1,5 @@
+use std::num::NonZeroU8;
+
 use mykrut_core::FileEntry;
 use zelazo::{
     app::{Element, Space, ViewCx},
@@ -30,7 +32,7 @@ pub fn grid_key(ti: usize) -> String {
 }
 const CELL_PAD: f32 = 8.0;
 /// A name breaks into this many lines under its icon before it ends in an ellipsis, like Nautilus and Nemo.
-const NAME_LINES: std::num::NonZeroU8 = std::num::NonZeroU8::new(2).unwrap();
+const NAME_LINES: NonZeroU8 = NonZeroU8::new(2).unwrap();
 /// Two lines of body text and a little room above them.
 const LABEL_HEIGHT: f32 = 44.0;
 const LABEL_TOP: f32 = 3.0;
@@ -465,10 +467,14 @@ impl FileManager {
             .with_children(self.full_name(
                 cx,
                 &format!("{pre}cell-{index}"),
-                &format!("{pre}cell-{index}-{}", if cells.compact { "name" } else { NAME_BOX }),
+                if cells.compact {
+                    cx.size(&format!("{pre}cell-{index}-name")).map(|label| label.width)
+                } else {
+                    Some(size as f32)
+                },
                 entry.name(),
-                if cells.compact { 1 } else { NAME_LINES.get() },
-                1.0,
+                if cells.compact { NonZeroU8::MIN } else { NAME_LINES },
+                &Style::default(),
             ));
         let cell = if entry.is_dir() {
             takes_files(cell, ti, Some(index))

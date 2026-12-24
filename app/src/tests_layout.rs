@@ -386,3 +386,86 @@ fn many_transfers_leave_room_for_the_files() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn every_button_of_the_status_bar_and_the_zoom_bars_fit_in_a_narrow_window() {
+    use crate::{i18n::Language, screens_preview::Preview, zoom_strip::STRIP};
+    let dir = crate::tests::fixture("layout-status");
+    let mut problems = Vec::new();
+    for language in [Language::English, Language::Polish] {
+        let mut h = harness(&dir);
+        h.send(Msg::Preview(Preview::Language(language)));
+        h.send(Msg::Preview(Preview::History(screens::history_sample())));
+        h.send(Msg::Preview(Preview::UndoOffer(dir.join("a.txt"))));
+        h.send(Msg::Preview(Preview::Connecting("sftp://box/".to_owned())));
+        h.send(Msg::Preview(Preview::Deleting(3)));
+        for width in (480_u32..1100).step_by(23) {
+            place(&mut h, (width, 600, 1.0), NO_FRAME);
+            let parts = [
+                "status-free",
+                "status",
+                crate::remote::STOP_CONNECTING,
+                crate::deleting::CANCEL_DELETE_BUTTON,
+                crate::undo::UNDO_OFFER_BUTTON,
+                "status-history",
+                STRIP,
+            ]
+            .map(|key| (key, h.rect(key).unwrap()));
+            for pair in parts.windows(2) {
+                if let [(before, a), (after, b)] = pair
+                    && a.x + a.width > b.x + TOLERANCE
+                {
+                    problems.push(format!("{language:?} {width}: {before} {a:?} is over {after} {b:?}"));
+                }
+            }
+            let strip = parts[6].1;
+            if strip.x + strip.width > width as f32 + TOLERANCE {
+                problems.push(format!("{language:?} {width}: the zoom bars are cut, {strip:?}"));
+            }
+            let found = h.diagnostics().unwrap();
+            if !found.is_empty() {
+                problems.push(format!("{language:?} {width}: {found:?}"));
+            }
+        }
+    }
+    crate::i18n::set_language(Language::English);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// As many folders as have room, whatever their letters: wide ones are not cut and narrow ones do not fold too early.
+#[test]
+fn the_path_bar_folds_only_what_has_no_room() {
+    let dir = crate::tests::fixture("layout-crumbs");
+    for name in ["WWWWWWWWWW", "iiiiiiiiiiiiiiii"] {
+        let deep = dir.join(name).join(name).join(name).join(name);
+        std::fs::create_dir_all(&deep).unwrap();
+        let mut h = harness(&deep);
+        let count = deep.components().count();
+        for width in (560_u32..1500).step_by(60) {
+            place(&mut h, (width, 600, 1.0), NO_FRAME);
+            let strip = h.rect("crumb-strip").unwrap();
+            let shown: Vec<Rect> = (0..count)
+                .filter_map(|index| h.rect(format!("crumb-{index}").as_str()).ok())
+                .collect();
+            let (first, last) = (shown.first().unwrap(), shown.last().unwrap());
+            let end = last.x + last.width;
+            assert!(
+                end <= strip.x + strip.width + TOLERANCE,
+                "{name} {width}: {last:?} in {strip:?}"
+            );
+            // while the next folder is one more of the same name
+            if let Ok(more) = h.rect("crumb-more")
+                && shown.len() < 4
+            {
+                let left = strip.x + strip.width - end;
+                assert!(
+                    left < first.width.max(last.width) * 1.2 + more.width,
+                    "{name} {width}: {left} is left"
+                );
+            }
+            assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+        }
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

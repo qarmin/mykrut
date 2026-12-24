@@ -468,6 +468,40 @@ fn a_name_cut_in_its_cell_or_row_shows_whole_under_the_resting_pointer() {
 }
 
 #[test]
+fn a_name_that_just_fits_shows_no_bubble_whatever_its_letters() {
+    let dir = fixture("full-name-letters");
+    // narrower and wider than an average letter, a word that breaks and many short ones
+    let names = [
+        "l".repeat(24),
+        "W".repeat(9),
+        "W".repeat(40),
+        "a b c d e f g h i".to_owned(),
+    ];
+    for name in &names {
+        fs::write(dir.join(name), "x").unwrap();
+    }
+    let mut h = harness(&dir);
+    for mode in [ViewMode::Grid, ViewMode::Compact, ViewMode::List] {
+        h.send(Msg::SetViewMode(mode));
+        h.settle();
+        let item = if mode == ViewMode::List { "row" } else { "cell" };
+        for (name, cut) in names.iter().zip([false, false, true, false]) {
+            let index = h.app().tab().entries().position(|e| e.name() == name).unwrap();
+            let key = format!("t0-{item}-{index}");
+            h.hover(key.as_str()).unwrap();
+            h.advance(zelazo::widgets::TOOLTIP_DELAY_MS + 50);
+            h.settle();
+            // the width of a name is known after the next layout
+            assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+            let shown = h.text(format!("{key}-full-text").as_str()).is_some();
+            assert_eq!(shown, cut, "{mode:?} {name}");
+        }
+    }
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn zooming_keeps_what_was_looked_at_in_sight() {
     let dir = grid_fixture("zoom-place", 400);
     let mut h = harness(&dir);

@@ -13,12 +13,10 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 
 ## Interface
 
-- Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
 - Quick preview: no playing of audio and video.
 - Nemo actions: `Comment` is not shown (a menu entry has no tooltip).
-- Status bar: the button to stop connecting, the undo offer and the finished transfers together need a window of 670 px (730 px while files are deleted too), in a narrower one the zoom bars are cut.
 - Compact view scrolls vertically, Nemo's scrolls sideways.
 - Drag out to other applications on native Wayland (drag_out.rs): zelazo answers Unsupported, so the drag stays inside.
 

@@ -4,7 +4,7 @@ use mykrut_core::completion::PathCompletion;
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
     ir::{
-        Align, Dimension, LayoutStyle, Overflow, Size, Style, Token,
+        Align, Dimension, LayoutStyle, Overflow, Room, Size, Style, TextOverflow, Token,
         tokens::{color, radius, typography},
     },
     widgets::{button, row},
@@ -28,28 +28,66 @@ const PANE_MARK_PX: f32 = 2.0;
 /// Longer paths show `...` (a jump to the first hidden folder) and the last folders, so the end stays visible. This
 /// count holds until the strip has been laid out once and its real width is known.
 const MAX_CRUMBS: usize = 8;
-/// Estimated width of a crumb: its characters plus the button padding and the arrow before it.
-const CRUMB_CHAR_PX: f32 = 7.5;
-const CRUMB_PAD_PX: f32 = 36.0;
 const CRUMB_ARROW_PX: u32 = 12;
 const COLLECTION_ICON_PX: u32 = 16;
-const MORE_CRUMB_PX: f32 = 50.0;
+const MORE_CRUMB: &str = "crumb-more";
 
-/// How many of the last `labels` fit in `width`, leaving room for `...` when some are hidden; at least one.
-fn crumbs_that_fit(labels: &[usize], width: f32) -> usize {
-    let cost = |chars: usize| chars as f32 * CRUMB_CHAR_PX + CRUMB_PAD_PX;
+/// How many of the last crumbs of these `widths` fit in `width`, leaving room for `...` of the width `more` when some
+/// are hidden; at least one.
+fn crumbs_that_fit(widths: &[f32], more: f32, width: f32) -> usize {
+    if widths.iter().sum::<f32>() <= width {
+        return widths.len();
+    }
     let mut used = 0.0;
     let mut fit = 0;
-    for (taken, chars) in labels.iter().rev().enumerate() {
-        let hidden_after = labels.len() - taken - 1;
-        let reserve = if hidden_after > 0 { MORE_CRUMB_PX } else { 0.0 };
-        if used + cost(*chars) + reserve > width {
+    for (taken, crumb) in widths.iter().rev().enumerate() {
+        if used + crumb + more > width {
             break;
         }
-        used += cost(*chars);
+        used += crumb;
         fit = taken + 1;
     }
     fit.max(1)
+}
+
+fn more_crumb(cx: &ViewCx, first_hidden: PathBuf) -> Element<Msg> {
+    button(cx, MORE_CRUMB, "...").ghost().on_press(Msg::Go(first_hidden))
+}
+
+/// The button of a crumb; the name of the current folder is bold.
+fn crumb_button(cx: &ViewCx, crumb: &Crumb, current: bool) -> Element<Msg> {
+    button(cx, format!("crumb-{}", crumb.index), crumb.label.as_str())
+        .ghost()
+        .on_press(Msg::Go(crumb.path.clone()))
+        .map_node(|mut n| {
+            if current {
+                for label in &mut n.children {
+                    label.style.typography = Some(Token::new(typography::STRONG));
+                }
+            }
+            n
+        })
+}
+
+/// Lets the only crumb left get narrower than its name.
+fn cut_to_room(button: Element<Msg>) -> Element<Msg> {
+    button.map_node(|mut n| {
+        n.layout.min_size.width = Dimension::Px(0.0);
+        n.layout.shrink = 1.0;
+        for label in &mut n.children {
+            label.style = std::mem::take(&mut label.style).text_overflow(TextOverflow::Ellipsis);
+            label.layout.min_size.width = Dimension::Px(0.0);
+            label.layout.shrink = 1.0;
+        }
+        n
+    })
+}
+
+/// The width of a crumb with the arrow before it, `None` without a text engine.
+fn crumb_width(cx: &ViewCx, crumb: &Crumb, current: bool) -> Option<f32> {
+    let button = cx.measure(&crumb_button(cx, crumb, current), Room::Unlimited)?;
+    let arrow = cx.measure(&crumb_arrow(format!("crumb-arrow-{}", crumb.index)), Room::Unlimited)?;
+    Some(button.width + arrow.width)
 }
 
 fn crumb_arrow(key: String) -> Element<Msg> {
@@ -106,9 +144,9 @@ fn crumbs_of(path: &Path, device: Option<NamedRoot>) -> Vec<Crumb> {
     crumbs
 }
 
-/// What `fitting` was asked: the path, its device, the strip width (bits, `None` before the first layout) and the
-/// language of the labels.
-type FitKey = (PathBuf, Option<NamedRoot>, Option<u32>, crate::i18n::Language);
+/// What `fitting` was asked: the path, how many components the current folder has, its device, the strip width (bits,
+/// `None` before the first layout) and the language of the labels.
+type FitKey = (PathBuf, usize, Option<NamedRoot>, Option<u32>, crate::i18n::Language);
 /// Remembered `fitting` results, enough for two panes with their trails.
 const FIT_CACHE_LEN: usize = 8;
 
@@ -117,10 +155,18 @@ thread_local! {
     static FIT_CACHE: std::cell::RefCell<Vec<(FitKey, Vec<Crumb>, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// The crumbs of `path` and how many of them the strip hides at the start.
-fn fitting(path: &Path, device: Option<NamedRoot>, strip_width: Option<f32>) -> (Vec<Crumb>, usize) {
+/// The crumbs of `path`, whose first `here` components are the current folder, and how many of them the strip hides at
+/// the start.
+fn fitting(
+    cx: &ViewCx,
+    path: &Path,
+    here: usize,
+    device: Option<NamedRoot>,
+    strip_width: Option<f32>,
+) -> (Vec<Crumb>, usize) {
     let key: FitKey = (
         path.to_path_buf(),
+        here,
         device.clone(),
         strip_width.map(f32::to_bits),
         crate::i18n::current(),
@@ -134,10 +180,18 @@ fn fitting(path: &Path, device: Option<NamedRoot>, strip_width: Option<f32>) -> 
         return hit;
     }
     let crumbs = crumbs_of(path, device);
-    let max = strip_width.map_or(MAX_CRUMBS, |width| {
-        let chars: Vec<usize> = crumbs.iter().map(|c| c.label.chars().count()).collect();
-        crumbs_that_fit(&chars, width)
-    });
+    let widths = || {
+        crumbs
+            .iter()
+            .map(|c| crumb_width(cx, c, c.index + 1 == here))
+            .collect::<Option<Vec<_>>>()
+    };
+    let max = strip_width
+        .and_then(|width| {
+            let more = cx.measure(&more_crumb(cx, PathBuf::new()), Room::Unlimited)?.width;
+            Some(crumbs_that_fit(&widths()?, more, width))
+        })
+        .unwrap_or(MAX_CRUMBS);
     let hidden = crumbs.len().saturating_sub(max);
     FIT_CACHE.with_borrow_mut(|cache| {
         if cache.len() >= FIT_CACHE_LEN {
@@ -197,7 +251,7 @@ impl FileManager {
         let here = tab.current.components().count();
         let strip_width = cx.size("crumb-strip").map(|strip| strip.width);
         // the crumbs ahead of the current folder give way first when the strip is too narrow
-        let (components, hidden) = match fitting(&tab.trail, self.device_root(&tab.trail), strip_width) {
+        let (components, hidden) = match fitting(cx, &tab.trail, here, self.device_root(&tab.trail), strip_width) {
             (components, hidden)
                 if tab.trail.starts_with(&tab.current)
                     && components
@@ -207,35 +261,32 @@ impl FileManager {
             {
                 (components, hidden)
             }
-            _ => fitting(&tab.current, self.device_root(&tab.current), strip_width),
+            _ => fitting(cx, &tab.current, here, self.device_root(&tab.current), strip_width),
         };
+        let alone = hidden + 1 == components.len();
         for (n, crumb) in components.into_iter().enumerate() {
             if n + 1 < hidden {
                 continue;
             }
             if n + 1 == hidden {
-                crumbs.push(button(cx, "crumb-more", "...").ghost().on_press(Msg::Go(crumb.path)));
+                crumbs.push(more_crumb(cx, crumb.path));
                 continue;
             }
-            let Crumb { index, label, path } = crumb;
+            let index = crumb.index;
             if !crumbs.is_empty() {
                 crumbs.push(crumb_arrow(format!("crumb-arrow-{index}")));
             }
-            let (menu, middle, target) = (path.clone(), path.clone(), path.clone());
-            let button = button(cx, format!("crumb-{index}"), label);
             let ahead = index + 1 > here;
+            let button = crumb_button(cx, &crumb, index + 1 == here);
+            let button = if alone { cut_to_room(button) } else { button };
+            let target = crumb.path;
+            let (menu, middle) = (target.clone(), target.clone());
             let button = button
-                .ghost()
-                .on_press(Msg::Go(path))
                 .on_context_menu(move |p| Msg::CrumbMenu(p.window_x, p.window_y, menu.clone()))
                 .on_middle_press(move |_| Msg::OpenInBackgroundTab(middle.clone()))
                 .map_node(|mut n| {
                     if ahead {
                         n.style.foreground = Some(Token::new(color::ON_SURFACE_MUTED));
-                    } else if index + 1 == here {
-                        for label in &mut n.children {
-                            label.style.typography = Some(Token::new(typography::STRONG));
-                        }
                     }
                     n
                 });
@@ -279,10 +330,11 @@ mod tests {
 
     #[test]
     fn as_many_crumbs_as_the_width_allows_with_room_for_the_ellipsis() {
-        let chars = [1, 4, 8, 8, 6];
-        assert_eq!(crumbs_that_fit(&chars, 2000.0), 5);
-        assert_eq!(crumbs_that_fit(&chars, 260.0), 2);
-        assert_eq!(crumbs_that_fit(&chars, 1.0), 1);
+        let widths = [40.0, 70.0, 100.0, 100.0, 80.0];
+        assert_eq!(crumbs_that_fit(&widths, 50.0, 390.0), 5);
+        assert_eq!(crumbs_that_fit(&widths, 50.0, 389.0), 3);
+        assert_eq!(crumbs_that_fit(&widths, 50.0, 230.0), 2);
+        assert_eq!(crumbs_that_fit(&widths, 50.0, 1.0), 1);
     }
 }
 

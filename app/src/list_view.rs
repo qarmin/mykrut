@@ -407,10 +407,10 @@ impl FileManager {
             .with_children(self.full_name(
                 cx,
                 &format!("{pre}row-{index}"),
-                &format!("{pre}row-{index}-name"),
+                cx.size(&format!("{pre}row-{index}-name")).map(|label| label.width),
                 entry.name(),
-                1,
-                zoom,
+                std::num::NonZeroU8::MIN,
+                &list_text_style(),
             ))
             .with_children(self.location_cell(ti, index, entry))
             .with_children(columns.iter().map(|&(column, width)| {

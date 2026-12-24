@@ -144,7 +144,7 @@ fn conflict_of(h: &mut Harness<FileManager>, home: &Path, names: &[&str]) {
     h.wait_until(WAIT, |a| a.conflicting().is_some());
 }
 
-fn history_sample() -> Vec<crate::transfer::Finished> {
+pub(crate) fn history_sample() -> Vec<crate::transfer::Finished> {
     let done = |op, label: &str, result: &str, incomplete| crate::transfer::Finished {
         op,
         label: label.to_owned(),
