@@ -7,6 +7,7 @@ use tracing::warn;
 use zelazo::app::{Element, Task, ViewCx};
 
 use crate::{
+    dialog_start::DIALOG_WAIT,
     gio_mount::{GiveUp, Login, MountStop, Secret},
     i18n::{tr, trf},
     model::{Dialog, FileManager, Msg},
@@ -15,9 +16,6 @@ use crate::{
     server_login::{Connection, ServerLogin, ServerQuestion},
     status_bar::status_button,
 };
-
-/// How long the question of a server waits for the user to be done with another dialog.
-const DIALOG_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// What a server that let in leads to.
 #[derive(Clone, Debug, PartialEq, Eq)]

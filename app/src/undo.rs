@@ -23,6 +23,16 @@ pub struct UndoQueue {
     waiting: VecDeque<bool>,
 }
 
+impl UndoQueue {
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
+
+    pub fn forget_waiting(&mut self) {
+        self.waiting.clear();
+    }
+}
+
 impl FileManager {
     /// Shows the Undo button after a message recorded a step (`depth` is the stack before it) and hides it later.
     pub(crate) fn offer_undo(&mut self, depth: usize) -> Task<Msg> {
@@ -83,6 +93,7 @@ impl FileManager {
                 let next = next.map_or_else(Task::none, |undo| self.ask_turn(undo));
                 return Task::batch([self.reload_all(), next]);
             }
+            Msg::Recorded(op) => self.record(op),
             Msg::UndoOfferExpired => self.undo_offer = false,
             Msg::Done { note, op } => {
                 self.status_note = Some(note);

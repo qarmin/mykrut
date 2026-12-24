@@ -1,5 +1,5 @@
 //! Closing the window while files are copied, packed or deleted: it asks, then stops the work and waits until every
-//! operation has removed its unfinished file.
+//! operation has removed its unfinished file. A step being undone or redone cannot be stopped and is waited for.
 
 use zelazo::app::Task;
 
@@ -11,7 +11,10 @@ use crate::{
 
 impl FileManager {
     fn is_working(&self) -> bool {
-        !self.transfers.is_empty() || !self.archive_jobs.is_empty() || !self.deleting.is_empty()
+        !self.transfers.is_empty()
+            || !self.archive_jobs.is_empty()
+            || !self.deleting.is_empty()
+            || self.undo_queue.is_running()
     }
 
     /// The window waits for the work it stopped; closing it once more does not.
@@ -25,6 +28,7 @@ impl FileManager {
 
     pub(crate) fn leave_confirmed(&mut self) -> Task<Msg> {
         self.leaving = true;
+        self.undo_queue.forget_waiting();
         for transfer in &mut self.transfers {
             transfer.cancel();
         }

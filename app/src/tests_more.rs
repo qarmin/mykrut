@@ -52,6 +52,8 @@ fn opening_a_locked_volume_asks_for_its_passphrase_and_a_wrong_one_asks_again() 
     assert_eq!(h.app().dialog, Some(asks(false)));
     h.rect("dialog-ok").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    // OK closes the dialog, and the answer comes later
+    h.send(Msg::DialogCancel);
     h.send(Msg::UnlockRefused {
         device: Box::new(locked.clone()),
         open_in: open_in.clone(),

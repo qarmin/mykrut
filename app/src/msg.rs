@@ -294,6 +294,8 @@ pub enum Msg {
     Activate(usize, Box<Self>),
     /// The end of a background operation that tells the desktop when it ends while the window is in the background.
     Notifying(crate::notice::Ended, Box<Self>),
+    /// A part of an operation that did not end well, to be undone like the whole.
+    Recorded(crate::undo_op::UndoOp),
     ToOtherPane(bool),
     GridVisible {
         tab: usize,

@@ -113,3 +113,22 @@ fn alt_held_at_the_drop_asks_in_a_menu_at_the_pointer_and_the_pick_acts() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_dragged_link_is_on_the_disk_it_lies_on_not_on_that_of_its_target() {
+    let dir = crate::tests::fixture("drop-link-device");
+    let link = dir.join("link-to-proc");
+    std::os::unix::fs::symlink("/proc", &link).unwrap();
+    let here = dir.join("a.txt");
+    let same = |paths: &[&std::path::Path]| {
+        let paths: Vec<_> = paths.iter().map(|p| p.to_path_buf()).collect();
+        crate::place_drop::same_device(&paths, &dir.join("sub"))
+    };
+    assert!(same(&[&link]));
+    assert!(same(&[&here, &link]));
+    assert!(
+        !same(&[&here, std::path::Path::new("/proc/version")]),
+        "a move needs all of them here"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

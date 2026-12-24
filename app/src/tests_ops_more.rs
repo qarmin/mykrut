@@ -480,3 +480,33 @@ fn a_long_compression_has_an_entry_and_cancelling_it_leaves_nothing_behind() {
 fn asking(h: &zelazo::test::Harness<crate::model::FileManager>) -> u64 {
     h.app().conflicting().unwrap().id
 }
+
+#[test]
+fn a_broken_archive_among_others_keeps_none_from_being_extracted_and_undone() {
+    let dir = fixture("archive-several");
+    let archives = dir.join("archives");
+    fs::create_dir(&archives).unwrap();
+    for name in ["one", "two", "three"] {
+        let file = dir.join(format!("{name}.txt"));
+        fs::write(&file, name).unwrap();
+        let password = (name == "two").then_some("secret");
+        let packed = crate::archive::tests::compress(&archives, &format!("{name}.7z"), &[file], password);
+        assert!(packed.exists());
+    }
+    fs::write(archives.join("broken.zip"), b"not a zip").unwrap();
+    let mut h = harness(&archives);
+    h.send(Msg::SelectAll);
+    h.send(Msg::Extract);
+    wait_for(&mut h, "password dialog", |app| {
+        matches!(app.dialog, Some(crate::model::Dialog::ExtractPassword { .. }))
+    });
+    assert!(archives.join("one.txt").exists() && archives.join("three.txt").exists());
+    assert!(h.app().error.is_some(), "the broken one is told");
+    assert_eq!(h.app().undo_stack.len(), 1, "what was extracted can be taken back");
+    h.send(Msg::DialogInput("secret".to_owned()));
+    h.send(Msg::DialogOk);
+    wait_for(&mut h, "the locked one", |app| app.undo_stack.len() == 2);
+    assert_eq!(fs::read(archives.join("two.txt")).unwrap(), b"two");
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}

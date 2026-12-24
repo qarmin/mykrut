@@ -1,10 +1,28 @@
 //! The messages that start an operation on the selection: rename, extract, compress, make links.
 
+use std::time::Duration;
+
 use zelazo::app::Task;
 
 use crate::model::{Dialog, FileManager, Msg};
 
+/// How long a question that comes by itself waits before it looks again whether the user is done with another dialog.
+pub const DIALOG_WAIT: Duration = Duration::from_millis(500);
+
+/// Background work ended with a question. Put over an open dialog it would lose what is typed there, and take the Enter
+/// meant for it, which in the one of [`Msg::TrashFailed`] deletes files for good.
+const fn asks_by_itself(msg: &Msg) -> bool {
+    matches!(
+        msg,
+        Msg::TrashFailed(_) | Msg::ExtractNeedsPassword { .. } | Msg::UnlockRefused { .. }
+    )
+}
+
 impl FileManager {
+    pub(crate) fn has_to_wait(&self, msg: &Msg) -> bool {
+        self.dialog.is_some() && asks_by_itself(msg)
+    }
+
     pub(crate) fn apply_start(&mut self, msg: Msg) -> Task<Msg> {
         match msg {
             Msg::StartRename => match self.tab().selected_entries().as_slice() {

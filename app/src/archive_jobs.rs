@@ -90,6 +90,21 @@ impl ArchiveJob {
     }
 }
 
+/// How a job ended, with what is to be told ahead of that.
+struct JobEnd {
+    before: Vec<Msg>,
+    end: Msg,
+}
+
+impl From<Msg> for JobEnd {
+    fn from(end: Msg) -> Self {
+        Self {
+            before: Vec::new(),
+            end,
+        }
+    }
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name()
         .map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
@@ -101,7 +116,7 @@ impl FileManager {
         &mut self,
         work: ArchiveWork,
         label: String,
-        job: impl FnOnce(&Watch<'_>) -> Msg + Send + 'static,
+        job: impl FnOnce(&Watch<'_>) -> JobEnd + Send + 'static,
     ) {
         self.mark_selections();
         self.next_transfer_id += 1;
@@ -120,7 +135,10 @@ impl FileManager {
                 cancel: &cancel,
                 progress: &|done| inbox.send(Msg::Archive(ArchiveMsg::Progress(id, done))),
             };
-            let end = job(&watch);
+            let JobEnd { before, end } = job(&watch);
+            for part in before {
+                inbox.send(part);
+            }
             // who pressed Cancel needs no notification that it stopped
             let end = if cancel.is_cancelled() {
                 end
@@ -155,9 +173,9 @@ impl FileManager {
         self.status_note = Some(tr("Compressing...").to_owned());
         self.start_archive_job(ArchiveWork::Compress, name.clone(), move |watch| {
             if let Err(e) = crate::mock_chaos::gate("compress") {
-                return Msg::Finished(Err(e));
+                return Msg::Finished(Err(e)).into();
             }
-            match archive::compress(&dir, &name, &items, Some(&password), watch) {
+            let end = match archive::compress(&dir, &name, &items, Some(&password), watch) {
                 Ok(Some(path)) => Msg::Done {
                     note: tr("Archive created").to_owned(),
                     op: Some(UndoOp::Create { path }),
@@ -167,7 +185,8 @@ impl FileManager {
                     op: None,
                 },
                 Err(e) => Msg::Finished(Err(e)),
-            }
+            };
+            end.into()
         });
     }
 
@@ -236,12 +255,13 @@ fn archive_entry(cx: &ViewCx, job: &ArchiveJob, done: f32) -> Element<Msg> {
     )
 }
 
-/// Extracts every archive in turn; the first one that needs a password asks for it and the rest wait for it.
-fn extract_all(archives: &[PathBuf], password: Option<&str>, into: Option<PathBuf>, watch: &Watch<'_>) -> Msg {
+/// Extracts every archive in turn, also after one that failed; those that need a password ask for it at the end.
+fn extract_all(archives: &[PathBuf], password: Option<&str>, into: Option<PathBuf>, watch: &Watch<'_>) -> JobEnd {
     if let Err(e) = crate::mock_chaos::gate("extract") {
-        return Msg::Finished(Err(e));
+        return JobEnd::from(Msg::Finished(Err(e)));
     }
-    let mut ops = Vec::new();
+    let (mut ops, mut locked, mut errors) = (Vec::new(), Vec::new(), Vec::new());
+    let mut cancelled = false;
     for (i, archive) in archives.iter().enumerate() {
         let part = Watch {
             cancel: watch.cancel,
@@ -253,24 +273,56 @@ fn extract_all(archives: &[PathBuf], password: Option<&str>, into: Option<PathBu
         };
         match extracted {
             Ok(path) => ops.push(UndoOp::Create { path }),
-            Err(ExtractError::NeedsPassword) => {
-                return Msg::ExtractNeedsPassword {
-                    archives: archives.iter().skip(i).cloned().collect(),
-                    retry: password.is_some(),
-                    into,
-                };
-            }
-            Err(ExtractError::Failed(e)) => return Msg::Finished(Err(e)),
+            Err(ExtractError::NeedsPassword) => locked.push(archive.clone()),
+            Err(ExtractError::Failed(e)) => errors.push(match archives {
+                [_] => e,
+                _ => format!("{}: {e}", name_of(archive)),
+            }),
             Err(ExtractError::Cancelled) => {
-                return Msg::Done {
-                    note: ArchiveWork::Extract.cancelled(),
-                    op: (!ops.is_empty()).then_some(UndoOp::Batch(ops)),
-                };
+                cancelled = true;
+                break;
             }
         }
     }
-    Msg::Done {
-        note: trn(ops.len() as u64, "Extracted {n} item", "Extracted {n} items", &[]),
-        op: Some(UndoOp::Batch(ops)),
+    let extracted = ops.len() as u64;
+    let done = (!ops.is_empty()).then_some(UndoOp::Batch(ops));
+    let error = errors.first().map(|first| match errors.len() as u64 - 1 {
+        0 => first.clone(),
+        more => trn(
+            more,
+            "{first} (and {n} more error)",
+            "{first} (and {n} more errors)",
+            &[("first", first)],
+        ),
+    });
+    if cancelled {
+        return JobEnd::from(Msg::Done {
+            note: ArchiveWork::Extract.cancelled(),
+            op: done,
+        });
+    }
+    let ask = (!locked.is_empty()).then(|| Msg::ExtractNeedsPassword {
+        archives: locked,
+        retry: password.is_some(),
+        into,
+    });
+    match (ask, error) {
+        (None, None) => JobEnd::from(Msg::Done {
+            note: trn(extracted, "Extracted {n} item", "Extracted {n} items", &[]),
+            op: done,
+        }),
+        (None, Some(error)) => JobEnd {
+            before: done.map(Msg::Recorded).into_iter().collect(),
+            end: Msg::Finished(Err(error)),
+        },
+        (Some(ask), error) => {
+            let told = error.map(|error| Msg::Finished(Err(error)));
+            // the files that came are listed also when nothing failed
+            let listed = done.is_some().then_some(Msg::Refresh).filter(|_| told.is_none());
+            JobEnd {
+                before: done.map(Msg::Recorded).into_iter().chain(told).chain(listed).collect(),
+                end: ask,
+            }
+        }
     }
 }

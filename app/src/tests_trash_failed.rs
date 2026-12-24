@@ -1,7 +1,7 @@
 use std::{fs, os::unix::fs::PermissionsExt};
 
 use crate::{
-    model::Msg,
+    model::{Dialog, Msg},
     tests::{fixture, harness, wait_for},
     trash_failed::TrashFailure,
 };
@@ -62,5 +62,49 @@ fn nothing_is_offered_where_a_delete_would_fail_as_well() {
     assert!(h.app().dialog.is_none());
     assert_eq!(h.app().error.as_deref(), Some("You do not have permission to do this"));
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_question_that_comes_by_itself_waits_until_the_open_dialog_is_closed() {
+    let dir = fixture("trash-failed-later");
+    let mut h = harness(&dir);
+    h.send(Msg::StartNewFolder);
+    h.send(Msg::DialogInput("half a na".to_owned()));
+    h.send(Msg::TrashFailed(TrashFailure {
+        left: vec![dir.join("a.txt")],
+        trashed: Vec::new(),
+        why: "No room".to_owned(),
+    }));
+    h.send(Msg::ExtractNeedsPassword {
+        archives: vec![dir.join("a.7z")],
+        retry: false,
+        into: None,
+    });
+    h.settle();
+    assert_eq!(
+        h.app().dialog,
+        Some(Dialog::NewFolder),
+        "Enter must not delete anything"
+    );
+    assert_eq!(h.app().dialog_text, "half a na");
+    h.send(Msg::DialogCancel);
+    let mut asked = Vec::new();
+    for _ in 0..40 {
+        h.advance(100);
+        h.settle();
+        if let Some(dialog) = h.app().dialog.clone() {
+            asked.push(dialog);
+            h.send(Msg::DialogCancel);
+        }
+    }
+    assert!(
+        matches!(
+            asked.as_slice(),
+            [Dialog::TrashFailed { .. }, Dialog::ExtractPassword { .. }]
+                | [Dialog::ExtractPassword { .. }, Dialog::TrashFailed { .. }]
+        ),
+        "{asked:?}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

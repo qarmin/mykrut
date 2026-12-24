@@ -68,3 +68,15 @@ fn a_folder_still_loading_offers_nothing_of_the_one_just_left() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn closing_while_a_step_is_being_undone_asks_first() {
+    let dir = fixture("leaving-undo");
+    crate::tests::isolate_cache();
+    let mut app = crate::model::FileManager::new(dir.clone());
+    let (from, to) = (dir.join("old.txt"), dir.join("a.txt"));
+    app.record(crate::undo_op::UndoOp::Rename { from, to });
+    drop(app.apply(Msg::Undo));
+    assert_eq!(app.close_requested(), Some(Msg::Quit));
+    fs::remove_dir_all(&dir).unwrap();
+}

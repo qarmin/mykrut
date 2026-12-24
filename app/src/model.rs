@@ -74,6 +74,9 @@ impl FileManager {
     }
 
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
+        if self.has_to_wait(&msg) {
+            return Task::after(crate::dialog_start::DIALOG_WAIT, msg);
+        }
         let depth = self.undo_stack.len();
         let left = (self.tab().current.clone(), self.status_note.clone());
         let shown = self.tabs_on_screen();
@@ -392,7 +395,12 @@ impl FileManager {
             }
             Msg::ZoomWheel(scale) => self.turn_zoom_wheel(scale),
             Msg::Zoom(_) | Msg::ZoomBy(_) | Msg::SetZoom(_) | Msg::ZoomReset => self.zoom(&msg),
-            Msg::Undo | Msg::Redo | Msg::UndoDone { .. } | Msg::Done { .. } | Msg::UndoOfferExpired => {
+            Msg::Undo
+            | Msg::Redo
+            | Msg::UndoDone { .. }
+            | Msg::Done { .. }
+            | Msg::UndoOfferExpired
+            | Msg::Recorded(_) => {
                 return self.apply_undo(msg);
             }
             Msg::ShowAbout => self.start_dialog(Dialog::About, String::new()),

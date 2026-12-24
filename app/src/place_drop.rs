@@ -13,11 +13,15 @@ use crate::{
     model::{FileManager, Msg},
 };
 
-/// The files are on the same device as `dest`, so dropping them there moves instead of copying.
+/// All the files are on the same device as `dest`, so dropping them there moves instead of copying. A link is where it
+/// lies, whatever it leads to.
 pub(crate) fn same_device(paths: &[PathBuf], dest: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
-    let dev = |p: &Path| std::fs::metadata(p).map(|m| m.dev()).ok();
-    paths.first().is_some_and(|path| dev(path) == dev(dest))
+    let Ok(there) = std::fs::metadata(dest).map(|m| m.dev()) else {
+        return false;
+    };
+    let mut devices = paths.iter().map(|p| p.symlink_metadata().map(|m| m.dev()));
+    devices.all(|device| device.is_ok_and(|device| device == there))
 }
 
 /// The accent border of a drop target while dragged files are over it.
