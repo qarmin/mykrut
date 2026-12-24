@@ -47,6 +47,12 @@ pub(crate) fn isolate_cache() {
     });
 }
 
+/// Held by the test that empties the trash all tests share, and by those that look into it.
+pub(crate) fn trash_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Held while a test adds applications to the folder all tests share, or compares the list of them.
 pub(crate) fn applications_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -24,6 +24,7 @@ fn trashed(dir: &Path, name: &str) -> (PathBuf, PathBuf) {
 
 #[test]
 fn delete_in_the_trash_asks_and_deletes_for_good_with_the_info_file() {
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("trash-delete");
     let mut h = harness(&dir);
     let (item, info) = trashed(&dir, "delete-me-for-good.txt");
@@ -44,6 +45,7 @@ fn delete_in_the_trash_asks_and_deletes_for_good_with_the_info_file() {
 
 #[test]
 fn items_of_the_trash_are_not_cut_renamed_or_joined_by_new_files() {
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("trash-off");
     let mut h = harness(&dir);
     let (item, info) = trashed(&dir, "leave-me-alone.txt");

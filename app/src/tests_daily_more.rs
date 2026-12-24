@@ -113,6 +113,7 @@ fn a_typed_path_with_dots_opens_the_folder_under_its_plain_path() {
 
 #[test]
 fn a_result_whose_deletion_is_undone_is_listed_again() {
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("daily-result-back");
     fs::write(dir.join("sub/a.txt"), b"x").unwrap();
     let mut h = harness(&dir);
@@ -172,6 +173,7 @@ fn a_new_file_or_folder_is_offered_a_name_that_is_free() {
 
 #[test]
 fn files_of_one_name_in_the_trash_keep_their_name_and_type() {
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("daily-trash-names");
     let mut h = harness(&dir);
     for text in ["first", "second"] {
@@ -183,15 +185,23 @@ fn files_of_one_name_in_the_trash_keep_their_name_and_type() {
         idle(&mut h);
     }
     go(&mut h, &mykrut_core::trash_io::trash_files_dir().unwrap());
-    let listed: Vec<_> = h
-        .app()
-        .tab()
-        .entries()
-        .filter(|e| e.path.to_string_lossy().contains("twice"))
-        .map(|e| (e.name().to_owned(), e.mime))
-        .collect();
+    // only these two: tests running beside this one have their files in the same can
+    let (rows, listed): (Vec<_>, Vec<_>) = (h.app().tab().entries().enumerate())
+        .filter(|(_, e)| e.path.to_string_lossy().contains("twice"))
+        .map(|(row, e)| (row, (e.name().to_owned(), e.mime)))
+        .unzip();
     assert_eq!(listed, vec![("twice.txt".to_owned(), Some("text/plain")); 2]);
-    h.press_key(Key::Char('a'), Modifiers::CTRL).unwrap();
+    for (row, modifiers) in rows.into_iter().zip([Modifiers::NONE, Modifiers::CTRL]) {
+        h.send(Msg::RowDown {
+            row,
+            modifiers,
+            clicks: 1,
+            origin: (0.0, 0.0),
+            on_item: false,
+        });
+        h.send(Msg::RowClick(row));
+    }
+    assert_eq!(h.app().tab().selected_paths().len(), 2);
     h.send(Msg::RestoreSelected);
     wait_for(&mut h, "the refusal", |app| app.error.is_some());
     assert_eq!(

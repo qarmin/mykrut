@@ -104,37 +104,36 @@ fn big_grid_items_shrink_to_fit_a_narrow_split_pane() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-/// The tests share one isolated trash, so the ones that empty or inspect it run one at a time.
-static TRASH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[test]
 fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
-    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("trash");
+    // a name no other test has in the can they share
+    fs::rename(dir.join("a.txt"), dir.join("round-trip.txt")).unwrap();
     let mut h = harness(&dir);
-    let file = dir.join("a.txt");
+    let file = dir.join("round-trip.txt");
     h.click("t0-row-1").unwrap();
     h.send(Msg::TrashSelected);
     wait_for(&mut h, "trash", |app| {
-        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "round-trip.txt")
     });
     assert!(!file.exists());
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
-    assert!(trash.join("a.txt").exists(), "{trash:?}");
+    assert!(trash.join("round-trip.txt").exists(), "{trash:?}");
 
     h.send(Msg::Undo);
     wait_for(&mut h, "undo", |app| {
-        !app.tab().loading && app.tab().entries().any(|e| e.name() == "a.txt")
+        !app.tab().loading && app.tab().entries().any(|e| e.name() == "round-trip.txt")
     });
     assert_eq!(fs::read(&file).unwrap(), b"hello");
     h.send(Msg::Redo);
     wait_for(&mut h, "redo", |app| {
-        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "round-trip.txt")
     });
 
     h.send(Msg::Go(trash.clone()));
     wait_for(&mut h, "trash view", |app| {
-        app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "a.txt")
+        app.tab().in_trash() && app.tab().entries().any(|e| e.name() == "round-trip.txt")
     });
     h.rect("t0-trash-restore").unwrap();
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
@@ -149,13 +148,29 @@ fn trash_undo_redo_and_restore_from_the_trash_view_use_the_real_trash_layout() {
     h.click(origin_header.as_str()).unwrap();
     assert_eq!(h.app().tab().sort.key, crate::listing::SortKey::Origin);
     h.rect(format!("{origin_header}-arrow").as_str()).unwrap();
-    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    let row = h
+        .app()
+        .tab()
+        .entries()
+        .position(|e| e.name() == "round-trip.txt")
+        .unwrap();
     let origin = h.text(format!("t0-row-{row}-origin").as_str()).unwrap_or_default();
     assert!(origin.starts_with('~') || origin.starts_with('/'), "{origin:?}");
-    let shown = h.app().tab().entries().find(|e| e.name() == "a.txt").unwrap().mtime;
-    let deleted = mykrut_core::trash_io::deletion_time(&trash.join("a.txt")).unwrap();
+    let shown = h
+        .app()
+        .tab()
+        .entries()
+        .find(|e| e.name() == "round-trip.txt")
+        .unwrap()
+        .mtime;
+    let deleted = mykrut_core::trash_io::deletion_time(&trash.join("round-trip.txt")).unwrap();
     assert_eq!(shown, deleted, "the trash lists the time of deletion");
-    let row = h.app().tab().entries().position(|e| e.name() == "a.txt").unwrap();
+    let row = h
+        .app()
+        .tab()
+        .entries()
+        .position(|e| e.name() == "round-trip.txt")
+        .unwrap();
     h.click(format!("t0-row-{row}").as_str()).unwrap();
     h.send(Msg::RestoreSelected);
     let restored = file.clone();
@@ -246,26 +261,28 @@ fn properties_dialog_edits_permissions() {
 
 #[test]
 fn emptying_the_trash_asks_first() {
-    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("empty-trash");
+    // a name no other test has in the can they share
+    fs::rename(dir.join("a.txt"), dir.join("emptied.txt")).unwrap();
     let mut h = harness(&dir);
     h.click("t0-row-1").unwrap();
     h.send(Msg::TrashSelected);
     wait_for(&mut h, "trash", |app| {
-        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "emptied.txt")
     });
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
-    assert!(trash.join("a.txt").exists());
+    assert!(trash.join("emptied.txt").exists());
     assert!(h.app().trash_full, "the sidebar shows the full trash");
     h.send(Msg::EmptyTrash);
     h.settle();
     assert_eq!(h.app().dialog, Some(crate::model::Dialog::ConfirmEmptyTrash));
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     h.click("dialog-cancel").unwrap();
-    assert!(trash.join("a.txt").exists());
+    assert!(trash.join("emptied.txt").exists());
     h.send(Msg::EmptyTrash);
     h.click("dialog-ok").unwrap();
-    wait_for(&mut h, "emptied", |_| !trash.join("a.txt").exists());
+    wait_for(&mut h, "emptied", |_| !trash.join("emptied.txt").exists());
     // other tests may trash something between the refresh and the check, so only agreement at some time is asked for
     let agrees = (0..100).any(|_| {
         h.send(Msg::Refresh);
@@ -396,26 +413,37 @@ fn context_menus_render_cleanly_and_their_dialog_actions_open() {
 
 #[test]
 fn search_in_the_trash_finds_deleted_files_with_their_deletion_time() {
-    let _guard = TRASH_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = crate::tests::trash_lock();
     let dir = fixture("trash-search");
+    // a name no other test has in the can they share
+    fs::rename(dir.join("a.txt"), dir.join("searched-for.txt")).unwrap();
     let mut h = harness(&dir);
     h.click("t0-row-1").unwrap();
     h.send(Msg::TrashSelected);
     wait_for(&mut h, "trash", |app| {
-        !app.tab().loading && app.tab().entries().all(|e| e.name() != "a.txt")
+        !app.tab().loading && app.tab().entries().all(|e| e.name() != "searched-for.txt")
     });
     let trash = mykrut_core::trash_io::trash_files_dir().unwrap();
     h.send(Msg::Go(trash.clone()));
     wait_for(&mut h, "trash view", |app| app.tab().in_trash() && !app.tab().loading);
     h.send(Msg::SearchOpen);
-    h.send(Msg::SearchEdited("a.txt".to_owned()));
+    h.send(Msg::SearchEdited("searched-for.txt".to_owned()));
     wait_for(&mut h, "search", |app| {
         app.tab().search.as_ref().is_some_and(|s| !s.searching) && app.tab().len() >= 1
     });
-    let hit = h.app().tab().entries().find(|e| e.name() == "a.txt").unwrap().mtime;
-    assert_eq!(Some(hit), mykrut_core::trash_io::deletion_time(&trash.join("a.txt")));
-    fs::remove_file(trash.join("a.txt")).unwrap();
-    let _ = fs::remove_file(trash.parent().unwrap().join("info/a.txt.trashinfo"));
+    let hit = h
+        .app()
+        .tab()
+        .entries()
+        .find(|e| e.name() == "searched-for.txt")
+        .unwrap()
+        .mtime;
+    assert_eq!(
+        Some(hit),
+        mykrut_core::trash_io::deletion_time(&trash.join("searched-for.txt"))
+    );
+    fs::remove_file(trash.join("searched-for.txt")).unwrap();
+    let _ = fs::remove_file(trash.parent().unwrap().join("info/searched-for.txt.trashinfo"));
     fs::remove_dir_all(&dir).unwrap();
 }
 
