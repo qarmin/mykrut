@@ -4,7 +4,7 @@ use tracing::warn;
 use zelazo::{
     app::{Element, Key, Space, Task, ViewCx},
     ir::{Align, Dimension, Edges, LayoutStyle, Role, Size, State, Style, Token, tokens::color},
-    widgets::{ElementExt, button, checkbox, dialog, muted, text_input, virtual_list},
+    widgets::{ElementExt, button, checkbox, dialog, error_text, muted, text_input, virtual_list},
 };
 
 use crate::{
@@ -26,6 +26,8 @@ pub struct OpenWith {
     pub chosen: Option<usize>,
     pub set_default: bool,
     pub command: String,
+    /// Why the chosen or typed program did not start.
+    pub problem: Option<String>,
     /// Typed in the search field: only applications whose name or program contains it are listed.
     pub query: String,
     /// Bumped when Up / Down moves the choice, so the list scrolls it into view.
@@ -51,6 +53,7 @@ impl OpenWith {
             chosen,
             set_default: false,
             command: String::new(),
+            problem: None,
             query: String::new(),
             reveal: 0,
         }
@@ -143,13 +146,7 @@ impl FileManager {
         match msg {
             Msg::ShowOpenWith => {
                 self.menu = None;
-                let paths: Vec<PathBuf> = self
-                    .tab()
-                    .selected_entries()
-                    .into_iter()
-                    .filter(|e| !e.is_dir())
-                    .map(|e| e.path.clone())
-                    .collect();
+                let paths = self.tab().selected_paths();
                 if !paths.is_empty() {
                     let state = OpenWith::new(paths);
                     let icons = find_icons(app_icons(&state.apps));
@@ -161,6 +158,7 @@ impl FileManager {
             Msg::OpenWithPick(index) => {
                 if let Some(state) = &mut self.open_with {
                     state.chosen = Some(index).filter(|i| *i < state.apps.len());
+                    state.problem = None;
                 }
             }
             Msg::OpenWithDefault(value) => {
@@ -181,10 +179,11 @@ impl FileManager {
             Msg::OpenWithCommand(text) => {
                 if let Some(state) = &mut self.open_with {
                     state.command = text;
+                    state.problem = None;
                 }
             }
             Msg::OpenWithRun => {
-                let Some(state) = self.open_with.take() else {
+                let Some(mut state) = self.open_with.take() else {
                     return Task::none();
                 };
                 let command = state.command.trim();
@@ -193,7 +192,9 @@ impl FileManager {
                     return Task::none();
                 };
                 if let Err(e) = default_app::launch(&app, &state.paths) {
-                    self.started(Err(e));
+                    // the dialog stays with what was typed
+                    state.problem = Some(e.text());
+                    self.open_with = Some(state);
                     return Task::none();
                 }
                 if !command.is_empty() {
@@ -313,6 +314,10 @@ impl FileManager {
                     .on_press(Msg::OpenWithRun),
             ],
         );
+        let problem = state.problem.as_ref().map(|problem| {
+            let text = crate::i18n::trf("Could not start the application: {error}", &[("error", problem)]);
+            error_text("ow-problem", text)
+        });
         dismissable(
             dialog(
                 cx,
@@ -325,8 +330,10 @@ impl FileManager {
                     muted("ow-command-hint", tr("Or run a command (the files are appended):")),
                     command,
                     default_box,
-                    buttons,
-                ],
+                ]
+                .into_iter()
+                .chain(problem)
+                .chain([buttons]),
             ),
             Msg::CloseOpenWith,
         )

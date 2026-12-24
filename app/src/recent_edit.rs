@@ -13,6 +13,8 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RecentMsg {
     ForgetSelected,
+    /// Asks before `Clear`: the list belongs to the whole desktop.
+    AskClear,
     Clear,
     /// The list was rewritten without these files (`None`: without any local file).
     Forgotten(Result<Option<Vec<PathBuf>>, String>),
@@ -27,6 +29,10 @@ impl FileManager {
         self.menu = None;
         let forget = match msg {
             RecentMsg::ForgetSelected => Some(self.tab().selected_paths()),
+            RecentMsg::AskClear => {
+                self.start_dialog(crate::model::Dialog::ConfirmClearRecent, String::new());
+                return Task::none();
+            }
             RecentMsg::Clear => None,
             RecentMsg::Forgotten(done) => {
                 self.recent_forgotten(done);

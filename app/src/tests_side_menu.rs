@@ -226,3 +226,40 @@ fn a_folder_of_a_device_is_called_by_the_name_of_the_device() {
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A bookmark, a place, a crumb and a mounted device are folders first: what one offers, all do.
+#[test]
+fn a_folder_has_the_same_entries_wherever_it_is_shown() {
+    let dir = fixture("folder-menus");
+    let mut h = harness(&dir);
+    let bookmarked = dir.join("sub");
+    h.send(Msg::CrumbMenu(50.0, 50.0, dir.clone()));
+    let base = h.app().menu.as_ref().unwrap().actions.clone();
+    assert!(base.contains(&Action::AddBookmark));
+    h.send(Msg::CrumbMenu(50.0, 50.0, bookmarked.clone()));
+    h.send(Msg::MenuPick(
+        base.iter().position(|a| *a == Action::AddBookmark).unwrap(),
+    ));
+    h.send(Msg::DevicesListed(vec![stick(&dir.join("sub"))]));
+    let entries = [
+        SideEntry::Bookmark(bookmarked.clone()),
+        SideEntry::Device("/dev/sdb1".to_owned()),
+        SideEntry::Place(bookmarked),
+    ];
+    for entry in entries {
+        h.send(Msg::SideMenu(50.0, 50.0, entry.clone()));
+        h.settle();
+        let actions = h.app().menu.as_ref().unwrap().actions.clone();
+        for action in &base {
+            let left_out = match action {
+                Action::AddBookmark => true,
+                Action::Group(_) => matches!(entry, SideEntry::Device(_)),
+                _ => false,
+            };
+            assert_eq!(actions.contains(action), !left_out, "{entry:?} {action:?}");
+        }
+        assert_eq!(actions.last(), Some(&Action::Properties));
+        assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}

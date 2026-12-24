@@ -82,85 +82,75 @@ const HELP: &[Command] = &[Command::KeyboardShortcuts, Command::About];
 const TITLES: [&str; 6] = ["File", "Edit", "View", "Go", "Bookmarks", "Help"];
 
 impl Command {
-    /// The keys the command has without the user's shortcuts.
-    pub(crate) fn built_in_keys(self, app: &FileManager) -> Option<String> {
-        self.item_with(app, None).shortcut
-    }
-
     pub(crate) fn item(self, app: &FileManager) -> MenuItem {
-        self.item_with(app, app.keymap.chord_for(self))
-    }
-
-    fn item_with(self, app: &FileManager, own: Option<String>) -> MenuItem {
         let step_label = |verb: &'static str, step: &'static str, op: Option<&crate::undo_op::UndoOp>| match op {
             Some(op) => trf(step, &[("step", tr(op.what()))]),
             None => tr(verb).to_owned(),
         };
         let undo_label = step_label("Undo", "Undo {step}", app.undo_stack.last());
         let redo_label = step_label("Redo", "Redo {step}", app.redo_stack.last());
-        let (label, keys): (&str, &str) = match self {
-            Self::NewWindow => (tr("New window"), ""),
-            Self::NewTab => (tr("New tab"), "Ctrl+T"),
-            Self::NewFolder => (tr("New folder"), "Ctrl+Shift+N"),
-            Self::NewFile => (tr("New file"), "Ctrl+N"),
-            Self::ConnectServer => (tr("Connect to server..."), ""),
-            Self::Properties => (tr("Properties"), "Ctrl+I"),
-            Self::CloseTab => (tr("Close tab"), "Ctrl+W"),
-            Self::ReopenTab => (tr("Reopen closed tab"), "Ctrl+Shift+T"),
-            Self::Quit => (tr("Quit"), "Ctrl+Q"),
-            Self::Undo => (undo_label.as_str(), "Ctrl+Z"),
-            Self::Redo => (redo_label.as_str(), "Ctrl+Y"),
-            Self::Cut => (tr("Cut"), "Ctrl+X"),
-            Self::Copy => (tr("Copy"), "Ctrl+C"),
-            Self::Paste => (tr("Paste"), "Ctrl+V"),
-            Self::PasteLinks => (tr("Paste as link"), ""),
-            Self::CopyTo => (tr("Copy to..."), ""),
-            Self::MoveTo => (tr("Move to..."), ""),
-            Self::MakeLink => (tr("Make link"), "Ctrl+M"),
-            Self::Duplicate => (tr("Duplicate"), ""),
-            Self::CopyPath => (tr("Copy path"), "Ctrl+Shift+C"),
-            Self::SelectAll => (tr("Select all"), "Ctrl+A"),
-            Self::SelectMatching => (tr("Select items matching..."), "Ctrl+S"),
-            Self::InvertSelection => (tr("Invert selection"), "Ctrl+Shift+I"),
-            Self::Rename => (tr("Rename"), "F2"),
-            Self::Trash => (tr("Move to trash"), "Del"),
-            Self::Settings => (tr("Preferences"), "Ctrl+,"),
-            Self::Refresh => (tr("Refresh"), "F5"),
-            Self::ShowHidden => (tr("Show hidden files"), "Ctrl+H"),
-            Self::ListView => (tr("List"), ""),
-            Self::GridView => (tr("Icons"), ""),
-            Self::CompactView => (tr("Compact"), ""),
-            Self::ToggleSplit => (tr("Split view"), "F3"),
-            Self::DetailsPane => (tr("Show details pane"), "F11"),
-            Self::Sidebar => (tr("Show sidebar"), "F9"),
-            Self::FolderTree => (tr("Show folder tree in sidebar"), ""),
-            Self::Preview => (tr("Quick preview"), "Space"),
-            Self::ZoomIn => (tr("Zoom in"), "Ctrl++"),
-            Self::ZoomOut => (tr("Zoom out"), "Ctrl+-"),
-            Self::ZoomReset => (tr("Normal size"), "Ctrl+0"),
-            Self::Back => (tr("Back"), "Alt+Left"),
-            Self::Forward => (tr("Forward"), "Alt+Right"),
-            Self::Up => (tr("Open parent"), "Alt+Up"),
-            Self::Home => (tr("Home"), "Alt+Home"),
-            Self::Location => (tr("Location..."), "Ctrl+L"),
-            Self::Search => (tr("Search"), "Ctrl+F"),
-            Self::Recent => (tr("Recent files"), ""),
-            Self::Starred => (tr("Starred files"), ""),
-            Self::Network => (tr("Network"), ""),
-            Self::Transfers => (tr("Finished transfers"), ""),
-            Self::AddBookmark => (tr("Add bookmark"), "Ctrl+D"),
-            Self::KeyboardShortcuts => (tr("Keyboard shortcuts"), "F1"),
-            Self::About => (tr("About mykrut"), ""),
+        let label = match self {
+            Self::NewWindow => tr("New window"),
+            Self::NewTab => tr("New tab"),
+            Self::NewFolder => tr("New folder"),
+            Self::NewFile => tr("New file"),
+            Self::ConnectServer => tr("Connect to server..."),
+            Self::Properties => tr("Properties"),
+            Self::CloseTab => tr("Close tab"),
+            Self::ReopenTab => tr("Reopen closed tab"),
+            Self::Quit => tr("Quit"),
+            Self::Undo => undo_label.as_str(),
+            Self::Redo => redo_label.as_str(),
+            Self::Cut => tr("Cut"),
+            Self::Copy => tr("Copy"),
+            Self::Paste => tr("Paste"),
+            Self::PasteLinks => tr("Paste as link"),
+            Self::CopyTo => tr("Copy to..."),
+            Self::MoveTo => tr("Move to..."),
+            Self::MakeLink => tr("Make link"),
+            Self::Duplicate => tr("Duplicate"),
+            Self::CopyPath => tr("Copy path"),
+            Self::SelectAll => tr("Select all"),
+            Self::SelectMatching => tr("Select items matching..."),
+            Self::InvertSelection => tr("Invert selection"),
+            Self::Rename => tr("Rename"),
+            Self::Trash => tr("Move to trash"),
+            Self::Settings => tr("Preferences"),
+            Self::Refresh => tr("Refresh"),
+            Self::ShowHidden => tr("Show hidden files"),
+            Self::ListView => tr("List"),
+            Self::GridView => tr("Icons"),
+            Self::CompactView => tr("Compact"),
+            Self::ToggleSplit => tr("Split view"),
+            Self::DetailsPane => tr("Show details pane"),
+            Self::Sidebar => tr("Show sidebar"),
+            Self::FolderTree => tr("Show folder tree in sidebar"),
+            Self::Preview => tr("Quick preview"),
+            Self::ZoomIn => tr("Zoom in"),
+            Self::ZoomOut => tr("Zoom out"),
+            Self::ZoomReset => tr("Normal size"),
+            Self::Back => tr("Back"),
+            Self::Forward => tr("Forward"),
+            Self::Up => tr("Open parent"),
+            Self::Home => tr("Home"),
+            Self::Location => tr("Location..."),
+            Self::Search => tr("Search"),
+            Self::Recent => tr("Recent files"),
+            Self::Starred => tr("Starred files"),
+            Self::Network => tr("Network"),
+            Self::Transfers => tr("Finished transfers"),
+            Self::AddBookmark => tr("Add bookmark"),
+            Self::KeyboardShortcuts => tr("Keyboard shortcuts"),
+            Self::About => tr("About mykrut"),
             Self::Bookmark(index) => {
                 let name = app.bookmarks.entries.get(index).map_or("", |b| b.name.as_str());
                 return MenuItem::new(name);
             }
         };
         let item = MenuItem::new(label);
-        let item = match own {
-            Some(own) => item.shortcut(own),
-            None if keys.is_empty() => item,
-            None => item.shortcut(keys),
+        let item = match app.keymap.keys_of(self) {
+            Some(keys) => item.shortcut(keys),
+            None => item,
         };
         let first_of_group = matches!(
             self,
@@ -187,7 +177,6 @@ impl Command {
             Self::Duplicate => self_count(app) == 0 || !app.can_duplicate(),
             Self::Paste => !app.can_paste(),
             Self::PasteLinks => !app.can_paste_links(),
-            Self::CloseTab => app.tabs.len() < 2,
             Self::ReopenTab => app.closed_tabs.is_empty(),
             Self::Transfers => app.transfer_history.is_empty(),
             Self::Undo => app.undo_stack.is_empty(),

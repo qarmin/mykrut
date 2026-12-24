@@ -153,3 +153,22 @@ fn the_tree_row_with_an_open_menu_is_outlined() {
     h.rect("side-tree-drop").unwrap_err();
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_folder_of_the_tree_is_cut_and_trashed_but_not_the_one_that_holds_home() {
+    let dir = fixture("side-tree-take");
+    fs::create_dir_all(dir.join("alpha")).unwrap();
+    fs::create_dir_all(dir.join("beta")).unwrap();
+    let mut h = tree_harness(&dir);
+    pick(&mut h, 1, Action::Cut);
+    assert!(h.app().clipboard.is_cut(&dir.join("alpha")));
+    pick(&mut h, 1, Action::Copy);
+    assert!(h.app().clipboard.is_some() && !h.app().clipboard.is_cut(&dir.join("alpha")));
+    pick(&mut h, 2, Action::Trash);
+    wait_for(&mut h, "beta gone", |_| !dir.join("beta").exists());
+    assert!(dir.join("alpha").exists());
+    let home = dirs::home_dir().unwrap();
+    h.send(Msg::CrumbMenu(50.0, 50.0, home));
+    assert!(!h.app().menu.as_ref().unwrap().actions.contains(&Action::Trash));
+    fs::remove_dir_all(&dir).unwrap();
+}

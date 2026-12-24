@@ -125,10 +125,6 @@ fn a_typed_command_keeps_its_quotes_and_runs_once_for_each_file() {
     assert!(count >= 2);
     let wanted = format!("2|--in={}|100%", dir.join("b c.txt").display());
     assert!(lines().contains(&wanted), "{:?}", lines());
-    h.send(Msg::ShowOpenWith);
-    h.send(Msg::OpenWithCommand("/no/such/program".to_owned()));
-    h.send(Msg::OpenWithRun);
-    assert!(h.app().error.as_deref().unwrap().contains("/no/such/program"));
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -149,5 +145,29 @@ fn a_text_editor_is_offered_for_a_script_and_for_a_file_without_an_extension() {
         Some("text/plain"),
         "a default for scripts is not one for every text"
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_folder_is_opened_with_an_application_and_a_command_that_failed_stays_to_be_corrected() {
+    let dir = fixture("openwith-folder");
+    let mut h = harness(&dir);
+    crate::tests_ops::select_by_name(&mut h, "sub");
+    h.send(Msg::ShowOpenWith);
+    h.settle();
+    let state = h.app().open_with.as_ref().unwrap();
+    assert_eq!(state.paths, [dir.join("sub")]);
+    assert_eq!(state.mime.as_deref(), Some("inode/directory"));
+    h.send(Msg::OpenWithCommand("/no/such/program --new".to_owned()));
+    h.send(Msg::OpenWithRun);
+    h.settle();
+    assert_eq!(h.app().open_with.as_ref().unwrap().command, "/no/such/program --new");
+    assert!(h.text("ow-problem").unwrap().contains("/no/such/program"));
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.send(Msg::OpenWithCommand("true".to_owned()));
+    h.settle();
+    h.rect("ow-problem").unwrap_err();
+    h.send(Msg::OpenWithRun);
+    assert!(h.app().open_with.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }

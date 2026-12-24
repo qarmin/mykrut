@@ -79,7 +79,7 @@ impl FileManager {
     fn collection_items(&self, cx: &ViewCx, ti: usize, kind: Collection) -> Vec<Element<Msg>> {
         let count = self.tab_at(ti).len();
         let clear = (kind == Collection::Recent).then(|| {
-            let clear = Msg::Recent(crate::recent_edit::RecentMsg::Clear);
+            let clear = Msg::Recent(crate::recent_edit::RecentMsg::AskClear);
             button(cx, key(ti, RECENT_CLEAR), tr("Clear list"))
                 .secondary()
                 .disabled(count == 0)

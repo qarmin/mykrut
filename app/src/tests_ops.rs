@@ -463,7 +463,7 @@ fn settings_dialog_changes_theme_and_thumbnail_size() {
     h.click("set-theme-2").unwrap();
     h.settle();
     assert!(!h.app().dark_theme);
-    h.click("set-pages-tab-1").unwrap();
+    h.click("set-pages-tab-2").unwrap();
     h.settle();
     h.click("set-thumbs-1").unwrap();
     h.settle();

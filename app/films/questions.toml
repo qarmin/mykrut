@@ -8,14 +8,12 @@ film = [{ file = "questions.mp4" }]
 
 step = [
     { at_ms = 0, action = "caption", text = "A name that is taken: rename, replace, skip" },
-    { after_ms = 300, action = "screen", id = "conflict" },
-    { after_ms = 1200, action = "press", target = "conflict-rename" },
-    { after_ms = 900, action = "screen", id = "conflict" },
+    { after_ms = 300, action = "screen", id = "conflict-many" },
+    { after_ms = 1200, action = "press", target = "conflict-other-name" },
+    { after_ms = 900, action = "press", target = "conflict-rename" },
+    { after_ms = 900, action = "screen", id = "conflict-many" },
+    { after_ms = 900, action = "press", target = "conflict-for-all" },
     { after_ms = 900, action = "press", target = "conflict-replace" },
-    { after_ms = 900, action = "screen", id = "conflict" },
-    { after_ms = 900, action = "press", target = "conflict-replace-all" },
-    { after_ms = 900, action = "screen", id = "conflict" },
-    { after_ms = 900, action = "press", target = "conflict-skip-all" },
     { after_ms = 900, action = "screen", id = "conflict" },
     { after_ms = 900, action = "press", target = "conflict-cancel" },
 

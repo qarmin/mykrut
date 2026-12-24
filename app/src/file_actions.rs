@@ -115,6 +115,7 @@ impl FileManager {
         self.mark_selections();
         match &dialog {
             Dialog::ConfirmEmptyTrash => return crate::actions::empty_trash_task(),
+            Dialog::ConfirmClearRecent => return self.apply(Msg::Recent(crate::recent_edit::RecentMsg::Clear)),
             Dialog::ConfirmLeave => return self.leave_confirmed(),
             Dialog::MissingBookmark(path) => return self.apply(Msg::RemoveBookmark(path.clone())),
             Dialog::RenameBookmark(path) => {
@@ -137,7 +138,8 @@ impl FileManager {
         }
         if dialog == Dialog::SelectPattern {
             let Some(pattern) = mykrut_core::NamePattern::parse(&self.dialog_text) else {
-                self.error = Some(tr("Enter a pattern such as *.jpg").to_owned());
+                // the dialog says what is wrong, with its button off
+                self.dialog = Some(dialog);
                 return Task::none();
             };
             let count = self.tab_mut().select_matching(&pattern);
@@ -146,12 +148,12 @@ impl FileManager {
             return Task::none();
         }
         if dialog == Dialog::ConnectServer {
-            let uri = std::mem::take(&mut self.dialog_text).trim().to_owned();
+            let uri = self.dialog_text.trim().to_owned();
             if !crate::remote::names_a_server(&uri) {
-                self.error =
-                    Some(tr("Enter an address such as sftp://host, smb://host/share or ftp://host").to_owned());
+                self.dialog = Some(dialog);
                 return Task::none();
             }
+            self.dialog_text.clear();
             return self.apply_remote(Msg::RemoteOpen(uri));
         }
         if let Dialog::EditServer(uri) = &dialog {
@@ -243,6 +245,7 @@ impl FileManager {
                 | Dialog::SelectPattern
                 | Dialog::EditServer(_)
                 | Dialog::ConfirmEmptyTrash
+                | Dialog::ConfirmClearRecent
                 | Dialog::ConfirmLeave
                 | Dialog::Network(_)
                 | Dialog::TransferHistory

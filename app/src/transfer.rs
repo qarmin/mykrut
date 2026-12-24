@@ -103,6 +103,12 @@ pub struct Transfer {
     pub sides: crate::conflict_sides::Sides,
     /// The name typed in the conflict dialog for "Rename", first a free name beside the existing item.
     pub rename_to: String,
+    /// The field for that name is shown.
+    pub renaming: bool,
+    /// The next answer counts for all the conflicts after it.
+    pub for_all: bool,
+    /// Several items were picked, so more than one conflict may come.
+    pub several: bool,
     pub paused: bool,
     pub meter: RateMeter,
     cancel: CancelFlag,
@@ -122,6 +128,9 @@ impl Transfer {
             conflict: None,
             sides: crate::conflict_sides::Sides::default(),
             rename_to: String::new(),
+            renaming: false,
+            for_all: false,
+            several: false,
             paused: false,
             meter: RateMeter::default(),
             cancel: CancelFlag::new(),
@@ -142,6 +151,9 @@ impl Transfer {
             conflict: None,
             sides: crate::conflict_sides::Sides::default(),
             rename_to: String::new(),
+            renaming: false,
+            for_all: false,
+            several: job.paths.len() > 1,
             paused: false,
             meter: RateMeter::default(),
             cancel: cancel.clone(),
@@ -189,6 +201,7 @@ impl Transfer {
     /// A conflict with `existing` waits for an answer; the rename field starts with a free name beside it.
     pub fn ask(&mut self, existing: PathBuf, sides: crate::conflict_sides::Sides) {
         self.sides = sides;
+        self.renaming = false;
         self.rename_to = match (existing.parent(), existing.file_name()) {
             (Some(dir), Some(name)) => mykrut_core::unique_destination(dir, name)
                 .file_name()

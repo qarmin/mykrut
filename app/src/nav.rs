@@ -5,7 +5,7 @@ use zelazo::{
 
 use crate::{
     model::{FileManager, Msg},
-    tab::Step,
+    tab::{Step, ViewMode},
 };
 
 /// What the view tells the keyboard handler about the visible list: a page of items and the items per row.
@@ -118,7 +118,7 @@ impl FileManager {
             (Key::F(2), _) => self.apply(Msg::StartRename),
             (Key::F(5), _) if modifiers.shift => self.apply(Msg::ToOtherPane(false)),
             (Key::F(6), _) if modifiers.shift => self.apply(Msg::ToOtherPane(true)),
-            (Key::F(6), _) => self.apply(Msg::StartBulkRename),
+            (Key::F(6), _) => self.apply(Msg::OtherPane),
             (Key::F(5), _) | (Key::Char('r'), true) => self.apply(Msg::Refresh),
             (Key::F(9), _) => self.apply(Msg::ToggleSidebar),
             (Key::F(10), _) if modifiers.shift => self.open_key_menu(),
@@ -209,16 +209,11 @@ impl FileManager {
             (Key::Char('t'), true) if modifiers.shift => self.apply(Msg::ReopenTab),
             (Key::Char('t'), true) => self.apply(Msg::NewTab),
             (Key::Char('w'), true) => self.apply(Msg::CloseTab(self.active)),
-            (Key::Char(c @ '1'..='9'), true) if !modifiers.shift => {
-                let index = c as usize - '1' as usize;
-                if index < self.tabs.len() {
-                    self.apply(Msg::SelectTab(index))
-                } else {
-                    Task::none()
-                }
-            }
+            (Key::Char('1'), true) if !modifiers.shift => self.apply(Msg::SetViewMode(ViewMode::Grid)),
+            (Key::Char('2'), true) if !modifiers.shift => self.apply(Msg::SetViewMode(ViewMode::List)),
+            (Key::Char('3'), true) if !modifiers.shift => self.apply(Msg::SetViewMode(ViewMode::Compact)),
             (Key::Tab, true) => self.apply(Msg::CycleTab(!modifiers.shift)),
-            (Key::Char('n'), true) if !modifiers.shift => self.apply(Msg::StartNewFile),
+            (Key::Char('n'), true) if !modifiers.shift => self.apply(Msg::OpenInNewWindow),
             (Key::Char('n'), true) if modifiers.shift => self.apply(Msg::StartNewFolder),
             (Key::Char(c), false) if !c.is_control() => self.typed(c),
             _ => Task::none(),

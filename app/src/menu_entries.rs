@@ -3,8 +3,10 @@
 use zelazo::widgets::MenuItem;
 
 use crate::{
+    command::Command,
     folder_color::FolderColor,
     i18n::{tr, trf},
+    keymap::Keymap,
     listing::{Sort, SortKey},
     menu_icons::with_icon,
     model::MenuState,
@@ -12,7 +14,9 @@ use crate::{
 
 /// What the selection allows, for the enabled state and the wording of the entries.
 #[derive(Clone, Copy)]
-pub(crate) struct ItemContext {
+pub(crate) struct ItemContext<'a> {
+    /// Tells the keys the user gave to the commands.
+    pub keymap: &'a Keymap,
     pub can_paste: bool,
     pub can_paste_links: bool,
     pub single: bool,
@@ -216,9 +220,38 @@ impl Group {
 }
 
 impl Action {
+    /// The menu bar command that does the same.
+    fn command(self) -> Option<Command> {
+        Some(match self {
+            Self::Rename | Self::BulkRename => Command::Rename,
+            Self::Trash => Command::Trash,
+            Self::Copy => Command::Copy,
+            Self::Cut => Command::Cut,
+            Self::Paste => Command::Paste,
+            Self::PasteLinks => Command::PasteLinks,
+            Self::CopyTo => Command::CopyTo,
+            Self::MoveTo => Command::MoveTo,
+            Self::NewFolder => Command::NewFolder,
+            Self::NewFile => Command::NewFile,
+            Self::Refresh => Command::Refresh,
+            Self::Properties => Command::Properties,
+            Self::CopyPath => Command::CopyPath,
+            Self::MakeLink => Command::MakeLink,
+            Self::Duplicate => Command::Duplicate,
+            Self::SelectAll => Command::SelectAll,
+            Self::SelectMatching => Command::SelectMatching,
+            Self::InvertSelection => Command::InvertSelection,
+            _ => return None,
+        })
+    }
+
     /// [`Self::item`] with its icon.
     pub(crate) fn entry(self, ctx: &ItemContext, menu: &MenuState) -> MenuItem {
-        let item = self.item(ctx, menu);
+        let mut item = self.item(ctx, menu);
+        item.shortcut = match item.shortcut {
+            Some(keys) => ctx.keymap.shown(keys, self.command()),
+            None => self.command().and_then(|command| ctx.keymap.chord_for(command)),
+        };
         if item.icon.is_some() {
             item
         } else {
@@ -239,6 +272,7 @@ impl Action {
             starred,
             pinned,
             color,
+            keymap: _,
         } = *ctx;
         match self {
             Self::Open => MenuItem::new(default_app.map_or_else(
@@ -270,7 +304,7 @@ impl Action {
             Self::PasteInto => MenuItem::new(tr("Paste into folder")).disabled(!can_paste),
             Self::NewFolder => MenuItem::new(tr("New folder")).divided().shortcut("Ctrl+Shift+N"),
             Self::NewFolderWith => MenuItem::new(tr("New folder with selection...")),
-            Self::NewFile => MenuItem::new(tr("New file")).shortcut("Ctrl+N"),
+            Self::NewFile => MenuItem::new(tr("New file")),
             Self::Refresh => MenuItem::new(tr("Refresh")),
             Self::Properties => MenuItem::new(tr("Properties")).shortcut("Ctrl+I").divided(),
             Self::FolderProperties => MenuItem::new(tr("Properties")).divided(),
@@ -387,7 +421,7 @@ impl Action {
             Self::Drop(pick) => pick.item(),
             Self::BulkRename => MenuItem::new(tr("Bulk rename..."))
                 .disabled(single)
-                .shortcut("F6")
+                .shortcut("F2")
                 .divided(),
         }
     }
@@ -411,7 +445,6 @@ pub fn actions_for(on_row: bool, in_trash: bool) -> Vec<Action> {
             OpenInTerminal,
             Copy,
             Cut,
-            Paste,
             PasteInto,
             CopyTo,
             MoveTo,

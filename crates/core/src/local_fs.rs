@@ -307,8 +307,11 @@ fn mime_for(path: &Path, ft: FileType, sniff_content: bool) -> Option<&'static s
 
 /// The type of a file for choosing its application: by the name, else by the content, text included.
 pub fn mime_of(path: &Path) -> Option<&'static str> {
-    let kind = std::fs::metadata(path).ok().filter(std::fs::Metadata::is_file);
-    let sniffed = kind.is_some();
+    let meta = std::fs::metadata(path).ok();
+    if meta.as_ref().is_some_and(std::fs::Metadata::is_dir) {
+        return Some(DIRECTORY_MIME);
+    }
+    let sniffed = meta.is_some_and(|meta| meta.is_file());
     mime_for(path, FileType::Regular, sniffed).or_else(|| (sniffed && holds_text(path)).then_some(PLAIN_TEXT))
 }
 
@@ -350,6 +353,7 @@ mod tests {
             std::fs::write(dir.join(name), bytes).unwrap();
             assert_eq!(mime_of(&dir.join(name)), mime, "{name}");
         }
+        assert_eq!(mime_of(&dir), Some(DIRECTORY_MIME));
         assert_eq!(mime_of(&dir.join("gone.png")), Some("image/png"));
         std::fs::remove_dir_all(&dir).unwrap();
     }

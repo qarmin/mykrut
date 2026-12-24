@@ -28,7 +28,11 @@ pub(crate) fn empty_trash_task() -> Task<Msg> {
 
 impl FileManager {
     fn set_clipboard(&mut self, op: Op) -> Task<Msg> {
-        let paths = self.tab().selected_paths();
+        self.hold_files(self.tab().selected_paths(), op)
+    }
+
+    /// Puts `paths` on the clipboard, to be copied or moved by a paste.
+    pub(crate) fn hold_files(&mut self, paths: Vec<std::path::PathBuf>, op: Op) -> Task<Msg> {
         if paths.is_empty() {
             return Task::none();
         }
@@ -215,6 +219,8 @@ impl FileManager {
             Msg::TransferProgress(..)
             | Msg::TransferConflict(..)
             | Msg::ConflictAnswer(..)
+            | Msg::ConflictForAll(..)
+            | Msg::ConflictRename(_)
             | Msg::ConflictRenameEdited(..)
             | Msg::TransferCancel(_)
             | Msg::TransferPause(_)

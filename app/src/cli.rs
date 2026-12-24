@@ -30,24 +30,28 @@ const APP_ID: &str = "mykrut";
 /// The window of a picture or a film when no size is given.
 const HEADLESS_SIZE: (u32, u32) = (1100, 700);
 
-pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--window WxH] [--png FILE [--tree FILE] [--stats FILE]] [--stdio | --mcp | --control SOCKET] [--gui] [--debug-overlay] [--mock] [--screen ID [--screen-theme dark|light] [--screen-look NAME]] [--film SCRIPT [--film-out DIR] [--film-check | --film-frames [--film-at MS,MS...]]] [--latency MS] [--fail-rate P] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
-  PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) work too
+pub const USAGE: &str = "usage: mykrut [PATH...] [--select | --properties] [--choose file|files|folder|save [--save-name NAME] [--choose-filter GLOBS]]
+  PATH...       folders to open, each in a tab, or files to select in their folder (default: home); file:// and server addresses (sftp://, smb://...) and trash:///, recent:///, starred:///, computer:/// work too
   --select      select the paths in their folders instead of opening the folders among them
   --properties  the same, and show their properties
-  --dbus-service   started by the session bus as org.freedesktop.FileManager1: the first request is shown in this window
-  --png FILE    write one screenshot of the folder without opening a window (also --tree, --stats)
-  --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
-  --control SOCKET   the same protocol on a Unix socket, driving the window
-  --screen ID   show a named state of the application (implies --mock); an unknown id lists them
-  --screen-theme NAME   show that state in the dark, light or system theme
-  --screen-look NAME    show it in the style mykrut, mint, neon or high-contrast
-  --film SCRIPT make the films of a TOML script (docs/FILMS.md; implies --mock) in tmp/films/<script>, with --film-check only try its steps, with --film-frames write pictures
-  --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
-  --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
   --choose MODE   pick a file, files, a folder or a name to save under for another program: prints the chosen paths, one per line, and exits with an error when cancelled
   --save-name NAME   the name the save chooser starts with
   --choose-filter GLOBS   the chooser lists only files matching them, e.g. \"*.png; *.jpg\" (folders always)
+  --help        this text; --help-dev lists the options for development and tests";
+
+const DEV_USAGE: &str = "options for development and tests:
+  --window WxH  the size of the window or picture
   --mock        run on a throwaway in-memory-like sandbox (also MYKRUT_MOCK=1), touching no real data
+  --latency MS  mock mode: delay every listing and file operation by about MS milliseconds
+  --fail-rate P mock mode: fail the share P (0 to 1) of listings and file operations
+  --png FILE    write one screenshot of the folder without opening a window (also --tree FILE, --stats FILE)
+  --screen ID   show a named state of the application (implies --mock); an unknown id lists them
+  --screen-theme NAME   show that state in the dark, light or system theme
+  --screen-look NAME    show it in the style mykrut, mint, neon or high-contrast
+  --film SCRIPT make the films of a TOML script (docs/FILMS.md; implies --mock) in tmp/films/<script> or --film-out DIR, with --film-check only try its steps, with --film-frames [--film-at MS,MS...] write pictures
+  --stdio, --mcp   control protocol on stdin and stdout without a window; with --gui it drives the window
+  --control SOCKET   the same protocol on a Unix socket, driving the window
+  --dbus-service   started by the session bus as org.freedesktop.FileManager1: the first request is shown in this window
   F12 in the window shows frame times; --debug-overlay starts with it shown";
 
 #[derive(Debug, Error)]
@@ -206,6 +210,10 @@ pub fn run() -> Result<()> {
             PROPERTIES_OPTION => {
                 options.show.kind = ShowKind::Properties;
                 continue;
+            }
+            "--help-dev" => {
+                println!("{DEV_USAGE}");
+                return Ok(());
             }
             "--dbus-service" => {
                 options.service = true;

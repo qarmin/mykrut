@@ -7,8 +7,9 @@ use zelazo::{app::Task, widgets::MenuItem};
 use crate::{
     devices::{Device, DeviceKind},
     i18n::tr,
-    menu::Action,
+    menu::{Action, Group},
     model::{FileManager, MenuState, Msg},
+    side_tree_menu::insert_before,
 };
 
 /// The sidebar entry a menu acts on, named by what stays the same when the list behind the sidebar is read again.
@@ -102,29 +103,27 @@ impl DeviceCommand {
     }
 }
 
-fn device_actions(device: &Device) -> Vec<Action> {
-    let mut actions = if device.mount.is_some() {
-        vec![
-            Action::Open,
-            Action::NewTab,
-            Action::NewWindow,
-            Action::OpenInTerminal,
-            Action::Device(DeviceCommand::Unmount),
-        ]
+/// `folder` is what the menu of the folder it is mounted at offers.
+fn device_actions(device: &Device, folder: Vec<Action>) -> Vec<Action> {
+    let mounted = device.mount.is_some();
+    let mut actions = if mounted {
+        folder
     } else if device.locked {
-        vec![Action::Device(DeviceCommand::Unlock)]
+        vec![]
     } else {
-        vec![Action::Open, Action::Device(DeviceCommand::Mount)]
+        vec![Action::Open]
     };
-    if device.mount.is_none() && device.crypto_backing.is_some() {
-        actions.push(Action::Device(DeviceCommand::Lock));
-    }
-    if device.can_eject {
-        actions.push(Action::Device(DeviceCommand::Eject));
-    }
-    if device.mount.is_some() {
-        actions.push(Action::Properties);
-    }
+    let own: Vec<Action> = [
+        (DeviceCommand::Unlock, !mounted && device.locked),
+        (DeviceCommand::Mount, !mounted && !device.locked),
+        (DeviceCommand::Unmount, mounted),
+        (DeviceCommand::Lock, !mounted && device.crypto_backing.is_some()),
+        (DeviceCommand::Eject, device.can_eject),
+    ]
+    .into_iter()
+    .filter_map(|(command, offered)| offered.then_some(Action::Device(command)))
+    .collect();
+    insert_before(&mut actions, Action::Properties, &own);
     actions
 }
 
@@ -146,7 +145,15 @@ impl FileManager {
             SideEntry::Bookmark(path) => self.bookmark_actions(path),
             SideEntry::Server(_) => ServerCommand::ALL.map(Action::Server).to_vec(),
             SideEntry::Device(id) => match self.devices.iter().find(|d| d.device == *id) {
-                Some(device) => device_actions(device),
+                Some(device) => {
+                    let mut folder = device
+                        .mount
+                        .as_deref()
+                        .map_or_else(Vec::new, |at| self.folder_actions(at));
+                    // the icon of a device tells what it is
+                    folder.retain(|a| *a != Action::Group(Group::FolderIcon));
+                    device_actions(device, folder)
+                }
                 None => return,
             },
         };
@@ -219,17 +226,21 @@ mod tests {
 
     #[test]
     fn the_menu_offers_what_the_state_of_the_device_allows() {
-        let mounted = device_actions(&device(true, true, false));
+        let mounted = device_actions(&device(true, true, false), vec![Action::NewTab, Action::Properties]);
+        assert_eq!(mounted.last(), Some(&Action::Properties));
         assert!(mounted.contains(&Action::NewTab) && mounted.contains(&Action::Device(DeviceCommand::Unmount)));
         assert!(!mounted.contains(&Action::Device(DeviceCommand::Mount)));
         assert_eq!(
-            device_actions(&device(false, false, false)),
+            device_actions(&device(false, false, false), Vec::new()),
             [Action::Open, Action::Device(DeviceCommand::Mount)]
         );
         let locked = Device {
             locked: true,
             ..Device::default()
         };
-        assert_eq!(device_actions(&locked), [Action::Device(DeviceCommand::Unlock)]);
+        assert_eq!(
+            device_actions(&locked, Vec::new()),
+            [Action::Device(DeviceCommand::Unlock)]
+        );
     }
 }

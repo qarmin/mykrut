@@ -7,18 +7,6 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - Styles (look.rs, palettes.rs): folder shades (folder_color.rs) and the colored icons are the same in every style, so the folders of the Mint style are yellow and not green.
 - Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
 
-## Menus, dialogs and shortcuts
-
-- "Open with..." on a folder does nothing (openwith.rs); offer the applications of `inode/directory` or leave it out.
-- "Paste into folder" is missing for files copied in another program or window, since the item menu asks only mykrut's own clipboard; "Paste" beside it on a folder is one entry too many (menu.rs).
-- The same folder has different menus as a place, bookmark, tree row, crumb and device (a bookmark has no terminal, copy path or properties, a tree row no cut, copy, rename or trash). One base list for a folder.
-- Keys that differ from Nemo: Ctrl+N makes a file (Nemo: new window), Ctrl+1 / 2 / 3 pick tabs (Nemo: view modes, tabs are on Alt+number, which works here too), F6 is bulk rename (Nemo: other pane), Ctrl+W on the last tab does nothing (Nemo closes the window), Ctrl+Q closes one window only. TODO decision.
-- The Shortcuts page does not say when a chord replaces a built-in key outside the menu bar (Ctrl+1, F6, Shift+Delete), and the context menus go on showing the old keys.
-- Dialogs that close and lose the text on an error: Open with (a command that cannot start), Connect to server (Enter with an unfinished address), Select matching (an invalid pattern).
-- The conflict dialog has a rename field, five answers and Cancel at once; simplify.
-- Settings: "Grid item size" and "Thumbnail size" are easily confused, and the thumbnail options are on two pages. `--help` lists the developer options among the others.
-- "Clear list" in Recent empties the list of the whole desktop without a question.
-
 ## Foundation and build
 
 - `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
@@ -30,6 +18,7 @@ Only open work. Remove an item when it is done; what exists is described in [`CO
 - Breadcrumbs: how many fit is estimated from the character count (`crumbs_that_fit`), since a view cannot measure text; use real widths when zelazo offers them.
 - Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened; an expanded folder is read again only when it is the active one and reloads.
 - Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
+- The menus of the sidebar and the path bar show the keys of the item menu (Ctrl+C beside Copy, Ctrl+I beside Properties), but these keys act on the selection in the files, not on the folder the menu belongs to.
 - Quick preview: no playing of audio and video.
 - Nemo actions: `Comment` is not shown (a menu entry has no tooltip).
 - Compact view scrolls vertically, Nemo's scrolls sideways.

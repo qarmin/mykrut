@@ -179,16 +179,23 @@ fn the_menu_bar_runs_the_commands_of_the_shortcuts_and_can_be_hidden() {
 #[test]
 fn shortcuts_of_the_user_come_before_the_built_in_ones_and_show_in_the_menu_bar() {
     let dir = scratch("own-shortcuts");
-    let keymap = crate::keymap::Keymap::parse("[shortcuts]\n\"Ctrl+N\" = \"new-window\"\n\"F4\" = \"split-view\"\n");
+    let keymap = crate::keymap::Keymap::parse("[shortcuts]\n\"Ctrl+N\" = \"new-file\"\n\"F4\" = \"split-view\"\n");
     let mut h = harness_with(&dir, |app| app.keymap = keymap);
     h.settle();
     h.press_key(zelazo::app::Key::Char('n'), zelazo::app::Modifiers::CTRL)
         .unwrap();
-    assert_eq!(
-        crate::spawn::OPENED_WINDOWS.with(std::cell::RefCell::take),
-        std::slice::from_ref(&dir)
+    assert!(crate::spawn::OPENED_WINDOWS.with(std::cell::RefCell::take).is_empty());
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::NewFile));
+    h.send(Msg::DialogCancel);
+    let item = |command: crate::command::Command| command.item(h.app()).shortcut;
+    assert_eq!(item(crate::command::Command::NewWindow), None, "the key was given away");
+    h.send(Msg::OpenMenu(300.0, 300.0, None));
+    h.settle();
+    assert!(
+        format!("{:?}", h.tree().unwrap()).contains("Ctrl+N"),
+        "the menu of the folder tells the new key"
     );
-    assert!(h.app().dialog.is_none(), "Ctrl+N no longer starts a new file");
+    h.send(Msg::Menu(zelazo::widgets::MenuInput::Close));
     h.press_key(zelazo::app::Key::F(4), zelazo::app::Modifiers::NONE)
         .unwrap();
     assert!(h.app().split.is_some());

@@ -23,6 +23,14 @@ impl FileManager {
                 self.new_tab();
                 return self.tab_mut().load();
             }
+            Msg::OtherPane => {
+                if let Some(other) = self.other_pane() {
+                    self.set_active(other);
+                    return Task::focus(crate::key_focus::pane_key(other));
+                }
+            }
+            // the window goes with its last tab, as in Nemo
+            Msg::CloseTab(_) if self.tabs.len() == 1 => return self.apply(Msg::Quit),
             Msg::CloseTab(index) => self.close_tab(index),
             Msg::TabMenu(x, y, index) => self.open_tab_menu(x, y, index),
             Msg::ReopenTab => return self.reopen_tab(),

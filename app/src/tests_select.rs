@@ -61,6 +61,10 @@ fn ctrl_s_selects_the_items_matching_a_pattern() {
     assert_eq!(selected_names(&h).len(), 3, "nothing found leaves the selection");
     h.press_key(Key::Char('s'), Modifiers::CTRL).unwrap();
     h.settle();
+    h.type_text("dialog-name", " ; ").unwrap();
+    h.send(crate::model::Msg::DialogOk);
+    h.settle();
+    assert!(h.app().dialog.is_some() && !h.is_enabled("dialog-ok").unwrap());
     h.type_text("dialog-name", "*.txt").unwrap();
     h.click("dialog-ok").unwrap();
     h.settle();
@@ -74,15 +78,16 @@ fn ctrl_s_selects_the_items_matching_a_pattern() {
 }
 
 #[test]
-fn an_empty_pattern_keeps_the_dialog_away_and_says_why() {
+fn an_empty_pattern_selects_nothing_and_leaves_the_dialog() {
     let dir = folder("select-empty");
     let mut h = harness(&dir);
     h.send(crate::model::Msg::StartSelectPattern);
     h.settle();
-    h.click("dialog-ok").unwrap();
+    assert!(!h.is_enabled("dialog-ok").unwrap());
+    h.press_key(Key::Enter, Modifiers::NONE).unwrap();
     h.settle();
     assert!(h.app().tab().selected.is_empty());
-    assert!(h.app().error.is_some());
+    assert_eq!(h.app().dialog, Some(crate::model::Dialog::SelectPattern));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -228,6 +233,13 @@ fn recent_shows_the_recently_used_files_newest_first_and_closes_back_to_the_fold
     assert!(dir.join("newer.txt").exists(), "the file itself stays");
 
     h.click("t0-recent-clear").unwrap();
+    h.settle();
+    assert_eq!(
+        h.app().tab().len(),
+        1,
+        "the list of the whole desktop is not emptied without a question"
+    );
+    h.click("dialog-ok").unwrap();
     crate::tests::wait_for(&mut h, "list cleared", |app| app.tab().len() == 0);
     assert!(mykrut_core::recent::read(&list, 10).unwrap().is_empty());
     h.click("t0-search-close").unwrap();

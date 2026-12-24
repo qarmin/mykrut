@@ -200,6 +200,10 @@ pub enum Msg {
     TransferDone(u64, Summary),
     /// The answer for the transfer with this id, and whether it holds for its other files too.
     ConflictAnswer(u64, Conflict, bool),
+    /// The answer is to count for the rest of the transfer too.
+    ConflictForAll(u64, bool),
+    /// Shows the field for another name.
+    ConflictRename(u64),
     ConflictRenameEdited(u64, String),
     TransferCancel(u64),
     TransferPause(u64),
@@ -215,6 +219,8 @@ pub enum Msg {
     EmptyTrash,
     NewTab,
     CloseTab(usize),
+    /// The keyboard goes to the other pane of a split window.
+    OtherPane,
     /// Brings back the tab closed last.
     ReopenTab,
     SelectTab(usize),
@@ -505,6 +511,7 @@ pub enum Dialog {
     NewFromTemplate(PathBuf),
     SelectPattern,
     ConfirmEmptyTrash,
+    ConfirmClearRecent,
     /// Closing the window would stop what is running.
     ConfirmLeave,
     ConfirmOpen(Vec<PathBuf>),

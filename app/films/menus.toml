@@ -87,9 +87,9 @@ step = [
 
     { after_ms = 900, action = "caption", text = "A folder" },
     { after_ms = 500, action = "menu", target = "t0-row-0" },
-    { after_ms = 700, action = "press", target = "context-menu-item-7" },
-    { after_ms = 1000, action = "press", target = "context-menu-item-11" },
+    { after_ms = 700, action = "press", target = "context-menu-item-8" },
     { after_ms = 1000, action = "press", target = "context-menu-item-12" },
+    { after_ms = 1000, action = "press", target = "context-menu-item-13" },
     { after_ms = 1200, action = "key", chord = "Escape" },
 
     { after_ms = 900, action = "caption", text = "The empty space of a folder" },

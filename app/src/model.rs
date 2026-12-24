@@ -304,6 +304,7 @@ impl FileManager {
             Msg::StartSelectPattern => self.start_dialog(Dialog::SelectPattern, String::new()),
             Msg::NewTab
             | Msg::CloseTab(_)
+            | Msg::OtherPane
             | Msg::TabMenu(..)
             | Msg::ReopenTab
             | Msg::OpenInBackgroundTab(_)

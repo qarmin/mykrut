@@ -88,6 +88,28 @@ impl Keymap {
         crate::fs_atomic::write_atomic(&config_dir.join(SHORTCUTS_FILE), self.to_text().as_bytes())
     }
 
+    /// The keys that run `command` now: the user's, else the built-in ones unless the user gave them to another.
+    pub fn keys_of(&self, command: Command) -> Option<String> {
+        self.chord_for(command).or_else(|| {
+            let built_in = command.built_in_keys()?;
+            self.still_does(built_in, Some(command)).then(|| built_in.to_owned())
+        })
+    }
+
+    /// Whether the built-in `keys` of `command` (or of something that is none) were not given to another one.
+    fn still_does(&self, keys: &str, command: Option<Command>) -> bool {
+        let taken = keys.parse().ok().and_then(|chord| self.command(chord));
+        taken.is_none() || taken == command
+    }
+
+    /// `keys` as an entry of a context menu shows them, after the user's changes.
+    pub fn shown(&self, keys: String, command: Option<Command>) -> Option<String> {
+        match command {
+            Some(command) if keys.parse::<KeyChord>().is_ok() => self.keys_of(command),
+            _ => self.still_does(&keys, command).then_some(keys),
+        }
+    }
+
     /// The user's chord for `command`, the first in written order when there are several.
     pub fn chord_for(&self, command: Command) -> Option<String> {
         let mut chords: Vec<String> = self

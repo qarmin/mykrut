@@ -82,13 +82,9 @@ impl FileManager {
             .collect()
     }
 
-    /// Adds the actions that ask for the sidebar to the menu just opened there, on the folder it belongs to; as in
-    /// Nemo that folder is the selected item.
-    pub(crate) fn add_side_actions(&mut self) {
-        let Some(menu) = &self.menu else {
-            return;
-        };
-        let folder = menu.folder.as_ref().or(match &menu.side {
+    /// The folder a menu of the sidebar, the tree or a crumb is about.
+    pub(crate) fn menu_path<'a>(&'a self, menu: &'a crate::model::MenuState) -> Option<&'a std::path::PathBuf> {
+        menu.folder.as_ref().or(match &menu.side {
             Some(SideEntry::Place(path) | SideEntry::Bookmark(path)) => Some(path),
             Some(SideEntry::Device(id)) => self
                 .devices
@@ -96,7 +92,16 @@ impl FileManager {
                 .find(|device| device.device == *id)
                 .and_then(|device| device.mount.as_ref()),
             Some(SideEntry::Trash(_) | SideEntry::Server(_)) | None => None,
-        });
+        })
+    }
+
+    /// Adds the actions that ask for the sidebar to the menu just opened there, on the folder it belongs to; as in
+    /// Nemo that folder is the selected item.
+    pub(crate) fn add_side_actions(&mut self) {
+        let Some(menu) = &self.menu else {
+            return;
+        };
+        let folder = self.menu_path(menu);
         let Some(folder) = folder.filter(|_| !self.action_dirs.is_empty()) else {
             return;
         };

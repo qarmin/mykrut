@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use mykrut_core::copy_progress::Op;
 use zelazo::{
     app::{Element, Task, ViewCx},
     ir::{BORDER_WIDTH, Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Position, Size},
@@ -18,17 +19,19 @@ use crate::{
 const BOX_KEY: &str = "side-tree-box";
 const DROP_KEY: &str = "side-tree-drop";
 
-/// The entries of a tree row's menu; they act on the row's folder, not on the selection in the files pane.
-const FOLDER_ACTIONS: [Action; 10] = [
+/// The menu of a folder wherever it is shown outside the listing (a place, a bookmark, a tree row, a crumb, a mounted
+/// device); the entries act on that folder, not on the selection in the files pane.
+const FOLDER_ACTIONS: [Action; 11] = [
     Action::Open,
     Action::NewTab,
     Action::NewWindow,
-    Action::PasteInto,
     Action::OpenInTerminal,
+    Action::Copy,
+    Action::PasteInto,
+    Action::CopyPath,
     Action::AddBookmark,
     Action::Star,
     Action::Group(Group::FolderIcon),
-    Action::CopyPath,
     Action::Properties,
 ];
 
@@ -36,6 +39,12 @@ const FOLDER_ACTIONS: [Action; 10] = [
 fn row_at(y: f32, scroll_y: f64, row_height: f32) -> Option<usize> {
     let at = ((f64::from(y - BORDER_WIDTH) + scroll_y) / f64::from(row_height)).floor();
     (at >= 0.0).then_some(at as usize)
+}
+
+/// `more` above the entry `before`.
+pub fn insert_before(actions: &mut Vec<Action>, before: Action, more: &[Action]) {
+    let at = actions.iter().position(|a| *a == before).unwrap_or(actions.len());
+    actions.splice(at..at, more.iter().copied());
 }
 
 impl FileManager {
@@ -131,14 +140,36 @@ impl FileManager {
         let Some(path) = row.and_then(|row| self.side_tree.path_of(row)).map(Path::to_path_buf) else {
             return;
         };
+        let movable = self.may_be_moved(&path);
         self.folder_menu(path, at);
+        if let (Some(menu), true) = (&mut self.menu, movable) {
+            insert_before(&mut menu.actions, Action::PasteInto, &[Action::Cut]);
+            insert_before(&mut menu.actions, Action::Properties, &[Action::Trash]);
+        }
+    }
+
+    /// Places, mounted devices and what holds the home folder are not to be taken away by a slip in the tree.
+    fn may_be_moved(&self, path: &Path) -> bool {
+        let holds_home = dirs::home_dir().is_some_and(|home| home.starts_with(path));
+        let is_mount = self.devices.iter().any(|d| d.mount.as_deref() == Some(path));
+        path.parent().is_some() && !holds_home && !is_mount && !self.places.iter().any(|p| p.path == path)
+    }
+
+    /// The entries of [`FOLDER_ACTIONS`] that make sense for `path`.
+    pub(crate) fn folder_actions(&self, path: &Path) -> Vec<Action> {
+        let mut actions = FOLDER_ACTIONS.to_vec();
+        let key = path.display().to_string();
+        if self.bookmarks.entries.iter().any(|e| e.path == key) {
+            actions.retain(|a| *a != Action::AddBookmark);
+        }
+        actions
     }
 
     /// The menu of a folder that is not a row of the listing: a tree row or a breadcrumb.
     pub(crate) fn folder_menu(&mut self, path: PathBuf, at: (f32, f32)) {
         self.menu = Some(MenuState {
             at,
-            actions: FOLDER_ACTIONS.to_vec(),
+            actions: self.folder_actions(&path),
             folder: Some(path),
             ..MenuState::default()
         });
@@ -155,6 +186,11 @@ impl FileManager {
             Action::NewWindow if !crate::spawn::open_window(&path) => {
                 self.status_note = Some(tr("Could not open a new window").to_owned());
             }
+            Action::Copy | Action::Cut => {
+                let op = if action == Action::Cut { Op::Move } else { Op::Copy };
+                return self.hold_files(vec![path], op);
+            }
+            Action::Trash => return Self::trash_paths(vec![path]),
             Action::PasteInto => return self.apply(Msg::PasteInto(path)),
             Action::OpenInTerminal => self.started(crate::spawn::open_terminal(&path)),
             Action::AddBookmark => self.bookmark_folder(&path),

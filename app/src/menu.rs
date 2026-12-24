@@ -60,6 +60,7 @@ impl FileManager {
         let color = self.menu_color();
         let ctx = match (&menu.folder, &menu.side) {
             (folder, side) if folder.is_some() || side.is_some() => ItemContext {
+                keymap: &self.keymap,
                 can_paste,
                 can_paste_links,
                 single: true,
@@ -67,11 +68,12 @@ impl FileManager {
                 folders: 1,
                 sort: self.tab().sort,
                 columns: self.columns,
-                starred: folder.as_ref().is_some_and(|folder| self.starred.contains(folder)),
+                starred: self.menu_path(menu).is_some_and(|folder| self.starred.contains(folder)),
                 pinned: false,
                 color,
             },
             _ => ItemContext {
+                keymap: &self.keymap,
                 can_paste,
                 can_paste_links,
                 single: selection.len() == 1,
@@ -187,17 +189,17 @@ impl FileManager {
         let all_archives = !selected.is_empty() && selected.iter().all(|e| crate::archive::is_archive_entry(e));
         let single_folder = matches!(selected.as_slice(), [only] if only.is_dir());
         let all_folders = !selected.is_empty() && selected.iter().all(|e| e.is_dir());
+        let no_folder = !selected.iter().any(|e| e.is_dir());
         let mut actions = actions_for(row.is_some(), self.tab().in_trash());
         // Inapplicable entries are left out instead of greyed, so the item menu still fits a 700 px window.
         actions.retain(|action| match action {
             Action::Extract | Action::ExtractTo => all_archives,
             Action::Rename => selected.len() == 1,
             Action::BulkRename => selected.len() > 1,
-            Action::Paste if row.is_some() => self.clipboard.is_some(),
-            Action::PasteInto => self.clipboard.is_some() && single_folder,
             Action::NewTab | Action::NewWindow if row.is_some() => all_folders,
             Action::Group(Group::FolderIcon) => all_folders,
-            Action::OpenInTerminal => single_folder,
+            Action::OpenWith => all_folders || no_folder,
+            Action::PasteInto | Action::OpenInTerminal => single_folder,
             _ => true,
         });
         let templates = match (&self.templates_dir, row, self.tab().in_trash()) {
@@ -283,11 +285,9 @@ impl FileManager {
         });
     }
 
-    /// The applications that declare the type every selected file shares; none for folders or mixed types.
+    /// The applications that declare the type every selected item shares; none for mixed types.
     fn apps_for_selection(selected: &[&mykrut_core::FileEntry]) -> Vec<crate::default_app::DesktopApp> {
-        let mut mimes = selected
-            .iter()
-            .map(|e| (!e.is_dir()).then(|| crate::default_app::mime_for(&e.path)).flatten());
+        let mut mimes = selected.iter().map(|e| crate::default_app::mime_for(&e.path));
         let Some(Some(mime)) = mimes.next() else {
             return Vec::new();
         };
@@ -402,7 +402,7 @@ impl FileManager {
             Action::ToggleColumn(column) => self.apply(Msg::SetColumn(column, !self.column_shown(column))),
             Action::DefaultColumns => self.apply(Msg::Columns(crate::column_order::ColumnMsg::Reset)),
             Action::ForgetRecent => self.apply(Msg::Recent(RecentMsg::ForgetSelected)),
-            Action::ClearRecent => self.apply(Msg::Recent(RecentMsg::Clear)),
+            Action::ClearRecent => self.apply(Msg::Recent(RecentMsg::AskClear)),
             Action::RemoveBookmark
             | Action::RenameBookmark
             | Action::MoveBookmarkUp
@@ -443,6 +443,7 @@ mod tests {
 
     fn label(action: Action, default_app: Option<&str>, templates: Vec<std::path::PathBuf>) -> String {
         let ctx = ItemContext {
+            keymap: &crate::keymap::Keymap::default(),
             can_paste: false,
             can_paste_links: false,
             single: true,

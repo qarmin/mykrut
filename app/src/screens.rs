@@ -58,6 +58,9 @@ pub mod id {
     pub const OPEN_WITH: &str = "open-with";
     pub const CONFLICT: &str = "conflict";
     pub const CONFLICT_FOLDER: &str = "conflict-folder";
+    pub const CONFLICT_MANY: &str = "conflict-many";
+    pub const CLEAR_RECENT: &str = "clear-recent";
+    pub const OPEN_WITH_FAILED: &str = "open-with-failed";
     pub const PROGRESS: &str = "progress";
     pub const CONNECT: &str = "connect";
     pub const SYSTEM_ICONS: &str = "system-icons";
@@ -198,8 +201,12 @@ fn make_old(path: &Path) {
 }
 
 fn conflict(h: &mut Harness<FileManager>, home: &Path) {
+    conflict_of(h, home, &["conflict.txt"]);
+}
+
+fn conflict_of(h: &mut Harness<FileManager>, home: &Path, names: &[&str]) {
     make_old(&home.join("Desktop/conflict.txt"));
-    with_selection(h, home, &["conflict.txt"]);
+    with_selection(h, home, names);
     h.send(Msg::Copy);
     go(h, &home.join("Desktop"));
     h.send(Msg::Paste);
@@ -502,6 +509,28 @@ const BASE: &[Screen] = &[
         id: id::CONFLICT,
         about: "pasting a file that already exists in the destination",
         build: conflict,
+    },
+    Screen {
+        id: id::CONFLICT_MANY,
+        about: "pasting several files, the first of which exists in the destination",
+        build: |h, home| {
+            conflict_of(h, home, &["conflict.txt", "notes.txt", "todo.md"]);
+        },
+    },
+    Screen {
+        id: id::CLEAR_RECENT,
+        about: "the question before the list of recent files is emptied",
+        build: |h, _| h.send(Msg::Recent(crate::recent_edit::RecentMsg::AskClear)),
+    },
+    Screen {
+        id: id::OPEN_WITH_FAILED,
+        about: "a typed command that did not start: the dialog stays and says why",
+        build: |h, home| {
+            with_selection(h, home, &["notes.txt"]);
+            h.send(Msg::ShowOpenWith);
+            h.send(Msg::OpenWithCommand("\"/opt/my editor/run\" --new".to_owned()));
+            h.send(Msg::OpenWithRun);
+        },
     },
     Screen {
         id: id::CONFLICT_FOLDER,

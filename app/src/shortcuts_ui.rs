@@ -118,16 +118,17 @@ impl FileManager {
         let typed = chord.to_string();
         let taken = Command::bindable()
             .filter(|other| *other != command && self.keymap.chord_for(*other).is_none())
-            .find(|other| other.built_in_keys(self).as_deref() == Some(typed.as_str()));
+            .find(|other| other.built_in_keys().and_then(|keys| keys.parse().ok()) == Some(chord));
         let replaced = self.keymap.bind(chord, command).or(taken);
+        let replaced = match replaced {
+            Some(other) => Some(name(other, self)),
+            None if command.built_in_keys().and_then(|keys| keys.parse().ok()) == Some(chord) => None,
+            None => crate::command::other_use(chord).map(|what| tr(what).to_owned()),
+        };
         let note = match replaced {
             Some(other) => trf(
                 "{key} now runs {command} instead of {other}",
-                &[
-                    ("key", &typed),
-                    ("command", &name(command, self)),
-                    ("other", &name(other, self)),
-                ],
+                &[("key", &typed), ("command", &name(command, self)), ("other", &other)],
             ),
             None => trf(
                 "{key} now runs {command}",
@@ -164,7 +165,7 @@ impl FileManager {
                 (Some(own), false) => label(&keys_key, own.as_str()),
                 (None, false) => muted(
                     &keys_key,
-                    command.built_in_keys(self).unwrap_or_else(|| NO_KEYS.to_owned()),
+                    self.keymap.keys_of(command).unwrap_or_else(|| NO_KEYS.to_owned()),
                 ),
             };
             let keys = Element::container(format!("set-key-{i}-keys-box"))

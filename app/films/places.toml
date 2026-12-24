@@ -35,6 +35,7 @@ step = [
     { after_ms = 900, action = "caption", text = "Recent files" },
     { after_ms = 500, action = "press", target = "place-1497" },
     { after_ms = 1400, action = "press", target = "t0-recent-clear" },
+    { after_ms = 900, action = "press", target = "dialog-ok" },
 
     { after_ms = 900, action = "caption", text = "Stars" },
     { after_ms = 500, action = "press", target = "place-2" },

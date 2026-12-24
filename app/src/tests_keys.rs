@@ -65,6 +65,20 @@ fn a_shortcut_changed_in_the_settings_runs_its_command_and_resets_to_the_built_i
     assert!(h.app().split.is_some(), "the new keys open the split view");
 
     h.send(Msg::OpenSettings);
+    h.click(format!("set-key-{split}-change").as_str()).unwrap();
+    h.press_key(
+        Key::Delete,
+        Modifiers {
+            shift: true,
+            ..Modifiers::NONE
+        },
+    )
+    .unwrap();
+    h.settle();
+    assert!(
+        format!("{:?}", h.tree().unwrap()).contains("instead of Delete permanently"),
+        "a built-in key outside the menu bar is told as well"
+    );
     h.click(format!("set-key-{split}-reset").as_str()).unwrap();
     h.settle();
     assert_eq!(h.app().keymap.chord_for(Command::ToggleSplit), None);

@@ -25,7 +25,7 @@ fn bulk_rename_applies_the_pattern_and_can_be_undone() {
         on_item: false,
     });
     h.settle();
-    h.press_key(Key::F(6), Modifiers::NONE).unwrap();
+    h.press_key(Key::F(2), Modifiers::NONE).unwrap();
     h.settle();
     h.send(Msg::DialogInput(crate::bulk::DEFAULT_PATTERN.to_owned()));
     h.settle();
@@ -335,6 +335,9 @@ fn the_conflict_dialog_copies_under_a_typed_name() {
         "a free name is suggested"
     );
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    h.rect("conflict-name").unwrap_err();
+    h.click("conflict-other-name").unwrap();
+    h.settle();
     h.send(Msg::ConflictRenameEdited(asking(&h), "a.txt".to_owned()));
     h.settle();
     assert!(

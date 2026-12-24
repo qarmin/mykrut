@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use zelazo::app::Task;
 
 use crate::{
-    menu::{Action, Group},
+    menu::Action,
     model::{Dialog, FileManager, Msg},
+    side_tree_menu::insert_before,
 };
 
 impl FileManager {
@@ -15,14 +16,16 @@ impl FileManager {
         let key = path.display().to_string();
         let entries = &self.bookmarks.entries;
         let at = entries.iter().position(|e| e.path == key);
-        let mut actions = vec![Action::Open, Action::NewTab, Action::NewWindow, Action::RenameBookmark];
+        let mut own = vec![Action::RenameBookmark];
         if at.is_some_and(|i| i > 0) {
-            actions.push(Action::MoveBookmarkUp);
+            own.push(Action::MoveBookmarkUp);
         }
         if at.is_some_and(|i| i + 1 < entries.len()) {
-            actions.push(Action::MoveBookmarkDown);
+            own.push(Action::MoveBookmarkDown);
         }
-        actions.extend([Action::Group(Group::FolderIcon), Action::RemoveBookmark]);
+        own.push(Action::RemoveBookmark);
+        let mut actions = self.folder_actions(path);
+        insert_before(&mut actions, Action::Properties, &own);
         actions
     }
 

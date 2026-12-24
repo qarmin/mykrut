@@ -82,7 +82,8 @@ fn what_an_operation_made_is_selected_and_in_sight() {
     idle(&mut h);
     assert_eq!(selected(&h), ["zz new"]);
 
-    key(&mut h, Key::Char('n'), Modifiers::CTRL);
+    h.send(Msg::StartNewFile);
+    h.settle();
     write(&mut h, "zz file");
     key(&mut h, Key::Enter, Modifiers::NONE);
     wait_for(&mut h, "the file", |app| {

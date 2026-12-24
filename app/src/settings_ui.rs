@@ -265,18 +265,14 @@ impl FileManager {
     }
 
     fn views_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
-        let thumbs = radio_group(
-            cx,
-            "set-thumbs",
-            tr("Thumbnail size"),
-            ["128", "256", "512", "1024"],
-            Some(usize::from(self.thumb_size_index)),
+        let item = slider(
+            "set-item",
+            tr("Size of icons in the grid"),
+            f64::from(self.item_size),
+            64.0..=256.0,
         )
-        .horizontal()
-        .on_select(|i| Msg::SetThumbSize(i as u8));
-        let item = slider("set-item", tr("Item size"), f64::from(self.item_size), 64.0..=256.0)
-            .step(16.0)
-            .on_change(|v| Msg::SetItemSize(v as u32));
+        .step(16.0)
+        .on_change(|v| Msg::SetItemSize(v as u32));
         let column = |column: Column| {
             checkbox(
                 cx,
@@ -320,7 +316,7 @@ impl FileManager {
             section_title("set-col-title", tr("List columns")),
             columns,
             more_columns,
-            section_title("set-item-title", tr("Grid item size")),
+            section_title("set-item-title", tr("Size of icons in the grid")),
             item,
             section_title("set-caption-title", tr("Captions in the grid")),
             dropdown(
@@ -346,13 +342,19 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetDateFormat(DateFormat::ALL.get(i).copied().unwrap_or_default())),
-            section_title("set-thumb-title", tr("Thumbnail size (px)")),
-            thumbs,
-            muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),
         ]
     }
 
     fn behavior_page(&self, cx: &ViewCx) -> Vec<Element<Msg>> {
+        let thumbs = radio_group(
+            cx,
+            "set-thumbs",
+            tr("Resolution of thumbnails"),
+            ["128", "256", "512", "1024"],
+            Some(usize::from(self.thumb_size_index)),
+        )
+        .horizontal()
+        .on_select(|i| Msg::SetThumbSize(i as u8));
         let scripts = radio_group(
             cx,
             "set-scripts",
@@ -435,6 +437,9 @@ impl FileManager {
             )
             .horizontal()
             .on_select(|i| Msg::SetThumbLimit(ThumbLimit::ALL.get(i).copied().unwrap_or_default())),
+            section_title("set-thumb-title", tr("Resolution of thumbnails (px)")),
+            thumbs,
+            muted("set-note", tr("Thumbnails are cached in ~/.cache/thumbnails")),
         ]
     }
 }

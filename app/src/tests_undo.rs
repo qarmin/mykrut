@@ -169,7 +169,9 @@ fn replace_all_said_about_a_file_does_not_throw_a_folder_away() {
     h.send(Msg::Paste);
     wait_for(&mut h, "the question", |app| app.conflicting().is_some());
     h.settle();
-    h.click("conflict-replace-all").unwrap();
+    h.click("conflict-for-all").unwrap();
+    h.settle();
+    h.click("conflict-replace").unwrap();
     wait_for(&mut h, "the end or a question", |app| {
         app.transfers.is_empty() || app.conflicting().is_some()
     });

@@ -4,7 +4,7 @@
 use mykrut_core::{Conflict, copy_progress::Op};
 use zelazo::{
     app::{Element, Space, Task, ViewCx},
-    widgets::{ElementExt, button, column, dialog, muted, progress_bar, row, text_input},
+    widgets::{ElementExt, button, checkbox, column, dialog_with_width, muted, progress_bar, row, text_input},
 };
 
 use crate::{
@@ -18,6 +18,8 @@ use crate::{
 };
 
 const CONFLICT_NAME: &str = "conflict-name";
+/// Wide enough for the four answers in one line.
+const CONFLICT_WIDTH: f32 = 420.0;
 
 impl FileManager {
     fn transfer_mut(&mut self, id: u64) -> Option<&mut Transfer> {
@@ -50,6 +52,17 @@ impl FileManager {
                 if let Some(t) = self.transfer_mut(id) {
                     t.answer(choice, remember);
                 }
+            }
+            Msg::ConflictForAll(id, on) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.for_all = on;
+                }
+            }
+            Msg::ConflictRename(id) => {
+                if let Some(t) = self.transfer_mut(id) {
+                    t.renaming = true;
+                }
+                return Task::focus(CONFLICT_NAME);
             }
             Msg::TransferCancel(id) => {
                 if let Some(t) = self.transfer_mut(id) {
@@ -187,64 +200,79 @@ impl FileManager {
         let text = crate::i18n::trf("\"{name}\" already exists in the destination.", &[("name", &name)]);
         let typed = transfer.rename_to.trim().to_owned();
         let can_rename = !typed.is_empty() && typed != name && mykrut_core::validate_name(&typed).is_ok();
-        let rename = row(
-            cx,
-            "conflict-rename-row",
-            Space::Sm,
-            [
-                fill(
-                    text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
+        let rename = transfer.renaming.then(|| {
+            row(
+                cx,
+                "conflict-rename-row",
+                Space::Sm,
+                [
+                    fill(
+                        text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
+                            .build()
+                            .with_menu()
+                            .on_input(move |text| Msg::ConflictRenameEdited(id, text))
+                            .on_submit(move |text| {
+                                Msg::ConflictAnswer(id, Conflict::RenameTo(text.trim().into()), false)
+                            }),
+                    ),
+                    button(cx, "conflict-rename", tr("Rename"))
+                        .secondary()
+                        .disabled(!can_rename)
                         .build()
-                        .with_menu()
-                        .on_input(move |text| Msg::ConflictRenameEdited(id, text))
-                        .on_submit(move |text| Msg::ConflictAnswer(id, Conflict::RenameTo(text.trim().into()), false)),
-                ),
-                button(cx, "conflict-rename", tr("Rename"))
-                    .secondary()
-                    .disabled(!can_rename)
-                    .build()
-                    .on_press(Msg::ConflictAnswer(id, Conflict::RenameTo(typed.into()), false)),
-            ],
-        );
+                        .on_press(Msg::ConflictAnswer(id, Conflict::RenameTo(typed.into()), false)),
+                ],
+            )
+        });
         let merge = transfer.sides.merge;
-        let (replace, replace_all) = if merge {
-            (tr("Merge"), tr("Merge all"))
+        let replace = if merge { tr("Merge") } else { tr("Replace") };
+        let answer = |c: Conflict| Msg::ConflictAnswer(id, c, transfer.for_all);
+        let more_to_come = transfer.several || merge || transfer.progress.files_total > 1;
+        let for_all = if more_to_come {
+            checkbox(
+                cx,
+                "conflict-for-all",
+                tr("Do the same for the others"),
+                transfer.for_all,
+            )
+            .on_toggle(move |on| Msg::ConflictForAll(id, on))
         } else {
-            (tr("Replace"), tr("Replace all"))
+            Element::container("conflict-for-all-none")
         };
-        let choice = |key: &str, label: &str, c: Conflict, remember: bool| {
-            button(cx, key, label.to_owned())
-                .secondary()
-                .on_press(Msg::ConflictAnswer(id, c, remember))
-        };
-        let buttons = row(
+        let other_name = (!transfer.renaming).then(|| {
+            button(cx, "conflict-other-name", tr("Another name..."))
+                .ghost()
+                .on_press(Msg::ConflictRename(id))
+        });
+        let more = row(
+            cx,
+            "conflict-more",
+            Space::Sm,
+            [Some(fill(for_all)), other_name].into_iter().flatten(),
+        );
+        let buttons = crate::dialogs::footer(
             cx,
             "conflict-buttons",
-            Space::Sm,
             [
-                choice("conflict-replace", replace, Conflict::Overwrite, false),
-                choice("conflict-skip", tr("Skip"), Conflict::Skip, false),
-                choice("conflict-both", tr("Keep both"), Conflict::KeepBoth, false),
-            ],
-        );
-        let all = row(
-            cx,
-            "conflict-all",
-            Space::Sm,
-            [
-                choice("conflict-replace-all", replace_all, Conflict::Overwrite, true),
-                choice("conflict-skip-all", tr("Skip all"), Conflict::Skip, true),
-                fill(Element::container("conflict-gap")),
                 button(cx, "conflict-cancel", tr("Cancel"))
                     .ghost()
-                    .on_press(Msg::TransferCancel(transfer.id)),
+                    .on_press(Msg::TransferCancel(id)),
+                button(cx, "conflict-skip", tr("Skip"))
+                    .secondary()
+                    .on_press(answer(Conflict::Skip)),
+                button(cx, "conflict-both", tr("Keep both"))
+                    .secondary()
+                    .on_press(answer(Conflict::KeepBoth)),
+                button(cx, "conflict-replace", replace)
+                    .primary()
+                    .on_press(answer(Conflict::Overwrite)),
             ],
         );
         crate::dialog_fit::dismissable(
-            dialog(
+            dialog_with_width(
                 cx,
                 "transfer",
                 &crate::conflict_sides::title(&transfer.sides, &name),
+                CONFLICT_WIDTH,
                 [
                     Some(muted("conflict-what", transfer.label.clone()).ellipsis()),
                     Some(muted("conflict-text", text)),
@@ -255,9 +283,9 @@ impl FileManager {
                         )
                     }),
                     crate::conflict_sides::view(self, cx, &transfer.sides),
+                    Some(more),
+                    rename,
                     Some(buttons),
-                    Some(rename),
-                    Some(all),
                 ]
                 .into_iter()
                 .flatten(),

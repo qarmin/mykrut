@@ -168,6 +168,15 @@ impl FileManager {
                 );
                 return Self::confirm_view(cx, tr("Bookmark unavailable"), text, tr("Remove bookmark"), true);
             }
+            Dialog::ConfirmClearRecent => {
+                return Self::confirm_view(
+                    cx,
+                    tr("Clear recent files"),
+                    tr("The list is shared by all programs of the desktop. The files themselves stay.").to_owned(),
+                    tr("Clear list"),
+                    true,
+                );
+            }
             Dialog::ConfirmEmptyTrash => {
                 return Self::confirm_view(
                     cx,
@@ -262,7 +271,9 @@ impl FileManager {
                     .ghost()
                     .on_press(Msg::DialogCancel),
                 {
-                    let blocked = self.name_hint(dialog_kind).is_some_and(NameHint::blocks);
+                    let blocked = self.name_hint(dialog_kind).is_some_and(NameHint::blocks)
+                        || *dialog_kind == Dialog::SelectPattern
+                            && mykrut_core::NamePattern::parse(&self.dialog_text).is_none();
                     let ok = button(cx, "dialog-ok", action).primary().disabled(blocked);
                     if blocked {
                         ok.build()

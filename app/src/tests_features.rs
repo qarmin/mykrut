@@ -1,9 +1,10 @@
 use std::fs;
 
-use zelazo::app::Key;
+use zelazo::app::{Key, Modifiers};
 
 use crate::{
     model::Msg,
+    tab::ViewMode,
     tests::{fixture, harness, wait_for},
 };
 
@@ -105,10 +106,9 @@ fn open_with_runs_a_typed_command_on_the_selection() {
 }
 
 #[test]
-fn open_with_is_skipped_for_folders_and_closes_with_escape() {
+fn open_with_needs_a_selection_and_closes_with_escape() {
     let dir = fixture("openwith-dir");
     let mut h = harness(&dir);
-    h.click("t0-row-0").unwrap();
     h.send(Msg::ShowOpenWith);
     h.settle();
     assert!(h.app().open_with.is_none());
@@ -181,7 +181,7 @@ fn mounted_device_in_the_sidebar_navigates_and_is_drawn_without_diagnostics() {
 fn new_file_creates_an_empty_file_and_refuses_to_overwrite() {
     let dir = fixture("newfile");
     let mut h = harness(&dir);
-    h.press_key(Key::Char('n'), zelazo::app::Modifiers::CTRL).unwrap();
+    h.send(Msg::StartNewFile);
     h.settle();
     assert_eq!(h.app().dialog, Some(crate::model::Dialog::NewFile));
     h.send(Msg::DialogInput("fresh.txt".to_owned()));
@@ -325,23 +325,46 @@ fn alt_shortcuts_navigate_like_a_browser() {
 }
 
 #[test]
-fn ctrl_digit_switches_to_that_tab() {
-    let dir = fixture("ctrl-digit");
+fn the_keys_of_nemo_choose_the_view_the_other_pane_and_a_new_window() {
+    let dir = fixture("nemo-keys");
+    let mut h = harness(&dir);
+    let ctrl = zelazo::app::Modifiers::CTRL;
+    for (digit, mode) in [('1', ViewMode::Grid), ('3', ViewMode::Compact), ('2', ViewMode::List)] {
+        h.press_key(Key::Char(digit), ctrl).unwrap();
+        h.settle();
+        assert_eq!(h.app().tab().mode, mode);
+    }
+    h.press_key(Key::Char('n'), ctrl).unwrap();
+    assert_eq!(
+        crate::spawn::OPENED_WINDOWS.with(std::cell::RefCell::take),
+        std::slice::from_ref(&dir)
+    );
+    h.send(Msg::ToggleSplit);
+    h.settle();
+    let panes = h.app().split.unwrap();
+    let first = h.app().active;
+    for expected in [panes[usize::from(panes[0] == first)], first] {
+        h.press_key(Key::F(6), Modifiers::NONE).unwrap();
+        h.settle();
+        assert_eq!(h.app().active, expected);
+    }
+    assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn closing_the_last_tab_closes_the_window() {
+    let dir = fixture("last-tab");
     let mut h = harness(&dir);
     h.send(Msg::NewTab);
     h.settle();
-    h.send(Msg::NewTab);
+    h.press_key(Key::Char('w'), Modifiers::CTRL).unwrap();
     h.settle();
-    let ctrl = zelazo::app::Modifiers::CTRL;
-    h.press_key(Key::Char('1'), ctrl).unwrap();
+    assert_eq!(h.app().tabs.len(), 1);
+    assert!(!h.take_quit());
+    h.press_key(Key::Char('w'), Modifiers::CTRL).unwrap();
     h.settle();
-    assert_eq!(h.app().active, 0);
-    h.press_key(Key::Char('3'), ctrl).unwrap();
-    h.settle();
-    assert_eq!(h.app().active, 2);
-    h.press_key(Key::Char('9'), ctrl).unwrap();
-    h.settle();
-    assert_eq!(h.app().active, 2);
+    assert!(h.take_quit());
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -415,7 +438,13 @@ fn connect_dialog_rejects_non_remote_text_and_servers_show_in_the_sidebar() {
     h.send(Msg::DialogInput("not a uri".to_owned()));
     h.send(Msg::DialogOk);
     h.settle();
-    assert!(h.app().error.is_some());
+    assert_eq!(
+        h.app().dialog,
+        Some(crate::model::Dialog::ConnectServer),
+        "Enter keeps the dialog"
+    );
+    assert_eq!(h.app().dialog_text, "not a uri");
+    assert!(!h.is_enabled("dialog-ok").unwrap());
     assert!(h.diagnostics().unwrap().is_empty(), "{:?}", h.diagnostics());
     fs::remove_dir_all(&dir).unwrap();
 }
