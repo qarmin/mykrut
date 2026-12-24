@@ -2,7 +2,7 @@
 
 use zelazo::{
     app::{Element, Task},
-    ir::{CheckState, Node, Primitive, Role, Token, tokens::color},
+    ir::{Node, Primitive, Role, Token, tokens::color},
     svg::{Ink, SvgSource},
     widgets::MenuItem,
 };
@@ -18,7 +18,6 @@ use crate::{
 };
 
 const FOLDER: &str = "folder";
-const CHECK: &str = "check";
 
 /// The side the menus of zelazo draw an icon at.
 const ICON_PX: u32 = 16;
@@ -31,13 +30,8 @@ pub fn with_icon(item: MenuItem, name: Option<&'static str>) -> MenuItem {
     }
 }
 
-/// `item` with a check mark while `on`, for a menu of things that are on or off or of which one is chosen.
-pub fn ticked(item: MenuItem, on: bool) -> MenuItem {
-    with_icon(item, on.then_some(CHECK))
-}
-
 /// The icons of a built menu in the color of their labels: a menu takes only the source of an icon, and an image
-/// without a color of its own is drawn white. A menu item has no state of its own either, so the ticked ones get it here.
+/// without a color of its own is drawn white.
 pub fn tinted<Msg>(menu: Element<Msg>) -> Element<Msg> {
     menu.map_node(|mut node| {
         tint(&mut node, color::ON_SURFACE);
@@ -51,9 +45,6 @@ fn tint(node: &mut Node, ink: &'static str) {
     } else {
         ink
     };
-    if node.role == Role::MenuItem && is_ticked(node) {
-        node.state.checked = Some(CheckState::On);
-    }
     if let Primitive::Image(source) = &node.kind
         && node.style.foreground.is_none()
         && source.name().parse::<SvgSource>().is_ok_and(|svg| svg.ink == Ink::Mask)
@@ -63,14 +54,6 @@ fn tint(node: &mut Node, ink: &'static str) {
     for child in &mut node.children {
         tint(child, ink);
     }
-}
-
-fn is_ticked(node: &Node) -> bool {
-    let check = crate::icons::mono_source(CHECK, ICON_PX);
-    let is_check = |child: &Node| matches!(&child.kind, Primitive::Image(source) if source.name() == check);
-    node.children
-        .iter()
-        .any(|child| is_check(child) || child.children.iter().any(is_check))
 }
 
 /// The icon of an application or a Nemo action by the name in its file.

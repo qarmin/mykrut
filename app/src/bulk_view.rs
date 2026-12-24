@@ -54,7 +54,7 @@ impl FileManager {
             BulkMode::Template => vec![
                 text_input(cx, "dialog-name", tr("Pattern"), self.dialog_text.clone())
                     .build()
-                    .with_menu()
+                    .with_menu(cx)
                     .on_input(Msg::DialogInput)
                     .on_submit(|_| Msg::DialogOk),
                 row_wrap(
@@ -73,14 +73,14 @@ impl FileManager {
                 muted("bulk-find-label", tr("Find")),
                 text_input(cx, "bulk-find", tr("Find"), form.find.clone())
                     .build()
-                    .with_menu()
+                    .with_menu(cx)
                     .on_input(|t| Msg::Bulk(BulkMsg::Find(t)))
                     .on_submit(|_| Msg::DialogOk),
                 muted("bulk-replace-label", tr("Replace with")),
                 text_input(cx, "bulk-replace", tr("Replace with"), form.replace.clone())
                     .placeholder(tr("Nothing removes the found text"))
                     .build()
-                    .with_menu()
+                    .with_menu(cx)
                     .on_input(|t| Msg::Bulk(BulkMsg::Replace(t)))
                     .on_submit(|_| Msg::DialogOk),
                 checkbox(cx, "bulk-match-case", tr("Match case"), form.match_case)

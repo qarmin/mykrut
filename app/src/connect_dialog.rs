@@ -94,7 +94,7 @@ impl FileManager {
         let field = text_input(cx, NAME_FIELD, tr("Address"), self.dialog_text.clone())
             .placeholder(Protocol::Sftp.example())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let hint = match chosen {

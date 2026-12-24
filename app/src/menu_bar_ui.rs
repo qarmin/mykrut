@@ -11,7 +11,7 @@ use zelazo::{
 use crate::{
     command::Command,
     i18n::{tr, trf},
-    menu_icons::{ticked, tinted, with_icon},
+    menu_icons::{tinted, with_icon},
     model::{FileManager, Msg},
     side_tree::{SidebarMode, TreeMsg},
     tab::ViewMode,
@@ -341,7 +341,7 @@ impl FileManager {
                     Menu::new(
                         tr(title),
                         commands.iter().map(|command| match command.is_on(self) {
-                            Some(on) => ticked(command.item(self), on),
+                            Some(on) => command.item(self).checked(on),
                             None => with_icon(command.item(self), Some(command.icon())),
                         }),
                     )

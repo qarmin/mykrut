@@ -159,7 +159,7 @@ impl FileManager {
         let name = pick.new_name.as_ref()?;
         let field = text_input(cx, NEW_NAME_KEY, tr("Folder name"), name.clone())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(|text| Msg::Pick(PickMsg::NewName(text)))
             .on_submit(|_| Msg::Pick(PickMsg::CreateFolder));
         let create = button(cx, "pick-new-create", tr("Create"))

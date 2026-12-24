@@ -124,7 +124,7 @@ impl FileManager {
             search.criteria.query.clone(),
         )
         .build()
-        .with_menu()
+        .with_menu(cx)
         .on_input(move |text| pane_msg(active, ti, Msg::SearchEdited(text)))
         .on_submit(move |_| pane_msg(active, ti, Msg::SearchToResults))
         .on_key(move |key, _| (key == Key::Down).then(|| pane_msg(active, ti, Msg::SearchToResults)));

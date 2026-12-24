@@ -3,7 +3,6 @@
 
 use zelazo::{
     app::{Element, Key, Modifiers, Task, ViewCx},
-    ir::Layer,
     widgets::{TextAction, TextMenuInput, text_menu_labeled, with_text_menu},
 };
 
@@ -43,12 +42,12 @@ pub fn focus_at_end(key: String, text: &str) -> Task<Msg> {
 pub trait FieldMenu {
     /// The menu of a text field under the right button.
     #[must_use]
-    fn with_menu(self) -> Self;
+    fn with_menu(self, cx: &ViewCx) -> Self;
 }
 
 impl FieldMenu for Element<Msg> {
-    fn with_menu(self) -> Self {
-        with_text_menu(self, Msg::TextMenu)
+    fn with_menu(self, cx: &ViewCx) -> Self {
+        with_text_menu(cx, self, Msg::TextMenu)
     }
 }
 
@@ -63,11 +62,7 @@ impl FileManager {
             })
             .to_owned()
         };
-        let menu = text_menu_labeled(cx, MENU_KEY, &self.text_menu, label, Msg::TextMenu)?;
-        // the field keeps the focus, so its popover or dialog would hear Escape instead of the menu (EXTERNAL_DEPS.md)
-        let menu = menu.on_shortcut(|key, _| (key == Key::Escape).then_some(Msg::TextMenu(TextMenuInput::Close)));
-        // a popup lies under the dialog whose field opened it
-        Some(menu.layer(Layer::Modal))
+        text_menu_labeled(cx, MENU_KEY, &self.text_menu, label, Msg::TextMenu)
     }
 
     /// A press in the menu lies outside the popover whose field opened it and must not close it.

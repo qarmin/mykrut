@@ -257,7 +257,7 @@ impl FileManager {
         cx.focus_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, label, self.dialog_text.clone())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let buttons = footer(
@@ -296,7 +296,7 @@ impl FileManager {
         cx.select_on_show(NAME_FIELD);
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let buttons = footer(
@@ -358,7 +358,7 @@ impl FileManager {
             .placeholder(hint)
             .disabled(!chosen.takes_password())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::CompressPassword);
         vec![formats, password]
     }

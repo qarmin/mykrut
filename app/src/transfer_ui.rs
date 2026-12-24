@@ -226,7 +226,7 @@ impl FileManager {
                     fill(
                         text_input(cx, CONFLICT_NAME, tr("New name"), transfer.rename_to.clone())
                             .build()
-                            .with_menu()
+                            .with_menu(cx)
                             .on_input(move |text| Msg::ConflictRenameEdited(id, text))
                             .on_submit(move |text| {
                                 if fits(text.trim()) {

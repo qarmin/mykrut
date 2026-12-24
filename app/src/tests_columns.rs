@@ -87,7 +87,7 @@ fn the_header_menu_shows_the_owner_and_permissions_columns_which_sort() {
     );
     assert_eq!(
         entry(&mut h, Column::Permissions),
-        (Some("Permissions".to_owned()), None)
+        (Some("Permissions".to_owned()), Some(CheckState::Off))
     );
     h.send(Msg::MenuPick(menu_position(Column::Permissions)));
     h.settle();

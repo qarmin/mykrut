@@ -187,10 +187,7 @@ pub fn widths_in(settings: &crate::settings::PersistedSettings) -> [f32; COUNT] 
 
 /// A column in the header menu, ticked while it is shown.
 pub fn menu_item(column: Column, shown: [bool; COUNT]) -> MenuItem {
-    crate::menu_icons::ticked(
-        MenuItem::new(column.label()),
-        shown.get(column.index()).copied().unwrap_or(false),
-    )
+    MenuItem::new(column.label()).checked(shown.get(column.index()).copied().unwrap_or(false))
 }
 
 impl FileManager {

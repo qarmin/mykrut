@@ -273,7 +273,7 @@ impl FileManager {
         let search = text_input(cx, SEARCH_KEY, tr("Search applications"), state.query.clone())
             .placeholder(tr("Search applications"))
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::OpenWithQuery)
             .on_submit(|_| Msg::OpenWithRun)
             .on_key(|key, _| match key {
@@ -288,7 +288,7 @@ impl FileManager {
         };
         let command = text_input(cx, "ow-command", tr("Or type a command"), state.command.clone())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::OpenWithCommand)
             .on_submit(|_| Msg::OpenWithRun);
         let can_default = state.mime.is_some() && state.command.trim().is_empty();

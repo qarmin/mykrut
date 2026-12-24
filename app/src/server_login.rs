@@ -117,7 +117,7 @@ impl FileManager {
                 text_input(cx, key, name, text.clone())
                     .placeholder(name)
                     .build()
-                    .with_menu()
+                    .with_menu(cx)
                     .on_input(move |text| Msg::LoginInput(field, text))
                     .on_submit(|_| Msg::DialogOk)
             })

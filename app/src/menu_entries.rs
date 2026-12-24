@@ -389,7 +389,7 @@ impl Action {
                 if index == 0 { item.divided() } else { item }
             }
             Self::SortBy(key) => {
-                let item = crate::menu_icons::ticked(MenuItem::new(key.label()), sort.key == key);
+                let item = MenuItem::new(key.label()).checked(sort.key == key);
                 if sort.key != key {
                     return item;
                 }

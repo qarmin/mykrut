@@ -25,7 +25,7 @@ fn two_long_folders(name: &str) -> std::path::PathBuf {
 }
 
 fn scrolled_to(h: &mut Harness<FileManager>, key: &str) -> f64 {
-    f64::from(h.layout().unwrap().get(&key.into()).unwrap().scroll.height)
+    h.layout().unwrap().get(&key.into()).unwrap().scroll.height
 }
 
 fn go(h: &mut Harness<FileManager>, folder: &Path) {

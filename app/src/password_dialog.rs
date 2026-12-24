@@ -64,7 +64,7 @@ impl FileManager {
             .placeholder(tr("Password"))
             .invalid(retry)
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk);
         let show = checkbox(cx, SHOW_KEY, tr("Show password"), self.password_shown).on_toggle(Msg::ShowPassword);

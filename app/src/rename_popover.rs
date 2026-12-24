@@ -63,7 +63,7 @@ impl FileManager {
         let hint = self.dialog.as_ref().and_then(|d| self.name_hint(d));
         let field = text_input(cx, NAME_FIELD, tr("Name"), self.dialog_text.clone())
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::DialogInput)
             .on_submit(|_| Msg::DialogOk)
             // Tab stays with the focused field (it does not bubble), so the field itself takes it.

@@ -306,7 +306,7 @@ impl FileManager {
                 text_input(cx, "props-sum", checksum.algorithm.label(), digest.to_owned())
                     .read_only(true)
                     .build()
-                    .with_menu(),
+                    .with_menu(cx),
             );
             body.push(row(
                 cx,
@@ -321,7 +321,7 @@ impl FileManager {
                 text_input(cx, "props-compare", tr("Compare with"), checksum.compare.clone())
                     .placeholder(tr("Paste a checksum"))
                     .build()
-                    .with_menu()
+                    .with_menu(cx)
                     .on_input(|text| Msg::Props(PropsMsg::Compare(text))),
             );
             if let Some(same) = same_digest(digest, &checksum.compare) {

@@ -112,7 +112,7 @@ impl FileManager {
                 self.tab().path_text.clone(),
             )
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::PathEdited)
             .on_submit(|text| Msg::PathSubmit(text.to_owned()));
             self.path_field(cx, crate::path_bar::PATH_FIELD, field)

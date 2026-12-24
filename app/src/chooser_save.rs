@@ -105,7 +105,7 @@ impl FileManager {
         let name = self.chooser.as_ref().map_or_else(String::new, |c| c.name.clone());
         let field = text_input(cx, CHOOSER_NAME, tr("Name"), name)
             .build()
-            .with_menu()
+            .with_menu(cx)
             .on_input(Msg::ChooserName)
             .on_submit(|_| Msg::ChooserAccept);
         let armed = self.chooser.as_ref().is_some_and(|c| c.replace.is_some());
