@@ -8,8 +8,9 @@ pub const MIN_COLUMN: f32 = 50.0;
 pub const MAX_COLUMN: f32 = 400.0;
 
 pub use crate::{
+    dialog_kind::{Dialog, MenuState},
     file_manager::FileManager,
-    msg::{Dialog, MenuState, Msg},
+    msg::Msg,
 };
 
 pub(crate) const SPLIT_RATIO_RANGE: (f32, f32) = (0.1, 0.9);
