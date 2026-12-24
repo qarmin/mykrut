@@ -13,6 +13,7 @@ use crate::{
     tab::{Tab, ViewMode},
     thumbs::Thumbs,
     transfer::Transfer,
+    undo::UndoQueue,
     undo_op::UndoOp,
 };
 
@@ -113,6 +114,7 @@ pub struct FileManager {
     pub undo_stack: Vec<UndoOp>,
     /// What the last undo or redo could not do at all; failing again it is dropped.
     pub undo_stuck: Option<UndoOp>,
+    pub undo_queue: UndoQueue,
     /// The status bar offers Undo for the step just recorded, for a few seconds (Nautilus' undo toast).
     pub undo_offer: bool,
     pub redo_stack: Vec<UndoOp>,

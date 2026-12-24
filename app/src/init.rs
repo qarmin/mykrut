@@ -115,6 +115,7 @@ impl FileManager {
             row_exact: persisted.list_row_px.clamp(ROW_HEIGHT_RANGE.0, ROW_HEIGHT_RANGE.1),
             item_exact: persisted.grid_px.clamp(64, 256) as f32,
             undo_stuck: None,
+            undo_queue: crate::undo::UndoQueue::default(),
             undo_stack: Vec::new(),
             undo_offer: false,
             redo_stack: Vec::new(),

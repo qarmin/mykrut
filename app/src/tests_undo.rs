@@ -9,8 +9,9 @@ use zelazo::test::Harness;
 
 use crate::{
     model::{FileManager, Msg},
-    tests::{harness, wait_for},
+    tests::{harness, harness_with, wait_for},
     tests_ops::{dir_with_dest, go, select_by_name},
+    undo_op::UndoOp,
 };
 
 type H = Harness<FileManager>;
@@ -181,5 +182,31 @@ fn replace_all_said_about_a_file_does_not_throw_a_folder_away() {
     done(&mut h);
     assert_eq!(read(dest.join("m.txt")), "m.txt");
     assert_eq!(read(dest.join("n/precious.txt")), "precious");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn undo_pressed_twice_waits_for_the_first_step() {
+    let (dir, _) = dir_with_dest("undo-twice");
+    let [a, b, c] = ["a", "b", "c"].map(|name| dir.join(name));
+    fs::write(&c, "renamed twice").unwrap();
+    let rename = |from: &PathBuf, to: &PathBuf| UndoOp::Rename {
+        from: from.clone(),
+        to: to.clone(),
+    };
+    let (first, second) = (rename(&a, &b), rename(&b, &c));
+    let mut h = harness_with(&dir, |app| {
+        app.undo_stack = vec![first.clone(), second.clone()];
+        drop(app.apply(Msg::Undo));
+        drop(app.apply(Msg::Undo));
+        assert_eq!(app.undo_stack, [first]);
+    });
+    h.send(Msg::UndoDone {
+        turned: second.undo(),
+        undone: true,
+    });
+    wait_for(&mut h, "both steps", |app| app.redo_stack.len() == 2);
+    assert_eq!(read(a), "renamed twice");
+    assert!(h.app().error.is_none(), "{:?}", h.app().error);
     fs::remove_dir_all(&dir).unwrap();
 }

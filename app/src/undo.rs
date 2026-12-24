@@ -1,6 +1,6 @@
 //! Undo and redo: the stacks, the offer in the status bar and what follows a step that went back or forth.
 
-use std::time::Duration;
+use std::{collections::VecDeque, time::Duration};
 
 use zelazo::app::{Element, Task, ViewCx};
 
@@ -14,6 +14,14 @@ use crate::{
 const UNDO_OFFER_TIMER: &str = "undo-offer";
 const UNDO_OFFER_TIME: Duration = Duration::from_secs(8);
 pub(crate) const UNDO_OFFER_BUTTON: &str = "status-undo";
+
+/// Steps go back and forth one after the other: the next one may need what the one before it leaves.
+#[derive(Default)]
+pub struct UndoQueue {
+    running: bool,
+    /// Undo (true) or redo, asked for while a step was still running.
+    waiting: VecDeque<bool>,
+}
 
 impl FileManager {
     /// Shows the Undo button after a message recorded a step (`depth` is the stack before it) and hides it later.
@@ -63,27 +71,17 @@ impl FileManager {
             self.mark_selections();
         }
         match msg {
-            Msg::Undo => {
-                let Some(op) = self.undo_stack.pop() else {
-                    return Task::none();
-                };
-                return Task::run(move || Msg::UndoDone {
-                    turned: op.undo(),
-                    undone: true,
-                });
-            }
-            Msg::Redo => {
-                let Some(op) = self.redo_stack.pop() else {
-                    return Task::none();
-                };
-                return Task::run(move || Msg::UndoDone {
-                    turned: op.redo(),
-                    undone: false,
-                });
-            }
+            Msg::Undo => return self.ask_turn(true),
+            Msg::Redo => return self.ask_turn(false),
             Msg::UndoDone { turned, undone } => {
+                self.undo_queue.running = false;
+                if turned.error.is_some() {
+                    self.undo_queue.waiting.clear();
+                }
                 self.turned(turned, undone);
-                return self.reload_all();
+                let next = self.undo_queue.waiting.pop_front();
+                let next = next.map_or_else(Task::none, |undo| self.ask_turn(undo));
+                return Task::batch([self.reload_all(), next]);
             }
             Msg::UndoOfferExpired => self.undo_offer = false,
             Msg::Done { note, op } => {
@@ -96,6 +94,26 @@ impl FileManager {
             _ => {}
         }
         Task::none()
+    }
+
+    fn ask_turn(&mut self, undo: bool) -> Task<Msg> {
+        if self.undo_queue.running {
+            self.undo_queue.waiting.push_back(undo);
+            return Task::none();
+        }
+        let stack = if undo {
+            &mut self.undo_stack
+        } else {
+            &mut self.redo_stack
+        };
+        let Some(op) = stack.pop() else {
+            return Task::none();
+        };
+        self.undo_queue.running = true;
+        Task::run(move || Msg::UndoDone {
+            turned: if undo { op.undo() } else { op.redo() },
+            undone: undo,
+        })
     }
 
     /// Undoing (`undone`) or redoing a step ended: the part that went through changes sides, the rest can be tried
