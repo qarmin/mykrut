@@ -389,3 +389,39 @@ fn enter_on_an_unchanged_name_with_spaces_at_its_ends_changes_nothing() {
     assert!(h.app().undo_stack.is_empty() && h.app().dialog.is_none());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_note_about_search_results_goes_with_them() {
+    let dir = fixture("daily-search-note");
+    let mut h = harness(&dir);
+    h.send(Msg::SearchOpen);
+    h.send(Msg::SearchEdited("a.txt".to_owned()));
+    wait_for(&mut h, "the results", |app| {
+        app.tab().search.as_ref().is_some_and(|s| !s.searching)
+    });
+    h.send(Msg::Paste);
+    let refused = "These files are in several folders";
+    told(&mut h, refused);
+    h.send(Msg::SearchClose);
+    idle(&mut h);
+    assert!(!h.app().status().contains(refused), "{}", h.app().status());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn opening_a_broken_link_or_a_file_that_is_gone_says_so() {
+    let dir = fixture("daily-broken-link");
+    std::os::unix::fs::symlink("nowhere", dir.join("dead")).unwrap();
+    let mut h = harness(&dir);
+    fs::remove_file(dir.join("a.txt")).unwrap();
+    for (name, text) in [
+        ("dead", "The link dead is broken: there is nothing at nowhere"),
+        ("a.txt", "a.txt no longer exists"),
+    ] {
+        select_by_name(&mut h, name);
+        h.press_key(Key::Enter, Modifiers::NONE).unwrap();
+        told(&mut h, text);
+    }
+    assert!(crate::spawn::LAUNCHED.with_borrow(Vec::is_empty));
+    fs::remove_dir_all(&dir).unwrap();
+}

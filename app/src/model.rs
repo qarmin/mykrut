@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, time::Duration};
+use std::{fmt::Write as _, path::PathBuf, time::Duration};
 
 use zelazo::app::Task;
 
@@ -73,12 +73,18 @@ impl FileManager {
         text
     }
 
+    /// The folder shown, and whether as the results of a search in it.
+    fn place(&self) -> (PathBuf, bool) {
+        let tab = self.tab();
+        (tab.current.clone(), tab.search.is_some())
+    }
+
     pub fn apply(&mut self, msg: Msg) -> Task<Msg> {
         if self.has_to_wait(&msg) {
             return Task::after(crate::dialog_start::DIALOG_WAIT, msg);
         }
         let depth = self.undo_stack.len();
-        let left = (self.tab().current.clone(), self.status_note.clone());
+        let left = (self.place(), self.status_note.clone());
         let shown = self.tabs_on_screen();
         let theme = if self.tab().in_trash() && crate::trash_view::not_in_the_trash(&msg) {
             self.menu = None;
@@ -91,8 +97,8 @@ impl FileManager {
         } else {
             self.apply_msg(msg)
         };
-        if self.tab().current != left.0 && self.status_note == left.1 {
-            // it was about what happened in the folder just left
+        if self.place() != left.0 && self.status_note == left.1 {
+            // it was about what happened in the folder or the results just left
             self.status_note = None;
         }
         self.settle_opened();

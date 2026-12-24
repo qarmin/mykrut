@@ -477,6 +477,8 @@
 "no terminal program was found" = "nie znaleziono programu terminala"
 "pkexec is missing, install polkit" = "brakuje pkexec, zainstaluj polkit"
 "No application could open {name}" = "Żaden program nie otworzył {name}"
+"The link {name} is broken: there is nothing at {target}" = "Dowiązanie {name} jest uszkodzone: nic nie ma pod {target}"
+"{name} no longer exists" = "{name} już nie istnieje"
 "Do the same for the others" = "Zrób to samo z pozostałymi"
 "Another name..." = "Inna nazwa..."
 "The list is shared by all programs of the desktop. The files themselves stay." = "Z tej listy korzystają wszystkie programy. Same pliki zostają."

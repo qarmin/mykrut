@@ -1,7 +1,10 @@
 //! What opening an executable text file does: ask (the Nautilus and Nemo default), run it or show it as a document.
 //! Binaries still run directly.
 
-use std::path::{Path, PathBuf};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use zelazo::{
     app::{Element, Task, ViewCx},
@@ -55,9 +58,29 @@ pub enum ScriptChoice {
     Open,
 }
 
+/// Why there is nothing to hand to an application: it would only say that no application opens it.
+fn nothing_there(path: &Path) -> Option<String> {
+    let missing = std::fs::metadata(path).is_err_and(|e| e.kind() == ErrorKind::NotFound);
+    if !missing {
+        return None;
+    }
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    Some(match std::fs::read_link(path) {
+        Ok(target) => trf(
+            "The link {name} is broken: there is nothing at {target}",
+            &[("name", &name), ("target", &target.to_string_lossy())],
+        ),
+        Err(_) => trf("{name} no longer exists", &[("name", &name)]),
+    })
+}
+
 impl FileManager {
     /// Opens a file the user activated; an executable script follows the setting instead of running unasked.
     pub(crate) fn open_file(&mut self, path: &Path) {
+        if let Some(why) = nothing_there(path) {
+            self.error = Some(why);
+            return;
+        }
         match (crate::spawn::runnable(path), self.behavior.scripts) {
             (Some(Runnable::Script), ScriptAction::Ask) => {
                 self.start_dialog(Dialog::RunScript(path.to_path_buf()), String::new());
