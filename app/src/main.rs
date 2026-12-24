@@ -284,6 +284,8 @@ mod tests_bulk;
 #[cfg(test)]
 mod tests_columns;
 #[cfg(test)]
+mod tests_connect;
+#[cfg(test)]
 mod tests_counts;
 #[cfg(test)]
 mod tests_details;
@@ -339,6 +341,8 @@ mod tests_session;
 mod tests_show;
 #[cfg(test)]
 mod tests_side_menu;
+#[cfg(test)]
+mod tests_split;
 #[cfg(test)]
 mod tests_starred;
 #[cfg(test)]

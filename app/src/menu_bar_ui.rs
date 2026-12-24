@@ -340,9 +340,12 @@ impl FileManager {
                 .map(|(title, commands)| {
                     Menu::new(
                         tr(title),
-                        commands.iter().map(|command| match command.is_on(self) {
-                            Some(on) => command.item(self).checked(on),
-                            None => with_icon(command.item(self), Some(command.icon())),
+                        commands.iter().map(|command| {
+                            let item = with_icon(command.item(self), Some(command.icon()));
+                            match command.is_on(self) {
+                                Some(on) => item.checked(on),
+                                None => item,
+                            }
                         }),
                     )
                 })
