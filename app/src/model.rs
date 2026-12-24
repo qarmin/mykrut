@@ -181,6 +181,9 @@ impl FileManager {
             Msg::ListedChunk { tab, token, entries } => return self.listed_chunk(tab, token, entries),
             Msg::ShowHidden(value) => {
                 self.show_hidden = value;
+                for tab in &mut self.tabs {
+                    tab.selected.forget_counts();
+                }
                 self.rebuild_all();
                 self.persist();
                 return self.pump_thumbnails();
@@ -401,7 +404,12 @@ impl FileManager {
             Msg::OpenSelected => return self.open_selected(),
             Msg::Columns(change) => return self.apply_columns(change),
             Msg::DirsCounted { .. } | Msg::SetCountItems(_) | Msg::SetThumbnails(_) => return self.apply_counts(msg),
-            Msg::SelectedCounted { tab, token, counts } => self.selected_counted(tab, token, counts),
+            Msg::SelectedCounted {
+                tab,
+                token,
+                hidden,
+                counts,
+            } => self.selected_counted(tab, token, hidden, counts),
             Msg::ThumbFolder { folder, network } => {
                 self.thumbs.folder_known(folder, network);
                 return self.pump_thumbnails();

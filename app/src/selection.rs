@@ -6,7 +6,10 @@ use std::{
 use mykrut_core::FileEntry;
 use zelazo::app::Task;
 
-use crate::model::{FileManager, Msg};
+use crate::{
+    dir_counts::count_entries,
+    model::{FileManager, Msg},
+};
 
 /// Folders whose items the status bar counts, each of which is read for it.
 pub const COUNTED_FOLDERS: usize = 20;
@@ -71,7 +74,7 @@ impl Selection {
         self.items.is_empty() || self.picks_at_mark == Some(self.picks)
     }
 
-    /// Forgets the folder item counts, after the folder was listed again.
+    /// Forgets the folder item counts, after the folder was listed again or hidden files were shown or hidden.
     pub fn forget_counts(&mut self) {
         self.folder_counts.clear();
         self.asked_at = None;
@@ -144,6 +147,7 @@ impl Selection {
 impl FileManager {
     /// Counts what is in the selected folders on a worker: reading a folder of a dead server never ends.
     pub(crate) fn count_in_selected(&mut self) -> Task<Msg> {
+        let hidden = self.show_hidden;
         Task::batch(self.tabs.iter_mut().filter_map(|tab| {
             let folders = tab.selected.uncounted_folders();
             let (tab, token) = (tab.id, tab.listing_token);
@@ -151,16 +155,20 @@ impl FileManager {
             Some(crate::apart::run(first, move |_| Msg::SelectedCounted {
                 tab,
                 token,
+                hidden,
                 counts: folders
                     .into_iter()
-                    .map(|dir| (std::fs::read_dir(&dir).map_or(0, Iterator::count), dir))
+                    .map(|dir| (count_entries(&dir, hidden).unwrap_or(0) as usize, dir))
                     .collect(),
             }))
         }))
     }
 
-    pub(crate) fn selected_counted(&mut self, id: u64, token: u64, counts: Vec<(usize, PathBuf)>) {
-        // counts of an earlier listing were forgotten with it
+    pub(crate) fn selected_counted(&mut self, id: u64, token: u64, hidden: bool, counts: Vec<(usize, PathBuf)>) {
+        // counts of an earlier listing, or of the other choice of hidden files, were forgotten
+        if hidden != self.show_hidden {
+            return;
+        }
         if let Some(tab) = self
             .tabs
             .iter_mut()

@@ -238,7 +238,7 @@ impl DirCounts {
     }
 }
 
-fn count_entries(path: &Path, hidden: bool) -> Option<u32> {
+pub(crate) fn count_entries(path: &Path, hidden: bool) -> Option<u32> {
     let entries = std::fs::read_dir(path).ok()?;
     let count = entries
         .filter_map(Result::ok)

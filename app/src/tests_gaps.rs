@@ -146,6 +146,24 @@ fn the_status_bar_tells_files_from_folders_and_counts_what_a_folder_holds() {
 }
 
 #[test]
+fn the_status_bar_counts_hidden_items_of_a_folder_only_while_they_are_shown() {
+    let dir = fixture("status-hidden");
+    fs::write(dir.join("sub").join("inner.txt"), b"x").unwrap();
+    fs::write(dir.join("sub").join(".secret"), b"x").unwrap();
+    let mut h = harness(&dir);
+    select_row(&mut h, "sub", Modifiers::NONE);
+    for (shown, words) in [
+        (false, "(containing 1 item)"),
+        (true, "(containing 2 items)"),
+        (false, "(containing 1 item)"),
+    ] {
+        h.send(Msg::ShowHidden(shown));
+        wait_for(&mut h, words, |app| app.tab().status().ends_with(words));
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_background_menu_sorts_and_the_grid_has_no_sort_bar() {
     let dir = fixture("grid-sort");
     let mut h = harness(&dir);

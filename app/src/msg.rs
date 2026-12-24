@@ -310,6 +310,7 @@ pub enum Msg {
     SelectedCounted {
         tab: u64,
         token: u64,
+        hidden: bool,
         counts: Vec<(usize, PathBuf)>,
     },
     /// Whether the folder is on a server, which decides about its thumbnails.
