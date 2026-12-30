@@ -2,17 +2,79 @@
 //!
 //! Syntax:
 //! ```text
-//! {idx}        — 1-based index in the selection
-//! {N:idx}      — index padded to N characters with leading zeros (e.g. {3:idx} → "001")
-//! {name}       — original filename without its extension
-//! {ext}        — original extension without the leading dot ("" if none)
-//! {ext.}       — original extension WITH the leading dot (".jpg" or "")
-//! {{           — literal "{"
-//! }}           — literal "}"
+//! {idx}        - 1-based index in the selection
+//! {N:idx}      - index padded to N characters with leading zeros (e.g. {3:idx} → "001")
+//! {name}       - original filename without its extension
+//! {ext}        - original extension without the leading dot ("" if none)
+//! {ext.}       - original extension WITH the leading dot (".jpg" or "")
+//! {date}       - day a photo was taken, else the day the file was changed (2026-12-22)
+//! {time}       - the time of that moment (10-21-05)
+//! {camera}     - camera model of a photo
+//! {title}, {artist}, {album}, {track} - tags of audio and video files, the track padded to 2 digits
+//! {{           - literal "{"
+//! }}           - literal "}"
 //! ```
+//!
+//! A file without the fact a placeholder stands for gets nothing in its place.
 //!
 //! Any other text passes through verbatim. Unknown `{tokens}` are left as-is
 //! so users get a visual hint when they typo a placeholder.
+
+use std::{collections::HashMap, fmt::Write as _};
+
+/// Something read from inside a file or its metadata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Fact {
+    Date,
+    Time,
+    Camera,
+    Title,
+    Artist,
+    Album,
+    Track,
+}
+
+impl Fact {
+    pub const ALL: [Self; 7] = [
+        Self::Date,
+        Self::Time,
+        Self::Camera,
+        Self::Title,
+        Self::Artist,
+        Self::Album,
+        Self::Track,
+    ];
+
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Date => "date",
+            Self::Time => "time",
+            Self::Camera => "camera",
+            Self::Title => "title",
+            Self::Artist => "artist",
+            Self::Album => "album",
+            Self::Track => "track",
+        }
+    }
+}
+
+/// The facts known of one file.
+pub type Facts = HashMap<Fact, String>;
+
+/// Whether the pattern asks for facts, which have to be read from the files first.
+pub fn needs_facts(pattern: &str) -> bool {
+    parse(pattern).iter().any(|segment| matches!(segment, Segment::Fact(_)))
+}
+
+/// `value` as a part of a file name: no separator and no control characters.
+pub fn name_part(value: &str) -> String {
+    value
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .map(|c| if c == '/' { '-' } else { c })
+        .collect()
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Segment {
@@ -21,9 +83,10 @@ pub enum Segment {
     Name,
     Ext,
     ExtDot,
+    Fact(Fact),
 }
 
-/// Parse a pattern string into segments. Always succeeds — unknown placeholders
+/// Parse a pattern string into segments. Always succeeds - unknown placeholders
 /// are kept as literal text so the live preview can show them.
 #[expect(
     clippy::indexing_slicing,
@@ -73,7 +136,7 @@ pub fn parse(pattern: &str) -> Vec<Segment> {
             }
         }
 
-        // Not a brace marker — copy the next full UTF-8 character verbatim.
+        // Not a brace marker - copy the next full UTF-8 character verbatim.
         // `i` is always on a char boundary here: brace branches only advance
         // past ASCII '{'/'}' and this branch advances by the char's byte length.
         match pattern[i..].chars().next() {
@@ -106,13 +169,16 @@ fn parse_placeholder(inner: &str) -> Option<Segment> {
             {
                 return Some(Segment::Idx { width });
             }
-            None
+            Fact::ALL
+                .into_iter()
+                .find(|fact| fact.token() == inner)
+                .map(Segment::Fact)
         }
     }
 }
 
 /// Render the pattern for one entry. `idx` is 1-based.
-pub fn render(segments: &[Segment], idx: usize, original_basename: &str) -> String {
+pub fn render(segments: &[Segment], idx: usize, original_basename: &str, facts: &Facts) -> String {
     let (name, ext) = split_name_ext(original_basename);
     let mut out = String::new();
     for seg in segments {
@@ -122,11 +188,16 @@ pub fn render(segments: &[Segment], idx: usize, original_basename: &str) -> Stri
                 if *width == 0 {
                     out.push_str(&idx.to_string());
                 } else {
-                    out.push_str(&format!("{:0>width$}", idx, width = *width));
+                    let _ = write!(out, "{idx:0>width$}", width = *width);
                 }
             }
             Segment::Name => out.push_str(name),
             Segment::Ext => out.push_str(ext),
+            Segment::Fact(fact) => {
+                if let Some(value) = facts.get(fact) {
+                    out.push_str(value);
+                }
+            }
             Segment::ExtDot => {
                 if !ext.is_empty() {
                     out.push('.');
@@ -151,16 +222,6 @@ fn split_name_ext(full: &str) -> (&str, &str) {
         return (&full[..idx], &full[idx + 1..]);
     }
     (full, "")
-}
-
-/// Apply pattern to a whole batch. Returns Vec<new_name> in input order.
-pub fn render_batch(pattern: &str, originals: &[String]) -> Vec<String> {
-    let segments = parse(pattern);
-    originals
-        .iter()
-        .enumerate()
-        .map(|(i, name)| render(&segments, i + 1, name))
-        .collect()
 }
 
 #[cfg(test)]
@@ -208,28 +269,28 @@ mod tests {
     #[test]
     fn renders_index_padding() {
         let segs = parse("{3:idx}_x");
-        assert_eq!(render(&segs, 1, "anything"), "001_x");
-        assert_eq!(render(&segs, 42, "anything"), "042_x");
-        assert_eq!(render(&segs, 1234, "anything"), "1234_x");
+        assert_eq!(render(&segs, 1, "anything", &Facts::new()), "001_x");
+        assert_eq!(render(&segs, 42, "anything", &Facts::new()), "042_x");
+        assert_eq!(render(&segs, 1234, "anything", &Facts::new()), "1234_x");
     }
 
     #[test]
     fn renders_name_and_ext() {
         let segs = parse("{name}_v2{ext.}");
-        assert_eq!(render(&segs, 1, "report.pdf"), "report_v2.pdf");
-        assert_eq!(render(&segs, 1, "noext"), "noext_v2");
+        assert_eq!(render(&segs, 1, "report.pdf", &Facts::new()), "report_v2.pdf");
+        assert_eq!(render(&segs, 1, "noext", &Facts::new()), "noext_v2");
     }
 
     #[test]
     fn escapes_braces() {
         let segs = parse("{{literal}}");
-        assert_eq!(render(&segs, 1, "x"), "{literal}");
+        assert_eq!(render(&segs, 1, "x", &Facts::new()), "{literal}");
     }
 
     #[test]
     fn unknown_placeholder_passes_through() {
         let segs = parse("{wat}_{idx}");
-        assert_eq!(render(&segs, 1, "x"), "{wat}_1");
+        assert_eq!(render(&segs, 1, "x", &Facts::new()), "{wat}_1");
     }
 
     #[test]
@@ -237,15 +298,19 @@ mod tests {
         // Regression: literal text was previously copied byte-by-byte as
         // `b as char`, mojibake-ing any multi-byte UTF-8 in the pattern.
         let segs = parse("café-{idx}-日本");
-        assert_eq!(render(&segs, 1, "x"), "café-1-日本");
+        assert_eq!(render(&segs, 1, "x", &Facts::new()), "café-1-日本");
         let segs = parse("{name}_ÄÖÜ");
-        assert_eq!(render(&segs, 1, "report.pdf"), "report_ÄÖÜ");
+        assert_eq!(render(&segs, 1, "report.pdf", &Facts::new()), "report_ÄÖÜ");
     }
 
     #[test]
-    fn batch_renders_in_order() {
-        let names: Vec<String> = vec!["a.jpg".into(), "b.png".into(), "c.gif".into()];
-        let r = render_batch("photo_{2:idx}{ext.}", &names);
-        assert_eq!(r, vec!["photo_01.jpg", "photo_02.png", "photo_03.gif"]);
+    fn facts_fill_their_placeholders_and_a_missing_one_leaves_nothing() {
+        let facts = Facts::from([
+            (Fact::Artist, name_part(" AC/DC\n")),
+            (Fact::Date, "2024-05-01".to_owned()),
+        ]);
+        let segs = parse("{date} {artist}{album}{ext.}");
+        assert_eq!(render(&segs, 1, "a.mp3", &facts), "2024-05-01 AC-DC.mp3");
+        assert!(needs_facts("{track}") && !needs_facts("{name}_{idx}{{date}}"));
     }
 }

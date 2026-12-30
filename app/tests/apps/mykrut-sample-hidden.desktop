@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Hidden Helper
+Exec=true %F
+NoDisplay=true
+MimeType=text/plain;

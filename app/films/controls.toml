@@ -1,0 +1,157 @@
+# The controls the other films pass by: conflicts, archives, open with, properties, preview, panes, searching.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "controls.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "Stars in the list" },
+    { after_ms = 300, action = "screen", id = "list-star-column" },
+    { after_ms = 700, action = "press", target = "t0-row-0-starred" },
+    { after_ms = 700, action = "press", target = "t0-row-0-starred" },
+
+    { after_ms = 900, action = "caption", text = "Folders that open in place" },
+    { after_ms = 300, action = "screen", id = "list-expanded" },
+    { after_ms = 800, action = "press", target = "t0-row-0-expander" },
+    { after_ms = 800, action = "press", target = "t0-row-0-expander" },
+
+    { after_ms = 900, action = "caption", text = "A search that finds nothing" },
+    { after_ms = 300, action = "screen", id = "search-none" },
+    { after_ms = 700, action = "press", target = "t0-search-size-trigger" },
+    { after_ms = 700, action = "key", chord = "Escape" },
+    { after_ms = 500, action = "press", target = "t0-search-date-trigger" },
+    { after_ms = 700, action = "key", chord = "Escape" },
+    { after_ms = 700, action = "press", target = "t0-placeholder-action" },
+
+    { after_ms = 900, action = "caption", text = "Facts beside the files" },
+    { after_ms = 300, action = "screen", id = "details-image" },
+    { after_ms = 900, action = "press", target = "details-properties" },
+    { after_ms = 900, action = "press", target = "props-close" },
+
+    { after_ms = 900, action = "caption", text = "Quick preview" },
+    { after_ms = 300, action = "screen", id = "preview-facts" },
+    { after_ms = 1200, action = "press", target = "preview-close" },
+
+    { after_ms = 900, action = "caption", text = "A name that is taken" },
+    { after_ms = 300, action = "screen", id = "conflict" },
+    { after_ms = 600, action = "press", target = "conflict-other-name" },
+    { after_ms = 600, action = "press", target = "conflict-name" },
+    { after_ms = 900, action = "press", target = "conflict-skip" },
+
+    { after_ms = 900, action = "caption", text = "A locked disk" },
+    { after_ms = 300, action = "screen", id = "server-login" },
+    { after_ms = 600, action = "press", target = "login-domain" },
+    { after_ms = 500, action = "press", target = "login-user" },
+    { after_ms = 900, action = "press", target = "dialog-cancel" },
+    { after_ms = 500, action = "screen", id = "server-question" },
+    { after_ms = 1200, action = "press", target = "server-choice-0" },
+    { after_ms = 300, action = "screen", id = "unlock" },
+    { after_ms = 700, action = "press", target = "dialog-show-password" },
+    { after_ms = 900, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "The servers of the network" },
+    { after_ms = 300, action = "screen", id = "network" },
+    { after_ms = 900, action = "press", target = "network-refresh" },
+
+    { after_ms = 900, action = "caption", text = "Running a script" },
+    { after_ms = 300, action = "screen", id = "run-script" },
+    { after_ms = 1000, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Archives" },
+    { after_ms = 400, action = "screen", id = "compress" },
+    { after_ms = 450, action = "press", target = "compress-format.7z" },
+    { after_ms = 450, action = "press", target = "compress-format.tar.gz" },
+    { after_ms = 450, action = "press", target = "compress-format.tar.xz" },
+    { after_ms = 450, action = "press", target = "compress-format.tar" },
+    { after_ms = 450, action = "press", target = "compress-format.zip" },
+    { after_ms = 500, action = "type", target = "compress-password", text = "secret" },
+    { after_ms = 1100, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Connecting to a server" },
+    { after_ms = 300, action = "screen", id = "connect" },
+    { after_ms = 600, action = "press", target = "connect-protocol-sftp" },
+    { after_ms = 600, action = "press", target = "connect-protocol-ftp" },
+    { after_ms = 600, action = "press", target = "connect-protocol-davs" },
+    { after_ms = 600, action = "press", target = "connect-protocol-nfs" },
+    { after_ms = 600, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Opening with another application" },
+    { after_ms = 300, action = "screen", id = "open-with" },
+    { after_ms = 500, action = "type", target = "ow-search", text = "edit" },
+    { after_ms = 800, action = "press", target = "ow-default" },
+    { after_ms = 500, action = "type", target = "ow-command", text = "gimp" },
+    { after_ms = 1000, action = "press", target = "ow-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Renaming many files" },
+    { after_ms = 300, action = "screen", id = "bulk-replace" },
+    { after_ms = 600, action = "type", target = "bulk-find", text = "i" },
+    { after_ms = 600, action = "type", target = "bulk-replace", text = "I" },
+    { after_ms = 600, action = "press", target = "bulk-match-case" },
+    { after_ms = 600, action = "press", target = "bulk-modes-tab-2" },
+    { after_ms = 600, action = "press", target = "bulk-case-1" },
+    { after_ms = 600, action = "press", target = "bulk-case-2" },
+    { after_ms = 600, action = "press", target = "bulk-case-0" },
+    { after_ms = 600, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Permissions" },
+    { after_ms = 300, action = "screen", id = "properties-permissions" },
+    { after_ms = 600, action = "press", target = "perm-0-4" },
+    { after_ms = 600, action = "press", target = "perm-0-4" },
+    { after_ms = 600, action = "press", target = "props-pages-tab-3" },
+
+    { after_ms = 900, action = "caption", text = "Checksums" },
+    { after_ms = 700, action = "press", target = "props-algo-0" },
+    { after_ms = 700, action = "press", target = "props-algo-2" },
+    { after_ms = 700, action = "press", target = "props-sum-copy" },
+    { after_ms = 500, action = "type", target = "props-compare", text = "abc" },
+    { after_ms = 900, action = "press", target = "props-pages-tab-0" },
+    { after_ms = 900, action = "press", target = "props-close" },
+
+    { after_ms = 900, action = "caption", text = "Choosing a folder" },
+    { after_ms = 300, action = "screen", id = "extract-to" },
+    { after_ms = 700, action = "press", target = "pick-up" },
+    { after_ms = 700, action = "press", target = "pick-new" },
+    { after_ms = 500, action = "type", target = "pick-new-name", text = "Unpacked" },
+    { after_ms = 900, action = "press", target = "pick-new-create" },
+    { after_ms = 1000, action = "press", target = "pick-cancel" },
+
+    { after_ms = 900, action = "caption", text = "The menu of a text field" },
+    { after_ms = 300, action = "screen", id = "field-menu" },
+    { after_ms = 900, action = "press", target = "text-menu-item-3" },
+    { after_ms = 600, action = "key", chord = "Escape" },
+
+    { after_ms = 900, action = "caption", text = "What was copied" },
+    { after_ms = 500, action = "screen", id = "transfer-history" },
+    { after_ms = 1000, action = "press", target = "history-clear" },
+
+    { after_ms = 900, action = "caption", text = "Devices" },
+    { after_ms = 300, action = "screen", id = "devices" },
+    { after_ms = 1000, action = "press", target = "eject-0" },
+
+    { after_ms = 900, action = "caption", text = "Tabs" },
+    { after_ms = 300, action = "screen", id = "tabs" },
+    { after_ms = 700, action = "press", target = "new-tab-button" },
+    { after_ms = 700, action = "press", target = "tab-2-close" },
+    { after_ms = 700, action = "press", target = "tab-1-close" },
+    { after_ms = 500, action = "press", target = "tab-0" },
+
+    { after_ms = 900, action = "caption", text = "One path bar for the pane clicked last" },
+    { after_ms = 300, action = "screen", id = "split" },
+    { after_ms = 700, action = "press", target = "t1-files-pane" },
+    { after_ms = 700, action = "press", target = "up" },
+    { after_ms = 700, action = "press", target = "back" },
+    { after_ms = 700, action = "press", target = "view-as-grid" },
+    { after_ms = 700, action = "press", target = "view-as-list" },
+    { after_ms = 700, action = "press", target = "t0-files-pane" },
+    { after_ms = 700, action = "press", target = "up" },
+    { after_ms = 700, action = "press", target = "back" },
+    { after_ms = 700, action = "press", target = "split-btn" },
+
+    { after_ms = 900, action = "caption", text = "Other programs choose files here" },
+    { after_ms = 300, action = "screen", id = "chooser-save" },
+    { after_ms = 700, action = "type", target = "chooser-name", text = "-2" },
+    { after_ms = 1000, action = "press", target = "chooser-new-folder" },
+    { after_ms = 1000, action = "press", target = "dialog-cancel" },
+]

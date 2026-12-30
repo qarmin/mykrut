@@ -1,0 +1,80 @@
+# Every button of the toolbar, the path bar and the sidebar.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "toolbar.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "Places" },
+    { after_ms = 550, action = "press", target = "place-1" },
+    { after_ms = 550, action = "press", target = "place-2" },
+    { after_ms = 550, action = "press", target = "place-3" },
+    { after_ms = 550, action = "press", target = "place-4" },
+    { after_ms = 550, action = "press", target = "place-5" },
+    { after_ms = 550, action = "press", target = "place-6" },
+    { after_ms = 550, action = "press", target = "place-7" },
+    { after_ms = 550, action = "press", target = "place-8" },
+
+    { after_ms = 900, action = "caption", text = "Recent and starred files" },
+    { after_ms = 700, action = "press", target = "place-1497" },
+    { after_ms = 700, action = "press", target = "place-1496" },
+
+    { after_ms = 900, action = "caption", text = "Bookmarks" },
+    { after_ms = 700, action = "press", target = "place-1000" },
+    { after_ms = 700, action = "press", target = "place-1001" },
+    { after_ms = 700, action = "press", target = "place-1002" },
+
+    { after_ms = 900, action = "caption", text = "Servers, the network and devices are further down" },
+    { after_ms = 500, action = "scroll", target = "places", dy = 600 },
+    { after_ms = 800, action = "press", target = "place-2000" },
+    { after_ms = 800, action = "press", target = "place-2001" },
+    { after_ms = 700, action = "scroll", target = "places", dy = -600 },
+
+    { after_ms = 900, action = "caption", text = "Back, forward, up, home, refresh" },
+    { after_ms = 600, action = "press", target = "back" },
+    { after_ms = 600, action = "press", target = "back" },
+    { after_ms = 600, action = "press", target = "forward" },
+    { after_ms = 600, action = "press", target = "up" },
+    { after_ms = 600, action = "press", target = "home" },
+    { after_ms = 600, action = "press", target = "refresh" },
+
+    { after_ms = 900, action = "caption", text = "List, icons, compact" },
+    { after_ms = 600, action = "press", target = "place-2" },
+    { after_ms = 600, action = "press", target = "view-as-grid" },
+    { after_ms = 600, action = "press", target = "view-as-compact" },
+    { after_ms = 600, action = "press", target = "view-as-list" },
+
+    { after_ms = 900, action = "caption", text = "Split view" },
+    { after_ms = 900, action = "press", target = "split-btn" },
+    { after_ms = 900, action = "press", target = "split-btn" },
+
+    { after_ms = 900, action = "caption", text = "Hidden files" },
+    { after_ms = 900, action = "press", target = "hidden" },
+    { after_ms = 900, action = "press", target = "hidden" },
+
+    { after_ms = 900, action = "caption", text = "Copy, cut, paste, move to trash" },
+    { after_ms = 600, action = "press", target = "t0-row-4" },
+    { after_ms = 600, action = "press", target = "copy" },
+    { after_ms = 600, action = "press", target = "cut" },
+    { after_ms = 600, action = "press", target = "place-1" },
+    { after_ms = 600, action = "press", target = "paste" },
+    { after_ms = 900, action = "press", target = "t0-row-0" },
+    { after_ms = 900, action = "press", target = "trash" },
+    { after_ms = 1200, action = "press", target = "status-undo" },
+
+    { after_ms = 900, action = "caption", text = "The path bar: folders, or a path typed with completion" },
+    { after_ms = 600, action = "press", target = "place-1000" },
+    { after_ms = 800, action = "press", target = "crumb-5" },
+    { after_ms = 800, action = "press", target = "crumb-4" },
+    { after_ms = 700, action = "key", chord = "Ctrl+L" },
+    { after_ms = 300, action = "key", chord = "End" },
+    { after_ms = 400, action = "type", target = "path", text = "Pic" },
+    { after_ms = 1000, action = "key", chord = "Tab" },
+    { after_ms = 900, action = "key", chord = "Enter" },
+
+    { after_ms = 900, action = "caption", text = "Settings" },
+    { after_ms = 700, action = "press", target = "settings" },
+    { after_ms = 1500, action = "press", target = "set-close" },
+]

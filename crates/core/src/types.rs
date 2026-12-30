@@ -1,5 +1,7 @@
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::{
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileType {
@@ -9,12 +11,14 @@ pub enum FileType {
     Special,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Permissions {
     pub mode: u32,
     pub readable: bool,
     pub writable: bool,
     pub executable: bool,
+    pub uid: u32,
+    pub gid: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -46,14 +50,18 @@ impl Location {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FileEntry {
     pub path: PathBuf,
     pub display_name: String,
     pub file_type: FileType,
-    pub mime: Option<String>,
+    /// From the name (shared-mime-info, else `mime_guess`) or the content (`infer`); static strings.
+    pub mime: Option<&'static str>,
     pub size: u64,
     pub mtime: SystemTime,
+    /// Birth time (statx btime); None where the file system does not record it.
+    pub created: Option<SystemTime>,
+    pub accessed: SystemTime,
     pub permissions: Permissions,
     pub is_hidden: bool,
     pub is_symlink: bool,

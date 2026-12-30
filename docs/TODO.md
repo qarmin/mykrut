@@ -1,0 +1,59 @@
+# TODO
+
+Only open work. Remove an item when it is done; what exists is described in [`COMPARISONS.md`](COMPARISONS.md), why it is so in [`DECISIONS.md`](DECISIONS.md). The previous Slint implementation is in git history (commit `5d99965`), use it as the reference for behavior.
+
+## Reported from use
+
+- Go through "Beyond Nemo: to review" in [`COMPARISONS.md`](COMPARISONS.md) and decide what is removed, hidden behind a setting or kept. TODO decision.
+
+## Foundation and build
+
+- `justfile`: check that `run`, `runr`, `binaries` and the `*-sys` check still make sense without Slint; decide on cargo-zigbuild with the wgpu/glow stack.
+- CI: zelazo and imagia are path dependencies on sibling checkouts, so a CI build must clone both next to mykrut (or switch back to git dependencies once the needed changes are pushed).
+
+## Interface
+
+- Folder tree (side_tree.rs): a wheel turned during a drag moves the drop targets one frame late; an unlisted folder shows an expander until it is opened.
+- Starred and pinned items and folder icons do not follow renames and moves made outside mykrut (starred.rs, pinned.rs, folder_color.rs, folder_picture.rs).
+- Quick preview: no playing of audio and video.
+- Nemo actions: `Comment` is not shown (a menu entry has no tooltip).
+- Compact view scrolls vertically, Nemo's scrolls sideways.
+- Drag out to other applications on native Wayland (drag_out.rs): zelazo answers Unsupported, so the drag stays inside.
+
+## Translation
+
+- Still English: rarer texts passed through from tools and services (gio and udisks where `DeviceError` has no case, archive tools), system errors `errors.rs` has no words for, and the full date format (ISO in every language).
+- No language other than English and Polish.
+
+## Performance
+
+- A link to a folder on a server is not known as such (mount_table.rs reads paths as they are written), so a dead server behind one still takes a thread of the shared pool (apart.rs).
+- Thumbnails: "Any size" is the default limit, so big pictures are decoded whole (a PDF above 256 MB is left out).
+- Sorting and selecting everything in a folder of 100k items run on the UI thread (see [`results/PERFORMANCE.md`](results/PERFORMANCE.md)).
+- No equivalent of the old watchdog for a stalled window (F12 shows frame times).
+
+## Mock mode and tests
+
+- No in-memory backend (a service trait), so no `--scenario` replay; fake devices are only listed, opening one is refused; in-process tests cannot use the mock mode, `enter()` sets environment variables.
+- The app tests share one trash, so `emptying_the_trash_asks_first` can take the file of a test beside it that trashes and undoes (seen once in 40 runs of the trash tests alone).
+- `--explore` is not wired, and `--screen` renders headless only, not in a window.
+
+## Verify
+
+Written, but only tested against fakes or samples, because the container has none of these:
+
+- The application icon and desktop entry on a real desktop: the taskbar icon under X11, a Wayland compositor matching the window to the entry (`just install-desktop`).
+- "Show in folder" with a real browser and session bus (`just install-show-in-folder`), tested on a private dbus-daemon.
+- Set as wallpaper on GNOME, Cinnamon, MATE, XFCE, KDE and COSMIC; whether cosmic-bg picks up the changed `source` line live.
+- Undo of moving to the trash against the real trash.
+- A write error that a network file system reports only when the file is closed (`close_checked` in run_state.rs): the copy must fail and a move keep its source.
+- Drag out under X11 and XWayland to a real receiver.
+- A copy onto a real FAT or exFAT mount, for names the file system refuses (`FileOpError::NameNotAllowed`).
+- The list of internal disks on a real machine (udisks.rs `list_from`): a disk mounted at a folder of the home, an unmounted Windows partition that a click mounts (UDisks2 may ask for a password), a locked internal LUKS volume, btrfs subvolumes.
+- Removable drives: eject and power-off, disk images, LUKS volumes (a fake UDisks2 service so far).
+- Logging in to real servers through gvfs (gio_mount.rs, a fake `gio` so far): smb with user and domain, ssh with an unknown host key, ftp, dav; and that the list of devices follows mounts made by Nemo (gvfs_watch.rs, a private bus so far) and starts no `gio` process while nothing changes (`pgrep -n gio`).
+- A phone or camera over MTP and PTP (phones.rs, sample output so far).
+- Scanning the network with avahi (network.rs) and the list of shares of a Samba server (shares.rs), sample output so far.
+- Thumbnails through ffmpegthumbnailer and through real installed thumbnailers inside bubblewrap (gnome-epub-thumbnailer, gsf-office-thumbnailer, a font thumbnailer).
+- A thumbnail of a real camera RAW file.
+- The chunked listing of a big folder on a slow network mount.

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=mykrut
+GenericName=File Manager
+GenericName[pl]=Menedżer plików
+Comment=Browse and manage files
+Comment[pl]=Przeglądanie plików i zarządzanie nimi
+Exec=mykrut %U
+Icon=mykrut
+Terminal=false
+StartupWMClass=mykrut
+Categories=System;FileTools;FileManager;Utility;Core;
+MimeType=inode/directory;
+Keywords=folder;manager;explore;disk;filesystem;

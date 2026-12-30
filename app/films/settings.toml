@@ -1,0 +1,92 @@
+# Every control of the settings.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "settings.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "Theme, language and icons" },
+    { after_ms = 600, action = "press", target = "place-2" },
+    { after_ms = 600, action = "press", target = "settings" },
+    { after_ms = 700, action = "press", target = "set-theme-0" },
+    { after_ms = 700, action = "press", target = "set-theme-1" },
+    { after_ms = 900, action = "press", target = "set-look-1" },
+    { after_ms = 900, action = "press", target = "set-look-2" },
+    { after_ms = 900, action = "press", target = "set-look-3" },
+    { after_ms = 900, action = "press", target = "set-look-0" },
+    { after_ms = 700, action = "press", target = "set-accent" },
+    { after_ms = 700, action = "press", target = "set-accent" },
+    { after_ms = 700, action = "press", target = "set-icons-2" },
+    { after_ms = 700, action = "press", target = "set-icons-0" },
+    { after_ms = 700, action = "press", target = "set-language-2" },
+    { after_ms = 700, action = "press", target = "set-language-0" },
+
+    { after_ms = 900, action = "caption", text = "Every column of the list" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-1" },
+    { after_ms = 350, action = "press", target = "set-col-created" },
+    { after_ms = 350, action = "press", target = "set-col-accessed" },
+    { after_ms = 350, action = "press", target = "set-col-permissions" },
+    { after_ms = 350, action = "press", target = "set-col-owner" },
+    { after_ms = 350, action = "press", target = "set-col-group" },
+    { after_ms = 350, action = "press", target = "set-col-starred" },
+    { after_ms = 350, action = "press", target = "set-col-size" },
+    { after_ms = 350, action = "press", target = "set-col-size" },
+    { after_ms = 350, action = "press", target = "set-col-modified" },
+    { after_ms = 350, action = "press", target = "set-col-modified" },
+    { after_ms = 350, action = "press", target = "set-col-kind" },
+    { after_ms = 350, action = "press", target = "set-col-kind" },
+    { after_ms = 250, action = "press", target = "set-col-created" },
+    { after_ms = 250, action = "press", target = "set-col-accessed" },
+    { after_ms = 250, action = "press", target = "set-col-permissions" },
+    { after_ms = 250, action = "press", target = "set-col-owner" },
+    { after_ms = 250, action = "press", target = "set-col-group" },
+    { after_ms = 250, action = "press", target = "set-col-starred" },
+
+    { after_ms = 900, action = "caption", text = "The view of new folders" },
+    { after_ms = 500, action = "press", target = "set-view-1" },
+    { after_ms = 500, action = "press", target = "set-view-2" },
+    { after_ms = 500, action = "press", target = "set-view-0" },
+
+    { after_ms = 900, action = "caption", text = "Folders that open in place" },
+    { after_ms = 600, action = "press", target = "set-expandable" },
+    { after_ms = 600, action = "press", target = "set-expandable" },
+
+    { after_ms = 900, action = "caption", text = "The size of the icons" },
+    { after_ms = 500, action = "press", target = "set-item" },
+
+    { after_ms = 900, action = "caption", text = "Opening files and scripts" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-2" },
+    { after_ms = 400, action = "press", target = "set-restore-tabs" },
+    { after_ms = 400, action = "press", target = "set-restore-tabs" },
+    { after_ms = 400, action = "press", target = "set-answer-show" },
+    { after_ms = 400, action = "press", target = "set-answer-show" },
+    { after_ms = 400, action = "press", target = "set-scripts-1" },
+    { after_ms = 400, action = "press", target = "set-scripts-2" },
+    { after_ms = 400, action = "press", target = "set-scripts-0" },
+    { after_ms = 400, action = "press", target = "set-auto-refresh" },
+    { after_ms = 400, action = "press", target = "set-auto-refresh" },
+
+    { after_ms = 900, action = "caption", text = "Counting and thumbnails" },
+    { after_ms = 450, action = "press", target = "set-count-2" },
+    { after_ms = 450, action = "press", target = "set-count-0" },
+    { after_ms = 450, action = "press", target = "set-thumbnails-1" },
+    { after_ms = 450, action = "press", target = "set-thumbnails-2" },
+    { after_ms = 450, action = "press", target = "set-thumbnails-0" },
+    { after_ms = 500, action = "scroll", target = "set-auto-refresh", dy = 600 },
+    { after_ms = 450, action = "press", target = "set-thumb-limit-0" },
+    { after_ms = 450, action = "press", target = "set-thumb-limit-1" },
+    { after_ms = 450, action = "press", target = "set-thumb-limit-3" },
+    { after_ms = 450, action = "press", target = "set-thumb-limit-2" },
+    { after_ms = 450, action = "press", target = "set-thumbs-0" },
+    { after_ms = 450, action = "press", target = "set-thumbs-1" },
+
+    { after_ms = 900, action = "caption", text = "A shortcut of your own" },
+    { after_ms = 500, action = "press", target = "set-pages-tab-3" },
+    { after_ms = 700, action = "press", target = "set-key-1-change" },
+    { after_ms = 1000, action = "key", chord = "Ctrl+Shift+Y" },
+    { after_ms = 1000, action = "press", target = "set-key-1-reset" },
+    { after_ms = 900, action = "press", target = "set-pages-tab-0" },
+    { after_ms = 700, action = "press", target = "set-close" },
+]

@@ -1,0 +1,66 @@
+# Questions, properties and work that runs: what the film of the controls leaves out.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "questions.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "A name that is taken: rename, replace, skip" },
+    { after_ms = 300, action = "screen", id = "conflict-many" },
+    { after_ms = 1200, action = "press", target = "conflict-other-name" },
+    { after_ms = 900, action = "press", target = "conflict-rename" },
+    { after_ms = 900, action = "screen", id = "conflict-many" },
+    { after_ms = 900, action = "press", target = "conflict-for-all" },
+    { after_ms = 900, action = "press", target = "conflict-replace" },
+    { after_ms = 900, action = "screen", id = "conflict" },
+    { after_ms = 900, action = "press", target = "conflict-cancel" },
+
+    { after_ms = 900, action = "caption", text = "What was copied" },
+    { after_ms = 300, action = "press", target = "status-history" },
+    { after_ms = 1200, action = "key", chord = "Escape" },
+
+    { after_ms = 900, action = "caption", text = "Properties of a folder" },
+    { after_ms = 300, action = "screen", id = "properties-folder" },
+    { after_ms = 900, action = "press", target = "prop-location-open" },
+    { after_ms = 700, action = "screen", id = "properties-folder" },
+    { after_ms = 900, action = "press", target = "props-header-choose" },
+    { after_ms = 900, action = "press", target = "pick-cancel" },
+    { after_ms = 500, action = "screen", id = "properties-folder" },
+    { after_ms = 900, action = "press", target = "props-header-rename" },
+    { after_ms = 1100, action = "key", chord = "Escape" },
+
+    { after_ms = 900, action = "caption", text = "Permissions of a folder and what is in it" },
+    { after_ms = 300, action = "screen", id = "properties-folder-permissions" },
+    { after_ms = 700, action = "press", target = "props-enclosed" },
+    { after_ms = 700, action = "press", target = "perm-1-1" },
+    { after_ms = 700, action = "press", target = "props-chmod" },
+
+    { after_ms = 900, action = "caption", text = "The default application" },
+    { after_ms = 300, action = "screen", id = "properties-open-with" },
+    { after_ms = 900, action = "press", target = "props-set-default" },
+    { after_ms = 900, action = "press", target = "props-close" },
+
+    { after_ms = 900, action = "caption", text = "Copy to a folder" },
+    { after_ms = 300, action = "screen", id = "copy-to-new" },
+    { after_ms = 900, action = "press", target = "pick-new-cancel" },
+    { after_ms = 900, action = "press", target = "pick-ok" },
+
+    { after_ms = 900, action = "caption", text = "Back and forward in a pane" },
+    { after_ms = 300, action = "screen", id = "split" },
+    { after_ms = 700, action = "press", target = "up" },
+    { after_ms = 700, action = "press", target = "back" },
+    { after_ms = 700, action = "press", target = "forward" },
+    { after_ms = 700, action = "press", target = "split-btn" },
+
+    { after_ms = 900, action = "caption", text = "Recent files" },
+    { after_ms = 300, action = "screen", id = "recent" },
+    { after_ms = 800, action = "press", target = "crumb-collection" },
+
+    { after_ms = 900, action = "caption", text = "Copying" },
+    { after_ms = 300, action = "screen", id = "progress" },
+    { after_ms = 700, action = "press", target = "transfer-0-pause" },
+    { after_ms = 700, action = "press", target = "transfer-0-pause" },
+    { after_ms = 700, action = "press", target = "transfer-0-cancel" },
+]

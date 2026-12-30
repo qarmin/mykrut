@@ -1,0 +1,120 @@
+diff -ru -x Cargo.lock -x examples -x tests -x Cargo.toml.orig -x .cargo_vcs_info.json -x CHANGELOG.md ../tmp/vendor_orig/trash/Cargo.toml trash/Cargo.toml
+--- ../tmp/vendor_orig/trash/Cargo.toml	2026-12-22 04:50:09.118440421 +0100
++++ trash/Cargo.toml	2026-12-22 04:50:15.167858257 +0100
+@@ -84,38 +84,6 @@
+ name = "trash"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "delete_method"
+-path = "examples/delete_method.rs"
+-
+-[[example]]
+-name = "hello"
+-path = "examples/hello.rs"
+-
+-[[example]]
+-name = "list"
+-path = "examples/list.rs"
+-
+-[[example]]
+-name = "metadata"
+-path = "examples/metadata.rs"
+-
+-[[example]]
+-name = "trash"
+-path = "examples/trash.rs"
+-
+-[[test]]
+-name = "freedesktop_tests"
+-path = "tests/freedesktop_tests.rs"
+-
+-[[test]]
+-name = "isolated"
+-path = "tests/isolated.rs"
+-
+-[[test]]
+-name = "trash"
+-path = "tests/trash.rs"
+-
+ [dependencies.log]
+ version = "0.4"
+ 
+diff -ru -x Cargo.lock -x examples -x tests -x Cargo.toml.orig -x .cargo_vcs_info.json -x CHANGELOG.md ../tmp/vendor_orig/trash/src/freedesktop.rs trash/src/freedesktop.rs
+--- ../tmp/vendor_orig/trash/src/freedesktop.rs	2026-12-22 04:50:09.119075013 +0100
++++ trash/src/freedesktop.rs	2026-12-22 17:19:04.362949066 +0100
+@@ -512,13 +512,7 @@
+     let mut appendage = 0usize;
+     loop {
+         appendage += 1;
+-        let in_trash_name: Cow<'_, OsStr> = if appendage > 1 {
+-            let mut trash_name = filename.to_owned();
+-            trash_name.push(format!(".{appendage}"));
+-            trash_name.into()
+-        } else {
+-            filename.into()
+-        };
++        let in_trash_name: Cow<'_, OsStr> = trash_name(filename, appendage);
+         // Length of name + length of '.trashinfo'
+         let mut info_name = OsString::with_capacity(in_trash_name.len() + 10);
+         info_name.push(&in_trash_name);
+@@ -550,7 +544,11 @@
+                             Ok(())
+                         }
+                     })
+-                    .map_err(|e| (info_file_path.to_owned(), e))?;
++                    .map_err(|e| {
++                        // A cut sidecar (a full disk) would be a broken trash entry that also takes the name.
++                        let _ = std::fs::remove_file(&info_file_path);
++                        (info_file_path.to_owned(), e)
++                    })?;
+             }
+         }
+         let path = files_folder.join(&in_trash_name);
+@@ -589,6 +587,8 @@
+ 
+     let needs_cross_device_copy = e.kind() == ErrorKind::CrossesDevices;
+     if !needs_cross_device_copy {
++        // The source is untouched, so the empty placeholder goes, or it stays in the trash without a sidecar.
++        let _ = if file_type.is_dir() { fs::remove_dir(dst) } else { fs::remove_file(dst) };
+         return Err((src.to_owned(), e));
+     }
+     if file_type.is_symlink() {
+@@ -610,6 +610,37 @@
+     Ok(())
+ }
+ 
++/// `<name>.trashinfo` (and `.N` for the N-th item of that name) must fit in `NAME_MAX` bytes, so a long name is cut
++/// before its extension, on a UTF-8 boundary; the `.trashinfo` keeps the whole original path.
++fn trash_name(filename: &OsStr, appendage: usize) -> Cow<'_, OsStr> {
++    const NAME_MAX: usize = 255;
++    const INFO_SUFFIX: usize = ".trashinfo".len();
++    let numbered = if appendage > 1 { format!(".{appendage}") } else { String::new() };
++    let name = filename.as_bytes();
++    let room = NAME_MAX - INFO_SUFFIX - numbered.len();
++    if name.len() <= room {
++        if numbered.is_empty() {
++            return filename.into();
++        }
++        let mut trash_name = filename.to_owned();
++        trash_name.push(numbered);
++        return trash_name.into();
++    }
++    let ext = match name.iter().rposition(|&b| b == b'.') {
++        Some(dot) if dot > 0 && name.len() - dot < room / 2 => &name[dot..],
++        _ => &[][..],
++    };
++    let stem = &name[..name.len() - ext.len()];
++    let mut cut = room - ext.len();
++    while cut > 0 && stem[cut] & 0b1100_0000 == 0b1000_0000 {
++        cut -= 1;
++    }
++    let mut short = stem[..cut].to_vec();
++    short.extend_from_slice(ext);
++    short.extend_from_slice(numbered.as_bytes());
++    OsString::from_vec(short).into()
++}
++
+ fn try_creating_placeholders(src: impl AsRef<Path>, dst: impl AsRef<Path>) -> Result<fs::FileType, FsError> {
+     let src = src.as_ref();
+     let dst = dst.as_ref();

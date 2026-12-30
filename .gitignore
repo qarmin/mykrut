@@ -5,5 +5,7 @@ ___*
 *.png
 *.jpg
 *.gz
-feature-comparison.md
 binaries/
+tmp/
+core.[0-9]*
+__pycache__/

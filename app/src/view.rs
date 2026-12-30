@@ -1,0 +1,300 @@
+use zelazo::{
+    app::{App, Element, Key, Space, Task, ViewCx, WindowPlacement},
+    ir::{Dimension, Edges, FlexDirection, LayoutStyle, Overflow, Size, Style, Token, tokens::color},
+    widgets::{Split, separator, split_view},
+};
+
+use crate::{
+    grid_view::grid_key,
+    i18n::tr,
+    key_focus::{Holder, changes_files, moves_to_files},
+    model::{FileManager, Msg},
+    nav::Nav,
+    palette::{BAR, SIDEBAR, quiet_divider, surface},
+    search::Search,
+    tab::ViewMode,
+};
+
+const PANES_KEY: &str = "split-panes";
+pub const ROW_HEIGHT: f32 = 28.0;
+pub const ROW_HEIGHT_RANGE: (f32, f32) = (20.0, 56.0);
+pub const ITEM_SIZE_RANGE: (f32, f32) = (64.0, 256.0);
+pub fn files_key(ti: usize) -> String {
+    format!("files-{ti}")
+}
+/// The split of the sidebar and the panes; its height is what the sidebar has.
+pub const BODY_KEY: &str = "body";
+const MIN_PANE: f32 = 220.0;
+pub fn fixed(width: f32) -> LayoutStyle {
+    LayoutStyle {
+        size: Size {
+            width: Dimension::Px(width),
+            height: Dimension::Auto,
+        },
+        shrink: 0.0,
+        ..LayoutStyle::default()
+    }
+}
+
+pub fn fill<Msg>(element: Element<Msg>) -> Element<Msg> {
+    element.map_node(|mut node| {
+        node.layout.grow = 1.0;
+        node.layout.basis = Dimension::Px(0.0);
+        node.layout.min_size = Size {
+            width: Dimension::Px(0.0),
+            height: Dimension::Px(0.0),
+        };
+        node
+    })
+}
+
+impl App for FileManager {
+    type Msg = Msg;
+
+    fn update(&mut self, msg: Msg) -> Task<Msg> {
+        let task = Task::batch([self.apply(msg), self.follow_tree()]);
+        let title = format!("{} - mykrut", self.tab_window_title(self.tab()));
+        if title == self.window_title {
+            return task;
+        }
+        self.window_title.clone_from(&title);
+        Task::batch([task, Task::set_title(title)])
+    }
+
+    fn on_close(&mut self, window: Option<WindowPlacement>) {
+        self.save_window(window);
+    }
+
+    fn close_requested(&self) -> Option<Msg> {
+        self.asks_before_leaving()
+    }
+
+    fn window_focused(&self, focused: bool) -> Option<Msg> {
+        Some(Msg::WindowFocused(focused))
+    }
+
+    fn view(&self, cx: &ViewCx) -> Element<Msg> {
+        zelazo::widgets::window_frame(cx, &self.window_title, self.root(cx), Msg::Frame)
+    }
+}
+
+impl FileManager {
+    fn root(&self, cx: &ViewCx) -> Element<Msg> {
+        self.note_window_size(cx);
+        let typing = cx.focused().is_some_and(|f| f.takes_text);
+        let in_path = cx.focused().is_some_and(|f| f.key == crate::path_bar::PATH_FIELD);
+        let holder = if self.menu.is_some() || self.menu_bar_state.open.is_some() {
+            Holder::of_menu(cx)
+        } else {
+            Holder::of(cx, self.tab().search.as_ref().is_some_and(Search::shows_a_list))
+        };
+        let nav = self.nav_geometry(cx);
+        let body = if self.show_sidebar {
+            let split = split_view(
+                BODY_KEY,
+                Split::Horizontal,
+                self.sidebar_px,
+                self.sidebar(cx),
+                fill(self.files_column(cx)),
+            )
+            .limits(120.0, 500.0)
+            .on_resize(Msg::SidebarResize);
+            quiet_divider(split, BODY_KEY, self.tab_passes(cx))
+        } else {
+            self.files_column(cx)
+        };
+        let (xs, sm) = (cx.space(Space::Xs), cx.space(Space::Sm));
+        let bar = |element: Element<Msg>, bottom: f32| {
+            let padding = Edges {
+                top: xs,
+                bottom,
+                left: sm,
+                right: sm,
+            };
+            surface(element, BAR, padding)
+        };
+        let column = Element::container("root").layout(LayoutStyle {
+            direction: FlexDirection::Column,
+            ..LayoutStyle::default()
+        });
+        // without a height of its own it would get that of its content inside zelazo's window frame
+        let mut root = fill(column)
+            .style(Style {
+                fill: Some(Token::new(color::BACKGROUND)),
+                ..Style::default()
+            })
+            .with_children(self.show_menu_bar.then(|| bar(self.menu_bar(cx), 0.0)))
+            .with_children([bar(self.toolbar(cx), xs), separator("toolbar-rule")])
+            .child(fill(body))
+            .child(separator("status-rule"))
+            .child(surface(self.status_bar(cx), SIDEBAR, Edges::symmetric(xs, sm)))
+            .on_shortcut(move |key, modifiers| {
+                if key == Key::Tab && !modifiers.ctrl {
+                    return (in_path && !modifiers.shift).then_some(Msg::CompletePath);
+                }
+                if typing && crate::text_fields::edits_text(key, modifiers) {
+                    return None;
+                }
+                if holder.takes(key, modifiers) {
+                    return None;
+                }
+                if holder.is_control() && changes_files(key) {
+                    return None;
+                }
+                if holder.is_control() && moves_to_files(key, modifiers) {
+                    return Some(Msg::ToFiles(key, modifiers, nav));
+                }
+                Some(Msg::Shortcut(key, modifiers, nav))
+            });
+        if self.menu.as_ref().is_some_and(|m| m.key.is_none()) {
+            root = root.child(self.context_menu(cx));
+        }
+        if let Some(dialog) = self.dialog.as_ref().filter(|_| self.rename_anchor().is_none()) {
+            root = root.child(self.dialog(cx, dialog));
+        }
+        if self.settings_open {
+            root = root.child(self.settings_dialog(cx));
+        }
+        if let Some(props) = &self.properties {
+            root = root.child(self.properties_dialog(cx, props));
+        }
+        if let Some(preview) = &self.preview {
+            root = root.child(Self::preview_dialog(cx, preview));
+        }
+        if let Some(state) = &self.open_with {
+            root = root.child(Self::open_with_dialog(cx, state));
+        }
+        if let Some(pick) = &self.folder_pick {
+            root = root.child(self.folder_pick_dialog(cx, pick));
+        }
+        if let Some(transfer) = self.asking() {
+            root = root.child(self.conflict_dialog(cx, transfer));
+        }
+        root.with_children(self.field_menu(cx))
+    }
+
+    fn nav_geometry(&self, cx: &ViewCx) -> Nav {
+        match self.tab().mode {
+            ViewMode::List => {
+                let viewport = cx.viewport(&files_key(self.active)).map_or(400.0, |s| s.height);
+                Nav {
+                    page: ((viewport / self.row_px) as usize).saturating_sub(2).max(1),
+                    cols: 1,
+                }
+            }
+            ViewMode::Grid | ViewMode::Compact => {
+                let cols = self.grid_columns(cx, self.active);
+                let viewport = cx.viewport(&grid_key(self.active)).map_or(400.0, |s| s.height);
+                let rows = ((viewport / self.cells_for(cx, self.active).height()) as usize)
+                    .saturating_sub(1)
+                    .max(1);
+                Nav {
+                    page: rows * cols,
+                    cols,
+                }
+            }
+        }
+    }
+
+    fn files(&self, cx: &ViewCx, ti: usize) -> Element<Msg> {
+        match self.tab_at(ti).mode {
+            ViewMode::List => self.list(cx, ti),
+            ViewMode::Grid | ViewMode::Compact => self.grid(cx, ti),
+        }
+    }
+
+    /// Everything beside the sidebar. Whatever comes and goes (tabs, a warning, running transfers) takes its room from
+    /// the files, so the bars of the window and the sidebar never move.
+    fn files_column(&self, cx: &ViewCx) -> Element<Msg> {
+        let bar = |element: Element<Msg>| {
+            let padding = Edges::symmetric(cx.space(Space::Xs), cx.space(Space::Sm));
+            surface(element, BAR, padding)
+        };
+        Element::container("files-column")
+            .layout(LayoutStyle {
+                direction: FlexDirection::Column,
+                ..LayoutStyle::default()
+            })
+            .with_children(self.tab_strip(cx))
+            .with_children(self.is_root.then(|| {
+                bar(zelazo::widgets::error_text(
+                    "root-warning",
+                    tr("Running as root: changes affect the whole system"),
+                ))
+            }))
+            .child(fill(self.files_and_details(cx)))
+            .with_children(self.transfer_panel(cx).map(bar))
+            .with_children(self.chooser_bar(cx).map(bar))
+    }
+
+    fn files_and_details(&self, cx: &ViewCx) -> Element<Msg> {
+        if !self.show_details {
+            return self.panes(cx);
+        }
+        Element::container("files-and-details")
+            .layout(LayoutStyle {
+                direction: FlexDirection::Row,
+                gap: cx.space(Space::Xs),
+                ..LayoutStyle::default()
+            })
+            .with_children([fill(self.panes(cx)), self.details_pane(cx)])
+    }
+
+    fn panes(&self, cx: &ViewCx) -> Element<Msg> {
+        let Some(pair) = self.split else {
+            // A slot that outlives the tab in it: a drag keeps a node to end on when another tab is shown meanwhile.
+            let ti = self.active;
+            let slot = Element::container("files-slot")
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    ..LayoutStyle::default()
+                })
+                .child(fill(self.files(cx, ti)))
+                .with_children(self.type_ahead_chip(ti));
+            let slot = crate::band::pane_drag(slot, true, ti, self.pane_geometry(cx, ti));
+            let slot = self.passed_by_tab(cx, slot);
+            let area = Element::container("files-area")
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    ..LayoutStyle::default()
+                })
+                .with_children(self.folder_bar(cx, ti))
+                .child(fill(slot))
+                // not on the window root: a listener there kept the toolbar tooltips from showing (zelazo)
+                .on_nav_press(|press| history_step(press.button));
+            return self.passed_by_tab(cx, area);
+        };
+        let active = self.active;
+        let panes = pair.map(|ti| {
+            let body = Element::container(format!("pane-{ti}"))
+                .layout(LayoutStyle {
+                    direction: FlexDirection::Column,
+                    overflow_x: Overflow::Clip,
+                    ..LayoutStyle::default()
+                })
+                .child(self.pane_mark(ti))
+                .with_children(self.folder_bar(cx, ti))
+                .child(fill(self.files(cx, ti)))
+                .with_children(self.type_ahead_chip(ti))
+                .on_nav_press(move |press| crate::list_view::pane_msg(ti == active, ti, history_step(press.button)));
+            fill(self.passed_by_tab(cx, body))
+        });
+        let total = cx.size("split-panes").map_or(700.0, |s| s.width);
+        let [left, right] = panes;
+        // Both panes shrink alike once the files area is narrower than two minimal panes (big text, details pane).
+        let min = MIN_PANE.min(total / 2.0);
+        let split = split_view(PANES_KEY, Split::Horizontal, total * self.split_ratio, left, right)
+            .limits(min, (total - min).max(min))
+            .on_resize(move |px| Msg::SplitResize(px / total));
+        quiet_divider(split, PANES_KEY, self.tab_passes(cx))
+    }
+}
+
+/// The mouse side buttons go back and forward, like in Nautilus, Nemo and cosmic-files (in the pane under the pointer).
+fn history_step(button: zelazo::app::PointerButton) -> Msg {
+    if button == zelazo::app::PointerButton::Forward {
+        Msg::Forward
+    } else {
+        Msg::Back
+    }
+}

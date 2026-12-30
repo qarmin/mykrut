@@ -1,0 +1,69 @@
+# Working with files: selecting, sorting, columns, zoom, copying, conflicts, undo.
+format = 1
+fps = 30
+size = [1280, 760]
+cursor = true
+hold_ms = 1200
+film = [{ file = "files.mp4" }]
+
+step = [
+    { at_ms = 0, action = "caption", text = "Select with a click, Ctrl, Shift or a rubber band" },
+    { after_ms = 600, action = "press", target = "place-2" },
+    { after_ms = 600, action = "press", target = "t0-row-3" },
+    { after_ms = 600, action = "pick", target = "t0-row-5", ctrl = true },
+    { after_ms = 600, action = "pick", target = "t0-row-9", shift = true },
+    { after_ms = 700, action = "press", target = "t0-row-0" },
+    { after_ms = 700, action = "drag", from = "t0-row-9", to = "t0-sort-1" },
+    { after_ms = 1300, action = "key", chord = "Ctrl+A" },
+    { after_ms = 800, action = "key", chord = "Ctrl+Shift+I" },
+
+    { after_ms = 900, action = "caption", text = "Type to find a name" },
+    { after_ms = 400, action = "press", target = "t0-row-0" },
+    { after_ms = 400, action = "key", chord = "r" },
+    { after_ms = 300, action = "key", chord = "e" },
+    { after_ms = 300, action = "key", chord = "p" },
+
+    { after_ms = 1200, action = "caption", text = "Sort by name, size, date or type" },
+    { after_ms = 800, action = "press", target = "t0-sort-1" },
+    { after_ms = 800, action = "press", target = "t0-sort-2" },
+    { after_ms = 800, action = "press", target = "t0-sort-3" },
+    { after_ms = 800, action = "press", target = "t0-sort-0" },
+
+    { after_ms = 900, action = "caption", text = "Zoom with the strip or Ctrl and the wheel" },
+    { after_ms = 700, action = "press", target = "zoom-bar-0" },
+    { after_ms = 700, action = "press", target = "zoom-bar-3" },
+    { after_ms = 700, action = "press", target = "zoom-bar-6" },
+    { after_ms = 700, action = "press", target = "zoom-bar-2" },
+
+    { after_ms = 900, action = "caption", text = "Copy here, paste there" },
+    { after_ms = 500, action = "press", target = "t0-row-5" },
+    { after_ms = 500, action = "key", chord = "Ctrl+C" },
+    { after_ms = 600, action = "press", target = "place-1" },
+    { after_ms = 700, action = "key", chord = "Ctrl+V" },
+
+    { after_ms = 400, action = "caption", text = "A file of that name exists: replace, skip, keep both or rename" },
+    { after_ms = 2200, action = "press", target = "conflict-both" },
+
+    { after_ms = 900, action = "caption", text = "Undo and redo" },
+    { after_ms = 900, action = "key", chord = "Ctrl+Z" },
+    { after_ms = 1000, action = "key", chord = "Ctrl+Y" },
+    { after_ms = 1000, action = "key", chord = "Ctrl+Z" },
+
+    { after_ms = 900, action = "caption", text = "Move to trash, delete permanently" },
+    { after_ms = 500, action = "press", target = "t0-row-0" },
+    { after_ms = 600, action = "key", chord = "Delete" },
+    { after_ms = 1200, action = "key", chord = "Ctrl+Z" },
+    { after_ms = 700, action = "press", target = "t0-row-0" },
+    { after_ms = 500, action = "key", chord = "Shift+Delete" },
+    { after_ms = 1500, action = "press", target = "dialog-cancel" },
+
+    { after_ms = 900, action = "caption", text = "Preview of a text, an archive and a folder" },
+    { after_ms = 500, action = "press", target = "place-2" },
+    { after_ms = 500, action = "press", target = "t0-row-9" },
+    { after_ms = 500, action = "key", chord = "Space" },
+    { after_ms = 1500, action = "key", chord = "Escape" },
+    { after_ms = 500, action = "press", target = "place-3" },
+    { after_ms = 500, action = "press", target = "t0-row-3" },
+    { after_ms = 500, action = "key", chord = "Space" },
+    { after_ms = 1500, action = "key", chord = "Escape" },
+]
